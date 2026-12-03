@@ -102,6 +102,15 @@ fn moved(card: CardInstanceId, seat: u32, from: &str, to: &str) -> Event {
     }
 }
 
+fn moved_face_down(card: CardInstanceId, seat: u32, from: &str, to: &str) -> Event {
+    Event::CardMovedFaceDown {
+        card,
+        player: p(seat),
+        from: zone(from),
+        to: zone(to),
+    }
+}
+
 fn card_state(card: CardInstanceId, state: &str, value: FieldValue) -> Event {
     Event::CardStateChanged {
         card,
@@ -401,6 +410,7 @@ fn a_tribute_summon_with_two_tributes_sends_both_to_the_graveyard() {
 
 #[test]
 fn a_tribute_set_puts_the_monster_in_defence_position() {
+    // Face-down too (ADR-0049): `moved_face_down` is the one Event that moves it.
     // One tribute.
     let mut scene = Scene::new();
     let tribute = scene.monster(0, LOW, "monster_zone");
@@ -412,7 +422,7 @@ fn a_tribute_set_puts_the_monster_in_defence_position() {
         set.trace.events().to_vec(),
         vec![
             moved(tribute, 0, "monster_zone", "graveyard"),
-            moved(mid, 0, "hand", "monster_zone"),
+            moved_face_down(mid, 0, "hand", "monster_zone"),
             normal_summoned(0, true),
             card_state(mid, "position", text("defence")),
             card_state(mid, "position_fixed", FieldValue::Bool(true)),
@@ -435,7 +445,7 @@ fn a_tribute_set_puts_the_monster_in_defence_position() {
         vec![
             moved(tributes[0], 0, "monster_zone", "graveyard"),
             moved(tributes[1], 0, "monster_zone", "graveyard"),
-            moved(high, 0, "hand", "monster_zone"),
+            moved_face_down(high, 0, "hand", "monster_zone"),
             normal_summoned(0, true),
             card_state(high, "position", text("defence")),
             card_state(high, "position_fixed", FieldValue::Bool(true)),

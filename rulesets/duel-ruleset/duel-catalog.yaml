@@ -1,7 +1,7 @@
-# The cards of the Duel Ruleset v3 (rulesets/duel-ruleset/duel-ruleset.yaml): sixteen monsters of
+# The cards of the Duel Ruleset v4 (rulesets/duel-ruleset/duel-ruleset.yaml): sixteen monsters of
 # level 1 to 4 (normal summoned), four of level 5 to 6 (one tribute), three of level 7 to 8 (two
 # tributes), and three normal spells. Format: rulesets/formats.md.
-meta: { ruleset: duel, ruleset_version: 4 }
+meta: { ruleset: duel, ruleset_version: 5 }
 
 cards:
   # Level 1.

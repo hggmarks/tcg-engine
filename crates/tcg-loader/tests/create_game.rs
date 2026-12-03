@@ -147,6 +147,16 @@ fn describe(event: &Event) -> String {
         Event::CardMoved {
             player, from, to, ..
         } => format!("moved p{} {} {}", player.0, from.as_str(), to.as_str()),
+        // The rulesets these tests load have no face-down move and no turn step.
+        Event::CardMovedFaceDown {
+            player, from, to, ..
+        } => format!(
+            "moved face-down p{} {} {}",
+            player.0,
+            from.as_str(),
+            to.as_str()
+        ),
+        Event::CardTurned { card, face } => format!("turned card {} {}", card.0, face.as_str()),
         Event::ZoneShuffled { player, zone, .. } => {
             format!("shuffled p{} {}", player.0, zone.as_str())
         }

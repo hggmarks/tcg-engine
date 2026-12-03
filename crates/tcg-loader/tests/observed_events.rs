@@ -23,7 +23,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, FieldValue, PhaseId, PlayerStateId, StateName, WinConditionId, ZoneId,
+    ActionId, CardTypeId, Face, FieldValue, PhaseId, PlayerStateId, StateName, WinConditionId,
+    ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -192,6 +193,14 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         | ObservedEvent::CardMoved { card, .. }
         | ObservedEvent::CardMovedIntoSight { card, .. }
         | ObservedEvent::CardMovedOutOfSight { card, .. }
+        | ObservedEvent::CardMovedFaceDown { card, .. }
+        | ObservedEvent::CardMovedFaceDownIntoSight { card, .. }
+        | ObservedEvent::ConcealedCardMovedIntoSight { card, .. }
+        | ObservedEvent::CardMovedFaceDownConcealed { card, .. }
+        | ObservedEvent::CardTurned { card, .. }
+        | ObservedEvent::CardTurnedConcealed { card, .. }
+        | ObservedEvent::ConcealedCardTurnedFaceUp { card, .. }
+        | ObservedEvent::ConcealedCardMovedFaceUp { card, .. }
         | ObservedEvent::CardStateChanged { card, .. } => Some(*card),
         ObservedEvent::UnseenCardCreated { .. }
         | ObservedEvent::UnseenCardMoved { .. }
@@ -218,7 +227,10 @@ fn handles_given(events: &[ObservedEvent]) -> u32 {
         .filter(|event| {
             matches!(
                 event,
-                ObservedEvent::CardCreated { .. } | ObservedEvent::CardMovedIntoSight { .. }
+                ObservedEvent::CardCreated { .. }
+                    | ObservedEvent::CardMovedIntoSight { .. }
+                    | ObservedEvent::CardMovedFaceDownIntoSight { .. }
+                    | ObservedEvent::ConcealedCardMovedIntoSight { .. }
             )
         })
         .count();
@@ -910,11 +922,85 @@ fn binds_every_field_with_its_type(event: &ObservedEvent) {
             player,
             from,
             to,
+        }
+        | ObservedEvent::CardMovedFaceDown {
+            card,
+            player,
+            from,
+            to,
         } => {
             let _: &ObservedCard = card;
             let _: &PlayerId = player;
             let _: &ZoneId = from;
             let _: &ZoneId = to;
+        }
+        ObservedEvent::CardMovedFaceDownIntoSight {
+            card,
+            player,
+            from,
+            to,
+            definition,
+            state,
+        } => {
+            let _: &ObservedCard = card;
+            let _: &PlayerId = player;
+            let _: &ZoneId = from;
+            let _: &ZoneId = to;
+            let _: &CardId = definition;
+            let _: &Vec<(StateName, FieldValue)> = state;
+        }
+        ObservedEvent::ConcealedCardMovedIntoSight {
+            card,
+            player,
+            from,
+            to,
+            card_type,
+            state,
+        } => {
+            let _: &ObservedCard = card;
+            let _: &PlayerId = player;
+            let _: &ZoneId = from;
+            let _: &ZoneId = to;
+            let _: &CardTypeId = card_type;
+            let _: &Vec<(StateName, FieldValue)> = state;
+        }
+        ObservedEvent::CardMovedFaceDownConcealed {
+            card,
+            player,
+            from,
+            to,
+            card_type,
+        } => {
+            let _: &ObservedCard = card;
+            let _: &PlayerId = player;
+            let _: &ZoneId = from;
+            let _: &ZoneId = to;
+            let _: &CardTypeId = card_type;
+        }
+        ObservedEvent::CardTurned { card, face } => {
+            let _: &ObservedCard = card;
+            let _: &Face = face;
+        }
+        ObservedEvent::CardTurnedConcealed { card, card_type } => {
+            let _: &ObservedCard = card;
+            let _: &CardTypeId = card_type;
+        }
+        ObservedEvent::ConcealedCardTurnedFaceUp { card, definition } => {
+            let _: &ObservedCard = card;
+            let _: &CardId = definition;
+        }
+        ObservedEvent::ConcealedCardMovedFaceUp {
+            card,
+            player,
+            from,
+            to,
+            definition,
+        } => {
+            let _: &ObservedCard = card;
+            let _: &PlayerId = player;
+            let _: &ZoneId = from;
+            let _: &ZoneId = to;
+            let _: &CardId = definition;
         }
         ObservedEvent::UnseenCardMoved { player, from, to } => {
             let _: &PlayerId = player;

@@ -347,7 +347,9 @@ fn play_creature_loads_with_params_cost_and_effects() {
     assert_eq!(count.param(), &card_param());
     assert_eq!(count.value(), &CardValue::Field(FieldName::new("cost")));
 
-    let [Effect::Move { card: moving, to }, Effect::SetState {
+    let [Effect::Move {
+        card: moving, to, ..
+    }, Effect::SetState {
         card: marked,
         state,
         value,
@@ -397,6 +399,7 @@ fn the_loader_reads_params_cost_and_effects_as_plain_drafts() {
                 EffectDraft::Move {
                     card: RefDraft("card".to_string()),
                     to: "field".to_string(),
+                    face: None,
                 },
                 EffectDraft::SetState {
                     card: RefDraft("card".to_string()),

@@ -331,6 +331,7 @@ fn a_code_frontend_builds_the_attack_action_with_alternatives_expressions_and_ef
                 vec![EffectDraft::Move {
                     card: reference("target"),
                     to: "trash".to_string(),
+                    face: None,
                 }],
                 vec![],
             )],

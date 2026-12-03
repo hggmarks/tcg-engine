@@ -97,7 +97,7 @@ PhaseBegan { phase: PhaseId("draw") }
 PhaseBegan { phase: PhaseId("main") }
 == action 1
 TakenAction { player: PlayerId(0), action: ActionId("set_monster"), arguments: [Card(ObservedCard(5))] }
-CardMovedIntoSight { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), definition: CardId("quarry_bear"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+ConcealedCardMovedIntoSight { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), card_type: CardTypeId("monster"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(5), state: StateName("position"), value: Text("defence") }
 CardStateChanged { card: ObservedCard(5), state: StateName("position_fixed"), value: Bool(true) }
@@ -125,7 +125,7 @@ UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") 
 PhaseBegan { phase: PhaseId("main") }
 == action 6
 TakenAction { player: PlayerId(0), action: ActionId("set_monster"), arguments: [Card(ObservedCard(7))] }
-CardMovedIntoSight { card: ObservedCard(7), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), definition: CardId("pebble_golem"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+ConcealedCardMovedIntoSight { card: ObservedCard(7), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), card_type: CardTypeId("monster"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(7), state: StateName("position"), value: Text("defence") }
 CardStateChanged { card: ObservedCard(7), state: StateName("position_fixed"), value: Bool(true) }
@@ -152,6 +152,7 @@ PhaseBegan { phase: PhaseId("battle") }
 == action 11
 TakenAction { player: PlayerId(1), action: ActionId("attack"), arguments: [Card(ObservedCard(3)), Card(ObservedCard(5))] }
 CardStateChanged { card: ObservedCard(3), state: StateName("attacked"), value: Bool(true) }
+ConcealedCardTurnedFaceUp { card: ObservedCard(5), definition: CardId("quarry_bear") }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(3800) }
 == action 12
 TakenAction { player: PlayerId(1), action: ActionId("end_turn"), arguments: [] }
@@ -165,7 +166,7 @@ UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") 
 PhaseBegan { phase: PhaseId("main") }
 == action 13
 TakenAction { player: PlayerId(0), action: ActionId("tribute_summon_two"), arguments: [Card(ObservedCard(9)), Card(ObservedCard(7)), Card(ObservedCard(5))] }
-CardMoved { card: ObservedCard(7), player: PlayerId(0), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
+ConcealedCardMovedFaceUp { card: ObservedCard(7), player: PlayerId(0), from: ZoneId("monster_zone"), to: ZoneId("graveyard"), definition: CardId("pebble_golem") }
 CardMoved { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
 CardMovedIntoSight { card: ObservedCard(9), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), definition: CardId("abyss_leviathan"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }

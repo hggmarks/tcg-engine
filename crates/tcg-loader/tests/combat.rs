@@ -439,6 +439,7 @@ fn the_loader_reads_where_one_of_if_and_add_state_as_plain_drafts() {
                     then: vec![power_check(vec![EffectDraft::Move {
                         card: reference("target"),
                         to: "trash".to_string(),
+                        face: None,
                     }])],
                     otherwise: vec![power_check(vec![EffectDraft::AddState {
                         card: reference("target"),

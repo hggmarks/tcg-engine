@@ -646,6 +646,7 @@ fn card_effect_envelope_loads_into_the_draft() {
                 body: Some(vec![EffectDraft::Move {
                     card: RefDraft("self".to_string()),
                     to: "trash".to_string(),
+                    face: None,
                 }]),
                 while_condition: None,
                 modify: None,

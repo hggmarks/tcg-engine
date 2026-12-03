@@ -78,6 +78,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
             EffectDraft::Move {
                 card: RefDraft("card".to_string()),
                 to: "field".to_string(),
+                face: None,
             },
             EffectDraft::SetState {
                 card: RefDraft("card".to_string()),
@@ -131,7 +132,7 @@ fn a_code_frontend_builds_an_action_with_params_cost_and_effects() {
     // `cost` is a field of the creature, resolved when the definition is validated.
     assert_eq!(count.value(), &CardValue::Field(FieldName::new("cost")));
 
-    let [Effect::Move { card, to }, Effect::SetState {
+    let [Effect::Move { card, to, .. }, Effect::SetState {
         card: marked,
         state,
         value,

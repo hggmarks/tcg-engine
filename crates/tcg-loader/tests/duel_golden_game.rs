@@ -2,7 +2,10 @@
 //! Duel Ruleset, its real catalog and its real sample decks that holds a two-tribute summon, a tie,
 //! damage to an attacker's owner from a higher DEF and a kill by direct attack. Its Event Trace
 //! snapshot (ADR-0017) and the snapshot as each Player observed it (ADR-0031) change only by the
-//! ignored test `regenerate_duel_golden_snapshots`, never by a normal run.
+//! ignored test `regenerate_duel_golden_snapshots`, never by a normal run. Regenerated for the Duel
+//! Ruleset v4 (ADR-0049), whose sets are face-down: the script is unchanged, and the snapshots show
+//! the two sets as `CardMovedFaceDown` and the Concealed Card the opponent sees, and the attack on
+//! the set Quarry Bear as a turn face-up before the comparison.
 
 mod common;
 
@@ -12,7 +15,7 @@ use common::golden::{
 };
 use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event};
 use tcg_engine::player::PlayerId;
-use tcg_engine::ruleset_definition::{FieldValue, PlayerStateId, StateName, ZoneId};
+use tcg_engine::ruleset_definition::{Face, FieldValue, PlayerStateId, StateName, ZoneId};
 use tcg_loader::{load_card_catalog, load_ruleset_definition};
 
 const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-ruleset.yaml");
@@ -258,8 +261,21 @@ fn the_duel_direct_kill_golden_game_holds_a_two_tribute_summon_a_tie_damage_from
         "the tributes are the cost, paid before the summon: {events:?}"
     );
 
+    // A set puts the monster face-down in one Event: the Quarry Bear, in the first Action.
+    let events = events_of(&played, &set(0, QUARRY_BEAR_0));
+    assert_eq!(
+        events.first(),
+        Some(&Event::CardMovedFaceDown {
+            card: QUARRY_BEAR_0,
+            player: PlayerId(0),
+            from: ZoneId::new("hand"),
+            to: ZoneId::new("monster_zone"),
+        })
+    );
+
     // Damage to the attacker's owner from a higher DEF: the Reed Stalker (ATK 900) attacks the
-    // set Quarry Bear (DEF 1100), no card moves, and seat 1 alone loses the 200 difference.
+    // set Quarry Bear (DEF 1100), which is turned face-up first (ADR-0049); no card moves, and
+    // seat 1 alone loses the 200 difference.
     let events = events_of(&played, &attack(1, REED_STALKER_1, QUARRY_BEAR_0));
     assert!(
         !events
@@ -269,7 +285,14 @@ fn the_duel_direct_kill_golden_game_holds_a_two_tribute_summon_a_tie_damage_from
     );
     assert_eq!(
         events,
-        [attacked(REED_STALKER_1), life_points(1, 3800)],
+        [
+            attacked(REED_STALKER_1),
+            Event::CardTurned {
+                card: QUARRY_BEAR_0,
+                face: Face::Up,
+            },
+            life_points(1, 3800)
+        ],
         "seat 1 goes from 4000 to 3800 Life Points"
     );
 

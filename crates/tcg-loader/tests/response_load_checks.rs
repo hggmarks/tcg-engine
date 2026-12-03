@@ -81,7 +81,7 @@ fn the_real_response_ruleset_declares_its_window_and_its_costs() {
     let fast_play = definition
         .action(&ActionId::new("fast_play"))
         .expect("fast_play is declared");
-    let [Cost::Tap { .. }, Cost::Move { card, to }] = fast_play.costs() else {
+    let [Cost::Tap { .. }, Cost::Move { card, to, .. }] = fast_play.costs() else {
         panic!("fast_play taps, then moves, got {:?}", fast_play.costs());
     };
     assert_eq!(card.param(), &ParamName::new("card"));

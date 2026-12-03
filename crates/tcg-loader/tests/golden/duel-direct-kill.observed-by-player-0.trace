@@ -97,7 +97,7 @@ PhaseBegan { phase: PhaseId("draw") }
 PhaseBegan { phase: PhaseId("main") }
 == action 1
 TakenAction { player: PlayerId(0), action: ActionId("set_monster"), arguments: [Card(ObservedCard(1))] }
-CardMoved { card: ObservedCard(1), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+CardMovedFaceDown { card: ObservedCard(1), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(1), state: StateName("position"), value: Text("defence") }
 CardStateChanged { card: ObservedCard(1), state: StateName("position_fixed"), value: Bool(true) }
@@ -125,7 +125,7 @@ CardMovedIntoSight { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("d
 PhaseBegan { phase: PhaseId("main") }
 == action 6
 TakenAction { player: PlayerId(0), action: ActionId("set_monster"), arguments: [Card(ObservedCard(2))] }
-CardMoved { card: ObservedCard(2), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+CardMovedFaceDown { card: ObservedCard(2), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(2), state: StateName("position"), value: Text("defence") }
 CardStateChanged { card: ObservedCard(2), state: StateName("position_fixed"), value: Bool(true) }
@@ -152,6 +152,7 @@ PhaseBegan { phase: PhaseId("battle") }
 == action 11
 TakenAction { player: PlayerId(1), action: ActionId("attack"), arguments: [Card(ObservedCard(6)), Card(ObservedCard(1))] }
 CardStateChanged { card: ObservedCard(6), state: StateName("attacked"), value: Bool(true) }
+CardTurned { card: ObservedCard(1), face: Up }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(3800) }
 == action 12
 TakenAction { player: PlayerId(1), action: ActionId("end_turn"), arguments: [] }

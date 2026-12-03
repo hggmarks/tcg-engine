@@ -96,6 +96,7 @@ fn move_self_to_trash() -> EffectDraft {
     EffectDraft::Move {
         card: self_ref("self"),
         to: "trash".to_string(),
+        face: None,
     }
 }
 
@@ -406,6 +407,7 @@ fn self_ref_resolves_against_the_carrying_card_type() {
     other.body = Some(vec![EffectDraft::Move {
         card: self_ref("other"),
         to: "trash".to_string(),
+        face: None,
     }]);
     assert_eq!(
         effects_error_of(vec![other]),
