@@ -499,6 +499,49 @@ fn turned_face_up_does_not_fire_on_a_face_down_turn() {
     );
 }
 
+#[test]
+fn turned_face_up_does_not_fire_without_an_active_zone() {
+    // The fixture ruleset with its `effects` block removed declares no Active Zone, so no Card
+    // Effect is ever active and no trigger is eligible, `turned_face_up` included (ADR-0023).
+    let without_zone = FLIP_RULESET.replace("effects:\n  active_zone: field\n\n", "");
+    assert_ne!(without_zone, FLIP_RULESET, "the block is removed");
+    let definition = load_ruleset_definition(&without_zone).expect("the ruleset loads");
+    assert_eq!(definition.effects_active_zone(), None);
+    let catalog = load_card_catalog(&definition, FLIP_CATALOG).expect("the fixture catalog loads");
+    let ruleset = DeclarativeRuleset::new(definition, catalog);
+    let decks: Vec<_> = (0..2)
+        .map(|_| {
+            load_deck_list(ruleset.definition(), ruleset.catalog(), FLIP_DECK)
+                .expect("the fixture deck is legal")
+        })
+        .collect();
+    let state = ruleset
+        .create_game(&decks, Seed(0))
+        .expect("the decks create a game")
+        .opening
+        .state;
+    let seer = *cards_in(&state, 0, "hand")
+        .iter()
+        .min()
+        .expect("seat 0 holds a seer");
+    let set = ruleset
+        .transition(&state, &declared(0, "place_down", &[seer]))
+        .expect("the seer is set");
+    let turned_up = ruleset
+        .transition(&set.state, &declared(0, "turn_up", &[seer]))
+        .expect("the seer is turned up");
+
+    // Only the `CardTurned`: the flip effect draws nothing.
+    assert_eq!(
+        turned_up.trace.events().to_vec(),
+        vec![turned(seer, Face::Up)]
+    );
+    assert_eq!(
+        cards_in(&turned_up.state, 0, "deck"),
+        cards_in(&set.state, 0, "deck")
+    );
+}
+
 // ---- the flip and the destruction of the same attack
 
 #[test]

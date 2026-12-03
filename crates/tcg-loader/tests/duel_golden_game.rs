@@ -5,7 +5,9 @@
 //! ignored test `regenerate_duel_golden_snapshots`, never by a normal run. Regenerated for the Duel
 //! Ruleset v4 (ADR-0049), whose sets are face-down: the script is unchanged, and the snapshots show
 //! the two sets as `CardMovedFaceDown` and the Concealed Card the opponent sees, and the attack on
-//! the set Quarry Bear as a turn face-up before the comparison.
+//! the set Quarry Bear as a turn face-up before the comparison. Regenerated for the Duel Ruleset v5
+//! (ADR-0050): the script and the two observed snapshots are unchanged, and only the `CardCreated`
+//! lines of the cards the sample-deck swaps replaced differ in the Event Trace snapshot.
 
 mod common;
 
