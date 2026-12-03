@@ -263,6 +263,53 @@ fn the_face_ref_reads_up_or_down() {
     assert!(!listed(&flipped, "only_down"));
 }
 
+#[test]
+fn a_turn_cost_emits_card_turned_only_for_a_face_that_changes() {
+    let (ruleset, opening) = game();
+    let alpha = in_hand(&opening, 0, "alpha");
+    let (face_down, _) = take(&ruleset, &opening, &act(0, "set_down", &[alpha]));
+
+    // The cost turns the card up: one Event, and the empty effects add none.
+    let (up, events) = take(&ruleset, &face_down, &act(0, "flip_up_cost", &[alpha]));
+    assert_eq!(events, vec![turned(alpha, Face::Up)]);
+    assert_eq!(face(&up, alpha), Face::Up);
+    assert_eq!(cards_in(&up, 0, "field"), vec![alpha]);
+
+    // A card that is face-up already: no Event, and the state is the same.
+    let (still_up, events) = take(&ruleset, &up, &act(0, "flip_up_cost", &[alpha]));
+    assert_eq!(events, Vec::<Event>::new());
+    assert_eq!(still_up, up);
+}
+
+#[test]
+fn a_turn_step_in_a_card_effect_runs() {
+    let (ruleset, opening) = game();
+    // The lull enters the field and its Card Effect turns it face-down there.
+    let lull = in_hand(&opening, 0, "lull");
+    let (state, events) = take(&ruleset, &opening, &act(0, "play_relic", &[lull]));
+    assert_eq!(
+        events,
+        vec![moved(lull, "hand", "field"), turned(lull, Face::Down)]
+    );
+    assert_eq!(cards_in(&state, 0, "field"), vec![lull]);
+    assert_eq!(face(&state, lull), Face::Down);
+}
+
+#[test]
+fn a_face_down_arrival_does_not_fire_enter() {
+    let (ruleset, opening) = game();
+    // The omen's `enter: field` trigger puts it face-down on the shelf when a `CardMoved` brings it
+    // to the field (`a_move_face_down_step_emits_card_moved_face_down`). Arriving face-down, by a
+    // `CardMovedFaceDown`, wakes nothing: it stays in the field, and the trace is the one Event
+    // (ADR-0047; [47] decides whether a face-down arrival may ever fire something).
+    let omen = in_hand(&opening, 0, "omen");
+    let (state, events) = take(&ruleset, &opening, &act(0, "set_relic_down", &[omen]));
+    assert_eq!(events, vec![moved_face_down(omen, "hand", "field")]);
+    assert_eq!(cards_in(&state, 0, "field"), vec![omen]);
+    assert_eq!(cards_in(&state, 0, "shelf"), Vec::<CardInstanceId>::new());
+    assert_eq!(face(&state, omen), Face::Down);
+}
+
 // ---- the load errors
 
 #[test]
@@ -334,6 +381,25 @@ fn a_face_that_is_not_up_or_down_is_an_invalid_face() {
             .key("actions")
             .id("flip_up")
             .key("effects")
+            .index(0)
+            .key("turn")
+            .key("face")
+    );
+
+    // A `turn` cost.
+    let yaml = edit(
+        RULESET,
+        "face: up }   # TURN_COST",
+        "face: sideways }   # TURN_COST",
+    );
+    let error = definition_error(&yaml);
+    assert_eq!(error.kind, invalid("sideways"));
+    assert_eq!(
+        error.path,
+        path()
+            .key("actions")
+            .id("flip_up_cost")
+            .key("cost")
             .index(0)
             .key("turn")
             .key("face")
@@ -460,12 +526,12 @@ fn catalog_error(yaml: &str) -> CatalogError {
     }
 }
 
-/// `cards[omen].effects[0].do[0]` followed by `keys`: where the engine reports an error of the
+/// `cards[<card>].effects[0].do[0]` followed by `keys`: where the engine reports an error of the
 /// first step of the relic's Card Effect.
-fn omen_step(keys: &[&str]) -> DefinitionPath {
+fn effect_step(card: &str, keys: &[&str]) -> DefinitionPath {
     let mut at = path()
         .key("cards")
-        .id("omen")
+        .id(card)
         .key("effects")
         .index(0)
         .key("do")
@@ -496,7 +562,7 @@ fn a_bad_face_in_a_card_effect_is_a_typed_error_at_its_catalog_path() {
     assert_eq!(
         catalog_error(&yaml),
         invalid_card_effect(
-            omen_step(&["move", "face"]),
+            effect_step("omen", &["move", "face"]),
             DefinitionErrorKind::InvalidFace {
                 found: "sideways".to_string()
             }
@@ -512,7 +578,23 @@ fn a_bad_face_in_a_card_effect_is_a_typed_error_at_its_catalog_path() {
     assert_eq!(
         catalog_error(&yaml),
         invalid_card_effect(
-            omen_step(&["turn", "face"]),
+            effect_step("omen", &["turn", "face"]),
+            DefinitionErrorKind::InvalidFace {
+                found: "sideways".to_string()
+            }
+        )
+    );
+
+    // A `turn` with one in the Card Effect of another card, which does run (`a_turn_step_in_a_card_effect_runs`).
+    let yaml = edit(
+        CATALOG,
+        "- turn: { card: { ref: self }, face: down }",
+        "- turn: { card: { ref: self }, face: sideways }",
+    );
+    assert_eq!(
+        catalog_error(&yaml),
+        invalid_card_effect(
+            effect_step("lull", &["turn", "face"]),
             DefinitionErrorKind::InvalidFace {
                 found: "sideways".to_string()
             }
@@ -524,7 +606,7 @@ fn a_bad_face_in_a_card_effect_is_a_typed_error_at_its_catalog_path() {
     assert_eq!(
         catalog_error(&yaml),
         invalid_card_effect(
-            omen_step(&["move", "face"]),
+            effect_step("omen", &["move", "face"]),
             DefinitionErrorKind::FaceDownIntoNonPublicZone {
                 zone: "hand".to_string()
             }

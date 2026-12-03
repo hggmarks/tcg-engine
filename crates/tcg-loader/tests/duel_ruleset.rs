@@ -676,7 +676,7 @@ fn an_attack_on_turn_one_is_rejected() {
 
 // ---- positions and combat (ticket #98, ADR-0043)
 //
-// A monster is summoned in attack position or set in defence position, face-up this phase. It
+// A monster is summoned in attack position or set in defence position, face-down (ADR-0049). It
 // changes position once per Turn in Main, and not on the Turn it arrived. In Battle an
 // attack-position monster attacks a monster of the opponent: the lower ATK is destroyed and its
 // controller loses the difference; against a defence-position monster ATK above DEF destroys it,

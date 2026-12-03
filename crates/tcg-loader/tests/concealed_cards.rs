@@ -11,8 +11,8 @@
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, GameState, ObservationError,
-    ObservedAction, ObservedArgument, ObservedCard, ObservedEvent, ObservedGameState,
-    ObservedTransition, Observer, TakenAction, TakenArgument, Viewer,
+    ObservedAction, ObservedAnswer, ObservedArgument, ObservedCard, ObservedEvent,
+    ObservedGameState, ObservedTransition, Observer, TakenAction, TakenArgument, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -244,7 +244,7 @@ fn the_opponent_observes_a_face_down_card_as_a_concealed_card() {
     );
     assert_eq!(
         observed.zone(p(0), &zone("hand")).map(|hand| hand.count()),
-        Some(5)
+        Some(6)
     );
 
     // Nothing the Viewer observes of the card names its definition or its fields.
@@ -260,7 +260,7 @@ fn the_opponent_observes_a_face_down_card_as_a_concealed_card() {
 
     // The Viewer's own cards are still Visible Cards: its six hand cards, no Concealed Card among
     // them.
-    assert_eq!(observed.cards().len(), 6);
+    assert_eq!(observed.cards().len(), 7);
     assert!(observed.cards().iter().all(|card| card.owner() == p(1)));
 }
 
@@ -610,7 +610,7 @@ fn a_concealed_card_moved_out_of_sight_is_not_revealed() {
     assert_eq!(seats.1.observer.card_instance(fresh), None);
     assert_eq!(
         observed.zone(p(0), &zone("hand")).map(|hand| hand.count()),
-        Some(6)
+        Some(7)
     );
     let text = format!("{:?}", opponent.events());
     assert!(!text.contains("alpha"), "{text}");
@@ -833,4 +833,77 @@ fn observed_legal_actions_keep_the_engine_order_when_no_argument_is_concealed() 
             .collect();
         assert_eq!(translated, engine, "seat {seat}");
     }
+}
+
+#[test]
+fn observed_answers_list_concealed_candidates_after_visible_ones_by_handle() {
+    let mut seats = game();
+    // Seat 0's units by ascending id: `low` and `middle` go face-down (the higher id first), `high`
+    // face-up.
+    let mut units: Vec<CardInstanceId> = seats
+        .0
+        .state
+        .zone(p(0), &zone("hand"))
+        .expect("the hand exists")
+        .iter()
+        .copied()
+        .filter(|&card| {
+            seats
+                .0
+                .state
+                .card(card)
+                .is_some_and(|card| matches!(card.definition().as_str(), "alpha" | "beta"))
+        })
+        .collect();
+    units.sort();
+    let [low, middle, _, high] = units[..] else {
+        panic!("seat 0 holds four units");
+    };
+    both(&mut seats, &act(0, "set_down", &[middle]));
+    both(&mut seats, &act(0, "set_down", &[low]));
+    both(&mut seats, &act(0, "place", &[high]));
+    both(&mut seats, &act(0, "end_turn", &[]));
+
+    // Seat 1 plays the probe, whose Card Effect asks it for one of the opponent's units: a Card
+    // Choice whose candidates are the two Concealed Cards and the Visible one.
+    let probe = seats.1.in_hand(1, "probe");
+    both(&mut seats, &act(1, "play_relic", &[probe]));
+    let opponent = &seats.1;
+    assert_eq!(opponent.state.deciding_player(), p(1));
+
+    // The engine lists the candidates by ascending id.
+    let answer = |card: CardInstanceId| Action::Answer {
+        player: p(1),
+        answer: tcg_engine::declarative::Answer::Card(card),
+    };
+    assert_eq!(
+        opponent.ruleset.legal_actions(&opponent.state),
+        [answer(low), answer(middle), answer(high)]
+    );
+
+    // The Observed Listing Order of the Answers: the Visible candidate, then the Concealed Cards by
+    // handle, which is the order the Viewer saw them in (`middle` before `low`).
+    let (h_low, h_middle, h_high) = (
+        opponent.handle(low),
+        opponent.handle(middle),
+        opponent.handle(high),
+    );
+    assert!(h_middle < h_low, "the handles are in the order of sight");
+    assert!(opponent.observed.concealed_card(h_low).is_some());
+    assert!(opponent.observed.concealed_card(h_middle).is_some());
+    assert!(opponent.observed.card(h_high).is_some());
+    let observed_answer = |handle: ObservedCard| ObservedAction::Answer {
+        player: p(1),
+        answer: ObservedAnswer::Card(TakenArgument::Card(handle)),
+    };
+    assert_eq!(
+        opponent
+            .ruleset
+            .observed_legal_actions(&opponent.observer, &opponent.state),
+        Ok(vec![
+            observed_answer(h_high),
+            observed_answer(h_middle),
+            observed_answer(h_low),
+        ])
+    );
 }

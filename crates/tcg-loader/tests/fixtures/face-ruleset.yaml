@@ -35,11 +35,11 @@ effects:
   active_zone: field
 
 inputs:
-  - { id: main_deck, card_types: [unit, relic], size: 6, max_copies: 3, zone: deck }
+  - { id: main_deck, card_types: [unit, relic], size: 7, max_copies: 3, zone: deck }
 
-# Each Player draws the whole deck: the six cards are in the hand, in the order the deck list gave.
+# Each Player draws the whole deck: the seven cards are in the hand, in the order the deck list gave.
 setup:
-  - draw: { player: each, from: deck, to: hand, count: 6 }
+  - draw: { player: each, from: deck, to: hand, count: 7 }
 
 turn:
   phases:
@@ -50,7 +50,9 @@ turn:
         - place_explicit_up
         - pay_down
         - flip_up
+        - flip_up_cost
         - flip_down
+        - set_relic_down
         - only_down
         - only_up
         - play_relic
@@ -99,6 +101,22 @@ actions:
       - { name: card, zone: field, card_type: unit }
     effects:
       - turn: { card: { ref: card }, face: up }   # FLIP_UP
+
+  # The same turn as a cost: nothing is left for the effects to do.
+  - id: flip_up_cost
+    params:
+      - { name: card, zone: field, card_type: unit }
+    cost:
+      - turn: { card: { ref: card }, face: up }   # TURN_COST
+    effects: []
+
+  # A relic of the hand goes onto the field face-down: it arrives by a `CardMovedFaceDown`, which no
+  # `enter` trigger matches (ADR-0047).
+  - id: set_relic_down
+    params:
+      - { name: card, zone: hand, card_type: relic }
+    effects:
+      - move: { card: { ref: card }, to: field, face: down }
 
   - id: flip_down
     params:

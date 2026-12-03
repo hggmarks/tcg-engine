@@ -43,6 +43,8 @@ Amends ADR-0028 and ADR-0029 (what a Viewer sees, the Observed GameState, the Ob
 
 **Conflicts, amended in place.** ADR-0028 (Visibility, the Observed GameState, `ObservedCard`, the Observer's rule, the Derived Read and the Errors paragraph), ADR-0029 (the Observed Events and their rule), ADR-0030 (§3 "Nothing is re-ordered", §4 "sees"), ADR-0031 (the round-trip Invariant's "same order", the Observed Step, the Hidden Cards, the Relabelling's step 1, the leak check's detail and the state difference), ADR-0034 and ADR-0037 ("sees" is holding a handle). Each carries an `Amended by ADR-0048:` line and the clauses are marked where they stand. `CONTEXT.md` (*Visibility*, *Observed Card*, *Visible Card*, new **Concealed Card**, *Hidden Card*, *Relabelling*, *Observer*, *Observed Legal Actions*) is updated.
 
+**Known limit: the instance state of a Concealed Card is public.** It is observed in full by design, so an instance state that copies a definition field (`init: { from_field: ... }`) shows that field on a Concealed Card. Nothing rejects it when a ruleset loads; the extended leak check reports a ruleset that leaks this way, because the state moves with the definition under the Relabelling.
+
 **Out of scope, by design.** Hiding a face-down card from its owner, look-at and peek, a Spectator, relabelling the Random State, optimising the leak check or the listing.
 
 **Status**: accepted

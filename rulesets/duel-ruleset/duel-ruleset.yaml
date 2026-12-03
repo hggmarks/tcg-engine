@@ -41,7 +41,7 @@ card_types:
     effects: true
 
 # Where Card Effects act: a spell's `enter` trigger fires on arrival in the Spell/Trap Zone
-# (ADR-0044). Monsters carry no Card Effect until Phase H, which may revisit this.
+# (ADR-0044). Monsters carry no Card Effect until ticket [47], which may revisit this.
 effects:
   active_zone: spell_trap_zone
 

@@ -33,7 +33,7 @@ Per Player:
 | Monster Zone | Public | No |
 | Spell/Trap Zone | Public | No |
 
-A card goes to its owner's Graveyard when it leaves play: a monster destroyed in combat or by Breaking Bolt, a monster sent as a tribute, and a spell once played (see *Normal Spells*). A monster keeps its instance state as it was when it left the Monster Zone, and nothing reads it in the Graveyard. The Spell/Trap Zone holds **at most 3 cards**: a spell is in it only while its Play Spell resolves, so it is empty whenever a Player acts and the capacity rule states the rule rather than filters, as the Monster Zone's room does for a tribute summon (the zone holds 3 at most, so it cannot fail).
+A card goes to its owner's Graveyard when it leaves play, and **every card arrives there face-up** (a move lands its card face-up, ADR-0047), so a face-down monster that is tributed, sent by Breaking Bolt or destroyed in combat is revealed: a monster destroyed in combat or by Breaking Bolt, a monster sent as a tribute, and a spell once played (see *Normal Spells*). A monster keeps its instance state as it was when it left the Monster Zone, and nothing reads it in the Graveyard. The Spell/Trap Zone holds **at most 3 cards**: a spell is in it only while its Play Spell resolves, so it is empty whenever a Player acts and the capacity rule states the rule rather than filters, as the Monster Zone's room does for a tribute summon (the zone holds 3 at most, so it cannot fail).
 
 ## Cards
 
@@ -102,7 +102,7 @@ The acting Player chooses a monster in their Hand whose **level is from 1 to 4**
 
 ### Set
 
-The same as a Normal Summon, with the same level, once-per-Turn and Monster Zone rules, and it uses the same `normal_summoned` flag: a Player makes one Normal Summon, Set, Tribute Summon **or** Tribute Set a Turn. The monster is put in **defence position** (`position` is `"defence"`) and **face-down** (its Face is `down`, ADR-0047), in one move, and has arrived this Turn. **A face-down monster is always in defence position.** Its owner sees it, and the opponent sees only that a monster stands there: its owner, its card type (monster), that it faces down and its instance state (`attacked`, `position`, `position_fixed`), never which monster it is (a Concealed Card, ADR-0048). It is still in the Monster Zone, so it counts as a monster for the room of the zone and for every rule that reads that zone, and the opponent attacks it by naming it.
+The same as a Normal Summon, with the same level, once-per-Turn and Monster Zone rules, and it uses the same `normal_summoned` flag: a Player makes one Normal Summon, Set, Tribute Summon **or** Tribute Set a Turn. The monster is put in **defence position** (`position` is `"defence"`) and **face-down** (its Face is `down`, ADR-0047), in one move, and has arrived this Turn. **A face-down monster is always in defence position.** Its owner sees it, and the opponent sees only that a monster stands there: its owner, its card type (monster), that it faces down and its instance state (`attacked`, `position`, `position_fixed`), never which monster it is (a Concealed Card, ADR-0048). The Action taken is public, though: the opponent sees that a Set or a Tribute Set was taken and with which tributes, so it learns the level band of the monster (1 to 4, 5 to 6, or 7 and more), not the monster. It is still in the Monster Zone, so it counts as a monster for the room of the zone and for every rule that reads that zone, and the opponent attacks it by naming it.
 
 ### Tribute Summon and Tribute Set
 
@@ -180,7 +180,7 @@ The v4 rules (`meta.version: 5`) are the fifth step of the Duel family and the f
 - **Damage from a higher DEF**: an Attack whose attacker's ATK is below its defence-position target's DEF: nothing is destroyed and the attacker's owner loses Life Points equal to the difference.
 - **Direct Attack**: an attack-position monster hitting the opponent for its ATK, once per Turn per monster, in Battle, when the opponent has no monster (a face-down one counts), and not on the Game's first Turn.
 - **Monster Zone**: the public zone where a Player's summoned and set monsters stand.
-- **Graveyard**: the public, ordered zone for cards that leave play: monsters destroyed in combat or by Breaking Bolt, tributes, and spells once played. A card keeps its instance state when it leaves the Monster Zone.
+- **Graveyard**: the public, ordered zone, where every card arrives face-up, for cards that leave play: monsters destroyed in combat or by Breaking Bolt, tributes, and spells once played. A card keeps its instance state when it leaves the Monster Zone.
 - **Deck out**: drawing from an empty Deck, which makes the Player lose.
 - **Tribute Summon**: moving a monster of level 5 or more from the Hand to the Monster Zone, with 1 tribute (level 5 or 6) or 2 (level 7 or more): monsters of the summoner's Monster Zone, sent to the Graveyard as the cost. Shares the Normal Summon's once-per-Turn flag; the Monster Zone's room is checked after the tributes leave. A **Tribute Set** is the same in defence position and face-down.
 - **Spell/Trap Zone**: the public, unordered zone, at most 3 cards, where a spell stands while its Play Spell resolves. It is the ruleset's Active Zone.

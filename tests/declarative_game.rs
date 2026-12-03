@@ -1141,8 +1141,8 @@ fn card_moved_face_down_makes_a_stack_item_that_bound_the_card_fizzle() {
         .expect("the Event applies");
     assert!(!turned_down.stack()[0].fizzles());
 
-    // A `CardMovedFaceDown` is a move, as `CardMoved` is: the card left, even into a zone it was
-    // already in, and the item Fizzles.
+    // A `CardMovedFaceDown` is a move, as `CardMoved` is: the card left its zone, and the item
+    // Fizzles.
     let moved_down = pushed
         .apply_trace(&[moved_face_down(0, 0, "field", "trash")])
         .expect("the Event applies");
