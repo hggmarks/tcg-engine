@@ -33,7 +33,7 @@ Per Player:
 | Monster Zone | Public | No |
 | Spell/Trap Zone | Public | No |
 
-A card goes to its owner's Graveyard when it leaves play, and **every card arrives there face-up** (a move lands its card face-up, ADR-0047), so a face-down monster that is tributed, sent by Breaking Bolt or destroyed in combat is revealed: a monster destroyed in combat or by Breaking Bolt, a monster sent as a tribute, and a spell once played (see *Normal Spells*). A monster keeps its instance state as it was when it left the Monster Zone, and nothing reads it in the Graveyard. The Spell/Trap Zone holds **at most 3 cards**: a spell is in it only while its Play Spell resolves, so it is empty whenever a Player acts and the capacity rule states the rule rather than filters, as the Monster Zone's room does for a tribute summon (the zone holds 3 at most, so it cannot fail).
+A card goes to its owner's Graveyard when it leaves play: a monster destroyed in combat or by Breaking Bolt, a monster sent as a tribute, and a spell once played (see *Normal Spells*). **Every card arrives there face-up** (a move lands its card face-up, ADR-0047), so a face-down monster that is tributed, sent by Breaking Bolt or destroyed in combat is revealed. A monster keeps its instance state as it was when it left the Monster Zone, and nothing reads it in the Graveyard. The Spell/Trap Zone holds **at most 3 cards**: a spell is in it only while its Play Spell resolves, so it is empty whenever a Player acts and the capacity rule states the rule rather than filters, as the Monster Zone's room does for a tribute summon (the zone holds 3 at most, so it cannot fail).
 
 ## Cards
 
