@@ -1,0 +1,14 @@
+# The cards of face-ruleset.yaml (ticket #111).
+meta: { ruleset: face, ruleset_version: 1 }
+
+cards:
+  - { id: alpha, type: unit, fields: { name: "Alpha", power: 5 } }
+  - { id: beta,  type: unit, fields: { name: "Beta",  power: 7 } }
+  # When it enters the field it goes face-down onto the shelf (a face-down move in a Card Effect).
+  - id: omen
+    type: relic
+    fields: { name: "Omen", might: 1 }
+    effects:
+      - on: { enter: field }
+        do:
+          - move: { card: { ref: self }, to: shelf, face: down }

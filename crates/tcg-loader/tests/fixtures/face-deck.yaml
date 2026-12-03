@@ -1,0 +1,8 @@
+# The deck of both Players of face-ruleset.yaml (ticket #111): two `alpha`, two `beta` and two
+# `omen`, not shuffled, so each Player opens with all six in the hand.
+inputs:
+  - input: main_deck
+    cards:
+      - { card: alpha, count: 2 }
+      - { card: beta, count: 2 }
+      - { card: omen, count: 2 }
