@@ -443,24 +443,24 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
         );
     }
 
-    // The summed counts are exactly the ones ADR-0045 measured, so a broken sum over the Seed
+    // The summed counts are exactly the ones ADR-0049 measured for the Duel v4, so a broken sum over the Seed
     // Ranges fails here and not only a count of 0. If the decks or the policy change on purpose,
     // update the values with the pin.
     assert_eq!(
         used,
         DuelUse {
-            one_tribute_summons: 3223,
-            two_tribute_summons: 1045,
-            ties: 256,
-            higher_def_damage: 2100,
-            direct_attacks: 697,
-            spells_resolved: 6610,
-            life_point_wins: 915,
-            deck_out_wins: 85,
-            sets: 8744,
-            position_changes: 18002,
+            one_tribute_summons: 3253,
+            two_tribute_summons: 1072,
+            ties: 242,
+            higher_def_damage: 2065,
+            direct_attacks: 653,
+            spells_resolved: 6712,
+            life_point_wins: 895,
+            deck_out_wins: 105,
+            sets: 8845,
+            position_changes: 13265,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0045's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0049's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
@@ -605,7 +605,8 @@ fn viewer(seat: u32) -> Viewer {
 }
 
 /// The instance state `name` of each monster in the Monster Zone of `owner`, as the Viewer of
-/// `observed` sees it.
+/// `observed` sees it: a Visible Card's, or a Concealed Card's, which keeps its instance state
+/// (ADR-0048).
 fn observed_monster_states(
     observed: &ObservedGameState,
     owner: u32,
@@ -618,8 +619,12 @@ fn observed_monster_states(
         .expect("the Monster Zone is public")
         .iter()
         .map(|&handle| {
-            let card = observed.card(handle).expect("the monster is visible");
-            card.state()
+            let state = match (observed.card(handle), observed.concealed_card(handle)) {
+                (Some(visible), None) => visible.state(),
+                (None, Some(concealed)) => concealed.state(),
+                other => panic!("the monster is held as exactly one kind of card: {other:?}"),
+            };
+            state
                 .iter()
                 .find(|(state, _)| state == &StateName::new(name))
                 .map(|(_, value)| value.clone())
@@ -704,7 +709,8 @@ fn observations_show_each_monsters_position() {
         let observed = ruleset
             .observe(observer, &state)
             .expect("the GameState is observed");
-        // Every Viewer sees both monsters' position, the set one included (face-up this phase).
+        // Every Viewer sees both monsters' position, the set one included: seat 0 sees it as a
+        // Concealed Card, which keeps its instance state (ADR-0048).
         assert_eq!(
             observed_monster_states(&observed, 0, "position"),
             vec![FieldValue::Text("attack".to_string())],
