@@ -443,24 +443,24 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
         );
     }
 
-    // The summed counts are exactly the ones ADR-0049 measured for the Duel v4, so a broken sum over the Seed
+    // The summed counts are exactly the ones ADR-0050 measured for the Duel v5, so a broken sum over the Seed
     // Ranges fails here and not only a count of 0. If the decks or the policy change on purpose,
     // update the values with the pin.
     assert_eq!(
         used,
         DuelUse {
-            one_tribute_summons: 3253,
-            two_tribute_summons: 1072,
-            ties: 242,
-            higher_def_damage: 2065,
-            direct_attacks: 653,
-            spells_resolved: 6712,
-            life_point_wins: 895,
-            deck_out_wins: 105,
-            sets: 8845,
-            position_changes: 13265,
+            one_tribute_summons: 3207,
+            two_tribute_summons: 1038,
+            ties: 244,
+            higher_def_damage: 2076,
+            direct_attacks: 687,
+            spells_resolved: 6658,
+            life_point_wins: 896,
+            deck_out_wins: 104,
+            sets: 8808,
+            position_changes: 13090,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0049's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0050's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.

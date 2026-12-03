@@ -57,6 +57,8 @@ pub enum TriggerMatcherDraft {
     Enter(String),
     /// `turn_start`: the controller's Turn began.
     TurnStart,
+    /// `turned_face_up`: the card itself was turned face-up.
+    TurnedFaceUp,
     Other(String),
 }
 

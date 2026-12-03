@@ -58,7 +58,7 @@ pub enum CatalogErrorKind {
     EmptyDo,
     /// `cards[goblin].effects[0].modify`: a continuous Card Effect without `modify`.
     MissingModify,
-    /// `cards[goblin].effects[0].on`: only `enter` and `turn_start` exist.
+    /// `cards[goblin].effects[0].on`: only `enter`, `turn_start` and `turned_face_up` exist.
     UnknownTriggerMatcher { matcher: String },
     /// `cards[goblin].effects[0].modify.field`: the card type declares no field of that name (an
     /// instance state is not a field).
@@ -137,7 +137,7 @@ impl fmt::Display for CatalogErrorKind {
             Self::MissingModify => write!(f, "a continuous Card Effect needs a `modify`"),
             Self::UnknownTriggerMatcher { matcher } => write!(
                 f,
-                "`{matcher}` is not a trigger matcher; they are `enter` and `turn_start`"
+                "`{matcher}` is not a trigger matcher; they are `enter`, `turn_start` and `turned_face_up`"
             ),
             Self::UnknownModifyField { field } => {
                 write!(f, "the card type has no field named `{field}`")
