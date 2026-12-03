@@ -1,5 +1,7 @@
 # Choosing a card during a Resolution
 
+Amended by ADR-0048: "sees" is holding a handle, so a face-down card of the opponent is a candidate the decider sees, listed by handle (marked below).
+
 Amended by ADR-0038: a Card Choice is also refused in an activated `do`, which has `self`.
 
 Amended by ADR-0035: `snare_vine` and `mind_leech` are in both shipped Effects decks.
@@ -12,7 +14,7 @@ A Triggered Card Effect can ask a Player to pick one card from a set, and the re
 
 **Lexical scope and Bound Names.** `name` is a Card Ref, and its fields and instance states Value Refs, for the effects after the Choice in the same list and in everything nested in them (an `if`, an option); it is not in scope once the enclosing `if` or option ends. A name is unique in scope: one already in scope, `self` included, is `DuplicateChoiceName { name }` at `choose_card.name`; siblings (`then` and `else`, two options) and a later list that the first one no longer reaches may reuse a name. `validate_effects` threads the scope: after a Choice at index `i`, the effects `i+1..` are checked with the name added as a `ScopedParam` of the alternatives' card types, so `if is_card_type` narrows it (ADR-0032). The checks of a Choice run in this order: outside a Card Effect, the name (`InvalidId`, then `DuplicateChoiceName`), the decider (`UnknownDecider`), the param as for an action (its `where` reads `self`, the earlier names and its own candidate), then the visibility below.
 
-**The Decider sees every candidate, checked at load.** For each alternative in order, its zone is `public`, or `owner` with that zone's owner the decider: `owner` absent with `decider: controller`, or `owner: opponent` with `decider: opponent`. Otherwise `DeciderCannotSeeZone { zone }` at `choose_card.zone` or `choose_card.one_of[i].zone`. A `hidden` zone is never seen. Choosing from an unseen zone is a peek (look, reveal), which the Card Choice does not do and a later ticket would decide.
+**The Decider sees every candidate, checked at load.** *(Amended by ADR-0048: "sees" is holding a handle for the card, so a Concealed Card, a face-down card of the opponent in a public zone, is a candidate the decider sees; it is listed by handle, after the Visible candidates in the Observed Listing Order, and the load check is unchanged.)* For each alternative in order, its zone is `public`, or `owner` with that zone's owner the decider: `owner` absent with `decider: controller`, or `owner: opponent` with `decider: opponent`. Otherwise `DeciderCannotSeeZone { zone }` at `choose_card.zone` or `choose_card.one_of[i].zone`. A `hidden` zone is never seen. Choosing from an unseen zone is a peek (look, reveal), which the Card Choice does not do and a later ticket would decide.
 
 **Candidates.** `arguments::candidates(ruleset, state, controller, scope, param)` composes the existing pieces, as `fillings` does: the cards of `candidate_cards` that `bind_param` accepts with the controller as `actor` and `scope` (`self` and the earlier names) readable by the `where`, in ascending Card Instance Id (ADR-0018's order). They are evaluated when the Choice is reached, on the GameState of that moment, and **recomputed** when the Answer arrives, from `self` and the bound names the Paused Resolution keeps; `DecisionKind::Card` stores nothing.
 

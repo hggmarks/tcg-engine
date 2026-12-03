@@ -907,7 +907,9 @@ fn observed_state_difference(
 }
 
 /// The Actions of `legal` whose Player is the Viewer, put through the sort of the Observed Listing
-/// Order that `observed_legal_actions` documents (ADR-0048): the same runs, the same keys. A card is
+/// Order that `observed_legal_actions` documents (ADR-0048): the same runs, the same keys, except that
+/// a run holding no Concealed Card is not sorted at all: on a listing the engine produces the sort
+/// leaves it as it is, and a `legal` that is out of order is then still a violation. A card is
 /// Concealed when the Viewer's Observed GameState `observed` holds it as a Concealed Card, which is
 /// read there and not from the Observer's internals; `observer` only names the handle a card id has.
 pub(crate) fn in_observed_listing_order<'a>(
@@ -952,7 +954,14 @@ pub(crate) fn in_observed_listing_order<'a>(
     let mut run: Vec<&Action> = Vec::new();
     let mut run_shape = None;
     let flush = |run: &mut Vec<&'a Action>, sorted: &mut Vec<&'a Action>| {
-        run.sort_by_key(|action| key(action));
+        // A run with no Concealed Card is left as `legal` has it: the sort would put it in the
+        // ascending order the engine lists in, and a misordered `legal` would go unnoticed.
+        if run
+            .iter()
+            .any(|action| key(action).iter().any(|part| part.0 == 1))
+        {
+            run.sort_by_key(|action| key(action));
+        }
         sorted.append(run);
     };
     for action in legal.iter().filter(|action| action.player() == me) {
