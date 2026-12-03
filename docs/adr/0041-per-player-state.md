@@ -2,6 +2,8 @@
 
 Amended by ADR-0049: the Duel v4 (`meta.version: 5`) is the latest version in the chain of the Duel Ruleset v0 below (marked there).
 
+Amended by ADR-0050: the Duel v5 (`meta.version: 6`) is the latest version in the chain of the Duel Ruleset v0 below (marked there).
+
 Ticket [39] (#96) of the Phase G roadmap #94 gives the engine **Player state**: values every Player holds, declared by the ruleset and changed only through one Event. It is the first primitive the Duel Ruleset needs (Life Points, the once-per-turn summon flag) and the engine names none of them.
 
 **Declaration.** A ruleset has an optional top-level list `player_state: [{ id, type: int | bool, init }]`, after `card_types` and before `inputs`. Each entry is a **Player-State Schema**. `init` is a scalar of the declared type, and the Empty GameState holds it for every Player, as it holds the empty zones: no Event creates the initial values, and the Event of every later change explains it. An absent key means no Player state, and a ruleset without it (the Small, Effects and Response Rulesets) behaves exactly as before. `text` (and the unsupported `enum` types) is `UnsupportedFieldType` at `player_state[<id>].type`; an `init` of another type is `InitializerTypeMismatch` at `player_state[<id>].init`; a repeated id is `DuplicateId`. The ids are in the identifier grammar. ADR-0003's typed `LifeTotal` stays in the Toy Ruleset: Life Points are a ruleset notion.

@@ -159,9 +159,10 @@ impl RulesetDefinition {
 
     /// The Active Zone, where Card Effects act (`effects.active_zone`): a Field Modifier applies
     /// only to a card in it (ADR-0024) and a `turn_start` trigger is eligible only there
-    /// (ADR-0023); an `enter` or a `turned_face_up` trigger is eligible wherever its card is,
-    /// provided the ruleset has an Active Zone (ADR-0050). `None` when the ruleset declares none, and no Card Effect is then ever active:
-    /// no modifier applies and no trigger is eligible, `enter` and `turned_face_up` included.
+    /// (ADR-0023); an `enter` trigger fires on arrival in the zone it names, whichever zone that is,
+    /// and a `turned_face_up` trigger wherever its card is (ADR-0050). `None` when the ruleset
+    /// declares none, and no Card Effect is then ever active: no modifier applies and no trigger is
+    /// eligible, `enter` and `turned_face_up` included.
     pub fn effects_active_zone(&self) -> Option<&ZoneId> {
         self.effects_active_zone.as_ref()
     }
