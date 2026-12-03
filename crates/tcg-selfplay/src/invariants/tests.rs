@@ -145,3 +145,25 @@ fn event_sourced_consistency_detects_a_player_state_not_explained_by_its_events(
         "{violations:?}"
     );
 }
+
+#[test]
+fn state_difference_names_a_differing_face() {
+    use tcg_engine::declarative::CardInstanceId;
+    use tcg_engine::ruleset_definition::Face;
+
+    let up = opening();
+    let card = CardInstanceId(5);
+    let down = after(
+        &up,
+        &Event::CardTurned {
+            card,
+            face: Face::Down,
+        },
+    );
+    // Only the Face of one card differs: the detail says so, not that a definition differs.
+    assert_eq!(
+        state_difference(&down, &up).as_deref(),
+        Some("card instance 5 faces Down in the Recomputed GameState and Up in the engine's")
+    );
+    assert_eq!(state_difference(&down, &down), None);
+}

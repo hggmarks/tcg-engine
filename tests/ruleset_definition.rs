@@ -2156,6 +2156,7 @@ fn move_card() -> EffectDraft {
     EffectDraft::Move {
         card: RefDraft("card".to_string()),
         to: "field".to_string(),
+        face: None,
     }
 }
 
@@ -2364,6 +2365,7 @@ fn turn_cycle_errors_are_reported_in_validation_order() {
     let ghost = EffectDraft::Move {
         card: RefDraft("ghost".to_string()),
         to: "field".to_string(),
+        face: None,
     };
     // `broken` misplaces `end_turn` twice (in an `if`, then not last) and has a dangling ref in its
     // last effect; `idle` is the only action Main lists and ends no Turn; `broken` is unlisted.

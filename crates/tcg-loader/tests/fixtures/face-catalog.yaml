@@ -1,0 +1,32 @@
+# The cards of face-ruleset.yaml (ticket #111).
+meta: { ruleset: face, ruleset_version: 1 }
+
+cards:
+  - { id: alpha, type: unit, fields: { name: "Alpha", power: 5 } }
+  - { id: beta,  type: unit, fields: { name: "Beta",  power: 7 } }
+  # When it enters the field it goes face-down onto the shelf (a face-down move in a Card Effect).
+  - id: omen
+    type: relic
+    fields: { name: "Omen", might: 1 }
+    effects:
+      - on: { enter: field }
+        do:
+          - move: { card: { ref: self }, to: shelf, face: down }
+  # When it enters the field it turns itself face-down there (a `turn` step in a Card Effect).
+  - id: lull
+    type: relic
+    fields: { name: "Lull", might: 1 }
+    effects:
+      - on: { enter: field }
+        do:
+          - turn: { card: { ref: self }, face: down }
+  # When it enters the field its controller picks one of the opponent's units on the field, which
+  # may be face-down: a Card Choice over candidates the Viewer may not identify.
+  - id: probe
+    type: relic
+    fields: { name: "Probe", might: 2 }
+    effects:
+      - on: { enter: field }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: field, card_type: unit, owner: opponent }
+          - set_state: { card: { ref: victim }, state: charge, value: 3 }

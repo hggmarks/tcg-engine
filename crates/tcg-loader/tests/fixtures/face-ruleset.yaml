@@ -1,0 +1,194 @@
+# A small ruleset for the face-down tests (ticket #111, ADR-0047, ADR-0048): two Players, two public
+# zones (`field` and `shelf`), a hand only its owner sees, a card type `unit` (an int field `power`
+# and an int instance state `charge`) and a card type `relic` with three cards, each with a Card
+# Effect that fires when it enters the `field`: `omen` puts itself face-down on the `shelf` (a
+# face-down move), `lull` turns itself face-down (a `turn`) and `probe` asks its controller for one of
+# the opponent's units on the field (a Card Choice). The actions use the `move ... face: down` step
+# in an effect and in a cost, the `turn` step in an effect and in a cost, and the `.face` ref in a
+# `where`. Every step of a load-error test carries its own trailing comment, so that a test can edit
+# it alone. Format: rulesets/formats.md.
+meta: { id: face, version: 1 }
+
+parameters:
+  players: 2
+  starting_player: 0
+
+zones:
+  - { id: deck,  visibility: hidden, ordered: true }
+  - { id: hand,  visibility: owner,  ordered: false }
+  - { id: field, visibility: public, ordered: false }
+  - { id: shelf, visibility: public, ordered: false }
+
+card_types:
+  - id: unit
+    fields:
+      - { name: name,  type: text }
+      - { name: power, type: int }
+    instance_state:
+      - { name: charge, type: int, init: 0 }
+    effects: false
+  - id: relic
+    fields:
+      - { name: name,  type: text }
+      - { name: might, type: int }
+    instance_state: []
+    effects: true
+
+effects:
+  active_zone: field
+
+inputs:
+  - { id: main_deck, card_types: [unit, relic], size: 7, max_copies: 3, zone: deck }
+
+# Each Player draws the whole deck: the seven cards are in the hand, in the order the deck list gave.
+setup:
+  - draw: { player: each, from: deck, to: hand, count: 7 }
+
+turn:
+  phases:
+    - id: main
+      actions:
+        - set_down
+        - place
+        - place_explicit_up
+        - pay_down
+        - flip_up
+        - flip_up_cost
+        - flip_down
+        - set_relic_down
+        - only_down
+        - only_up
+        - play_relic
+        - strike
+        - to_shelf
+        - take_back
+        - shelve_down
+        - swap_shelf
+        - end_turn
+    - id: end
+      automatic: []
+
+actions:
+  # A unit of the hand goes onto the field face-down.
+  - id: set_down
+    params:
+      - { name: card, zone: hand, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: field, face: down }   # SET_DOWN
+
+  # The same move, face-up: no `face` key, and `face: up`, are the same step.
+  - id: place
+    params:
+      - { name: card, zone: hand, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: field }   # PLACE
+
+  - id: place_explicit_up
+    params:
+      - { name: card, zone: hand, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: field, face: up }   # PLACE_UP
+
+  # The face-down move as a cost; the effect then changes the card's instance state.
+  - id: pay_down
+    params:
+      - { name: card, zone: hand, card_type: unit }
+    cost:
+      - move: { card: { ref: card }, to: field, face: down }   # PAY_DOWN
+    effects:
+      - set_state: { card: { ref: card }, state: charge, value: 1 }
+
+  # A unit of the acting Player's field turns up, or down.
+  - id: flip_up
+    params:
+      - { name: card, zone: field, card_type: unit }
+    effects:
+      - turn: { card: { ref: card }, face: up }   # FLIP_UP
+
+  # The same turn as a cost: nothing is left for the effects to do.
+  - id: flip_up_cost
+    params:
+      - { name: card, zone: field, card_type: unit }
+    cost:
+      - turn: { card: { ref: card }, face: up }   # TURN_COST
+    effects: []
+
+  # A relic of the hand goes onto the field face-down: it arrives by a `CardMovedFaceDown`, which no
+  # `enter` trigger matches (ADR-0047).
+  - id: set_relic_down
+    params:
+      - { name: card, zone: hand, card_type: relic }
+    effects:
+      - move: { card: { ref: card }, to: field, face: down }
+
+  - id: flip_down
+    params:
+      - { name: card, zone: field, card_type: unit }
+    effects:
+      - turn: { card: { ref: card }, face: down }   # FLIP_DOWN
+
+  # `.face` is text, "up" or "down": a `where` can read it.
+  - id: only_down
+    params:
+      - name: card
+        zone: field
+        card_type: unit
+        where: { eq: [{ ref: card.face }, "down"] }
+    effects:
+      - set_state: { card: { ref: card }, state: charge, value: 9 }
+
+  - id: only_up
+    params:
+      - name: card
+        zone: field
+        card_type: unit
+        where: { eq: [{ ref: card.face }, "up"] }
+    effects:
+      - set_state: { card: { ref: card }, state: charge, value: 8 }
+
+  # A relic of the hand goes onto the field; its Card Effect then puts it face-down on the shelf.
+  - id: play_relic
+    params:
+      - { name: card, zone: hand, card_type: relic }
+    effects:
+      - move: { card: { ref: card }, to: field }
+
+  # One of the acting Player's units on the field against one of the opponent's: it reads no value
+  # of either card, so a face-down target is a Legal Action like any other.
+  - id: strike
+    params:
+      - { name: mine, zone: field, card_type: unit }
+      - { name: theirs, owner: opponent, zone: field, card_type: unit }
+    effects:
+      - set_state: { card: { ref: mine }, state: charge, value: 2 }
+
+  # A unit of the acting Player's field goes, face-up (a `CardMoved` lands its card face-up), to the
+  # shelf, which is public too, or back to the hand, which the opponent cannot see.
+  - id: to_shelf
+    params:
+      - { name: card, zone: field, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: shelf }
+
+  - id: take_back
+    params:
+      - { name: card, zone: field, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: hand }
+
+  # A face-down move between the two public zones: of a face-up card of the field to the shelf, and
+  # of a card of the shelf back to the field.
+  - id: shelve_down
+    params:
+      - { name: card, zone: field, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: shelf, face: down }
+
+  - id: swap_shelf
+    params:
+      - { name: card, zone: shelf, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: field, face: down }
+
+  - id: end_turn
+    effects: [ { end_turn: {} } ]

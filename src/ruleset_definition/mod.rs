@@ -62,11 +62,11 @@ pub use draft::{
 pub use error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 pub use model::{
     ActionDefinition, ActionId, Amount, AutomaticStep, CardRef, CardType, CardTypeId, CardValue,
-    Condition, Cost, Decider, DeckInput, DeckInputId, Effect, EffectPlayer, Expression, FieldName,
-    FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema, Loser, Meta, Param,
-    ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount,
-    PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId, PlayerStateSchema,
-    PlayerTarget, Position, RulesetDefinition, RulesetId, RulesetVersion, SetupStep, StateName,
-    TurnStructure, ValueRef, Visibility, WinCondition, WinConditionId, WinConditionWhen, Window,
-    WindowId, Zone, ZoneCount, ZoneId,
+    Condition, Cost, Decider, DeckInput, DeckInputId, Effect, EffectPlayer, Expression, Face,
+    FieldName, FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema, Loser, Meta,
+    Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind,
+    PlayerCount, PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId,
+    PlayerStateSchema, PlayerTarget, Position, RulesetDefinition, RulesetId, RulesetVersion,
+    SetupStep, StateName, TurnStructure, ValueRef, Visibility, WinCondition, WinConditionId,
+    WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
 };

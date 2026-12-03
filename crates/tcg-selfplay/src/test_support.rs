@@ -27,6 +27,11 @@ const EFFECTS_CATALOG: &str =
 const EFFECTS_DECK_A: &str = include_str!("../../../rulesets/effects-ruleset/decks/deck-a.yaml");
 const EFFECTS_DECK_B: &str = include_str!("../../../rulesets/effects-ruleset/decks/deck-b.yaml");
 
+const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-ruleset.yaml");
+const DUEL_CATALOG: &str = include_str!("../../../rulesets/duel-ruleset/duel-catalog.yaml");
+const DUEL_DECK_A: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-a.yaml");
+const DUEL_DECK_B: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-b.yaml");
+
 /// The Player-state fixture of the loader's tests (ticket #96): two Players with `life_points` and
 /// `summoned`, one card type and the same deck for both.
 const PLAYER_STATE_RULESET: &str =
@@ -62,6 +67,11 @@ pub(crate) fn effects() -> (DeclarativeRuleset, Vec<DeckList>) {
         EFFECTS_CATALOG,
         [EFFECTS_DECK_A, EFFECTS_DECK_B],
     )
+}
+
+/// The real Duel Ruleset, its catalog and its sample decks.
+pub(crate) fn duel() -> (DeclarativeRuleset, Vec<DeckList>) {
+    loaded(DUEL_RULESET, DUEL_CATALOG, [DUEL_DECK_A, DUEL_DECK_B])
 }
 
 /// The Player-state fixture Ruleset, its catalog and its deck for both Players. Seat 0 opens with

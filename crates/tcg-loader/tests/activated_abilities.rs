@@ -1254,7 +1254,7 @@ fn the_real_response_files_declare_the_hare_and_the_ability_window() {
     assert_eq!(tapped_zone.as_str(), "mana_zone");
     assert_eq!(count.param(), &ParamName::new("self"));
     assert_eq!(count.value(), &CardValue::Field(FieldName::new("cost")));
-    let [Effect::Move { card, to }] = ability.body() else {
+    let [Effect::Move { card, to, .. }] = ability.body() else {
         panic!("its do moves a card, got {:?}", ability.body());
     };
     assert_eq!(card.param(), &ParamName::new("self"));

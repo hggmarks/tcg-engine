@@ -13,8 +13,8 @@ use crate::card_catalog::CardId;
 use crate::player::{PlayerId, PlayerOrder};
 use crate::random::RandomState;
 use crate::ruleset_definition::{
-    FieldType, FieldValue, PhaseId, PlayerStateId, PlayerStateSchema, StateName, WinConditionId,
-    ZoneId,
+    Face, FieldType, FieldValue, PhaseId, PlayerStateId, PlayerStateSchema, StateName,
+    WinConditionId, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -33,9 +33,17 @@ pub struct CardInstance {
     /// Shared between a GameState and its clones; an Event that changes it copies it first
     /// (ADR-0021), so a clone never sees a change made to another GameState.
     state: Arc<Vec<(StateName, FieldValue)>>,
+    /// Which way the card faces; every card is created `Up` (ADR-0047).
+    face: Face,
 }
 
 impl CardInstance {
+    /// Which way the card faces. It changes only by `CardMovedFaceDown` and `CardTurned`; a
+    /// `CardMoved` lands the card face-up (ADR-0047).
+    pub fn face(&self) -> Face {
+        self.face
+    }
+
     /// The id of this instance.
     pub fn id(&self) -> CardInstanceId {
         self.id
@@ -556,6 +564,7 @@ impl GameState {
                     owner: *owner,
                     definition: definition.clone(),
                     state: Arc::new(state.clone()),
+                    face: Face::Up,
                 });
                 if let Some(held) = self.zone_mut(*owner, zone) {
                     held.cards.push(*card);
@@ -577,20 +586,33 @@ impl GameState {
                         zone: from.clone(),
                     });
                 }
-                if let Some(held) = self.zone_mut(*player, from) {
-                    held.cards.retain(|member| member != card);
+                self.relocate(*card, *player, from, to, Face::Up);
+                Ok(())
+            }
+            Event::CardMovedFaceDown {
+                card,
+                player,
+                from,
+                to,
+            } => {
+                let in_from = self.require_zone(*player, from)?;
+                self.require_zone(*player, to)?;
+                if !in_from.contains(card) {
+                    return Err(ApplyError::CardNotInZone {
+                        card: *card,
+                        player: *player,
+                        zone: from.clone(),
+                    });
                 }
-                if let Some(held) = self.zone_mut(*player, to) {
-                    held.cards.push(*card);
-                }
-                // The card left, even if it comes back: every item that bound it will Fizzle.
-                for item in &mut self.stack {
-                    for bound in &mut item.bound {
-                        if bound.card == *card {
-                            bound.left = true;
-                        }
-                    }
-                }
+                self.relocate(*card, *player, from, to, Face::Down);
+                Ok(())
+            }
+            Event::CardTurned { card, face } => {
+                let instance = usize::try_from(card.0)
+                    .ok()
+                    .and_then(|position| self.cards.get_mut(position))
+                    .ok_or(ApplyError::UnknownCard { card: *card })?;
+                instance.face = *face;
                 Ok(())
             }
             Event::ZoneShuffled {
@@ -771,6 +793,37 @@ impl GameState {
             Event::ItemFizzled { item } => {
                 self.pop_top(item, true)?;
                 Ok(())
+            }
+        }
+    }
+
+    /// Takes `card`, which the caller checked is in `from`, out of it and puts it on the Top of `to`
+    /// with `face`. The card left, even if it comes back: every item that bound it will Fizzle.
+    fn relocate(
+        &mut self,
+        card: CardInstanceId,
+        player: PlayerId,
+        from: &ZoneId,
+        to: &ZoneId,
+        face: Face,
+    ) {
+        if let Some(held) = self.zone_mut(player, from) {
+            held.cards.retain(|member| *member != card);
+        }
+        if let Some(held) = self.zone_mut(player, to) {
+            held.cards.push(card);
+        }
+        if let Some(instance) = usize::try_from(card.0)
+            .ok()
+            .and_then(|position| self.cards.get_mut(position))
+        {
+            instance.face = face;
+        }
+        for item in &mut self.stack {
+            for bound in &mut item.bound {
+                if bound.card == card {
+                    bound.left = true;
+                }
             }
         }
     }

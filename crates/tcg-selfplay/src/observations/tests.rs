@@ -20,11 +20,11 @@ use crate::{self_play, Checks, SelfPlayGame};
 
 const MAX_STEPS: usize = 1_000;
 
-fn id(card: u32) -> CardInstanceId {
+pub(super) fn id(card: u32) -> CardInstanceId {
     CardInstanceId(card)
 }
 
-fn created(card: u32, owner: u32, zone: &str) -> Event {
+pub(super) fn created(card: u32, owner: u32, zone: &str) -> Event {
     Event::CardCreated {
         card: id(card),
         owner: PlayerId(owner),
@@ -34,7 +34,7 @@ fn created(card: u32, owner: u32, zone: &str) -> Event {
     }
 }
 
-fn moved(card: u32, player: u32, from: &str, to: &str) -> Event {
+pub(super) fn moved(card: u32, player: u32, from: &str, to: &str) -> Event {
     Event::CardMoved {
         card: id(card),
         player: PlayerId(player),
@@ -43,7 +43,7 @@ fn moved(card: u32, player: u32, from: &str, to: &str) -> Event {
     }
 }
 
-fn set(cards: &[u32]) -> BTreeSet<CardInstanceId> {
+pub(super) fn set(cards: &[u32]) -> BTreeSet<CardInstanceId> {
     cards.iter().copied().map(id).collect()
 }
 
@@ -92,7 +92,10 @@ fn hidden_cards_are_the_cards_never_in_a_zone_the_viewer_sees_after_any_event_of
 
 /// The Events of `game` up to the step `step` (`None` is the Opening Position, `Some(i)` is the
 /// transition of Action index `i`), and the Action of the step.
-fn events_and_action(game: &SelfPlayGame, step: Option<usize>) -> (GameEvents, Option<&Action>) {
+pub(super) fn events_and_action(
+    game: &SelfPlayGame,
+    step: Option<usize>,
+) -> (GameEvents, Option<&Action>) {
     let traces = match step {
         None => Vec::new(),
         Some(index) => game.traces[..=index]
@@ -109,17 +112,20 @@ fn events_and_action(game: &SelfPlayGame, step: Option<usize>) -> (GameEvents, O
 
 /// The steps the leak tests look at: the Opening Position, the first transition and one in the
 /// middle of the Game.
-fn steps_under_test(game: &SelfPlayGame) -> Vec<Option<usize>> {
+pub(super) fn steps_under_test(game: &SelfPlayGame) -> Vec<Option<usize>> {
     vec![None, Some(0), Some(game.record.actions().len() / 2)]
 }
 
-fn played(ruleset: &DeclarativeRuleset, decks: &[tcg_engine::deck_list::DeckList]) -> SelfPlayGame {
+pub(super) fn played(
+    ruleset: &DeclarativeRuleset,
+    decks: &[tcg_engine::deck_list::DeckList],
+) -> SelfPlayGame {
     // The harness's own checks are not in play here: this test is about the check itself.
     self_play(ruleset, decks, Seed(3), MAX_STEPS, Checks::Off).expect("the Game is played")
 }
 
 /// The first part in which two Observed Steps differ, as the words the violation must contain.
-fn first_difference(one: &ObservedStep, other: &ObservedStep) -> Option<String> {
+pub(super) fn first_difference(one: &ObservedStep, other: &ObservedStep) -> Option<String> {
     if let Some(index) = one
         .events
         .iter()
@@ -137,7 +143,10 @@ fn first_difference(one: &ObservedStep, other: &ObservedStep) -> Option<String> 
     if one.state != other.state {
         return Some("Observed GameState".to_string());
     }
-    (one.derived_reads != other.derived_reads).then(|| "Derived Read".to_string())
+    if one.derived_reads != other.derived_reads {
+        return Some("Derived Read".to_string());
+    }
+    (one.legal_actions != other.legal_actions).then(|| "Legal Action".to_string())
 }
 
 #[test]

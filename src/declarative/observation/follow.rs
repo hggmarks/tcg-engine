@@ -11,13 +11,16 @@ use super::observed_event::{
     ObservedAnswer, ObservedEvent, ObservedTransition, TakenAction, TakenArgument,
 };
 use super::observed_state::{self, observed_item};
-use super::observer::{sees, Observer, Sight};
+use super::observer::{conceals, sees, Observer, Sight};
+use super::viewer::Viewer;
 use crate::declarative::action::{Action, Argument};
 use crate::declarative::creation::DeclarativeRuleset;
 use crate::declarative::decision::Answer;
 use crate::declarative::event::Event;
 use crate::declarative::state::{CardInstanceId, GameState};
+use crate::player::PlayerId;
 use crate::ruleset::Transition;
+use crate::ruleset_definition::{CardTypeId, Face, ZoneId};
 
 impl DeclarativeRuleset {
     /// Folds `events`, which apply in order to `previous` (the GameState `observer` has followed),
@@ -126,11 +129,14 @@ impl DeclarativeRuleset {
     ) -> Result<Vec<ObservedEvent>, ObservationError> {
         let mut observed = Vec::new();
         for event in events {
+            // What a moved or turned card was before the Event: whether the Viewer knew its
+            // definition decides which Observed Event reveals or conceals it.
+            let before = face_before(working, event);
             working
                 .apply(event)
                 .map_err(|_| ObservationError::ObserverOutOfStep)?;
             let sight = observer.follow(self, event)?;
-            if let Some(projected) = self.project_event(observer, working, event, sight)? {
+            if let Some(projected) = self.project_event(observer, working, event, sight, before)? {
                 observed.push(projected);
             }
         }
@@ -145,8 +151,27 @@ impl DeclarativeRuleset {
         working: &GameState,
         event: &Event,
         sight: Sight,
+        before: Option<Face>,
     ) -> Result<Option<ObservedEvent>, ObservationError> {
         let out_of_step = || ObservationError::ObserverOutOfStep;
+        let viewer = observer.viewer();
+        let is_owner = |player: PlayerId| viewer == Viewer::Player(player);
+        let card_type = |id: CardInstanceId| -> Result<CardTypeId, ObservationError> {
+            let instance = working.card(id).ok_or_else(out_of_step)?;
+            Ok(self
+                .catalog()
+                .card(instance.definition())
+                .ok_or_else(out_of_step)?
+                .card_type()
+                .clone())
+        };
+        // Whether the Viewer held the card as a Concealed Card before the Event, in `zone`.
+        let concealed_before = |owner: PlayerId, zone: &ZoneId| -> Result<bool, ObservationError> {
+            match before {
+                Some(face) => conceals(self, viewer, owner, zone, face),
+                None => Ok(false),
+            }
+        };
         let projected = match (event, sight) {
             (
                 Event::CardCreated {
@@ -172,15 +197,131 @@ impl DeclarativeRuleset {
             }
             (
                 Event::CardMoved {
-                    player, from, to, ..
+                    card: id,
+                    player,
+                    from,
+                    to,
                 },
                 Sight::Kept(card),
-            ) => ObservedEvent::CardMoved {
+            ) => {
+                // A Concealed Card that a `CardMoved` lands face-up in a zone the Viewer sees is
+                // revealed, under the same handle.
+                if concealed_before(*player, from)? {
+                    let revealed = working.card(*id).ok_or_else(out_of_step)?;
+                    ObservedEvent::ConcealedCardMovedFaceUp {
+                        card,
+                        player: *player,
+                        from: from.clone(),
+                        to: to.clone(),
+                        definition: revealed.definition().clone(),
+                    }
+                } else {
+                    ObservedEvent::CardMoved {
+                        card,
+                        player: *player,
+                        from: from.clone(),
+                        to: to.clone(),
+                    }
+                }
+            }
+            (
+                Event::CardMovedFaceDown {
+                    card: id,
+                    player,
+                    from,
+                    to,
+                },
+                Sight::Kept(card),
+            ) => {
+                if is_owner(*player) || concealed_before(*player, from)? {
+                    ObservedEvent::CardMovedFaceDown {
+                        card,
+                        player: *player,
+                        from: from.clone(),
+                        to: to.clone(),
+                    }
+                } else {
+                    // The Viewer knew the definition of this card, and no longer does.
+                    ObservedEvent::CardMovedFaceDownConcealed {
+                        card,
+                        player: *player,
+                        from: from.clone(),
+                        to: to.clone(),
+                        card_type: card_type(*id)?,
+                    }
+                }
+            }
+            (
+                Event::CardMovedFaceDown {
+                    card: id,
+                    player,
+                    from,
+                    to,
+                },
+                Sight::Appeared(card),
+            ) => {
+                let revealed = working.card(*id).ok_or_else(out_of_step)?;
+                if is_owner(*player) {
+                    ObservedEvent::CardMovedFaceDownIntoSight {
+                        card,
+                        player: *player,
+                        from: from.clone(),
+                        to: to.clone(),
+                        definition: revealed.definition().clone(),
+                        state: revealed.state().to_vec(),
+                    }
+                } else {
+                    ObservedEvent::ConcealedCardMovedIntoSight {
+                        card,
+                        player: *player,
+                        from: from.clone(),
+                        to: to.clone(),
+                        card_type: card_type(*id)?,
+                        state: revealed.state().to_vec(),
+                    }
+                }
+            }
+            (
+                Event::CardMovedFaceDown {
+                    player, from, to, ..
+                },
+                Sight::Disappeared(card),
+            ) => ObservedEvent::CardMovedOutOfSight {
                 card,
                 player: *player,
                 from: from.clone(),
                 to: to.clone(),
             },
+            (
+                Event::CardMovedFaceDown {
+                    player, from, to, ..
+                },
+                Sight::Unseen,
+            ) => ObservedEvent::UnseenCardMoved {
+                player: *player,
+                from: from.clone(),
+                to: to.clone(),
+            },
+            (Event::CardTurned { card: id, face }, Sight::Kept(card)) => {
+                let instance = working.card(*id).ok_or_else(out_of_step)?;
+                let zone = working.zone_of(*id).ok_or_else(out_of_step)?;
+                let concealed = concealed_before(instance.owner(), zone)?;
+                match (*face, concealed) {
+                    (Face::Up, true) => ObservedEvent::ConcealedCardTurnedFaceUp {
+                        card,
+                        definition: instance.definition().clone(),
+                    },
+                    // A card the Viewer knew, not its own, that now faces down in a public zone.
+                    (Face::Down, false) if !is_owner(instance.owner()) => {
+                        ObservedEvent::CardTurnedConcealed {
+                            card,
+                            card_type: card_type(*id)?,
+                        }
+                    }
+                    _ => ObservedEvent::CardTurned { card, face: *face },
+                }
+            }
+            (Event::CardTurned { .. }, Sight::Unseen) => return Ok(None),
             (
                 Event::CardMoved {
                     card: id,
@@ -316,6 +457,17 @@ impl DeclarativeRuleset {
             _ => return Err(out_of_step()),
         };
         Ok(Some(projected))
+    }
+}
+
+/// The Face the card of a `CardMoved`, a `CardMovedFaceDown` or a `CardTurned` has before the Event;
+/// `None` for any other Event or for a card that does not exist.
+fn face_before(state: &GameState, event: &Event) -> Option<Face> {
+    match event {
+        Event::CardMoved { card, .. }
+        | Event::CardMovedFaceDown { card, .. }
+        | Event::CardTurned { card, .. } => state.card(*card).map(|instance| instance.face()),
+        _ => None,
     }
 }
 

@@ -268,6 +268,11 @@ fn state_difference(recomputed: &GameState, next: &GameState) -> Option<String> 
                 "card instance {id}: its state `{}` is {folded_value:?} in the Recomputed GameState and {carried_value:?} in the engine's",
                 name.as_str()
             ),
+            None if folded.face() != carried.face() => format!(
+                "card instance {id} faces {:?} in the Recomputed GameState and {:?} in the engine's",
+                folded.face(),
+                carried.face()
+            ),
             None => format!(
                 "card instance {id} is {:?} of Player {} in the Recomputed GameState and {:?} of Player {} in the engine's",
                 folded.definition().as_str(),
@@ -522,6 +527,12 @@ fn fold_zone(
                 ..
             } if *owner == player && placed == zone => cards.push(*card),
             Event::CardMoved {
+                card,
+                player: mover,
+                from,
+                to,
+            }
+            | Event::CardMovedFaceDown {
                 card,
                 player: mover,
                 from,

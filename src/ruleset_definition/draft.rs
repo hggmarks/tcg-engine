@@ -234,10 +234,16 @@ pub enum CostDraft {
     TapCard {
         card: RefDraft,
     },
-    /// `move: { card: { ref: <param> }, to: <zone> }`.
+    /// `move: { card: { ref: <param> }, to: <zone>, face?: up | down }`.
     Move {
         card: RefDraft,
         to: String,
+        face: Option<String>,
+    },
+    /// `turn: { card: { ref: <param> }, face: up | down }` (ADR-0047).
+    Turn {
+        card: RefDraft,
+        face: String,
     },
     /// `set_state: { player, state, value }` (ADR-0041).
     SetPlayerState {
@@ -258,9 +264,16 @@ pub enum EffectDraft {
     EndTurn,
     /// `advance_phase: {}` (ADR-0042).
     AdvancePhase,
+    /// `move: { card, to, face? }`; an absent `face` is today's move (ADR-0047).
     Move {
         card: RefDraft,
         to: String,
+        face: Option<String>,
+    },
+    /// `turn: { card, face }` (ADR-0047).
+    Turn {
+        card: RefDraft,
+        face: String,
     },
     SetState {
         card: RefDraft,

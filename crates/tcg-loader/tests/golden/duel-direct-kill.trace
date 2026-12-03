@@ -96,7 +96,7 @@ TurnBegan { player: PlayerId(0), turn: TurnNumber(1) }
 PhaseBegan { phase: PhaseId("draw") }
 PhaseBegan { phase: PhaseId("main") }
 == action 1: player 0 set_monster [23]
-CardMoved { card: CardInstanceId(23), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+CardMovedFaceDown { card: CardInstanceId(23), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
 CardStateChanged { card: CardInstanceId(23), state: StateName("position"), value: Text("defence") }
 CardStateChanged { card: CardInstanceId(23), state: StateName("position_fixed"), value: Bool(true) }
@@ -119,7 +119,7 @@ PhaseBegan { phase: PhaseId("draw") }
 CardMoved { card: CardInstanceId(24), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
 PhaseBegan { phase: PhaseId("main") }
 == action 6: player 0 set_monster [9]
-CardMoved { card: CardInstanceId(9), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+CardMovedFaceDown { card: CardInstanceId(9), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
 CardStateChanged { card: CardInstanceId(9), state: StateName("position"), value: Text("defence") }
 CardStateChanged { card: CardInstanceId(9), state: StateName("position_fixed"), value: Bool(true) }
@@ -141,6 +141,7 @@ CardStateChanged { card: CardInstanceId(45), state: StateName("position_fixed"),
 PhaseBegan { phase: PhaseId("battle") }
 == action 11: player 1 attack [45, 23]
 CardStateChanged { card: CardInstanceId(45), state: StateName("attacked"), value: Bool(true) }
+CardTurned { card: CardInstanceId(23), face: Up }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(3800) }
 == action 12: player 1 end_turn []
 PhaseBegan { phase: PhaseId("end") }

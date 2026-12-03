@@ -5,7 +5,7 @@
 
 use super::error::ObservationError;
 use super::observed_event::{ObservedApplyError, ObservedEvent};
-use super::observer::{sees, Observer};
+use super::observer::{conceals, sees, Observer};
 use super::viewer::{ObservedCard, Viewer};
 use crate::card_catalog::CardId;
 use crate::declarative::creation::DeclarativeRuleset;
@@ -15,12 +15,13 @@ use crate::declarative::state::CardInstanceId;
 use crate::declarative::state::{GameState, TerminalOutcome};
 use crate::player::{PlayerId, PlayerOrder};
 use crate::ruleset_definition::{
-    ActionId, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
+    ActionId, CardTypeId, Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
 /// A GameState as one Viewer sees it: the facts every Viewer sees, each zone as the Viewer's
-/// Observed Cards or as a count, and the Visible Cards.
+/// Observed Cards or as a count, the Visible Cards and the Concealed Cards. A handle the Viewer
+/// holds is in exactly one of the two.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObservedGameState {
     viewer: Viewer,
@@ -35,6 +36,8 @@ pub struct ObservedGameState {
     player_state: Vec<(PlayerId, Vec<(PlayerStateId, FieldValue)>)>,
     zones: Vec<(PlayerId, Vec<ObservedZone>)>,
     cards: Vec<VisibleCard>,
+    /// The face-down cards of a public zone that the Viewer does not own, by ascending handle.
+    concealed: Vec<ConcealedCard>,
 }
 
 /// The decision a Resolution is paused at, as every Viewer sees it (ADR-0033): who is asked and
@@ -236,6 +239,25 @@ impl ObservedGameState {
             .ok()
             .and_then(|position| self.cards.get(position))
     }
+
+    /// Every Concealed Card the Viewer holds, by ascending Observed Card: the face-down cards of a
+    /// public zone that belong to another Player (ADR-0048).
+    pub fn concealed_cards(&self) -> &[ConcealedCard] {
+        &self.concealed
+    }
+
+    /// The Concealed Card the Viewer holds as `card`.
+    pub fn concealed_card(&self, card: ObservedCard) -> Option<&ConcealedCard> {
+        self.concealed
+            .binary_search_by_key(&card, |concealed| concealed.card)
+            .ok()
+            .and_then(|position| self.concealed.get(position))
+    }
+
+    /// Whether the Viewer holds `card`, as a Visible Card or as a Concealed Card.
+    fn holds(&self, card: ObservedCard) -> bool {
+        self.card(card).is_some() || self.concealed_card(card).is_some()
+    }
 }
 
 /// Where a zone is held: the position of its Player, then of the zone, in `zones`.
@@ -286,6 +308,7 @@ impl ObservedGameState {
                         owner: *owner,
                         definition: definition.clone(),
                         state: state.clone(),
+                        face: Face::Up,
                     },
                 );
                 Ok(())
@@ -309,9 +332,14 @@ impl ObservedGameState {
                     return Err(misfit);
                 }
                 self.seen_at(to).ok_or(misfit)?;
-                self.card(*card).ok_or(misfit)?;
+                // A Concealed Card is moved by `ConcealedCardMovedFaceUp`, never by this.
+                let position = self.visible_position(*card).ok_or(misfit)?;
                 self.remove_seen(from, *card);
                 self.push_seen(to, *card);
+                // A `CardMoved` lands its card face-up.
+                if let Some(visible) = self.cards.get_mut(position) {
+                    visible.face = Face::Up;
+                }
                 self.mark_left(*card);
                 Ok(())
             }
@@ -341,8 +369,179 @@ impl ObservedGameState {
                         owner: *player,
                         definition: definition.clone(),
                         state: state.clone(),
+                        face: Face::Up,
                     },
                 );
+                Ok(())
+            }
+            ObservedEvent::CardMovedFaceDown {
+                card,
+                player,
+                from,
+                to,
+            } => {
+                let from = self.locate(*player, from).ok_or(misfit)?;
+                let to = self.locate(*player, to).ok_or(misfit)?;
+                if !self.seen_at(from).ok_or(misfit)?.contains(card) {
+                    return Err(misfit);
+                }
+                self.seen_at(to).ok_or(misfit)?;
+                // The Viewer's own card turns down as a Visible Card; a Concealed Card stays one.
+                let visible = self.visible_position(*card);
+                if let Some(position) = visible {
+                    if !self.is_own(position) {
+                        return Err(misfit);
+                    }
+                } else if self.concealed_position(*card).is_none() {
+                    return Err(misfit);
+                }
+                self.remove_seen(from, *card);
+                self.push_seen(to, *card);
+                if let Some(visible) = visible.and_then(|position| self.cards.get_mut(position)) {
+                    visible.face = Face::Down;
+                }
+                self.mark_left(*card);
+                Ok(())
+            }
+            ObservedEvent::CardMovedFaceDownConcealed {
+                card,
+                player,
+                from,
+                to,
+                card_type,
+            } => {
+                let from = self.locate(*player, from).ok_or(misfit)?;
+                let to = self.locate(*player, to).ok_or(misfit)?;
+                if !self.seen_at(from).ok_or(misfit)?.contains(card) {
+                    return Err(misfit);
+                }
+                self.seen_at(to).ok_or(misfit)?;
+                let position = self.visible_position(*card).ok_or(misfit)?;
+                if self.is_own(position) {
+                    return Err(misfit);
+                }
+                self.remove_seen(from, *card);
+                self.push_seen(to, *card);
+                self.conceal(position, card_type.clone());
+                self.mark_left(*card);
+                Ok(())
+            }
+            ObservedEvent::CardMovedFaceDownIntoSight {
+                card,
+                player,
+                from,
+                to,
+                definition,
+                state,
+            } => {
+                if Viewer::Player(*player) != self.viewer {
+                    return Err(misfit);
+                }
+                let from = self.locate(*player, from).ok_or(misfit)?;
+                let to = self.locate(*player, to).ok_or(misfit)?;
+                let remaining = self
+                    .unseen_count(from)
+                    .ok_or(misfit)?
+                    .checked_sub(1)
+                    .ok_or(misfit)?;
+                self.seen_at(to).ok_or(misfit)?;
+                let position = self.insertion_point(*card).ok_or(misfit)?;
+                self.set_unseen_count(from, remaining);
+                self.push_seen(to, *card);
+                self.cards.insert(
+                    position,
+                    VisibleCard {
+                        card: *card,
+                        owner: *player,
+                        definition: definition.clone(),
+                        state: state.clone(),
+                        face: Face::Down,
+                    },
+                );
+                Ok(())
+            }
+            ObservedEvent::ConcealedCardMovedIntoSight {
+                card,
+                player,
+                from,
+                to,
+                card_type,
+                state,
+            } => {
+                if Viewer::Player(*player) == self.viewer {
+                    return Err(misfit);
+                }
+                let from = self.locate(*player, from).ok_or(misfit)?;
+                let to = self.locate(*player, to).ok_or(misfit)?;
+                let remaining = self
+                    .unseen_count(from)
+                    .ok_or(misfit)?
+                    .checked_sub(1)
+                    .ok_or(misfit)?;
+                self.seen_at(to).ok_or(misfit)?;
+                self.insertion_point(*card).ok_or(misfit)?;
+                let position = self.concealed_insertion_point(*card).ok_or(misfit)?;
+                self.set_unseen_count(from, remaining);
+                self.push_seen(to, *card);
+                self.concealed.insert(
+                    position,
+                    ConcealedCard {
+                        card: *card,
+                        owner: *player,
+                        card_type: card_type.clone(),
+                        state: state.clone(),
+                    },
+                );
+                Ok(())
+            }
+            ObservedEvent::CardTurned { card, face } => {
+                if let Some(position) = self.visible_position(*card) {
+                    // A Visible Card of another Player's turns down as `CardTurnedConcealed`.
+                    if *face == Face::Down && !self.is_own(position) {
+                        return Err(misfit);
+                    }
+                    if let Some(visible) = self.cards.get_mut(position) {
+                        visible.face = *face;
+                    }
+                    Ok(())
+                } else if self.concealed_position(*card).is_some() && *face == Face::Down {
+                    // Already face-down: nothing changes.
+                    Ok(())
+                } else {
+                    Err(misfit)
+                }
+            }
+            ObservedEvent::CardTurnedConcealed { card, card_type } => {
+                let position = self.visible_position(*card).ok_or(misfit)?;
+                if self.is_own(position) {
+                    return Err(misfit);
+                }
+                self.conceal(position, card_type.clone());
+                Ok(())
+            }
+            ObservedEvent::ConcealedCardTurnedFaceUp { card, definition } => {
+                let position = self.concealed_position(*card).ok_or(misfit)?;
+                self.reveal(position, definition.clone());
+                Ok(())
+            }
+            ObservedEvent::ConcealedCardMovedFaceUp {
+                card,
+                player,
+                from,
+                to,
+                definition,
+            } => {
+                let from = self.locate(*player, from).ok_or(misfit)?;
+                let to = self.locate(*player, to).ok_or(misfit)?;
+                if !self.seen_at(from).ok_or(misfit)?.contains(card) {
+                    return Err(misfit);
+                }
+                self.seen_at(to).ok_or(misfit)?;
+                let position = self.concealed_position(*card).ok_or(misfit)?;
+                self.remove_seen(from, *card);
+                self.push_seen(to, *card);
+                self.reveal(position, definition.clone());
+                self.mark_left(*card);
                 Ok(())
             }
             ObservedEvent::CardMovedOutOfSight {
@@ -361,13 +560,19 @@ impl ObservedGameState {
                     .ok_or(misfit)?
                     .checked_add(1)
                     .ok_or(misfit)?;
-                let position = self
-                    .cards
-                    .binary_search_by_key(card, |visible| visible.card)
-                    .map_err(|_| misfit)?;
+                let visible = self.visible_position(*card);
+                let concealed = self.concealed_position(*card);
+                if visible.is_none() && concealed.is_none() {
+                    return Err(misfit);
+                }
                 self.remove_seen(from, *card);
                 self.set_unseen_count(to, grown);
-                self.cards.remove(position);
+                if let Some(position) = visible {
+                    self.cards.remove(position);
+                }
+                if let Some(position) = concealed {
+                    self.concealed.remove(position);
+                }
                 self.mark_left(*card);
                 Ok(())
             }
@@ -412,13 +617,20 @@ impl ObservedGameState {
                 Ok(())
             }
             ObservedEvent::CardStateChanged { card, state, value } => {
-                let position = self
-                    .cards
-                    .binary_search_by_key(card, |visible| visible.card)
-                    .map_err(|_| misfit)?;
-                let visible = self.cards.get_mut(position).ok_or(misfit)?;
-                let entry = visible
-                    .state
+                // The instance state of a Concealed Card is observed in full (ADR-0048).
+                let held = if let Some(position) = self.visible_position(*card) {
+                    self.cards
+                        .get_mut(position)
+                        .map(|visible| &mut visible.state)
+                } else if let Some(position) = self.concealed_position(*card) {
+                    self.concealed
+                        .get_mut(position)
+                        .map(|concealed| &mut concealed.state)
+                } else {
+                    None
+                };
+                let entry = held
+                    .ok_or(misfit)?
                     .iter_mut()
                     .find(|(entry, _)| entry == state)
                     .map(|(_, current)| current)
@@ -513,12 +725,12 @@ impl ObservedGameState {
                 let sees_every_card = item
                     .bound
                     .iter()
-                    .all(|bound| bound.card.is_some_and(|card| self.card(card).is_some()));
+                    .all(|bound| bound.card.is_some_and(|card| self.holds(card)));
                 // An ability's card is seen too, and is one of the bound cards.
                 let source_fits = match &item.source {
                     ObservedStackSource::Action(_) => true,
                     ObservedStackSource::Ability { card, .. } => {
-                        card.is_some_and(|card| self.card(card).is_some())
+                        card.is_some_and(|card| self.holds(card))
                             && item.bound.iter().any(|bound| bound.card == *card)
                     }
                 };
@@ -639,11 +851,79 @@ impl ObservedGameState {
     }
 
     /// Where a card the Viewer does not see yet goes in `cards`, which stays sorted by handle;
-    /// `None` when the Viewer sees it already.
+    /// `None` when the Viewer holds the handle already, as a Visible or a Concealed Card.
     fn insertion_point(&self, card: ObservedCard) -> Option<usize> {
+        if self.concealed_position(card).is_some() {
+            return None;
+        }
         self.cards
             .binary_search_by_key(&card, |visible| visible.card)
             .err()
+    }
+
+    /// Where a new Concealed Card goes in `concealed`, sorted by handle; `None` when it is held.
+    fn concealed_insertion_point(&self, card: ObservedCard) -> Option<usize> {
+        self.concealed
+            .binary_search_by_key(&card, |concealed| concealed.card)
+            .err()
+    }
+
+    fn visible_position(&self, card: ObservedCard) -> Option<usize> {
+        self.cards
+            .binary_search_by_key(&card, |visible| visible.card)
+            .ok()
+    }
+
+    fn concealed_position(&self, card: ObservedCard) -> Option<usize> {
+        self.concealed
+            .binary_search_by_key(&card, |concealed| concealed.card)
+            .ok()
+    }
+
+    /// Whether the Visible Card at `position` belongs to the Viewer.
+    fn is_own(&self, position: usize) -> bool {
+        self.cards
+            .get(position)
+            .is_some_and(|visible| Viewer::Player(visible.owner) == self.viewer)
+    }
+
+    /// The Visible Card at `position` becomes a Concealed Card of `card_type`, keeping its handle,
+    /// owner and instance state, and dropping its Card Definition.
+    fn conceal(&mut self, position: usize, card_type: CardTypeId) {
+        let visible = self.cards.remove(position);
+        let at = self
+            .concealed
+            .binary_search_by_key(&visible.card, |concealed| concealed.card)
+            .unwrap_or_else(|insertion| insertion);
+        self.concealed.insert(
+            at,
+            ConcealedCard {
+                card: visible.card,
+                owner: visible.owner,
+                card_type,
+                state: visible.state,
+            },
+        );
+    }
+
+    /// The Concealed Card at `position` becomes a Visible Card of `definition`, face-up, keeping its
+    /// handle, owner and instance state.
+    fn reveal(&mut self, position: usize, definition: CardId) {
+        let concealed = self.concealed.remove(position);
+        let at = self
+            .cards
+            .binary_search_by_key(&concealed.card, |visible| visible.card)
+            .unwrap_or_else(|insertion| insertion);
+        self.cards.insert(
+            at,
+            VisibleCard {
+                card: concealed.card,
+                owner: concealed.owner,
+                definition,
+                state: concealed.state,
+                face: Face::Up,
+            },
+        );
     }
 }
 
@@ -685,15 +965,17 @@ impl ObservedZone {
     }
 }
 
-/// A card the Viewer sees: its Observed Card, its owner, its Card Definition and its instance
-/// state as stored. Fields of the definition are read from the catalog, and Derived Reads are asked
-/// of the Ruleset; neither is held here.
+/// A card the Viewer sees: its Observed Card, its owner, its Card Definition, its instance state as
+/// stored and its Face. A face-down card is a Visible Card to its owner only; to any other Viewer it
+/// is a [`ConcealedCard`]. Fields of the definition are read from the catalog, and Derived Reads
+/// are asked of the Ruleset; neither is held here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VisibleCard {
     card: ObservedCard,
     owner: PlayerId,
     definition: CardId,
     state: Vec<(StateName, FieldValue)>,
+    face: Face,
 }
 
 impl VisibleCard {
@@ -710,6 +992,49 @@ impl VisibleCard {
     /// The Card Definition it was made from.
     pub fn definition(&self) -> &CardId {
         &self.definition
+    }
+
+    /// The instance state in the order of the card type's schema.
+    pub fn state(&self) -> &[(StateName, FieldValue)] {
+        &self.state
+    }
+
+    /// Which way the card faces. `Down` only for a card of the Viewer's own.
+    pub fn face(&self) -> Face {
+        self.face
+    }
+}
+
+/// A face-down card in a public zone, as a Viewer other than its owner observes it (ADR-0048): the
+/// Observed Card the Viewer holds, its owner, its card type, its Face (always down) and its
+/// instance state, never its Card Definition or its fields. Derived Reads of it fail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConcealedCard {
+    card: ObservedCard,
+    owner: PlayerId,
+    card_type: CardTypeId,
+    state: Vec<(StateName, FieldValue)>,
+}
+
+impl ConcealedCard {
+    /// The Observed Card the Viewer holds for it.
+    pub fn card(&self) -> ObservedCard {
+        self.card
+    }
+
+    /// The Player who owns the card.
+    pub fn owner(&self) -> PlayerId {
+        self.owner
+    }
+
+    /// The card type of the card, which the Viewer knows: it has the instance state of that type.
+    pub fn card_type(&self) -> &CardTypeId {
+        &self.card_type
+    }
+
+    /// Which way the card faces: always down.
+    pub fn face(&self) -> Face {
+        Face::Down
     }
 
     /// The instance state in the order of the card type's schema.
@@ -774,14 +1099,34 @@ pub(super) fn observe(
     }
 
     let mut cards = Vec::new();
+    let mut concealed = Vec::new();
     for (handle, id) in observer.held_cards() {
         let instance = state.card(id).ok_or(ObservationError::ObserverOutOfStep)?;
-        cards.push(VisibleCard {
-            card: handle,
-            owner: instance.owner(),
-            definition: instance.definition().clone(),
-            state: instance.state().to_vec(),
-        });
+        let at = state
+            .zone_of(id)
+            .ok_or(ObservationError::ObserverOutOfStep)?;
+        if conceals(ruleset, viewer, instance.owner(), at, instance.face())? {
+            let card_type = ruleset
+                .catalog()
+                .card(instance.definition())
+                .ok_or(ObservationError::ObserverOutOfStep)?
+                .card_type()
+                .clone();
+            concealed.push(ConcealedCard {
+                card: handle,
+                owner: instance.owner(),
+                card_type,
+                state: instance.state().to_vec(),
+            });
+        } else {
+            cards.push(VisibleCard {
+                card: handle,
+                owner: instance.owner(),
+                definition: instance.definition().clone(),
+                state: instance.state().to_vec(),
+                face: instance.face(),
+            });
+        }
     }
 
     Ok(ObservedGameState {
@@ -811,5 +1156,6 @@ pub(super) fn observe(
             .collect(),
         zones,
         cards,
+        concealed,
     })
 }

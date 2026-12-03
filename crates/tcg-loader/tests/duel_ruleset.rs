@@ -18,8 +18,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, WinConditionId,
-    ZoneId,
+    ActionId, Face, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName,
+    WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -676,7 +676,7 @@ fn an_attack_on_turn_one_is_rejected() {
 
 // ---- positions and combat (ticket #98, ADR-0043)
 //
-// A monster is summoned in attack position or set in defence position, face-up this phase. It
+// A monster is summoned in attack position or set in defence position, face-down (ADR-0049). It
 // changes position once per Turn in Main, and not on the Turn it arrived. In Battle an
 // attack-position monster attacks a monster of the opponent: the lower ATK is destroyed and its
 // controller loses the difference; against a defence-position monster ATK above DEF destroys it,
@@ -720,6 +720,27 @@ fn position_fixed(state: &GameState, card: CardInstanceId) -> bool {
         Some(FieldValue::Bool(value)) => *value,
         other => panic!("position_fixed is {other:?}"),
     }
+}
+
+/// The Event that turns `card` face-up: an attack on a face-down target does it first (ADR-0049).
+fn turned_up(card: CardInstanceId) -> Event {
+    Event::CardTurned {
+        card,
+        face: Face::Up,
+    }
+}
+
+fn moved_face_down(card: CardInstanceId, seat: u32, from: &str, to: &str) -> Event {
+    Event::CardMovedFaceDown {
+        card,
+        player: p(seat),
+        from: zone(from),
+        to: zone(to),
+    }
+}
+
+fn face(state: &GameState, card: CardInstanceId) -> Face {
+    state.card(card).expect("the card exists").face()
 }
 
 fn card_state(card: CardInstanceId, state: &str, value: FieldValue) -> Event {
@@ -919,13 +940,16 @@ fn atk_above_def_destroys_the_defence_position_target_without_damage() {
     let (ruleset, opening, attacker, target) = matchup("iron_beetle", "ash_sprite");
     let input = at_battle(&ruleset, &opening, attacker, &set_monster(1, target));
     assert_eq!(position(&input, target), "defence");
+    assert_eq!(face(&input, target), Face::Down);
     let before = input.clone();
 
+    // The set target is turned face-up first (ADR-0049), then compared with the attacker's ATK.
     let hit = take(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
             attacked(attacker, true),
+            turned_up(target),
             moved(target, 1, "monster_zone", "graveyard"),
         ]
     );
@@ -950,9 +974,13 @@ fn atk_below_def_costs_the_attackers_controller_the_difference() {
         hit.trace.events().to_vec(),
         vec![
             attacked(attacker, true),
+            turned_up(target),
             life_changed(0, 4000 - (1900 - 300)),
         ]
     );
+    // The target stays on the field, now face-up and still in defence position.
+    assert_eq!(face(&hit.state, target), Face::Up);
+    assert_eq!(position(&hit.state, target), "defence");
     assert_eq!(monster_zone(&hit.state, 0), vec![attacker]);
     assert_eq!(monster_zone(&hit.state, 1), vec![target]);
     assert_eq!(graveyard(&hit.state, 0), Vec::<CardInstanceId>::new());
@@ -973,7 +1001,11 @@ fn atk_equal_to_def_changes_nothing() {
     let before = input.clone();
 
     let hit = take(&ruleset, &input, &fight(0, attacker, target));
-    assert_eq!(hit.trace.events().to_vec(), vec![attacked(attacker, true)]);
+    assert_eq!(
+        hit.trace.events().to_vec(),
+        vec![attacked(attacker, true), turned_up(target)]
+    );
+    assert_eq!(face(&hit.state, target), Face::Up);
     assert_eq!(monster_zone(&hit.state, 0), vec![attacker]);
     assert_eq!(monster_zone(&hit.state, 1), vec![target]);
     assert_eq!(graveyard(&hit.state, 0), Vec::<CardInstanceId>::new());
@@ -1199,13 +1231,14 @@ fn a_summoned_monster_is_in_attack_position_and_a_set_one_in_defence_position() 
     );
     assert_eq!(position(&summoned.state, monster), "attack");
     assert!(position_fixed(&summoned.state, monster));
+    assert_eq!(face(&summoned.state, monster), Face::Up);
 
-    // A set: the monster is face-up and public until Phase H, in defence position.
+    // A set: the monster is face-down, in defence position (ADR-0049).
     let set = take(&ruleset, &opening, &set_monster(0, monster));
     assert_eq!(
         set.trace.events().to_vec(),
         vec![
-            moved(monster, 0, "hand", "monster_zone"),
+            moved_face_down(monster, 0, "hand", "monster_zone"),
             normal_summoned(0, true),
             card_state(monster, "position", text("defence")),
             card_state(monster, "position_fixed", FieldValue::Bool(true)),
@@ -1213,6 +1246,7 @@ fn a_summoned_monster_is_in_attack_position_and_a_set_one_in_defence_position() 
     );
     assert_eq!(position(&set.state, monster), "defence");
     assert!(position_fixed(&set.state, monster));
+    assert_eq!(face(&set.state, monster), Face::Down);
     assert_eq!(monster_zone(&set.state, 0), vec![monster]);
 }
 
@@ -1278,14 +1312,12 @@ fn a_position_change_toggles_the_position() {
     );
     assert_eq!(position(&to_defence.state, monster), "defence");
 
-    // Defence to attack: a monster that was set on Turn 1 attacks on Turn 3 after the change.
-    let set_turn_3 = pass_to_turn(
-        &ruleset,
-        &take(&ruleset, &opening, &set_monster(0, monster)).state,
-        3,
-    );
-    assert_eq!(position(&set_turn_3, monster), "defence");
-    let to_attack = take(&ruleset, &set_turn_3, &change_position(0, monster));
+    // Defence to attack: the face-up monster that went to defence on Turn 3 attacks on Turn 5 after
+    // the change back. (A set monster is face-down, and only a Flip Summon turns it up: it takes no
+    // position change, ADR-0049.)
+    let turn_5 = pass_to_turn(&ruleset, &to_defence.state, 5);
+    assert_eq!(position(&turn_5, monster), "defence");
+    let to_attack = take(&ruleset, &turn_5, &change_position(0, monster));
     assert_eq!(
         to_attack.trace.events().to_vec(),
         vec![

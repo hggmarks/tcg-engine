@@ -17,11 +17,11 @@ use super::expression::{
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardType, CardTypeId, Condition, Cost, Decider,
-    DeckInput, DeckInputId, Effect, EffectPlayer, Expression, FieldName, FieldSchema, FieldType,
-    FieldValue, Initializer, InstanceStateSchema, Loser, Meta, Param, ParamAlternative, ParamName,
-    ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector,
-    PlayerStateId, PlayerStateSchema, Position, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupStep, StateName, TurnStructure, Visibility, WinCondition, WinConditionId,
+    DeckInput, DeckInputId, Effect, EffectPlayer, Expression, Face, FieldName, FieldSchema,
+    FieldType, FieldValue, Initializer, InstanceStateSchema, Loser, Meta, Param, ParamAlternative,
+    ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition,
+    PlayerSelector, PlayerStateId, PlayerStateSchema, Position, RulesetDefinition, RulesetId,
+    RulesetVersion, SetupStep, StateName, TurnStructure, Visibility, WinCondition, WinConditionId,
     WinConditionWhen, Window, WindowId, Zone, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
@@ -42,6 +42,21 @@ fn check_id(
             list.clone().index(index).key(key),
             DefinitionErrorKind::InvalidId { id: id.to_string() },
         )
+    }
+}
+
+/// Rejects a field or an instance state named `face`, which `<card>.face` reads (ADR-0047). `at`
+/// is the path an `InvalidId` of the name would have.
+fn check_not_reserved_name(name: &str, at: DefinitionPath) -> Result<(), DefinitionError> {
+    if name == "face" {
+        fail(
+            at,
+            DefinitionErrorKind::ReservedName {
+                name: name.to_string(),
+            },
+        )
+    } else {
+        Ok(())
     }
 }
 
@@ -597,7 +612,7 @@ impl<'a> SelfScope<'a> {
             .enumerate()
             .rev()
             .find_map(|(index, cost)| match cost {
-                Cost::Move { card, to } if card.param.as_str() == "self" => Some((index, to)),
+                Cost::Move { card, to, .. } if card.param.as_str() == "self" => Some((index, to)),
                 _ => None,
             });
         if let Some((index, to)) = last_move {
@@ -687,6 +702,7 @@ fn first_opponent_decider(effects: &[Effect], list: &DefinitionPath) -> Option<D
             Effect::EndTurn
             | Effect::AdvancePhase
             | Effect::Move { .. }
+            | Effect::Turn { .. }
             | Effect::SetState { .. }
             | Effect::AddState { .. }
             | Effect::SetPlayerState { .. }
@@ -838,11 +854,18 @@ fn validate_cost(
             }
             Ok(Cost::TapCard { card })
         }
-        CostDraft::Move { card, to } => {
+        CostDraft::Move { card, to, face } => {
             let at = at.key("move");
             let card = validate_card_ref(card, refs, at.clone().key("card"))?;
-            let to = validate_zone_reference(to, refs.zones, at.key("to"))?;
-            Ok(Cost::Move { card, to })
+            let to = validate_zone_reference(to, refs.zones, at.clone().key("to"))?;
+            let face = check_move_face(face.as_deref(), &to, refs.zones, at.key("face"))?;
+            Ok(Cost::Move { card, to, face })
+        }
+        CostDraft::Turn { card, face } => {
+            let at = at.key("turn");
+            let card = validate_card_ref(card, refs, at.clone().key("card"))?;
+            let face = check_face(face, at.key("face"))?;
+            Ok(Cost::Turn { card, face })
         }
         CostDraft::SetPlayerState {
             player,
@@ -1008,7 +1031,7 @@ fn check_pushed_params(
             )
         };
         let last_move = action.costs.iter().rev().find_map(|cost| match cost {
-            Cost::Move { card, to } if card.param == param.name => Some(to),
+            Cost::Move { card, to, .. } if card.param == param.name => Some(to),
             _ => None,
         });
         if let Some(to) = last_move {
@@ -1071,6 +1094,47 @@ fn decider_sees(visibility: Visibility, owner: ParamOwner, decider: Decider) -> 
     }
 }
 
+/// A `face` value: `up` or `down` (ADR-0047). `at` is the `face` key.
+fn check_face(face: &str, at: DefinitionPath) -> Result<Face, DefinitionError> {
+    match face {
+        "up" => Ok(Face::Up),
+        "down" => Ok(Face::Down),
+        other => fail(
+            at,
+            DefinitionErrorKind::InvalidFace {
+                found: other.to_string(),
+            },
+        ),
+    }
+}
+
+/// The `face` of a `move`: absent is `up`, today's move. A face-down move needs a `public` `to`,
+/// since a face-down card exists only where every Viewer sees the zone (ADR-0047). `at` is the
+/// `face` key.
+fn check_move_face(
+    face: Option<&str>,
+    to: &ZoneId,
+    zones: &[Zone],
+    at: DefinitionPath,
+) -> Result<Face, DefinitionError> {
+    let Some(face) = face else {
+        return Ok(Face::Up);
+    };
+    let face = check_face(face, at.clone())?;
+    let public = zones
+        .iter()
+        .any(|zone| &zone.id == to && zone.visibility == Visibility::Public);
+    if face == Face::Down && !public {
+        return fail(
+            at,
+            DefinitionErrorKind::FaceDownIntoNonPublicZone {
+                zone: to.as_str().to_string(),
+            },
+        );
+    }
+    Ok(face)
+}
+
 fn validate_effect(
     effect: &EffectDraft,
     refs: &Refs<'_>,
@@ -1079,11 +1143,18 @@ fn validate_effect(
     match effect {
         EffectDraft::EndTurn => Ok(Effect::EndTurn),
         EffectDraft::AdvancePhase => Ok(Effect::AdvancePhase),
-        EffectDraft::Move { card, to } => {
+        EffectDraft::Move { card, to, face } => {
             let at = at.key("move");
             let card = validate_card_ref(card, refs, at.clone().key("card"))?;
-            let to = validate_zone_reference(to, refs.zones, at.key("to"))?;
-            Ok(Effect::Move { card, to })
+            let to = validate_zone_reference(to, refs.zones, at.clone().key("to"))?;
+            let face = check_move_face(face.as_deref(), &to, refs.zones, at.key("face"))?;
+            Ok(Effect::Move { card, to, face })
+        }
+        EffectDraft::Turn { card, face } => {
+            let at = at.key("turn");
+            let card = validate_card_ref(card, refs, at.clone().key("card"))?;
+            let face = check_face(face, at.key("face"))?;
+            Ok(Effect::Turn { card, face })
         }
         EffectDraft::SetState { card, state, value } => {
             let at = at.key("set_state");
@@ -1903,6 +1974,7 @@ fn validate_card_type(card_type: &CardTypeDraft) -> Result<CardType, DefinitionE
     for (index, field) in card_type.fields.iter().enumerate() {
         check_id(&fields_path, index, "name", &field.name)?;
         seen.insert(&field.name, index)?;
+        check_not_reserved_name(&field.name, fields_path.clone().index(index).key("name"))?;
         let field_at = at.clone().key("fields").id(&field.name);
         fields.push(FieldSchema {
             name: FieldName::new(&field.name),
@@ -1916,6 +1988,7 @@ fn validate_card_type(card_type: &CardTypeDraft) -> Result<CardType, DefinitionE
     for (index, state) in card_type.instance_state.iter().enumerate() {
         check_id(&states_path, index, "name", &state.name)?;
         seen.insert(&state.name, index)?;
+        check_not_reserved_name(&state.name, states_path.clone().index(index).key("name"))?;
         let state_at = at.clone().key("instance_state").id(&state.name);
         instance_state.push(validate_state(state, &fields, state_at)?);
     }

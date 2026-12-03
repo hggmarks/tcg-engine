@@ -323,5 +323,6 @@ fn read_in(
             }
         }
         CardValue::State(name) => instance.state_value(name).cloned().ok_or_else(mismatch),
+        CardValue::Face => Ok(FieldValue::Text(instance.face().as_str().to_string())),
     }
 }

@@ -13,16 +13,16 @@ use common::{
 use tcg_engine::card_catalog::{CardCatalog, CardCatalogDraft, CardId};
 use tcg_engine::deck_list::{DeckEntryDraft, DeckInputCardsDraft, DeckList, DeckListDraft};
 use tcg_engine::declarative::{
-    ApplyError, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameCreationError,
-    GameState,
+    ApplyError, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
+    GameCreationError, GameState, StackItem, StackSource,
 };
 use tcg_engine::player::{PlayerId, PlayerOrder};
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{
-    DefinitionError, DefinitionErrorKind, FieldType, FieldTypeDraft, FieldValue, InitializerDraft,
-    InstanceStateDraft, MetaDraft, PhaseId, RulesetDefinition, RulesetDraft, SetupStepDraft,
-    StateName, ZoneId,
+    ActionId, DefinitionError, DefinitionErrorKind, Face, FieldType, FieldTypeDraft, FieldValue,
+    InitializerDraft, InstanceStateDraft, MetaDraft, ParamName, PhaseId, RulesetDefinition,
+    RulesetDraft, SetupStepDraft, StateName, ZoneId,
 };
 use tcg_engine::runtime::Runtime;
 use tcg_engine::turn::TurnNumber;
@@ -938,6 +938,222 @@ fn a_ruleset_definition_with_a_bad_setup_never_reaches_game_creation() {
             kind: DefinitionErrorKind::InvalidCount,
         })
     );
+}
+
+// ---- a card's Face (ticket #111, ADR-0047)
+//
+// Every card is created face-up. `CardMoved` lands its card face-up; `CardMovedFaceDown` moves a card
+// face-down atomically; `CardTurned` turns it in place. A Face changes only through these Events.
+
+fn moved_face_down(card: u32, player: u32, from: &str, to: &str) -> Event {
+    Event::CardMovedFaceDown {
+        card: instance(card),
+        player: p(player),
+        from: zone(from),
+        to: zone(to),
+    }
+}
+
+fn turned(card: u32, face: Face) -> Event {
+    Event::CardTurned {
+        card: instance(card),
+        face,
+    }
+}
+
+fn face_of(state: &GameState, card: u32) -> Face {
+    state.card(instance(card)).expect("the card exists").face()
+}
+
+#[test]
+fn every_card_is_created_face_up() {
+    let creation = create();
+    assert!(!creation.opening.state.cards().is_empty());
+    assert!(creation
+        .opening
+        .state
+        .cards()
+        .iter()
+        .all(|card| card.face() == Face::Up));
+
+    let state = state_after(&[some_card(0, 0, "deck"), some_card(1, 1, "hand")]);
+    assert_eq!(face_of(&state, 0), Face::Up);
+    assert_eq!(face_of(&state, 1), Face::Up);
+}
+
+#[test]
+fn card_moved_face_down_moves_the_card_face_down_atomically() {
+    let state = state_after(&[
+        some_card(0, 0, "hand"),
+        some_card(1, 0, "hand"),
+        some_card(2, 0, "field"),
+        moved_face_down(1, 0, "hand", "field"),
+    ]);
+    // The card left `hand` and is on top of `field`, and its Face is down, in one Event.
+    assert_eq!(cards_in(&state, 0, "hand"), ids(&[0]));
+    assert_eq!(cards_in(&state, 0, "field"), ids(&[2, 1]));
+    assert_eq!(face_of(&state, 1), Face::Down);
+    assert_eq!(face_of(&state, 0), Face::Up);
+    assert_eq!(face_of(&state, 2), Face::Up);
+
+    // The other Player's zones are untouched.
+    assert_eq!(cards_in(&state, 1, "field"), Vec::<CardInstanceId>::new());
+
+    // A face-down card moved face-down again stays down and goes on top.
+    let again = state
+        .apply_trace(&[moved_face_down(1, 0, "field", "trash")])
+        .expect("the Event applies");
+    assert_eq!(cards_in(&again, 0, "trash"), ids(&[1]));
+    assert_eq!(face_of(&again, 1), Face::Down);
+
+    // Rejections are those of `CardMoved`, and leave the state equal to its copy.
+    let not_in = |card: u32, player: u32, zone_id: &str| ApplyError::CardNotInZone {
+        card: instance(card),
+        player: p(player),
+        zone: zone(zone_id),
+    };
+    assert_rejected_atomically(
+        state.clone(),
+        &moved_face_down(0, 0, "field", "trash"),
+        not_in(0, 0, "field"),
+    );
+    assert_rejected_atomically(
+        state.clone(),
+        &moved_face_down(9, 0, "hand", "field"),
+        not_in(9, 0, "hand"),
+    );
+    assert_rejected_atomically(
+        state.clone(),
+        &moved_face_down(0, 0, "hand", "nowhere"),
+        ApplyError::UnknownZone {
+            player: p(0),
+            zone: zone("nowhere"),
+        },
+    );
+    assert_rejected_atomically(
+        state.clone(),
+        &moved_face_down(0, 7, "hand", "field"),
+        ApplyError::UnknownPlayer { player: p(7) },
+    );
+    // The card keeps its Face in a rejected move, too: the card of the first rejection is face-up.
+    assert_eq!(face_of(&state, 0), Face::Up);
+}
+
+#[test]
+fn card_moved_lands_a_face_down_card_face_up() {
+    let state = state_after(&[
+        some_card(0, 0, "hand"),
+        moved_face_down(0, 0, "hand", "field"),
+    ]);
+    assert_eq!(face_of(&state, 0), Face::Down);
+
+    // `CardMoved` is unchanged and lands its card face-up, wherever it goes.
+    let landed = state
+        .apply_trace(&[moved(0, 0, "field", "trash")])
+        .expect("the Event applies");
+    assert_eq!(cards_in(&landed, 0, "trash"), ids(&[0]));
+    assert_eq!(face_of(&landed, 0), Face::Up);
+
+    // Even a move within the zone the card is in turns it face-up.
+    let same_zone = state
+        .apply_trace(&[moved(0, 0, "field", "field")])
+        .expect("the Event applies");
+    assert_eq!(cards_in(&same_zone, 0, "field"), ids(&[0]));
+    assert_eq!(face_of(&same_zone, 0), Face::Up);
+
+    // A rejected `CardMoved` leaves the Face as it was.
+    assert_rejected_atomically(
+        state.clone(),
+        &moved(0, 0, "hand", "field"),
+        ApplyError::CardNotInZone {
+            card: instance(0),
+            player: p(0),
+            zone: zone("hand"),
+        },
+    );
+    assert_eq!(face_of(&state, 0), Face::Down);
+}
+
+#[test]
+fn card_turned_turns_a_card_in_place() {
+    let down = state_after(&[
+        some_card(0, 0, "hand"),
+        some_card(1, 0, "hand"),
+        moved_face_down(0, 0, "hand", "field"),
+        moved(1, 0, "hand", "field"),
+    ]);
+    assert_eq!(cards_in(&down, 0, "field"), ids(&[0, 1]));
+
+    // Turning up changes the Face and nothing else: the zones keep their cards and their order.
+    let up = down
+        .apply_trace(&[turned(0, Face::Up)])
+        .expect("the Event applies");
+    assert_eq!(face_of(&up, 0), Face::Up);
+    assert_eq!(cards_in(&up, 0, "field"), ids(&[0, 1]));
+    assert_eq!(cards_in(&up, 0, "hand"), Vec::<CardInstanceId>::new());
+    assert_eq!(up.cards().len(), down.cards().len());
+    assert_eq!(face_of(&up, 1), Face::Up);
+
+    // And down again.
+    let again = up
+        .apply_trace(&[turned(1, Face::Down)])
+        .expect("the Event applies");
+    assert_eq!(face_of(&again, 1), Face::Down);
+    assert_eq!(cards_in(&again, 0, "field"), ids(&[0, 1]));
+
+    // A turn to the Face the card already has is accepted and changes nothing (the Ruleset emits
+    // `CardTurned` only for a Face that changes).
+    assert_eq!(
+        down.apply_trace(&[turned(0, Face::Down)]).as_ref(),
+        Ok(&down)
+    );
+
+    // A card that does not exist is rejected, and the state equals its copy.
+    assert_rejected_atomically(
+        down.clone(),
+        &turned(9, Face::Up),
+        ApplyError::UnknownCard { card: instance(9) },
+    );
+}
+
+#[test]
+fn card_moved_face_down_makes_a_stack_item_that_bound_the_card_fizzle() {
+    let item = |left: bool| StackItem {
+        controller: p(0),
+        source: StackSource::Action(ActionId::new("attack")),
+        bound: vec![BoundCard {
+            param: ParamName::new("target"),
+            card: instance(0),
+            zone: zone("field"),
+            left,
+        }],
+    };
+    let pushed = state_after(&[
+        some_card(0, 0, "field"),
+        some_card(1, 0, "field"),
+        Event::ItemPushed { item: item(false) },
+    ]);
+    assert!(!pushed.stack()[0].fizzles());
+
+    // A `CardTurned` is not a move: the card is still where the item bound it.
+    let turned_down = pushed
+        .apply_trace(&[turned(0, Face::Down)])
+        .expect("the Event applies");
+    assert!(!turned_down.stack()[0].fizzles());
+
+    // A `CardMovedFaceDown` is a move, as `CardMoved` is: the card left its zone, and the item
+    // Fizzles.
+    let moved_down = pushed
+        .apply_trace(&[moved_face_down(0, 0, "field", "trash")])
+        .expect("the Event applies");
+    assert_eq!(moved_down.stack(), [item(true)]);
+    assert!(moved_down.stack()[0].fizzles());
+
+    // A card the item did not bind moving face-down changes no item.
+    let other = pushed
+        .apply_trace(&[moved_face_down(1, 0, "field", "trash")])
+        .expect("the Event applies");
+    assert!(!other.stack()[0].fizzles());
 }
 
 // ---- the seam

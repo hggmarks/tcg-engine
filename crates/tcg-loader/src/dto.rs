@@ -638,6 +638,7 @@ struct RefDto {
 pub(crate) enum CostDto {
     Tap(TapDto),
     Move(MoveEffectDto),
+    Turn(TurnEffectDto),
     SetState(SetPlayerStateDto),
     AddState(AddPlayerStateDto),
 }
@@ -690,6 +691,7 @@ pub(crate) enum EffectDto {
     EndTurn,
     AdvancePhase,
     Move(MoveEffectDto),
+    Turn(TurnEffectDto),
     SetState(SetStateEffectDto),
     AddState(AddStateEffectDto),
     Draw(DrawDto),
@@ -716,6 +718,17 @@ pub(crate) struct ChooseOneDto {
 pub(crate) struct MoveEffectDto {
     card: RefDto,
     to: String,
+    /// `up` or `down`; absent is today's move. The engine checks the value (ADR-0047).
+    #[serde(default, deserialize_with = "some")]
+    face: Option<String>,
+}
+
+/// `turn: { card, face }`: the engine checks `face` (ADR-0047).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TurnEffectDto {
+    card: RefDto,
+    face: String,
 }
 
 /// `set_state: { card, state, value }` of an instance state, or `set_state: { player, state, value }`
@@ -750,6 +763,7 @@ const EFFECT_KEYS: &[&str] = &[
     "end_turn",
     "advance_phase",
     "move",
+    "turn",
     "set_state",
     "add_state",
     "draw",
@@ -790,6 +804,7 @@ impl<'de> Deserialize<'de> for EffectDto {
                             Some(EffectDto::AdvancePhase)
                         }
                         "move" => Some(EffectDto::Move(map.next_value()?)),
+                        "turn" => Some(EffectDto::Turn(map.next_value()?)),
                         "set_state" => Some(EffectDto::SetState(map.next_value()?)),
                         "add_state" => Some(EffectDto::AddState(map.next_value()?)),
                         "draw" => Some(EffectDto::Draw(map.next_value()?)),
@@ -1244,6 +1259,11 @@ impl CostDto {
                 CostDto::Move(step) => CostDraft::Move {
                     card: RefDraft(step.card.reference),
                     to: step.to,
+                    face: step.face,
+                },
+                CostDto::Turn(step) => CostDraft::Turn {
+                    card: RefDraft(step.card.reference),
+                    face: step.face,
                 },
                 CostDto::SetState(step) => CostDraft::SetPlayerState {
                     player: step.player,
@@ -1272,6 +1292,11 @@ impl EffectDto {
             Self::Move(step) => EffectDraft::Move {
                 card: RefDraft(step.card.reference),
                 to: step.to,
+                face: step.face,
+            },
+            Self::Turn(step) => EffectDraft::Turn {
+                card: RefDraft(step.card.reference),
+                face: step.face,
             },
             Self::SetState(step) => match (step.card, step.player) {
                 (Some(card), None) => EffectDraft::SetState {

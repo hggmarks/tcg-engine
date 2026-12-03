@@ -1,0 +1,11 @@
+# The deck of both Players of face-ruleset.yaml (ticket #111): two `alpha`, two `beta` and one each
+# of the relics `omen`, `lull` and `probe`, not shuffled, so each Player opens with all seven in the
+# hand.
+inputs:
+  - input: main_deck
+    cards:
+      - { card: alpha, count: 2 }
+      - { card: beta, count: 2 }
+      - { card: omen, count: 1 }
+      - { card: lull, count: 1 }
+      - { card: probe, count: 1 }
