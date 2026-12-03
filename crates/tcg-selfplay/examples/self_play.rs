@@ -262,6 +262,21 @@ fn describe(game: &SelfPlayGame, event: &Event) -> String {
             from.as_str(),
             to.as_str()
         ),
+        Event::CardMovedFaceDown {
+            card,
+            player,
+            from,
+            to,
+        } => format!(
+            "Player {} moves {} face-down from {} to {}",
+            player.0,
+            card_name(game, *card),
+            from.as_str(),
+            to.as_str()
+        ),
+        Event::CardTurned { card, face } => {
+            format!("{} turns {}", card_name(game, *card), face.as_str())
+        }
         Event::CardStateChanged { card, state, value } => format!(
             "{} has {} = {value:?}",
             card_name(game, *card),

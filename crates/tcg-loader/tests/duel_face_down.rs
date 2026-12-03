@@ -359,7 +359,7 @@ impl Scene {
     }
 
     /// Seat 0's Turn 3, in Battle: the two Players end their Turns, then seat 0 goes to Battle.
-    fn to_seat_0_battle(&mut self) {
+    fn go_to_seat_0_battle(&mut self) {
         self.play(&end_turn(0));
         self.play(&end_turn(1));
         self.play(&to_battle(0));
@@ -597,7 +597,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     let attacker = scene.named(0, "thorn_knight", "monster_zone");
     let defender = scene.named(1, "pebble_golem", "hand");
     scene.put_face_down(defender);
-    scene.to_seat_0_battle();
+    scene.go_to_seat_0_battle();
     assert!(scene.legal(&fight(attacker, defender)));
     let hit = scene.take(&fight(attacker, defender));
     assert_eq!(
@@ -622,7 +622,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     let attacker = scene.named(0, "lantern_moth", "monster_zone");
     let defender = scene.named(1, "stone_sentry", "hand");
     scene.put_face_down(defender);
-    scene.to_seat_0_battle();
+    scene.go_to_seat_0_battle();
     let hit = scene.take(&fight(attacker, defender));
     assert_eq!(
         hit.trace.events().to_vec(),
@@ -642,7 +642,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     let attacker = scene.named(0, "ember_fox", "monster_zone");
     let defender = scene.named(1, "thorn_knight", "hand");
     scene.put_face_down(defender);
-    scene.to_seat_0_battle();
+    scene.go_to_seat_0_battle();
     let hit = scene.take(&fight(attacker, defender));
     assert_eq!(
         hit.trace.events().to_vec(),
@@ -658,7 +658,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
         .state
         .apply_trace(&[card_state(defender, "position", text("defence"))])
         .expect("the scenario Event is accepted");
-    scene.to_seat_0_battle();
+    scene.go_to_seat_0_battle();
     let hit = scene.take(&fight(attacker, defender));
     assert!(hit
         .trace
@@ -673,7 +673,7 @@ fn a_face_down_monster_blocks_a_direct_attack() {
     let attacker = scene.named(0, "thorn_knight", "monster_zone");
     let defender = scene.named(1, "pebble_golem", "hand");
     scene.put_face_down(defender);
-    scene.to_seat_0_battle();
+    scene.go_to_seat_0_battle();
 
     // The face-down monster counts as a monster: the opponent's Monster Zone is not empty, so a
     // direct attack is refused, and the attack on it is legal.
@@ -686,6 +686,6 @@ fn a_face_down_monster_blocks_a_direct_attack() {
     // Without it the direct attack is legal.
     let mut scene = Scene::new();
     let attacker = scene.named(0, "thorn_knight", "monster_zone");
-    scene.to_seat_0_battle();
+    scene.go_to_seat_0_battle();
     assert!(scene.legal(&direct_attack(attacker)));
 }
