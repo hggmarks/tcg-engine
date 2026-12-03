@@ -1,9 +1,12 @@
 # A small ruleset for the face-down tests (ticket #111, ADR-0047, ADR-0048): two Players, two public
 # zones (`field` and `shelf`), a hand only its owner sees, a card type `unit` (an int field `power`
-# and an int instance state `charge`) and a card type `relic` whose Card Effect puts it face-down on
-# the `shelf` when it enters the `field`. The actions use the `move ... face: down` step in an effect
-# and in a cost, the `turn` step, and the `.face` ref in a `where`. Every step of a load-error test
-# carries its own trailing comment, so that a test can edit it alone. Format: rulesets/formats.md.
+# and an int instance state `charge`) and a card type `relic` with three cards, each with a Card
+# Effect that fires when it enters the `field`: `omen` puts itself face-down on the `shelf` (a
+# face-down move), `lull` turns itself face-down (a `turn`) and `probe` asks its controller for one of
+# the opponent's units on the field (a Card Choice). The actions use the `move ... face: down` step
+# in an effect and in a cost, the `turn` step in an effect and in a cost, and the `.face` ref in a
+# `where`. Every step of a load-error test carries its own trailing comment, so that a test can edit
+# it alone. Format: rulesets/formats.md.
 meta: { id: face, version: 1 }
 
 parameters:

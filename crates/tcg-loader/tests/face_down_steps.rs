@@ -5,7 +5,7 @@
 //! a Card Effect, and each load error is a typed error at its Definition Path, with one edit of the
 //! fixture per error.
 //!
-//! Each Player opens with the whole deck in the hand: two `alpha`, two `beta` and two `omen`.
+//! Each Player opens with the whole deck in the hand: two `alpha`, two `beta` and one each of the relics `omen`, `lull` and `probe`.
 
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::declarative::{

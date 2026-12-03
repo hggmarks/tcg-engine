@@ -6,7 +6,8 @@
 //!
 //! The fixture ruleset is `fixtures/face-ruleset.yaml`: a public `field` and `shelf`, a hand only its
 //! owner sees and the actions that put a unit face-down, turn it and move it. Each Player opens with
-//! the whole deck in the hand (two `alpha`, two `beta`, two `omen`). Seat 0 acts first.
+//! the whole deck in the hand (two `alpha`, two `beta` and one each of the relics `omen`, `lull` and
+//! `probe`). Seat 0 acts first.
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
@@ -258,7 +259,7 @@ fn the_opponent_observes_a_face_down_card_as_a_concealed_card() {
         }
     }
 
-    // The Viewer's own cards are still Visible Cards: its six hand cards, no Concealed Card among
+    // The Viewer's own cards are still Visible Cards: its seven hand cards, no Concealed Card among
     // them.
     assert_eq!(observed.cards().len(), 7);
     assert!(observed.cards().iter().all(|card| card.owner() == p(1)));
