@@ -592,10 +592,10 @@ fn change_position_takes_only_face_up_monsters() {
 
 #[test]
 fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
-    // Destroyed: the attacker's ATK (Thorn Knight, 1800) is above the DEF (Pebble Golem, 900).
+    // Destroyed: the attacker's ATK (Thorn Knight, 1800) is above the DEF (Reed Stalker, 500).
     let mut scene = Scene::new();
     let attacker = scene.named(0, "thorn_knight", "monster_zone");
-    let defender = scene.named(1, "pebble_golem", "hand");
+    let defender = scene.named(1, "reed_stalker", "hand");
     scene.put_face_down(defender);
     scene.go_to_seat_0_battle();
     assert!(scene.legal(&fight(attacker, defender)));
@@ -653,7 +653,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     // A face-up defender is not turned: no `CardTurned` in the trace.
     let mut scene = Scene::new();
     let attacker = scene.named(0, "thorn_knight", "monster_zone");
-    let defender = scene.named(1, "pebble_golem", "monster_zone");
+    let defender = scene.named(1, "reed_stalker", "monster_zone");
     scene.state = scene
         .state
         .apply_trace(&[card_state(defender, "position", text("defence"))])
@@ -671,7 +671,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
 fn a_face_down_monster_blocks_a_direct_attack() {
     let mut scene = Scene::new();
     let attacker = scene.named(0, "thorn_knight", "monster_zone");
-    let defender = scene.named(1, "pebble_golem", "hand");
+    let defender = scene.named(1, "reed_stalker", "hand");
     scene.put_face_down(defender);
     scene.go_to_seat_0_battle();
 

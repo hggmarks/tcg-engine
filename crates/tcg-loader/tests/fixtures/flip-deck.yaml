@@ -1,0 +1,8 @@
+# The deck of both Players of flip-ruleset.yaml (ticket #112): two `filler` and two `seer`, not
+# shuffled. The top of the deck is its last card, so each Player opens with the two `seer` in the
+# hand and the two `filler` in the deck.
+inputs:
+  - input: main_deck
+    cards:
+      - { card: filler, count: 2 }
+      - { card: seer, count: 2 }

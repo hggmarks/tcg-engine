@@ -857,8 +857,8 @@ fn offers(ruleset: &DeclarativeRuleset, state: &GameState, id: &str) -> bool {
 
 #[test]
 fn a_higher_atk_destroys_the_attack_position_target_and_costs_its_controller_the_difference() {
-    // Gale Hawk (ATK 1400) against Pebble Golem (ATK 700), in attack position.
-    let (ruleset, opening, attacker, target) = matchup("gale_hawk", "pebble_golem");
+    // Gale Hawk (ATK 1400) against Reed Stalker (ATK 900), in attack position.
+    let (ruleset, opening, attacker, target) = matchup("gale_hawk", "reed_stalker");
     let input = at_battle(&ruleset, &opening, attacker, &summon(1, target));
     assert_eq!(position(&input, target), "attack");
     assert!(is_legal(&ruleset, &input, &fight(0, attacker, target)));
@@ -869,7 +869,7 @@ fn a_higher_atk_destroys_the_attack_position_target_and_costs_its_controller_the
         hit.trace.events().to_vec(),
         vec![
             attacked(attacker, true),
-            life_changed(1, 4000 - (1400 - 700)),
+            life_changed(1, 4000 - (1400 - 900)),
             moved(target, 1, "monster_zone", "graveyard"),
         ]
     );
@@ -878,7 +878,7 @@ fn a_higher_atk_destroys_the_attack_position_target_and_costs_its_controller_the
     assert_eq!(monster_zone(&hit.state, 0), vec![attacker]);
     assert_eq!(graveyard(&hit.state, 0), Vec::<CardInstanceId>::new());
     assert_eq!(life_points(&hit.state, 0), 4000);
-    assert_eq!(life_points(&hit.state, 1), 3300);
+    assert_eq!(life_points(&hit.state, 1), 3500);
     assert_eq!(input, before);
 }
 
@@ -992,11 +992,11 @@ fn atk_below_def_costs_the_attackers_controller_the_difference() {
 
 #[test]
 fn atk_equal_to_def_changes_nothing() {
-    // Tide Scribe (ATK 1000) against Iron Beetle (DEF 1000), set: the attack is spent, and that is
+    // Ember Fox (ATK 1200) against Thorn Knight (DEF 1200), set: the attack is spent, and that is
     // all.
-    let (ruleset, opening, attacker, target) = matchup("tide_scribe", "iron_beetle");
-    assert_eq!(stat(&ruleset, &opening, attacker, "atk"), 1000);
-    assert_eq!(stat(&ruleset, &opening, target, "def"), 1000);
+    let (ruleset, opening, attacker, target) = matchup("ember_fox", "thorn_knight");
+    assert_eq!(stat(&ruleset, &opening, attacker, "atk"), 1200);
+    assert_eq!(stat(&ruleset, &opening, target, "def"), 1200);
     let input = at_battle(&ruleset, &opening, attacker, &set_monster(1, target));
     let before = input.clone();
 
@@ -1017,7 +1017,7 @@ fn atk_equal_to_def_changes_nothing() {
 
 #[test]
 fn an_attack_must_target_a_monster_in_the_opponents_monster_zone() {
-    let (ruleset, opening, attacker, target) = matchup("gale_hawk", "pebble_golem");
+    let (ruleset, opening, attacker, target) = matchup("gale_hawk", "reed_stalker");
     let input = at_battle(&ruleset, &opening, attacker, &summon(1, target));
     let before = input.clone();
 
@@ -1191,9 +1191,9 @@ fn an_attack_by_a_defence_position_monster_is_rejected() {
 
 #[test]
 fn a_second_attack_by_one_monster_in_a_turn_is_rejected() {
-    // Tide Scribe (ATK 1000) against a set Iron Beetle (DEF 1000): the attacker survives its first
+    // Ember Fox (ATK 1200) against a set Thorn Knight (DEF 1200): the attacker survives its first
     // attack, so only the once-per-Turn rule can refuse the second.
-    let (ruleset, opening, attacker, target) = matchup("tide_scribe", "iron_beetle");
+    let (ruleset, opening, attacker, target) = matchup("ember_fox", "thorn_knight");
     let input = at_battle(&ruleset, &opening, attacker, &set_monster(1, target));
     let first = take(&ruleset, &input, &fight(0, attacker, target)).state;
     assert_eq!(monster_zone(&first, 0), vec![attacker]);

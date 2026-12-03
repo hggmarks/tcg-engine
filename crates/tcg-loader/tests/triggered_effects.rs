@@ -790,6 +790,29 @@ cards:
     );
 }
 
+/// `turned_face_up: {}` loads as the Trigger Matcher of a card turned face-up (ADR-0050), beside
+/// `enter`: a mapping with no argument, as `turn_start` is.
+#[test]
+fn turned_face_up_is_read_from_the_catalog() {
+    let yaml = "meta: { ruleset: effects, ruleset_version: 1 }
+cards:
+  - id: sage
+    type: creature
+    fields: { name: Sage, cost: 1, power: 1 }
+    effects:
+      - on: { turned_face_up: {} }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+";
+    let catalog = load_card_catalog(&definition(), yaml).expect("a flip effect loads");
+    let [sage] = catalog.cards() else {
+        panic!("the catalog holds one card");
+    };
+    let [CardEffect::Triggered(effect)] = sage.effects() else {
+        panic!("the card carries one triggered effect");
+    };
+    assert_eq!(effect.matcher(), &TriggerMatcher::TurnedFaceUp);
+}
+
 /// The test catalog is a valid catalog of the Effects Ruleset, and the triggered Card Effects are
 /// held by their definitions.
 #[test]
