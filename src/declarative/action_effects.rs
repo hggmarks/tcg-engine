@@ -15,7 +15,7 @@ use super::state::CardInstanceId;
 use super::turn_cycle;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    Amount, Cost, Decider, Effect, EffectPlayer, FieldValue, ParamName, PlayerStateId,
+    Amount, Cost, Decider, Effect, EffectPlayer, Face, FieldValue, ParamName, PlayerStateId,
     PlayerTarget, StateName, ValueRef, ZoneId,
 };
 
@@ -30,7 +30,8 @@ pub(super) fn pay(
     match cost {
         Cost::Tap { zone, count } => tap(ruleset, execution, bound, player, zone, count),
         Cost::TapCard { card } => tap_card(execution, bound, card.param()),
-        Cost::Move { card, to } => move_card(execution, bound, card.param(), to),
+        Cost::Move { card, to, face } => move_card(execution, bound, card.param(), to, *face),
+        Cost::Turn { card, face } => turn_card(execution, bound, card.param(), *face),
         Cost::SetPlayerState {
             player,
             state,
@@ -106,25 +107,56 @@ fn tap_card(
 }
 
 /// Moves the card bound to `param` from the zone it is in onto the Top of `to`, a zone of its
-/// owner.
+/// owner: a `CardMoved`, which lands it face-up, or a `CardMovedFaceDown` for `Face::Down`
+/// (ADR-0047).
 fn move_card(
     execution: &mut Execution,
     bound: &BoundCards,
     param: &ParamName,
     to: &ZoneId,
+    face: Face,
 ) -> Result<(), Rejection> {
     let card = bound.card(param)?;
     let (Some(from), Some(instance)) = (execution.state.zone_of(card), execution.state.card(card))
     else {
         return Err(Rejection::CardDataMismatch { card });
     };
-    let event = Event::CardMoved {
-        card,
-        player: instance.owner(),
-        from: from.clone(),
-        to: to.clone(),
+    let (player, from, to) = (instance.owner(), from.clone(), to.clone());
+    let event = match face {
+        Face::Up => Event::CardMoved {
+            card,
+            player,
+            from,
+            to,
+        },
+        Face::Down => Event::CardMovedFaceDown {
+            card,
+            player,
+            from,
+            to,
+        },
     };
     execution.apply(event).map_err(Rejection::EventRejected)
+}
+
+/// Turns the card bound to `param` to `face`, in place: a `CardTurned` only when the Face changes
+/// (ADR-0047).
+fn turn_card(
+    execution: &mut Execution,
+    bound: &BoundCards,
+    param: &ParamName,
+    face: Face,
+) -> Result<(), Rejection> {
+    let card = bound.card(param)?;
+    let Some(instance) = execution.state.card(card) else {
+        return Err(Rejection::CardDataMismatch { card });
+    };
+    if instance.face() == face {
+        return Ok(());
+    }
+    execution
+        .apply(Event::CardTurned { card, face })
+        .map_err(Rejection::EventRejected)
 }
 
 /// Taps the first `count` untapped cards of the acting Player's `zone`, in list order. A card is
@@ -405,8 +437,12 @@ fn run_at(
         Effect::AdvancePhase => {
             turn_cycle::advance_phase(ruleset.definition(), execution).map(done)
         }
-        Effect::Move { card, to } => {
-            move_card(execution, bound, card.param(), to)?;
+        Effect::Move { card, to, face } => {
+            move_card(execution, bound, card.param(), to, *face)?;
+            Ok(Flow::Done)
+        }
+        Effect::Turn { card, face } => {
+            turn_card(execution, bound, card.param(), *face)?;
             Ok(Flow::Done)
         }
         Effect::SetState { card, state, value } => {

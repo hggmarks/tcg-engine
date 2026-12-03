@@ -51,7 +51,6 @@ fn charge(value: i64) -> (StateName, FieldValue) {
 /// One Viewer following the Game: its Observer, the GameState and what it observes.
 struct Watch {
     ruleset: DeclarativeRuleset,
-    viewer: Viewer,
     observer: Observer,
     state: GameState,
     observed: ObservedGameState,
@@ -112,7 +111,6 @@ fn game() -> (Watch, Watch) {
             .expect("the Opening Position is observed");
         Watch {
             ruleset: ruleset.clone(),
-            viewer,
             observer,
             state: creation.opening.state.clone(),
             observed,
@@ -363,6 +361,168 @@ fn the_handle_survives_a_flip_and_the_reveal_carries_the_definition() {
             .concealed_card(fresh)
             .map(|concealed| concealed.card()),
         Some(fresh)
+    );
+}
+
+#[test]
+fn a_visible_card_turned_face_down_becomes_a_concealed_card_to_the_opponent() {
+    let mut seats = game();
+    let alpha = seats.0.in_hand(0, "alpha");
+    let (_, placed) = both(&mut seats, &act(0, "place", &[alpha]));
+    let owners_handle = seats.0.handle(alpha);
+    let handle = seats.1.handle(alpha);
+    // The opponent knows the card: a Visible Card with its definition.
+    assert_eq!(
+        placed
+            .after()
+            .card(handle)
+            .map(|card| card.definition().clone()),
+        Some(CardId::new("alpha"))
+    );
+
+    let (owner, opponent) = both(&mut seats, &act(0, "flip_down", &[alpha]));
+    // The owner sees its card turn; the opponent's Visible Card becomes a Concealed Card under the
+    // same handle, and the Observed Event names the card type it keeps and no definition.
+    assert_eq!(
+        owner.events(),
+        [ObservedEvent::CardTurned {
+            card: owners_handle,
+            face: Face::Down,
+        }]
+    );
+    assert_eq!(
+        opponent.events(),
+        [ObservedEvent::CardTurnedConcealed {
+            card: handle,
+            card_type: CardTypeId::new("unit"),
+        }]
+    );
+    owner.assert_events_give_the_next_state();
+    opponent.assert_events_give_the_next_state();
+
+    let visible = owner
+        .after()
+        .card(owners_handle)
+        .expect("the owner sees it");
+    assert_eq!(visible.face(), Face::Down);
+    assert_eq!(visible.definition(), &CardId::new("alpha"));
+    assert_eq!(owner.after().concealed_cards(), []);
+
+    let observed = opponent.after();
+    assert!(observed.card(handle).is_none());
+    let concealed = observed
+        .concealed_card(handle)
+        .expect("it is concealed now");
+    assert_eq!(concealed.card(), handle);
+    assert_eq!(concealed.owner(), p(0));
+    assert_eq!(concealed.card_type(), &CardTypeId::new("unit"));
+    assert_eq!(concealed.face(), Face::Down);
+    assert_eq!(concealed.state(), [charge(0)]);
+    assert_eq!(
+        observed
+            .zone(p(0), &zone("field"))
+            .and_then(|field| field.cards()),
+        Some([handle].as_slice())
+    );
+    // A Derived Read of it fails again, though the Viewer read it a moment ago.
+    let viewer = &seats.1;
+    assert_eq!(
+        viewer.ruleset.derived_read(
+            &viewer.observer,
+            &viewer.state,
+            handle,
+            &FieldName::new("power")
+        ),
+        Err(ObservationError::ConcealedCard { card: handle })
+    );
+}
+
+#[test]
+fn a_face_down_move_between_public_zones_conceals_a_visible_card_and_keeps_a_concealed_one() {
+    let mut seats = game();
+    let alpha = seats.0.in_hand(0, "alpha");
+    both(&mut seats, &act(0, "place", &[alpha]));
+    let owners_handle = seats.0.handle(alpha);
+    let handle = seats.1.handle(alpha);
+
+    // A face-up card moved face-down to the shelf: the opponent knew it, and now does not.
+    let (owner, opponent) = both(&mut seats, &act(0, "shelve_down", &[alpha]));
+    assert_eq!(
+        owner.events(),
+        [ObservedEvent::CardMovedFaceDown {
+            card: owners_handle,
+            player: p(0),
+            from: zone("field"),
+            to: zone("shelf"),
+        }]
+    );
+    assert_eq!(
+        opponent.events(),
+        [ObservedEvent::CardMovedFaceDownConcealed {
+            card: handle,
+            player: p(0),
+            from: zone("field"),
+            to: zone("shelf"),
+            card_type: CardTypeId::new("unit"),
+        }]
+    );
+    owner.assert_events_give_the_next_state();
+    opponent.assert_events_give_the_next_state();
+    assert_eq!(
+        owner.after().card(owners_handle).map(|card| card.face()),
+        Some(Face::Down)
+    );
+    let observed = opponent.after();
+    assert!(observed.card(handle).is_none());
+    assert_eq!(
+        observed
+            .concealed_card(handle)
+            .map(|card| card.card_type().clone()),
+        Some(CardTypeId::new("unit"))
+    );
+    assert_eq!(
+        observed
+            .zone(p(0), &zone("shelf"))
+            .and_then(|shelf| shelf.cards()),
+        Some([handle].as_slice())
+    );
+    assert_eq!(
+        observed
+            .zone(p(0), &zone("field"))
+            .map(|field| field.count()),
+        Some(0)
+    );
+
+    // A card that is concealed already moves face-down again: both Viewers keep their handle, and
+    // the opponent learns nothing.
+    let (owner, opponent) = both(&mut seats, &act(0, "swap_shelf", &[alpha]));
+    assert_eq!(
+        owner.events(),
+        [ObservedEvent::CardMovedFaceDown {
+            card: owners_handle,
+            player: p(0),
+            from: zone("shelf"),
+            to: zone("field"),
+        }]
+    );
+    assert_eq!(
+        opponent.events(),
+        [ObservedEvent::CardMovedFaceDown {
+            card: handle,
+            player: p(0),
+            from: zone("shelf"),
+            to: zone("field"),
+        }]
+    );
+    owner.assert_events_give_the_next_state();
+    opponent.assert_events_give_the_next_state();
+    assert!(opponent.after().concealed_card(handle).is_some());
+    assert_eq!(
+        opponent
+            .after()
+            .zone(p(0), &zone("field"))
+            .and_then(|field| field.cards()),
+        Some([handle].as_slice())
     );
 }
 

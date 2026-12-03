@@ -526,6 +526,12 @@ fn fold_zone(
                 player: mover,
                 from,
                 to,
+            }
+            | Event::CardMovedFaceDown {
+                card,
+                player: mover,
+                from,
+                to,
             } if *mover == player => {
                 if from == zone {
                     cards.retain(|member| member != card);

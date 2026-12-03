@@ -16,6 +16,10 @@ pub enum ObservationError {
     /// The Viewer holds no such Observed Card now: never given, or retired when the card left
     /// their sight.
     UnknownObservedCard { card: ObservedCard },
+    /// The Viewer holds the Observed Card as a Concealed Card: a face-down card of another Player in
+    /// a public zone. It sees the card and the zone but does not know its Card Definition, so there
+    /// is no field to read (ADR-0048). Checked before `NotAnIntField`.
+    ConcealedCard { card: ObservedCard },
     /// The card's Card Definition has no int field of that name.
     NotAnIntField {
         card: ObservedCard,
@@ -57,6 +61,11 @@ impl fmt::Display for ObservationError {
             Self::UnknownObservedCard { card } => {
                 write!(f, "the Viewer holds no Observed Card {}", card.0)
             }
+            Self::ConcealedCard { card } => write!(
+                f,
+                "the Observed Card {} is a Concealed Card: its Card Definition is not known",
+                card.0
+            ),
             Self::NotAnIntField { card, field } => write!(
                 f,
                 "the Observed Card {} has no int field `{}`",

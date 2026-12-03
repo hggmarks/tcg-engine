@@ -1,11 +1,12 @@
-//! The correctness net over Observations (ADR-0031): the three Invariants that hold for every
-//! Viewer at every step, and the Relabelling the leak check is made of.
+//! The correctness net over Observations (ADR-0031, ADR-0048): the three Invariants that hold for
+//! every Viewer at every step, and the Relabelling the leak check is made of.
 //!
 //! - *Observations stay consistent*: the Observed Events of a transition, applied to the previous
 //!   Observed GameState, give the next one ([`check_observed_consistency`]).
 //! - *Observations ignore hidden cards*: what a Viewer observes does not change when the cards it
-//!   cannot see are relabelled in the GameState and the trace alike ([`check_hidden_cards_ignored`],
-//!   fed by [`hidden_cards`], [`relabel`] and [`replay_observed_step`]).
+//!   cannot see are relabelled in the GameState and the trace alike, as do its observed Legal
+//!   Actions ([`check_hidden_cards_ignored`], fed by [`hidden_cards`], [`relabel`] and
+//!   [`replay_observed_step`]).
 //! - *Observed Actions round-trip*: translating a Viewer's Observed Legal Actions back gives its
 //!   Actions from `legal_actions`, in the same order ([`check_observed_actions`]).
 //!
@@ -18,13 +19,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
     Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState,
-    ObservationError, ObservedCard, ObservedEvent, ObservedGameState, Observer, StackSource,
-    TakenAction, Viewer,
+    ObservationError, ObservedAction, ObservedCard, ObservedEvent, ObservedGameState, Observer,
+    StackSource, TakenAction, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::RandomState;
 use tcg_engine::ruleset::{EventTrace, Transition};
-use tcg_engine::ruleset_definition::{FieldName, FieldValue, StateName, Visibility, ZoneId};
+use tcg_engine::ruleset_definition::{
+    CardTypeId, Face, FieldName, FieldValue, StateName, Visibility, ZoneId,
+};
 
 use crate::invariants::{Invariant, InvariantViolation};
 
@@ -47,6 +50,10 @@ pub struct ObservedStep {
     /// For every Visible Card in handle order, every `FieldValue::Int` field of its Card Definition
     /// in catalog order, through `derived_read`.
     pub derived_reads: Vec<(ObservedCard, FieldName, i64)>,
+    /// The Viewer's Observed Legal Actions in the GameState at the end of the step, in Listing
+    /// Order (`observed_legal_actions`). A `where` that reads a card the Viewer cannot identify
+    /// changes this list under the Relabelling (ADR-0048).
+    pub legal_actions: Vec<ObservedAction>,
 }
 
 /// The Events of a Game so far, in order: the creation trace, then the trace of each accepted
@@ -94,26 +101,53 @@ fn sees(ruleset: &DeclarativeRuleset, viewer: Viewer, owner: PlayerId, zone: &Zo
     }
 }
 
-/// The Hidden Cards of `viewer` after `events`: the cards that were never in a zone the Viewer
-/// sees after any Event of the Game so far, the step's own trace included. A card is seen when a
-/// `CardCreated` puts it in a seen zone, or a `CardMoved` has a seen `from` or `to`.
+/// Whether `viewer` knows the identity of a card of `owner` that is `face` in `owner`'s zone
+/// `zone`: the zone is seen and the card is face-up or the Viewer is its owner (ADR-0048). A
+/// face-down card of another Player is seen, as a Concealed Card, but not known.
+fn knows(
+    ruleset: &DeclarativeRuleset,
+    viewer: Viewer,
+    owner: PlayerId,
+    zone: &ZoneId,
+    face: Face,
+) -> bool {
+    sees(ruleset, viewer, owner, zone) && (face == Face::Up || viewer == Viewer::Player(owner))
+}
+
+/// The Hidden Cards of `viewer` after `events`: the cards whose identity was never revealed to the
+/// Viewer by any Event of the Game so far, the step's own trace included (ADR-0048). The Viewer
+/// learns a card's identity when the card is in a zone it sees while it is face-up or the Viewer
+/// is its owner:
 ///
-/// They are computed from the Events and the zones' Visibility, never from the Observer.
+/// - at its `CardCreated` (a card is created face-up);
+/// - at a `CardMoved`, if the Viewer knew it at `from` with the Face it had before, or `to` is
+///   seen (the move lands it face-up);
+/// - at a `CardMovedFaceDown`, if the Viewer knew it at `from` with the Face it had before, or is
+///   its owner and sees `to`;
+/// - at a `CardTurned`, if the Viewer knows it in the zone it is in with the new Face.
+///
+/// What was learned stays learned: a card turned down again is not hidden again. They are computed
+/// from the Events, folded into a zone and a Face per card, and the zones' Visibility, never from
+/// the Observer.
 pub(crate) fn hidden_cards(
     ruleset: &DeclarativeRuleset,
     viewer: Viewer,
     events: &GameEvents,
 ) -> BTreeSet<CardInstanceId> {
     let mut created = BTreeSet::new();
-    let mut seen = BTreeSet::new();
+    let mut revealed = BTreeSet::new();
+    // The Face of each card, folded from the Events (a card is created face-up) and, with the
+    // owner, the zone it is in.
+    let mut faces: BTreeMap<CardInstanceId, (PlayerId, ZoneId, Face)> = BTreeMap::new();
     for event in events.all() {
         match event {
             Event::CardCreated {
                 card, owner, zone, ..
             } => {
                 created.insert(*card);
-                if sees(ruleset, viewer, *owner, zone) {
-                    seen.insert(*card);
+                faces.insert(*card, (*owner, zone.clone(), Face::Up));
+                if knows(ruleset, viewer, *owner, zone, Face::Up) {
+                    revealed.insert(*card);
                 }
             }
             Event::CardMoved {
@@ -121,13 +155,41 @@ pub(crate) fn hidden_cards(
                 player,
                 from,
                 to,
-            } if sees(ruleset, viewer, *player, from) || sees(ruleset, viewer, *player, to) => {
-                seen.insert(*card);
+            } => {
+                let before = faces.get(card).map_or(Face::Up, |(_, _, face)| *face);
+                if knows(ruleset, viewer, *player, from, before)
+                    || knows(ruleset, viewer, *player, to, Face::Up)
+                {
+                    revealed.insert(*card);
+                }
+                faces.insert(*card, (*player, to.clone(), Face::Up));
+            }
+            Event::CardMovedFaceDown {
+                card,
+                player,
+                from,
+                to,
+            } => {
+                let before = faces.get(card).map_or(Face::Up, |(_, _, face)| *face);
+                if knows(ruleset, viewer, *player, from, before)
+                    || (viewer == Viewer::Player(*player) && sees(ruleset, viewer, *player, to))
+                {
+                    revealed.insert(*card);
+                }
+                faces.insert(*card, (*player, to.clone(), Face::Down));
+            }
+            Event::CardTurned { card, face } => {
+                if let Some((owner, zone, held)) = faces.get_mut(card) {
+                    if knows(ruleset, viewer, *owner, zone, *face) {
+                        revealed.insert(*card);
+                    }
+                    *held = *face;
+                }
             }
             _ => {}
         }
     }
-    created.difference(&seen).copied().collect()
+    created.difference(&revealed).copied().collect()
 }
 
 /// One of the places a `CardCreated` can be: a list of Events and a position in it.
@@ -137,7 +199,11 @@ type At = (usize, usize);
 /// Cards in a real check; a test passes a seen card to see what a leak looks like.
 ///
 /// It draws from `rng` in this fixed order, with Fisher-Yates:
-/// 1. *Definitions*: the `CardCreated.definition` values of those cards are shuffled among them.
+/// 1. *Definitions*: the `CardCreated.definition` values of those cards are shuffled among the cards
+///    of the same card type, each with the `CardCreated.state` that goes with it, one shuffle per
+///    card type in the ruleset's declaration order (ADR-0048; before it, definitions were shuffled
+///    among all of them and the state stayed behind). A definition the catalog does not know is
+///    its own last class.
 /// 2. *Ids*: within each class of those cards created in the creation trace with the same owner
 ///    and the same creation zone, the classes by smallest id, the ids are shuffled. Ids stay dense
 ///    in creation order and a moved card still starts in its owner's zone. Each `CardCreated`
@@ -161,9 +227,21 @@ pub(crate) fn relabel(
         .chain(out.traces.iter_mut())
         .collect();
 
-    // 1. Definitions, among every `CardCreated` of a card to relabel.
-    let mut slots: Vec<At> = Vec::new();
-    let mut definitions: Vec<CardId> = Vec::new();
+    // 1. Definitions with their instance state, among the `CardCreated` of the cards to relabel
+    // that are of one card type.
+    let card_type_of = |definition: &CardId| -> Option<CardTypeId> {
+        ruleset
+            .catalog()
+            .card(definition)
+            .map(|found| found.card_type().clone())
+    };
+    let mut classes_of_type: Vec<(Option<CardTypeId>, Vec<At>)> = ruleset
+        .definition()
+        .card_types()
+        .iter()
+        .map(|card_type| (Some(card_type.id().clone()), Vec::new()))
+        .collect();
+    classes_of_type.push((None, Vec::new()));
     for (list, events) in lists.iter().enumerate() {
         for (index, event) in events.iter().enumerate() {
             if let Event::CardCreated {
@@ -171,16 +249,35 @@ pub(crate) fn relabel(
             } = event
             {
                 if to_relabel.contains(card) {
-                    slots.push((list, index));
-                    definitions.push(definition.clone());
+                    let kind = card_type_of(definition);
+                    if let Some((_, slots)) =
+                        classes_of_type.iter_mut().find(|(class, _)| *class == kind)
+                    {
+                        slots.push((list, index));
+                    }
                 }
             }
         }
     }
-    rng.shuffle(&mut definitions);
-    for (&(list, index), shuffled) in slots.iter().zip(definitions) {
-        if let Some(Event::CardCreated { definition, .. }) = lists[list].get_mut(index) {
-            *definition = shuffled;
+    for (_, slots) in &classes_of_type {
+        let mut pairs: Vec<(CardId, Vec<(StateName, FieldValue)>)> = slots
+            .iter()
+            .filter_map(|&(list, index)| match lists[list].get(index) {
+                Some(Event::CardCreated {
+                    definition, state, ..
+                }) => Some((definition.clone(), state.clone())),
+                _ => None,
+            })
+            .collect();
+        rng.shuffle(&mut pairs);
+        for (&(list, index), (shuffled, shuffled_state)) in slots.iter().zip(pairs) {
+            if let Some(Event::CardCreated {
+                definition, state, ..
+            }) = lists[list].get_mut(index)
+            {
+                *definition = shuffled;
+                *state = shuffled_state;
+            }
         }
     }
 
@@ -339,7 +436,10 @@ fn reshuffle_unseen_order(
 /// Answer (ADR-0034): they go through the same permutation.
 fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceId) {
     match event {
-        Event::CardMoved { card, .. } | Event::CardStateChanged { card, .. } => {
+        Event::CardMoved { card, .. }
+        | Event::CardMovedFaceDown { card, .. }
+        | Event::CardTurned { card, .. }
+        | Event::CardStateChanged { card, .. } => {
             *card = map(*card);
         }
         Event::ZoneShuffled { order, .. } => {
@@ -393,7 +493,8 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
 ///
 /// `observer` has followed the step, `state` is the GameState after it, `observed` is the Observed
 /// GameState after it. Derived Reads are taken of every Visible Card in handle order: every int
-/// field of its Card Definition, in catalog order.
+/// field of its Card Definition, in catalog order; a Concealed Card has none. The Viewer's Observed
+/// Legal Actions in `state` are listed in Listing Order.
 pub(crate) fn observed_step(
     ruleset: &DeclarativeRuleset,
     observer: &Observer,
@@ -415,12 +516,14 @@ pub(crate) fn observed_step(
             }
         }
     }
+    let legal_actions = ruleset.observed_legal_actions(observer, state)?;
     Ok(ObservedStep {
         viewer: observer.viewer(),
         events,
         taken,
         state: observed,
         derived_reads,
+        legal_actions,
     })
 }
 
@@ -520,7 +623,8 @@ pub fn check_observed_consistency(
 
 /// Observations ignore hidden cards: the Observed Step of a Viewer, and the Observed Step of the
 /// Relabelled Game, must be equal. A violation names the first observed part that differs: an
-/// Observed Event, the Taken Action, a field of the Observed GameState, or a Derived Read.
+/// Observed Event, the Taken Action, a field of the Observed GameState, a Derived Read or a Legal
+/// Action.
 pub fn check_hidden_cards_ignored(
     observed: &ObservedStep,
     relabelled: &ObservedStep,
@@ -582,11 +686,29 @@ fn observed_step_difference(observed: &ObservedStep, relabelled: &ObservedStep) 
             relabelled.derived_reads[index].2
         ));
     }
-    (observed.derived_reads.len() != relabelled.derived_reads.len()).then(|| {
-        format!(
+    if observed.derived_reads.len() != relabelled.derived_reads.len() {
+        return Some(format!(
             "the number of Derived Reads differs: {}, and {} when relabelled",
             observed.derived_reads.len(),
             relabelled.derived_reads.len()
+        ));
+    }
+    if let Some(index) = observed
+        .legal_actions
+        .iter()
+        .zip(&relabelled.legal_actions)
+        .position(|(one, other)| one != other)
+    {
+        return Some(format!(
+            "the Legal Action at index {index} differs: {:?}, and {:?} when relabelled",
+            observed.legal_actions[index], relabelled.legal_actions[index]
+        ));
+    }
+    (observed.legal_actions.len() != relabelled.legal_actions.len()).then(|| {
+        format!(
+            "the number of Legal Actions differs: {}, and {} when relabelled",
+            observed.legal_actions.len(),
+            relabelled.legal_actions.len()
         )
     })
 }
@@ -594,7 +716,7 @@ fn observed_step_difference(observed: &ObservedStep, relabelled: &ObservedStep) 
 /// The first part in which two Observed GameStates differ, or `None` when they are equal: the
 /// Turn Number, the Active Player, the phase, the outcome, a Player's Player state (ADR-0041), a
 /// Player's zone (its count, then its cards), then the Visible Cards (their number, then one's
-/// owner, definition or state).
+/// owner, definition, state or Face), then the Concealed Cards (their number, then one).
 fn observed_state_difference(
     one: &ObservedGameState,
     one_name: &str,
@@ -756,6 +878,30 @@ fn observed_state_difference(
                 card.card(),
                 card.state(),
                 other_card.state()
+            ));
+        }
+        if card.face() != other_card.face() {
+            return Some(format!(
+                "the Visible Card {:?} faces {:?} in {one_name} and {:?} in {other_name}",
+                card.card(),
+                card.face(),
+                other_card.face()
+            ));
+        }
+    }
+    let (concealed, other_concealed) = (one.concealed_cards(), other.concealed_cards());
+    if concealed.len() != other_concealed.len() {
+        return Some(format!(
+            "there are {} Concealed Cards in {one_name} and {} in {other_name}",
+            concealed.len(),
+            other_concealed.len()
+        ));
+    }
+    for (card, other_card) in concealed.iter().zip(other_concealed) {
+        if card != other_card {
+            return Some(format!(
+                "the Concealed Card {:?} is {card:?} in {one_name} and {other_card:?} in {other_name}",
+                card.card()
             ));
         }
     }

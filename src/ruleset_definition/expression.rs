@@ -222,6 +222,11 @@ fn resolve_name(
     name: &str,
     at: &DefinitionPath,
 ) -> Result<(CardValue, FieldType), DefinitionError> {
+    // `face` is the Face of any card, whatever its card type: no card type declares a field or an
+    // instance state of that name (ADR-0047).
+    if name == "face" && !param.types.is_empty() {
+        return Ok((CardValue::Face, FieldType::Text));
+    }
     let mut first: Option<(&CardTypeId, CardValue, FieldType)> = None;
     for id in &param.types {
         let card_type = refs.card_type(id);

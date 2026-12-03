@@ -250,6 +250,17 @@ pub enum DefinitionErrorKind {
     /// `InvalidId` of it would have, such as `card_types[0].id` or `actions[x].params[0].name`:
     /// `player` starts the Player refs, `player.<id>` (ADR-0041).
     ReservedId { id: String },
+    /// The `face` of a `move` or a `turn` of an action, a cost or a Card Effect, such as
+    /// `actions[x].effects[0].move.face` or `cards[x].effects[0].do[1].turn.face`: only `up` and
+    /// `down` exist, written in lower case (ADR-0047).
+    InvalidFace { found: String },
+    /// The `face` of a `move ... face: down`, at the same path: a face-down card exists only where
+    /// every Viewer sees the zone, so `zone`, the `to` of the move, must be `public` (ADR-0047).
+    FaceDownIntoNonPublicZone { zone: String },
+    /// A field or an instance state a card type declares with a name the format keeps, at the path
+    /// an `InvalidId` of it would have, such as `card_types[c].fields[1].name` or
+    /// `card_types[c].instance_state[0].name`: `face` is what `<card>.face` reads (ADR-0047).
+    ReservedName { name: String },
     /// A `set_state` or `add_state` of an action, a Card Effect or a branch of either, at the key
     /// of the primitive, such as `actions[x].effects[0].set_state`: it must name exactly one of
     /// `card` and `player` (ADR-0041).
@@ -478,6 +489,16 @@ impl fmt::Display for DefinitionErrorKind {
                 "the card type `{card_type}` has no bool `tapped` state to tap"
             ),
             Self::ReservedId { id } => write!(f, "`{id}` is a reserved id"),
+            Self::InvalidFace { found } => {
+                write!(f, "`{found}` is not a face: only `up` and `down` exist")
+            }
+            Self::FaceDownIntoNonPublicZone { zone } => write!(
+                f,
+                "a card cannot be moved face-down into the zone `{zone}`, which is not public"
+            ),
+            Self::ReservedName { name } => {
+                write!(f, "`{name}` is a reserved name of a field or instance state")
+            }
             Self::InvalidStateTarget => write!(
                 f,
                 "a `set_state` or `add_state` names exactly one of `card` and `player`"

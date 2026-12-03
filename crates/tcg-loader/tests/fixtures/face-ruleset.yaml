@@ -57,6 +57,8 @@ turn:
         - strike
         - to_shelf
         - take_back
+        - shelve_down
+        - swap_shelf
         - end_turn
     - id: end
       automatic: []
@@ -152,6 +154,20 @@ actions:
       - { name: card, zone: field, card_type: unit }
     effects:
       - move: { card: { ref: card }, to: hand }
+
+  # A face-down move between the two public zones: of a face-up card of the field to the shelf, and
+  # of a card of the shelf back to the field.
+  - id: shelve_down
+    params:
+      - { name: card, zone: field, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: shelf, face: down }
+
+  - id: swap_shelf
+    params:
+      - { name: card, zone: shelf, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: field, face: down }
 
   - id: end_turn
     effects: [ { end_turn: {} } ]

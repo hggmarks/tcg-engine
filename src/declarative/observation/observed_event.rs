@@ -2,7 +2,9 @@
 //!
 //! No variant carries a Card Instance Id or a Random State. A card is named by the Observed Card
 //! the Viewer holds for it, and only while the Viewer sees it; what the Viewer cannot see is
-//! anonymous (an owner and zones, never a card, never an order).
+//! anonymous (an owner and zones, never a card, never an order). A Concealed Card (a face-down card
+//! in a public zone, as a Viewer other than its owner sees it, ADR-0048) is named by its handle too,
+//! but no Observed Event carries its Card Definition until it stops being concealed to the Viewer.
 
 use std::fmt;
 
@@ -12,7 +14,9 @@ use crate::card_catalog::CardId;
 use crate::declarative::decision::DecisionKind;
 use crate::declarative::state::Loss;
 use crate::player::PlayerId;
-use crate::ruleset_definition::{ActionId, FieldValue, PhaseId, PlayerStateId, StateName, ZoneId};
+use crate::ruleset_definition::{
+    ActionId, CardTypeId, Face, FieldValue, PhaseId, PlayerStateId, StateName, ZoneId,
+};
 use crate::turn::TurnNumber;
 
 /// One Event as a Viewer observes it (ADR-0029). No variant carries a Card Instance Id or a Random
@@ -62,6 +66,74 @@ pub enum ObservedEvent {
         player: PlayerId,
         from: ZoneId,
         to: ZoneId,
+    },
+    /// A card moved face-down (`CardMovedFaceDown`, ADR-0047) that the Viewer saw before and sees
+    /// after, and holds the same handle for: for its owner, a Visible Card that is now face-down,
+    /// and for any other Viewer a Concealed Card that was one already (a face-down move between
+    /// public zones).
+    CardMovedFaceDown {
+        card: ObservedCard,
+        player: PlayerId,
+        from: ZoneId,
+        to: ZoneId,
+    },
+    /// A card came into the sight of its owner face-down: a new Observed Card, with its Card
+    /// Definition and its instance state at that point of the transition.
+    CardMovedFaceDownIntoSight {
+        card: ObservedCard,
+        player: PlayerId,
+        from: ZoneId,
+        to: ZoneId,
+        definition: CardId,
+        state: Vec<(StateName, FieldValue)>,
+    },
+    /// A card came into the sight of a Viewer other than its owner face-down: a new Observed Card of
+    /// a Concealed Card, with its card type and its instance state at that point, never its Card
+    /// Definition.
+    ConcealedCardMovedIntoSight {
+        card: ObservedCard,
+        player: PlayerId,
+        from: ZoneId,
+        to: ZoneId,
+        card_type: CardTypeId,
+        state: Vec<(StateName, FieldValue)>,
+    },
+    /// A card the Viewer held as a Visible Card, in a zone it sees, was moved face-down into a
+    /// public zone and so became a Concealed Card to a Viewer other than its owner. The handle is
+    /// kept and the Card Definition is dropped from the Observed GameState; `card_type` is what the
+    /// Concealed Card keeps of it.
+    CardMovedFaceDownConcealed {
+        card: ObservedCard,
+        player: PlayerId,
+        from: ZoneId,
+        to: ZoneId,
+        card_type: CardTypeId,
+    },
+    /// A card a Viewer knew the definition of, or its owner, turned in place to `face`. A card turned
+    /// down that a Viewer other than its owner knew is `CardTurnedConcealed` instead. A turn to the
+    /// Face the card has is observed too, and changes nothing.
+    CardTurned { card: ObservedCard, face: Face },
+    /// A Visible Card of the Viewer, which is not its owner's, turned face-down in a public zone: it
+    /// becomes a Concealed Card under the same handle and its Card Definition is dropped.
+    CardTurnedConcealed {
+        card: ObservedCard,
+        card_type: CardTypeId,
+    },
+    /// A Concealed Card was turned face-up, the reveal: the same handle, now a Visible Card of
+    /// `definition`.
+    ConcealedCardTurnedFaceUp {
+        card: ObservedCard,
+        definition: CardId,
+    },
+    /// A Concealed Card was moved by a `CardMoved`, which lands its card face-up, into a zone the
+    /// Viewer sees: the reveal, under the same handle. (Into a zone it cannot see, it is
+    /// `CardMovedOutOfSight` and the definition is not revealed.)
+    ConcealedCardMovedFaceUp {
+        card: ObservedCard,
+        player: PlayerId,
+        from: ZoneId,
+        to: ZoneId,
+        definition: CardId,
     },
     /// A zone the Viewer sees was reordered: its new order, bottom first. Never the Random State.
     ZoneShuffled {

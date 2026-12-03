@@ -4,7 +4,10 @@
 //! Viewer. The rule per Event is total: a card appears (gets the next handle) when a `CardCreated`
 //! puts it, or a `CardMoved` brings it from a zone the Viewer cannot see, into a zone the Viewer
 //! sees; it disappears (its handle is retired, never reused) when a `CardMoved` takes it from a seen
-//! zone to an unseen one; otherwise it keeps its handle. Every other Event leaves the mapping alone.
+//! zone to an unseen one; otherwise it keeps its handle. `CardMovedFaceDown` is a move for this rule,
+//! and a `CardTurned` changes no handle: a face-down card in a public zone is a card the Viewer
+//! holds a handle for, a Concealed Card to every Viewer but its owner (ADR-0048). Every other Event
+//! leaves the mapping alone.
 
 use std::collections::BTreeMap;
 
@@ -16,7 +19,7 @@ use crate::declarative::event::Event;
 use crate::declarative::state::{CardInstanceId, GameState};
 use crate::player::PlayerId;
 use crate::ruleset::Observations;
-use crate::ruleset_definition::{Visibility, ZoneId};
+use crate::ruleset_definition::{Face, Visibility, ZoneId};
 
 /// A Viewer's fold of the Events applied to the Empty GameState, so far. Built by
 /// [`Observations::observer`]; it changes no GameState, Event or Game Record.
@@ -95,6 +98,12 @@ impl Observer {
                 player,
                 from,
                 to,
+            }
+            | Event::CardMovedFaceDown {
+                card,
+                player,
+                from,
+                to,
             } => {
                 let before = sees(ruleset, self.viewer, *player, from)?;
                 let after = sees(ruleset, self.viewer, *player, to)?;
@@ -113,7 +122,7 @@ impl Observer {
                     (None, false) => Ok(Sight::Unseen),
                 }
             }
-            Event::CardStateChanged { card, .. } => {
+            Event::CardStateChanged { card, .. } | Event::CardTurned { card, .. } => {
                 Ok(self.observed_card(*card).map_or(Sight::Unseen, Sight::Kept))
             }
             Event::ZoneShuffled { .. }
@@ -171,6 +180,27 @@ pub(super) fn sees(
         Visibility::Owner => viewer == Viewer::Player(owner),
         Visibility::Hidden => false,
     })
+}
+
+/// Whether a card of `owner` that is `face` in `owner`'s zone `zone` is a Concealed Card to `viewer`
+/// (ADR-0048): face-down, in a `public` zone, and the Viewer is not its owner. The one predicate
+/// the Observer, the projection of Events and the Observed GameState all use. A Viewer other than
+/// the owner sees a zone only if it is public, so a card such a Viewer holds a handle for in a seen
+/// zone is concealed exactly when it is face-down.
+pub(super) fn conceals(
+    ruleset: &DeclarativeRuleset,
+    viewer: Viewer,
+    owner: PlayerId,
+    zone: &ZoneId,
+    face: Face,
+) -> Result<bool, ObservationError> {
+    let declared = ruleset
+        .definition()
+        .zone(zone)
+        .ok_or(ObservationError::ObserverOutOfStep)?;
+    Ok(face == Face::Down
+        && declared.visibility() == Visibility::Public
+        && viewer != Viewer::Player(owner))
 }
 
 impl Observations for DeclarativeRuleset {

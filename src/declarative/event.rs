@@ -7,7 +7,7 @@ use super::state::{CardInstanceId, Loss};
 use crate::card_catalog::CardId;
 use crate::player::PlayerId;
 use crate::random::RandomState;
-use crate::ruleset_definition::{FieldValue, PhaseId, PlayerStateId, StateName, ZoneId};
+use crate::ruleset_definition::{Face, FieldValue, PhaseId, PlayerStateId, StateName, ZoneId};
 use crate::turn::TurnNumber;
 
 /// A fact that occurred. Applying Events through `GameState::apply` is the only way a declarative
@@ -32,6 +32,19 @@ pub enum Event {
         from: ZoneId,
         to: ZoneId,
     },
+    /// A card left `from`, wherever it was in that list, and went onto the top of `to` face-down,
+    /// atomically: the card's identity never shows between a move and a turn (ADR-0047). Both zones
+    /// belong to `player`. Like `CardMoved` it makes every Stack Item that bound the card Fizzle.
+    CardMovedFaceDown {
+        card: CardInstanceId,
+        player: PlayerId,
+        from: ZoneId,
+        to: ZoneId,
+    },
+    /// A card turned in place to `face` (ADR-0047). It changes nothing else, and it is not a move:
+    /// no Stack Item Fizzles. The Ruleset emits it only for a Face that actually changes; applying
+    /// it to the Face the card already has is accepted and changes nothing.
+    CardTurned { card: CardInstanceId, face: Face },
     /// A zone was reordered. `order` is the complete resulting order (bottom first) and
     /// `random_state` is the Random State after the shuffle, so applying the Event is exact and
     /// needs no generator. Future per-Player observations must never expose `random_state` or the

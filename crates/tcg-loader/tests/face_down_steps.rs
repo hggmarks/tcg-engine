@@ -7,6 +7,7 @@
 //!
 //! Each Player opens with the whole deck in the hand: two `alpha`, two `beta` and two `omen`.
 
+use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
 };
@@ -17,7 +18,9 @@ use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_engine::ruleset_definition::{
     ActionId, DefinitionError, DefinitionErrorKind, Face, FieldValue, ParamName, StateName, ZoneId,
 };
-use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition, LoadError};
+use tcg_loader::{
+    load_card_catalog, load_deck_list, load_ruleset_definition, CatalogLoadError, LoadError,
+};
 
 const RULESET: &str = include_str!("fixtures/face-ruleset.yaml");
 const CATALOG: &str = include_str!("fixtures/face-catalog.yaml");
@@ -444,4 +447,97 @@ fn a_card_type_declaring_face_is_a_reserved_name() {
             .index(0)
             .key("name")
     );
+}
+
+// ---- the load errors of a Card Effect, at their catalog Definition Path
+
+/// The error the engine reports for the catalog `yaml` against the fixture ruleset.
+fn catalog_error(yaml: &str) -> CatalogError {
+    let definition = load_ruleset_definition(RULESET).expect("the ruleset loads");
+    match load_card_catalog(&definition, yaml) {
+        Err(CatalogLoadError::Catalog(error)) => error,
+        other => panic!("expected a catalog error, got {other:?}"),
+    }
+}
+
+/// `cards[omen].effects[0].do[0]` followed by `keys`: where the engine reports an error of the
+/// first step of the relic's Card Effect.
+fn omen_step(keys: &[&str]) -> DefinitionPath {
+    let mut at = path()
+        .key("cards")
+        .id("omen")
+        .key("effects")
+        .index(0)
+        .key("do")
+        .index(0);
+    for key in keys {
+        at = at.key(*key);
+    }
+    at
+}
+
+fn invalid_card_effect(at: DefinitionPath, kind: DefinitionErrorKind) -> CatalogError {
+    CatalogError {
+        path: at,
+        kind: CatalogErrorKind::InvalidCardEffect {
+            error: Box::new(kind),
+        },
+    }
+}
+
+#[test]
+fn a_bad_face_in_a_card_effect_is_a_typed_error_at_its_catalog_path() {
+    // A `move` with a face that is not `up` or `down`.
+    let yaml = edit(
+        CATALOG,
+        "to: shelf, face: down }",
+        "to: shelf, face: sideways }",
+    );
+    assert_eq!(
+        catalog_error(&yaml),
+        invalid_card_effect(
+            omen_step(&["move", "face"]),
+            DefinitionErrorKind::InvalidFace {
+                found: "sideways".to_string()
+            }
+        )
+    );
+
+    // A `turn` with one.
+    let yaml = edit(
+        CATALOG,
+        "- move: { card: { ref: self }, to: shelf, face: down }",
+        "- turn: { card: { ref: self }, face: sideways }",
+    );
+    assert_eq!(
+        catalog_error(&yaml),
+        invalid_card_effect(
+            omen_step(&["turn", "face"]),
+            DefinitionErrorKind::InvalidFace {
+                found: "sideways".to_string()
+            }
+        )
+    );
+
+    // A face-down move into a zone that is not public: the hand.
+    let yaml = edit(CATALOG, "to: shelf, face: down }", "to: hand, face: down }");
+    assert_eq!(
+        catalog_error(&yaml),
+        invalid_card_effect(
+            omen_step(&["move", "face"]),
+            DefinitionErrorKind::FaceDownIntoNonPublicZone {
+                zone: "hand".to_string()
+            }
+        )
+    );
+
+    // The real catalog loads: a face-down move into the public shelf, and a turn with `up`.
+    let definition = load_ruleset_definition(RULESET).expect("the ruleset loads");
+    load_card_catalog(&definition, CATALOG).expect("the catalog loads");
+    let yaml = edit(
+        CATALOG,
+        "- move: { card: { ref: self }, to: shelf, face: down }",
+        "- turn: { card: { ref: self }, face: up }",
+    );
+    load_card_catalog(&definition, &yaml).expect("a turn up in a Card Effect loads");
 }

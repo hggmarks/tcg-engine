@@ -1,7 +1,7 @@
 //! The Derived Read of a card the Viewer sees (ADR-0024, ADR-0025, ADR-0028).
 
 use super::error::ObservationError;
-use super::observer::{sees, Observer};
+use super::observer::{conceals, sees, Observer};
 use super::viewer::{ObservedCard, Viewer};
 use crate::declarative::action::Rejection;
 use crate::declarative::creation::DeclarativeRuleset;
@@ -16,7 +16,8 @@ impl DeclarativeRuleset {
     ///
     /// The checks come in this order: the Viewer is a Player of `state` (`UnknownViewer`); the
     /// Viewer holds `card` (`UnknownObservedCard`); the card is in `state` and in a zone the Viewer
-    /// sees (`ObserverOutOfStep`); its Card Definition has an int field of that name
+    /// sees (`ObserverOutOfStep`); the card is not a Concealed Card (`ConcealedCard`, ADR-0048);
+    /// its Card Definition has an int field of that name
     /// (`NotAnIntField`); the sum fits an int (`DerivedValueOverflow`).
     pub fn derived_read(
         &self,
@@ -39,6 +40,11 @@ impl DeclarativeRuleset {
         let zone = state.zone_of(id).ok_or(out_of_step.clone())?;
         if !sees(self, viewer, instance.owner(), zone)? {
             return Err(out_of_step);
+        }
+
+        // A Concealed Card is seen and its definition is not known: there is nothing to read.
+        if conceals(self, viewer, instance.owner(), zone, instance.face())? {
+            return Err(ObservationError::ConcealedCard { card });
         }
 
         let definition = self

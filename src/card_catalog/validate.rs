@@ -460,6 +460,7 @@ fn find_phase_leaving(
             }
             EffectDraft::ChooseCard { .. }
             | EffectDraft::Move { .. }
+            | EffectDraft::Turn { .. }
             | EffectDraft::SetState { .. }
             | EffectDraft::AddState { .. }
             | EffectDraft::SetPlayerState { .. }

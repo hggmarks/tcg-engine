@@ -258,6 +258,25 @@ pub enum Visibility {
     Public,
 }
 
+/// Which way a card faces (ticket [46], ADR-0047): a primitive of the Card Instance, changed only by
+/// the Events `CardMovedFaceDown` and `CardTurned` (a `CardMoved` lands its card face-up). Every card
+/// is created `Up`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Face {
+    Up,
+    Down,
+}
+
+impl Face {
+    /// The text `.face` reads and the format writes: `"up"` or `"down"`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Face::Up => "up",
+            Face::Down => "down",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardType {
     pub(super) id: CardTypeId,
@@ -709,6 +728,8 @@ pub enum CardValue {
     Field(FieldName),
     /// An instance state of the card.
     State(StateName),
+    /// The card's Face as text, `"up"` or `"down"` (`<card>.face`, ADR-0047).
+    Face,
 }
 
 /// A cost of an action, paid before its effects run.
@@ -721,8 +742,14 @@ pub enum Cost {
     /// `tapped` instance state.
     TapCard { card: CardRef },
     /// Moves `card` from the zone it is in onto the Top of `to`, a zone of its owner, as the
-    /// `move` effect does.
-    Move { card: CardRef, to: ZoneId },
+    /// `move` effect does. With `face: Down` it is a `CardMovedFaceDown`, and `to` is public.
+    Move {
+        card: CardRef,
+        to: ZoneId,
+        face: Face,
+    },
+    /// Turns `card` in place to `face`, if it changes (ADR-0047).
+    Turn { card: CardRef, face: Face },
     /// Sets the Player state `state` of each target to `value`, if it changes (ADR-0041).
     SetPlayerState {
         player: PlayerTarget,
@@ -745,8 +772,15 @@ pub enum Effect {
     EndTurn,
     /// Moves to the next action phase of the Turn, running the automatic phases between (ADR-0042).
     AdvancePhase,
-    /// Moves `card` from the zone it is in onto the Top of `to`, a zone of its owner.
-    Move { card: CardRef, to: ZoneId },
+    /// Moves `card` from the zone it is in onto the Top of `to`, a zone of its owner. With
+    /// `face: Down` it is a `CardMovedFaceDown`, and `to` is public (ADR-0047).
+    Move {
+        card: CardRef,
+        to: ZoneId,
+        face: Face,
+    },
+    /// Turns `card` in place to `face`, if it changes (ADR-0047).
+    Turn { card: CardRef, face: Face },
     /// Sets the instance state `state` of `card` to `value`, if it changes.
     SetState {
         card: CardRef,
