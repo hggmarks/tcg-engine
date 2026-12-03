@@ -285,6 +285,7 @@ fn validate_triggered(
             TriggerMatcher::Enter(zone_id)
         }
         TriggerMatcherDraft::TurnStart => TriggerMatcher::TurnStart,
+        TriggerMatcherDraft::TurnedFaceUp => TriggerMatcher::TurnedFaceUp,
         TriggerMatcherDraft::Other(key) => {
             return fail(
                 on,

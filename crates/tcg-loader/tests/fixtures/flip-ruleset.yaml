@@ -1,0 +1,78 @@
+# A small ruleset for the flip-effect tests (ticket #112, ADR-0050): two Players, a deck, a hand
+# and a public `field` that is the Active Zone, and one card type `relic` that carries Card Effects.
+# Each Player draws two cards from the top of the deck (its last card), so the hand holds the two
+# `seer` and the deck the two `filler` (see flip-deck.yaml).
+# The actions put a relic on the field face-up or face-down and turn it up or down, so that a
+# `turned_face_up` trigger meets each Event it must match (`CardTurned` to `up`) and each it must
+# not (`CardTurned` to `down`, a `CardMoved` that lands face-up, a `CardMovedFaceDown`).
+# Format: rulesets/formats.md.
+meta: { id: flip, version: 1 }
+
+parameters:
+  players: 2
+  starting_player: 0
+
+zones:
+  - { id: deck,  visibility: hidden, ordered: true }
+  - { id: hand,  visibility: owner,  ordered: false }
+  - { id: field, visibility: public, ordered: false }
+
+card_types:
+  - id: relic
+    fields:
+      - { name: name, type: text }
+    instance_state: []
+    effects: true
+
+effects:
+  active_zone: field
+
+inputs:
+  - { id: main_deck, card_types: [relic], size: 4, max_copies: 2, zone: deck }
+
+# The deck is not shuffled.
+setup:
+  - draw: { player: each, from: deck, to: hand, count: 2 }
+
+turn:
+  phases:
+    - id: main
+      actions:
+        - place_up
+        - place_down
+        - turn_up
+        - turn_down
+        - end_turn
+    - id: end
+      automatic: []
+
+actions:
+  # A relic of the hand goes onto the field face-up: a `CardMoved`.
+  - id: place_up
+    params:
+      - { name: card, zone: hand, card_type: relic }
+    effects:
+      - move: { card: { ref: card }, to: field }
+
+  # A relic of the hand goes onto the field face-down: a `CardMovedFaceDown`.
+  - id: place_down
+    params:
+      - { name: card, zone: hand, card_type: relic }
+    effects:
+      - move: { card: { ref: card }, to: field, face: down }
+
+  # A relic of the field turns face-up, or face-down.
+  - id: turn_up
+    params:
+      - { name: card, zone: field, card_type: relic }
+    effects:
+      - turn: { card: { ref: card }, face: up }
+
+  - id: turn_down
+    params:
+      - { name: card, zone: field, card_type: relic }
+    effects:
+      - turn: { card: { ref: card }, face: down }
+
+  - id: end_turn
+    effects: [ { end_turn: {} } ]

@@ -158,6 +158,9 @@ pub enum TriggerMatcher {
     Enter(ZoneId),
     /// The controller's Turn began.
     TurnStart,
+    /// The card itself was turned face-up (`CardTurned` to `up`): a flip summon, a flip by an
+    /// attack. Not a card that moved into a zone face-up, nor one turned face-down.
+    TurnedFaceUp,
 }
 
 /// `while` and `modify`: while the condition holds, the Field Modifier applies to the carrying

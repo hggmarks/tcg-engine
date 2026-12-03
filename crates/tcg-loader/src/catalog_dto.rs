@@ -131,11 +131,12 @@ struct ScopeDto {
 #[serde(deny_unknown_fields)]
 struct EmptyDto {}
 
-/// The value of `on`: a single-key map, `{ enter: <zone> }` or `{ turn_start: {} }`. The key of any
+/// The value of `on`: a single-key map, `{ enter: <zone> }`, `{ turn_start: {} }` or `{ turned_face_up: {} }`. The key of any
 /// other matcher is kept, so that the engine rejects it and a code frontend gets the same error.
 enum MatcherDto {
     Enter(String),
     TurnStart,
+    TurnedFaceUp,
     Other(String),
 }
 
@@ -160,6 +161,10 @@ impl<'de> Deserialize<'de> for MatcherDto {
                         let EmptyDto {} = map.next_value()?;
                         MatcherDto::TurnStart
                     }
+                    "turned_face_up" => {
+                        let EmptyDto {} = map.next_value()?;
+                        MatcherDto::TurnedFaceUp
+                    }
                     _ => {
                         map.next_value::<IgnoredAny>()?;
                         MatcherDto::Other(key)
@@ -182,6 +187,7 @@ impl CardEffectDto {
             on: self.on.map(|matcher| match matcher {
                 MatcherDto::Enter(zone) => TriggerMatcherDraft::Enter(zone),
                 MatcherDto::TurnStart => TriggerMatcherDraft::TurnStart,
+                MatcherDto::TurnedFaceUp => TriggerMatcherDraft::TurnedFaceUp,
                 MatcherDto::Other(key) => TriggerMatcherDraft::Other(key),
             }),
             condition: self.condition.map(ExpressionDto::into_draft),

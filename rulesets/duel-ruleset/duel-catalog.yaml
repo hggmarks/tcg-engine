@@ -1,7 +1,8 @@
-# The cards of the Duel Ruleset v4 (rulesets/duel-ruleset/duel-ruleset.yaml): sixteen monsters of
+# The cards of the Duel Ruleset v5 (rulesets/duel-ruleset/duel-ruleset.yaml): eighteen monsters of
 # level 1 to 4 (normal summoned), four of level 5 to 6 (one tribute), three of level 7 to 8 (two
-# tributes), and three normal spells. Format: rulesets/formats.md.
-meta: { ruleset: duel, ruleset_version: 5 }
+# tributes), and three normal spells. Two of the level 1 to 4 monsters have a flip effect. Format:
+# rulesets/formats.md.
+meta: { ruleset: duel, ruleset_version: 6 }
 
 cards:
   # Level 1.
@@ -13,10 +14,31 @@ cards:
   - { id: dusk_raven,    type: monster, fields: { name: "Dusk Raven",    level: 2, atk: 800, def: 400 } }
   - { id: pebble_golem,  type: monster, fields: { name: "Pebble Golem",  level: 2, atk: 700, def: 900 } }
   - { id: reed_stalker,  type: monster, fields: { name: "Reed Stalker",  level: 2, atk: 900, def: 500 } }
+  # A flip effect (ADR-0050) is a Triggered Card Effect on `turned_face_up`: it fires when its card
+  # is turned face-up by a flip summon or by an attack on it, wherever the card is by then (a
+  # monster the attack destroys still gets its effect). Lantern Seer: its controller draws 1 card.
+  - id: lantern_seer
+    type: monster
+    fields: { name: "Lantern Seer", level: 2, atk: 500, def: 800 }
+    effects:
+      - on: { turned_face_up: {} }
+        do:
+          - draw: { player: controller, from: deck, to: hand, count: 1 }
 
   # Level 3.
   - { id: tide_scribe,   type: monster, fields: { name: "Tide Scribe",   level: 3, atk: 1000, def: 1100 } }
   - { id: bramble_wolf,  type: monster, fields: { name: "Bramble Wolf",  level: 3, atk: 1100, def: 800 } }
+  # Burrow Mole: its controller chooses a monster of the opponent's Monster Zone, a face-down one
+  # included, and sends it to the Graveyard; nothing when there is none. The choice has no `where`:
+  # nothing reads a field of a face-down card.
+  - id: burrow_mole
+    type: monster
+    fields: { name: "Burrow Mole", level: 3, atk: 600, def: 400 }
+    effects:
+      - on: { turned_face_up: {} }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: monster_zone, card_type: monster, owner: opponent }
+          - move: { card: { ref: victim }, to: graveyard }
   - { id: ember_fox,     type: monster, fields: { name: "Ember Fox",     level: 3, atk: 1200, def: 700 } }
   - { id: iron_beetle,   type: monster, fields: { name: "Iron Beetle",   level: 3, atk: 1300, def: 1000 } }
   - { id: gale_hawk,     type: monster, fields: { name: "Gale Hawk",     level: 3, atk: 1400, def: 600 } }

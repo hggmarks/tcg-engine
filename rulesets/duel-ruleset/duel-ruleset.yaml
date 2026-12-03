@@ -1,10 +1,11 @@
-# The Duel Ruleset v4 (tickets [39] to [42] of the Phase G roadmap, and [46] of Phase H): a duel
+# The Duel Ruleset v5 (tickets [39] to [42] of the Phase G roadmap, and [46] and [47] of Phase H): a duel
 # between two Players, each with Life Points and a deck of monsters and spells, with a Main and a
 # Battle phase, monster positions, combat between monsters, tribute summons, normal spells and
 # monsters set face-down (a set monster is face-down in defence position, a flip summon turns it
-# face-up in attack position, and an attack on it turns it face-up first). Spec: duel-ruleset.md.
+# face-up in attack position, and an attack on it turns it face-up first), and flip effects (a monster
+# whose Card Effect fires when it is turned face-up). Spec: duel-ruleset.md.
 # Format: ../formats.md.
-meta: { id: duel, version: 5 }
+meta: { id: duel, version: 6 }
 
 parameters:
   players: 2
@@ -32,7 +33,8 @@ card_types:
       - { name: position, type: text, init: "attack" }
       # Whether the monster arrived or changed position this Turn: it may not change position then.
       - { name: position_fixed, type: bool, init: false }
-    effects: false
+    # A monster may carry a flip effect (ADR-0050): a Triggered Card Effect on `turned_face_up`.
+    effects: true
   # A normal spell (ADR-0044): its Card Effect acts while it is in the Spell/Trap Zone.
   - id: spell
     fields:
@@ -41,7 +43,8 @@ card_types:
     effects: true
 
 # Where Card Effects act: a spell's `enter` trigger fires on arrival in the Spell/Trap Zone
-# (ADR-0044). Monsters carry no Card Effect until ticket [47], which may revisit this.
+# (ADR-0044). A monster's flip effect (`turned_face_up`) fires wherever the monster is when it is
+# turned up, like `enter`, so the Monster Zone is not an Active Zone (ADR-0050).
 effects:
   active_zone: spell_trap_zone
 

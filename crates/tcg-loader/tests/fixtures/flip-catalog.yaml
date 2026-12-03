@@ -1,0 +1,13 @@
+# The cards of flip-ruleset.yaml (ticket #112). `seer` carries a flip effect: when it is turned
+# face-up its controller draws a card. `filler` carries none.
+meta: { ruleset: flip, ruleset_version: 1 }
+
+cards:
+  - id: seer
+    type: relic
+    fields: { name: "Seer" }
+    effects:
+      - on: { turned_face_up: {} }
+        do:
+          - draw: { player: controller, from: deck, to: hand, count: 1 }
+  - { id: filler, type: relic, fields: { name: "Filler" } }

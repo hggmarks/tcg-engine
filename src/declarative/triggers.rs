@@ -26,7 +26,7 @@ use super::state::{CardInstance, CardInstanceId, GameState};
 use crate::card_catalog::{CardEffect, TriggerMatcher, TriggeredCardEffect};
 use crate::player::PlayerId;
 use crate::ruleset_definition::Effect;
-use crate::ruleset_definition::ParamName;
+use crate::ruleset_definition::{Face, ParamName};
 
 /// The Trigger Cap: the hard limit of trigger resolutions in one Resolution, which spans the pauses
 /// it makes (ADR-0023, ADR-0033).
@@ -222,11 +222,12 @@ fn woken_by(
 }
 
 /// A cheap test that keeps the scan of every card from reading catalogs for Events that no matcher
-/// reads: only a card that moved (`enter`) and the cards of the Player whose Turn began
-/// (`turn_start`) can be woken. A matcher that reads other Events must widen this.
+/// reads: only a card that moved (`enter`), a card that was turned (`turned_face_up`) and the cards
+/// of the Player whose Turn began (`turn_start`) can be woken. A matcher that reads other Events
+/// must widen this.
 fn could_wake(event: &Event, instance: &CardInstance) -> bool {
     match event {
-        Event::CardMoved { card, .. } => *card == instance.id(),
+        Event::CardMoved { card, .. } | Event::CardTurned { card, .. } => *card == instance.id(),
         Event::TurnBegan { player, .. } => *player == instance.owner(),
         _ => false,
     }
@@ -234,7 +235,10 @@ fn could_wake(event: &Event, instance: &CardInstance) -> bool {
 
 /// Whether `event` wakes a trigger with this matcher on `instance`. Without an Active Zone no
 /// trigger is eligible. `enter` matches `CardMoved` only, arriving in the matcher's own zone
-/// whichever zone that is; `turn_start` matches only while the card is in the Active Zone.
+/// whichever zone that is; `turned_face_up` matches the card's own `CardTurned` to `up` only,
+/// wherever the card is when the Event is scanned, so a monster turned up and destroyed by the same
+/// attack still wakes (never a `CardMoved`, which lands face-up, nor a turn to `down`);
+/// `turn_start` matches only while the card is in the Active Zone.
 fn matches(
     ruleset: &DeclarativeRuleset,
     execution: &Execution,
@@ -248,6 +252,9 @@ fn matches(
     match (matcher, event) {
         (TriggerMatcher::Enter(zone), Event::CardMoved { card, to, .. }) => {
             *card == instance.id() && to == zone
+        }
+        (TriggerMatcher::TurnedFaceUp, Event::CardTurned { card, face }) => {
+            *card == instance.id() && *face == Face::Up
         }
         (TriggerMatcher::TurnStart, Event::TurnBegan { player, .. }) => {
             *player == instance.owner() && execution.state.zone_of(instance.id()) == Some(active)
