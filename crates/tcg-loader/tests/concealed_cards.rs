@@ -16,7 +16,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::{Observations, Ruleset};
+use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
     ActionId, CardTypeId, Face, FieldName, FieldValue, StateName, ZoneId,
 };
@@ -713,4 +713,124 @@ fn observed_legal_actions_name_a_concealed_card_by_its_handle() {
 
     // Not one Observed Legal Action carries a definition: the listing is handles only.
     assert!(!format!("{listed:?}").contains("alpha"));
+}
+
+#[test]
+fn observed_legal_actions_list_concealed_candidates_after_visible_ones_by_handle() {
+    let mut seats = game();
+    // Seat 0's four units, by ascending id: `low` and `middle` go face-down, `high` face-up. The
+    // card set down first is the one with the higher id.
+    let mut units: Vec<CardInstanceId> = ["alpha", "beta"]
+        .iter()
+        .flat_map(|definition| {
+            seats
+                .0
+                .state
+                .zone(p(0), &zone("hand"))
+                .expect("the hand exists")
+                .iter()
+                .copied()
+                .filter(|&card| {
+                    seats
+                        .0
+                        .state
+                        .card(card)
+                        .is_some_and(|card| card.definition().as_str() == *definition)
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    units.sort();
+    let [low, middle, _, high] = units[..] else {
+        panic!("seat 0 holds four units");
+    };
+    both(&mut seats, &act(0, "set_down", &[middle]));
+    both(&mut seats, &act(0, "set_down", &[low]));
+    both(&mut seats, &act(0, "place", &[high]));
+    both(&mut seats, &act(0, "end_turn", &[]));
+    let mine = seats.1.in_hand(1, "alpha");
+    both(&mut seats, &act(1, "place", &[mine]));
+
+    let opponent = &seats.1;
+    // The engine lists the targets by ascending id.
+    let engine: Vec<Action> = opponent
+        .ruleset
+        .legal_actions(&opponent.state)
+        .into_iter()
+        .filter(|action| {
+            matches!(action, Action::Declared { action, .. } if action.as_str() == "strike")
+        })
+        .collect();
+    assert_eq!(
+        engine,
+        [
+            act(1, "strike", &[mine, low]),
+            act(1, "strike", &[mine, middle]),
+            act(1, "strike", &[mine, high]),
+        ]
+    );
+
+    // The Observed Listing Order: the Visible candidate first, then the Concealed Cards by handle,
+    // which is the order the Viewer saw them in: `middle` before `low`, the reverse of their ids.
+    let (h_low, h_middle, h_high) = (
+        opponent.handle(low),
+        opponent.handle(middle),
+        opponent.handle(high),
+    );
+    assert!(h_middle < h_low, "the handles are in the order of sight");
+    assert!(opponent.observed.concealed_card(h_low).is_some());
+    assert!(opponent.observed.concealed_card(h_middle).is_some());
+    assert!(opponent.observed.card(h_high).is_some());
+    let own = opponent.handle(mine);
+    let strike = |theirs: ObservedCard| ObservedAction::Declared {
+        player: p(1),
+        action: ActionId::new("strike"),
+        arguments: vec![ObservedArgument::Card(own), ObservedArgument::Card(theirs)],
+    };
+    let listed: Vec<ObservedAction> = opponent
+        .ruleset
+        .observed_legal_actions(&opponent.observer, &opponent.state)
+        .expect("the Legal Actions are listed")
+        .into_iter()
+        .filter(|action| {
+            matches!(action, ObservedAction::Declared { action, .. } if action.as_str() == "strike")
+        })
+        .collect();
+    assert_eq!(listed, [strike(h_high), strike(h_middle), strike(h_low)]);
+}
+
+#[test]
+fn observed_legal_actions_keep_the_engine_order_when_no_argument_is_concealed() {
+    let mut seats = game();
+    // Face-up cards only, on both sides of the field: the order is the engine's.
+    let alpha = seats.0.in_hand(0, "alpha");
+    let beta = seats.0.in_hand(0, "beta");
+    both(&mut seats, &act(0, "place", &[beta]));
+    both(&mut seats, &act(0, "place", &[alpha]));
+    both(&mut seats, &act(0, "end_turn", &[]));
+    let mine = seats.1.in_hand(1, "beta");
+    both(&mut seats, &act(1, "place", &[mine]));
+
+    for (seat, watch) in [(0, &seats.0), (1, &seats.1)] {
+        let engine: Vec<Action> = watch
+            .ruleset
+            .legal_actions(&watch.state)
+            .into_iter()
+            .filter(|action| action.player() == p(seat))
+            .collect();
+        let listed = watch
+            .ruleset
+            .observed_legal_actions(&watch.observer, &watch.state)
+            .expect("the Legal Actions are listed");
+        let translated: Vec<Action> = listed
+            .iter()
+            .map(|action| {
+                watch
+                    .ruleset
+                    .translate_action(&watch.observer, action)
+                    .expect("the Observed Action translates")
+            })
+            .collect();
+        assert_eq!(translated, engine, "seat {seat}");
+    }
 }

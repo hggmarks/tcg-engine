@@ -24,7 +24,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::RandomState;
-use tcg_engine::ruleset::{EventTrace, Transition};
+use tcg_engine::ruleset::{EventTrace, Observations, Transition};
 use tcg_engine::ruleset_definition::{
     CardTypeId, Face, FieldName, FieldValue, StateName, Visibility, ZoneId,
 };
@@ -541,8 +541,6 @@ pub(crate) fn replay_observed_step(
     events: &GameEvents,
     action: Option<&Action>,
 ) -> Result<ReplayedStep, String> {
-    use tcg_engine::ruleset::Observations;
-
     let observation = |error: ObservationError| {
         format!("the relabelled Game cannot be observed: {error} ({error:?})")
     };
@@ -908,11 +906,73 @@ fn observed_state_difference(
     Some("they differ".to_string())
 }
 
+/// The Actions of `legal` whose Player is the Viewer, put through the sort of the Observed Listing
+/// Order that `observed_legal_actions` documents (ADR-0048): the same runs, the same keys. A card is
+/// Concealed when the Viewer's Observed GameState `observed` holds it as a Concealed Card, which is
+/// read there and not from the Observer's internals; `observer` only names the handle a card id has.
+pub(crate) fn in_observed_listing_order<'a>(
+    legal: &'a [Action],
+    me: PlayerId,
+    observer: &Observer,
+    observed: &ObservedGameState,
+) -> Vec<&'a Action> {
+    /// What groups consecutive Actions into a run that is sorted: `None` for a Pass and an Activate.
+    fn shape(action: &Action) -> Option<(bool, Option<&tcg_engine::ruleset_definition::ActionId>)> {
+        match action {
+            Action::Declared { action, .. } => Some((false, Some(action))),
+            Action::Answer { .. } => Some((true, None)),
+            Action::Pass { .. } | Action::Activate { .. } => None,
+        }
+    }
+    let key = |action: &Action| -> Vec<(u8, u32)> {
+        let cards: Vec<CardInstanceId> = match action {
+            Action::Declared { arguments, .. } => {
+                arguments.iter().map(|&Argument::Card(card)| card).collect()
+            }
+            Action::Answer {
+                answer: Answer::Card(card),
+                ..
+            } => vec![*card],
+            _ => Vec::new(),
+        };
+        cards
+            .into_iter()
+            .map(|card| {
+                let concealed = observer
+                    .observed_card(card)
+                    .filter(|&handle| observed.concealed_card(handle).is_some());
+                match concealed {
+                    Some(handle) => (1, handle.0),
+                    None => (0, card.0),
+                }
+            })
+            .collect()
+    };
+    let mut sorted = Vec::new();
+    let mut run: Vec<&Action> = Vec::new();
+    let mut run_shape = None;
+    let flush = |run: &mut Vec<&'a Action>, sorted: &mut Vec<&'a Action>| {
+        run.sort_by_key(|action| key(action));
+        sorted.append(run);
+    };
+    for action in legal.iter().filter(|action| action.player() == me) {
+        let this = shape(action);
+        if this.is_none() || this != run_shape {
+            flush(&mut run, &mut sorted);
+            run_shape = this;
+        }
+        run.push(action);
+    }
+    flush(&mut run, &mut sorted);
+    sorted
+}
+
 /// Observed Actions round-trip: the Observer's Observed Legal Actions in `state`, translated back,
-/// are exactly the Actions of `legal` whose Player is the Viewer, in the same order and of the
-/// same number. `legal` is the Ruleset's listing of `state`, the one the policy draws from; the
-/// Observer has followed `state`. An `ObservationError` from either call is the violation. A
-/// violation names the first index at which the two lists differ.
+/// are exactly the Actions of `legal` whose Player is the Viewer, in the Observed Listing Order
+/// (`in_observed_listing_order`) and of the same number. `legal` is the Ruleset's listing of
+/// `state`, the one the policy draws from; the Observer has followed `state`. An
+/// `ObservationError` from any call is the violation. A violation names the first index at which
+/// the two lists differ.
 pub fn check_observed_actions(
     ruleset: &DeclarativeRuleset,
     observer: &Observer,
@@ -943,10 +1003,15 @@ pub fn check_observed_actions(
             }
         }
     }
-    let expected: Vec<&Action> = legal
-        .iter()
-        .filter(|action| action.player() == me)
-        .collect();
+    let observed = match ruleset.observe(observer, state) {
+        Ok(observed) => observed,
+        Err(error) => {
+            return report(format!(
+                "the Observed GameState cannot be built: {error} ({error:?})"
+            ));
+        }
+    };
+    let expected = in_observed_listing_order(legal, me, observer, &observed);
     for index in 0..translated.len().max(expected.len()) {
         match (translated.get(index), expected.get(index)) {
             (Some(back), Some(listed)) if back == *listed => {}

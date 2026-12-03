@@ -292,3 +292,73 @@ fn observations_ignore_hidden_cards_compares_observed_legal_actions() {
         "the comparison was exercised {compared} times"
     );
 }
+
+#[test]
+fn the_round_trip_check_follows_the_observed_listing_order_with_concealed_candidates() {
+    use tcg_engine::ruleset::LegalActions;
+
+    let (ruleset, decks) = duel();
+    let mut reordered = 0;
+    let mut checked_with_concealed = 0;
+    for seed in 0..12 {
+        let game = crate::self_play(&ruleset, &decks, Seed(seed), 1_000, crate::Checks::Off)
+            .expect("the Game is played");
+        for seat in 0..2 {
+            let viewer = viewer(seat);
+            let me = PlayerId(seat);
+            for folded in independent_fold(&ruleset, &game, viewer) {
+                let legal = ruleset.legal_actions(&folded.state);
+                // The exact check holds at every step, with or without Concealed Cards.
+                assert_eq!(
+                    crate::check_observed_actions(
+                        &ruleset,
+                        &folded.observer,
+                        &folded.state,
+                        &legal
+                    ),
+                    Vec::new(),
+                    "seed {seed}, seat {seat}"
+                );
+                if folded.next.concealed_cards().is_empty() {
+                    continue;
+                }
+                checked_with_concealed += 1;
+                // The Observed Legal Actions are the engine's Actions of the Viewer, in the Observed
+                // Listing Order: the same Actions, and in another order where a Concealed Card
+                // moved.
+                let observed = ruleset
+                    .observed_legal_actions(&folded.observer, &folded.state)
+                    .expect("the Legal Actions are listed");
+                let translated: Vec<_> = observed
+                    .iter()
+                    .map(|action| {
+                        ruleset
+                            .translate_action(&folded.observer, action)
+                            .expect("the Observed Action translates")
+                    })
+                    .collect();
+                let engine: Vec<_> = legal
+                    .iter()
+                    .filter(|action| action.player() == me)
+                    .cloned()
+                    .collect();
+                let mut by_text = translated.clone();
+                by_text.sort_by_key(|action| format!("{action:?}"));
+                let mut engine_by_text = engine.clone();
+                engine_by_text.sort_by_key(|action| format!("{action:?}"));
+                assert_eq!(
+                    by_text, engine_by_text,
+                    "the same Actions, in another order"
+                );
+                if translated != engine {
+                    reordered += 1;
+                }
+            }
+        }
+    }
+    assert!(checked_with_concealed > 0, "no step held a Concealed Card");
+    assert!(
+        reordered > 0,
+        "no step listed Concealed Cards out of id order"
+    );
+}
