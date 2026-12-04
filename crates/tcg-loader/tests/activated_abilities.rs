@@ -36,8 +36,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardValue, Cost, DefinitionError, DefinitionErrorKind, Effect, FieldName, FieldValue,
-    ParamName, RulesetDefinition, StateName, WindowId, ZoneId,
+    ActionId, CardValue, Cost, DefinitionError, DefinitionErrorKind, Effect, FieldName, FieldType,
+    FieldValue, ParamName, ReferenceTarget, RulesetDefinition, StateName, WindowId, ZoneId,
 };
 use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, CatalogLoadError, LoadError,
@@ -1614,4 +1614,282 @@ fn an_observed_ability_source_hides_a_card_that_left() {
         );
         assert_eq!(follow.observed.stack().len(), 1, "seat {seat}");
     }
+}
+
+// ---- ability params and the ability condition (ADR-0051), the load side
+
+/// `cards[sage].effects[0].activated`.
+fn sage_activated() -> DefinitionPath {
+    path()
+        .key("cards")
+        .id("sage")
+        .key("effects")
+        .index(0)
+        .key("activated")
+}
+
+/// The catalog error `error`, wrapped as the catalog wraps the errors of a Card Effect.
+fn invalid_card_effect(at: DefinitionPath, error: DefinitionErrorKind) -> CatalogError {
+    CatalogError {
+        path: at,
+        kind: CatalogErrorKind::InvalidCardEffect {
+            error: Box::new(error),
+        },
+    }
+}
+
+/// An activated ability whose `do` moves `self`, with `keys` (the `params`, the `if` or the
+/// `cost`, each followed by a comma) before it.
+fn sage_ability(keys: &str) -> String {
+    format!(
+        "      - {{ activated: {{ {keys} do: [ {{ move: {{ card: {{ ref: self }}, to: hand }} }} ] }} }}\n"
+    )
+}
+
+#[test]
+fn from_item_below_on_an_action_param_is_a_load_error() {
+    // Only an activated ability's param binds from the item below: an action's param is chosen by
+    // the Player. The error is at the key, addressed by the param's name.
+    let yaml = edit(
+        RESPONSE_RULESET,
+        "      - { name: card, zone: hand, card_type: creature }\n",
+        "      - { name: card, from_item_below: attacker }\n",
+    );
+    let error = match load_ruleset_definition(&yaml) {
+        Err(LoadError::Definition(error)) => error,
+        other => panic!("expected a definition error, got {other:?}"),
+    };
+    assert_eq!(
+        error,
+        DefinitionError {
+            path: path()
+                .key("actions")
+                .id("play_creature")
+                .key("params")
+                .id("card")
+                .key("from_item_below"),
+            kind: DefinitionErrorKind::FromItemBelowOutsideActivatedAbility,
+        }
+    );
+}
+
+#[test]
+fn an_ability_param_not_from_item_below_is_a_load_error() {
+    // The `zone` form and the `one_of` form choose a card: an ability's param is bound, not chosen.
+    let error = catalog_error(&sage_ability(
+        "params: [ { name: victim, zone: field, card_type: creature } ],",
+    ));
+    assert_eq!(
+        error,
+        invalid_card_effect(
+            sage_activated().key("params").id("victim"),
+            DefinitionErrorKind::AbilityParamNotFromItemBelow
+        )
+    );
+    let error = catalog_error(&sage_ability(
+        "params: [ { name: victim, one_of: [ { zone: field, card_type: creature } ] } ],",
+    ));
+    assert_eq!(
+        error,
+        invalid_card_effect(
+            sage_activated().key("params").id("victim"),
+            DefinitionErrorKind::AbilityParamNotFromItemBelow
+        )
+    );
+}
+
+#[test]
+fn a_malformed_ability_param_is_a_load_error_at_its_path() {
+    // An invalid name, and the reserved `self`, at the name; a repeated name at the second param.
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: Victim, from_item_below: attacker } ],"
+        )),
+        invalid_card_effect(
+            sage_activated().key("params").index(0).key("name"),
+            DefinitionErrorKind::InvalidId {
+                id: "Victim".to_string()
+            }
+        )
+    );
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: self, from_item_below: attacker } ],"
+        )),
+        invalid_card_effect(
+            sage_activated().key("params").index(0).key("name"),
+            DefinitionErrorKind::ReservedId {
+                id: "self".to_string()
+            }
+        )
+    );
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: victim, from_item_below: attacker }, { name: victim, from_item_below: target } ],"
+        )),
+        invalid_card_effect(
+            sage_activated().key("params").index(1),
+            DefinitionErrorKind::DuplicateId {
+                id: "victim".to_string(),
+                first: sage_activated().key("params").index(0),
+            }
+        )
+    );
+    // The param below that it names must be a valid id too, at the key.
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: victim, from_item_below: Attacker } ],"
+        )),
+        invalid_card_effect(
+            sage_activated()
+                .key("params")
+                .id("victim")
+                .key("from_item_below"),
+            DefinitionErrorKind::InvalidId {
+                id: "Attacker".to_string()
+            }
+        )
+    );
+}
+
+#[test]
+fn an_ability_param_is_in_scope_in_the_do_and_in_no_other_place() {
+    // The `do` sees `self` and the params.
+    let loads = "      - { activated: { params: [ { name: victim, from_item_below: attacker } ], do: [ { move: { card: { ref: victim }, to: trash } } ] } }\n";
+    assert!(load_card_catalog(&response_definition(), &sage_catalog(loads)).is_ok());
+
+    // The `cost` and the `if` see only `self`: the param is a dangling reference there.
+    let dangling = DefinitionErrorKind::DanglingReference {
+        target: ReferenceTarget::Param,
+        id: "victim".to_string(),
+    };
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: victim, from_item_below: attacker } ], cost: [ { tap: { zone: mana_zone, count: { ref: victim.cost } } } ],"
+        )),
+        invalid_card_effect(
+            sage_activated()
+                .key("cost")
+                .index(0)
+                .key("tap")
+                .key("count"),
+            dangling.clone()
+        )
+    );
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: victim, from_item_below: attacker } ], if: { eq: [ { ref: victim.power }, 1 ] },"
+        )),
+        invalid_card_effect(sage_activated().key("if").key("eq").index(0), dangling)
+    );
+}
+
+#[test]
+fn an_ability_condition_must_be_a_bool() {
+    assert_eq!(
+        catalog_error(&sage_ability("if: 5,")),
+        invalid_card_effect(
+            sage_activated().key("if"),
+            DefinitionErrorKind::ExpressionTypeMismatch {
+                expected: FieldType::Bool,
+                found: FieldType::Int,
+            }
+        )
+    );
+    // A bool condition on `self` loads.
+    let loads = sage_ability("if: { eq: [ { ref: self.power }, 1 ] },");
+    assert!(load_card_catalog(&response_definition(), &sage_catalog(&loads)).is_ok());
+}
+
+#[test]
+fn an_ability_param_cannot_mix_from_item_below_with_the_other_keys() {
+    // The loader's own shape error, as for a `one_of` mixed with a `zone`: a syntax error.
+    for param in [
+        "{ name: victim, from_item_below: attacker, zone: field, card_type: creature }",
+        "{ name: victim, from_item_below: attacker, owner: opponent }",
+        "{ name: victim, from_item_below: attacker, one_of: [ { zone: field, card_type: creature } ] }",
+        "{ name: victim, from_item_below: attacker, where: true }",
+    ] {
+        let effects = sage_ability(&format!("params: [ {param} ],"));
+        assert!(
+            matches!(
+                load_card_catalog(&response_definition(), &sage_catalog(&effects)),
+                Err(CatalogLoadError::Yaml(tcg_loader::YamlError {
+                    kind: YamlErrorKind::Malformed { .. },
+                    ..
+                }))
+            ),
+            "{param}"
+        );
+    }
+}
+
+#[test]
+fn an_activated_ability_reads_its_params_and_its_condition_from_the_catalog() {
+    let effects = "      - { activated: { if: { eq: [ { ref: self.power }, 1 ] }, params: [ { name: first, from_item_below: attacker }, { name: second, from_item_below: target } ], do: [ { move: { card: { ref: first }, to: trash } } ] } }\n      - { activated: { do: [ { move: { card: { ref: self }, to: hand } } ] } }\n";
+    let catalog = load_card_catalog(&response_definition(), &sage_catalog(effects))
+        .expect("the catalog loads");
+    let sage = catalog.card(&CardId::new("sage")).expect("the card exists");
+    let [CardEffect::Activated(with), CardEffect::Activated(without)] = sage.effects() else {
+        panic!("two activated effects");
+    };
+    assert!(with.condition().is_some());
+    let params: Vec<_> = with
+        .params()
+        .iter()
+        .map(|param| (param.name().clone(), param.from_item_below().clone()))
+        .collect();
+    assert_eq!(
+        params,
+        vec![
+            (ParamName::new("first"), ParamName::new("attacker")),
+            (ParamName::new("second"), ParamName::new("target")),
+        ]
+    );
+    // An ability that has neither holds always and binds nothing but `self`.
+    assert!(without.condition().is_none());
+    assert!(without.params().is_empty());
+}
+
+#[test]
+fn an_ability_param_is_typed_as_every_card_type_until_it_is_narrowed() {
+    // What the item below binds is not known at load time, so a field of an ability param must be
+    // on every card type of the ruleset: `mana` has no `power`, so the bare read is a dangling
+    // reference to the field (ADR-0051).
+    let bare = "      - { activated: { params: [ { name: victim, from_item_below: attacker } ], do: [ { if: { eq: [ { ref: victim.power }, 1 ] }, then: [ { move: { card: { ref: victim }, to: trash } } ] } ] } }\n";
+    assert_eq!(
+        catalog_error(bare),
+        invalid_card_effect(
+            sage_activated()
+                .key("do")
+                .index(0)
+                .key("if")
+                .key("eq")
+                .index(0),
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::FieldOrInstanceState,
+                id: "power".to_string(),
+            }
+        )
+    );
+
+    // Narrowed by `is_card_type` to `creature`, which has `power`, the same read loads.
+    let narrowed = "      - { activated: { params: [ { name: victim, from_item_below: attacker } ], do: [ { if: { is_card_type: [ { ref: victim }, creature ] }, then: [ { if: { eq: [ { ref: victim.power }, 1 ] }, then: [ { move: { card: { ref: victim }, to: trash } } ] } ] } ] } }\n";
+    assert!(load_card_catalog(&response_definition(), &sage_catalog(narrowed)).is_ok());
+}
+
+#[test]
+fn an_ability_param_named_player_is_a_load_error() {
+    // `player` starts the Player refs, so it is as reserved here as for an action's param.
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: player, from_item_below: attacker } ],"
+        )),
+        invalid_card_effect(
+            sage_activated().key("params").index(0).key("name"),
+            DefinitionErrorKind::ReservedId {
+                id: "player".to_string()
+            }
+        )
+    );
 }

@@ -1,8 +1,8 @@
-# The cards of the Duel Ruleset v5 (rulesets/duel-ruleset/duel-ruleset.yaml): eighteen monsters of
+# The cards of the Duel Ruleset v6 (rulesets/duel-ruleset/duel-ruleset.yaml): eighteen monsters of
 # level 1 to 4 (normal summoned), four of level 5 to 6 (one tribute), three of level 7 to 8 (two
-# tributes), and three normal spells. Two of the level 1 to 4 monsters have a flip effect. Format:
-# rulesets/formats.md.
-meta: { ruleset: duel, ruleset_version: 6 }
+# tributes), three normal spells and two normal traps. Two of the level 1 to 4 monsters have a flip
+# effect. Format: rulesets/formats.md.
+meta: { ruleset: duel, ruleset_version: 7 }
 
 cards:
   # Level 1.
@@ -89,3 +89,34 @@ cards:
         do:
           - move: { card: { ref: self }, to: graveyard }
           - add_state: { player: controller, state: life_points, amount: 1000 }
+
+  # Normal traps (ADR-0051): an activated ability used from the Spell/Trap Zone in answer to an
+  # attack, from the Turn after the trap was set (`if`). The first cost step moves the trap to the
+  # Graveyard, so it is there whether its item resolves or Fizzles; `self` is bound in the zone it is
+  # in once the costs were paid, so the move does not make the item Fizzle (ADR-0037, ADR-0038).
+  # Ambush Snare: the attacker, bound from the attack below, goes to the Graveyard; the attack then
+  # Fizzles. The attacking Player may answer with their own Ambush Snare, which binds the same
+  # attacker from the defender's.
+  - id: ambush_snare
+    type: trap
+    fields: { name: "Ambush Snare" }
+    effects:
+      - activated:
+          if: { eq: [{ ref: self.set_this_turn }, false] }
+          params:
+            - { name: attacker, from_item_below: attacker }
+          cost:
+            - move: { card: { ref: self }, to: graveyard }
+          do:
+            - move: { card: { ref: attacker }, to: graveyard }
+  # Rallying Cry: no target; its controller gains 1000 Life Points.
+  - id: rallying_cry
+    type: trap
+    fields: { name: "Rallying Cry" }
+    effects:
+      - activated:
+          if: { eq: [{ ref: self.set_this_turn }, false] }
+          cost:
+            - move: { card: { ref: self }, to: graveyard }
+          do:
+            - add_state: { player: controller, state: life_points, amount: 1000 }

@@ -7,7 +7,11 @@
 //! the two sets as `CardMovedFaceDown` and the Concealed Card the opponent sees, and the attack on
 //! the set Quarry Bear as a turn face-up before the comparison. Regenerated for the Duel Ruleset v5
 //! (ADR-0050): the script and the two observed snapshots are unchanged, and only the `CardCreated`
-//! lines of the cards the sample-deck swaps replaced differ in the Event Trace snapshot.
+//! lines of the cards the sample-deck swaps replaced differ in the Event Trace snapshot. Regenerated
+//! for the Duel Ruleset v6 (ADR-0051): an attack only pushes, so the script has the defender's `Pass`
+//! after each of its four attacks, and the snapshots show each push and the resolution of its item;
+//! the cards and the Seed are unchanged, and the observed snapshots differ only in the cards the
+//! swaps replaced and in the pushes and passes.
 
 mod common;
 
@@ -15,7 +19,7 @@ use common::golden::{
     action, assert_matches_snapshot, assert_replaying_the_record_reproduces, attack, decks,
     play_game, render, render_observed, GoldenGame, Played,
 };
-use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event};
+use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, StackSource};
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::{Face, FieldValue, PlayerStateId, StateName, ZoneId};
 use tcg_loader::{load_card_catalog, load_ruleset_definition};
@@ -106,6 +110,13 @@ fn direct_attack(player: u32, attacker: CardInstanceId) -> Action {
     action(player, "direct_attack", &[attacker])
 }
 
+/// The defender's Pass, which resolves the attack that was just pushed (ADR-0051).
+fn pass(player: u32) -> Action {
+    Action::Pass {
+        player: PlayerId(player),
+    }
+}
+
 /// Every Turn that attacks goes to Battle first with `to_battle`. Seat 0 sets its Quarry Bear and
 /// ends its Turn (it may not attack on the Game's first Turn), seat 1 goes to Battle and ends its
 /// own without attacking. Seat 0 sets its Pebble Golem; seat 1 summons its Reed Stalker and
@@ -114,7 +125,8 @@ fn direct_attack(player: u32, attacker: CardInstanceId) -> Action {
 /// and the Quarry Bear as tributes, attacks the Reed Stalker with it (seat 1 loses 1,700) and ends
 /// its Turn. Seat 1 summons its Cinder Ogre; seat 0 summons its own and attacks the other with it:
 /// ATK 1700 against ATK 1700, a tie that destroys both. Seat 1 has no monster left, so the Abyss
-/// Leviathan attacks it directly for 2,600 and seat 1, at 2,100 Life Points, loses.
+/// Leviathan attacks it directly for 2,600 and seat 1, at 2,100 Life Points, loses. Each attack is
+/// answered by the other Player's Pass (no trap is set in this Game), which resolves it.
 fn duel_direct_kill_script() -> Vec<Action> {
     vec![
         set(0, QUARRY_BEAR_0),
@@ -128,17 +140,21 @@ fn duel_direct_kill_script() -> Vec<Action> {
         summon(1, REED_STALKER_1),
         to_battle(1),
         attack(1, REED_STALKER_1, QUARRY_BEAR_0),
+        pass(0),
         end_turn(1),
         tribute_summon_two(0, ABYSS_LEVIATHAN_0, PEBBLE_GOLEM_0, QUARRY_BEAR_0),
         to_battle(0),
         attack(0, ABYSS_LEVIATHAN_0, REED_STALKER_1),
+        pass(1),
         end_turn(0),
         summon(1, CINDER_OGRE_1),
         end_turn(1),
         summon(0, CINDER_OGRE_0),
         to_battle(0),
         attack(0, CINDER_OGRE_0, CINDER_OGRE_1),
+        pass(1),
         direct_attack(0, ABYSS_LEVIATHAN_0),
+        pass(1),
     ]
 }
 
@@ -210,6 +226,30 @@ fn events_of<'a>(played: &'a Played, wanted: &Action) -> &'a [Event] {
     events
 }
 
+/// The Events of the resolution of the attack `wanted`, which must be in the script exactly once:
+/// the trace of the Pass right after it, without its first Event, the `ItemResolved` of the attack
+/// (an attack only pushes, ADR-0051).
+fn resolution_of<'a>(played: &'a Played, wanted: &Action) -> &'a [Event] {
+    let pushed = played
+        .steps
+        .iter()
+        .position(|(taken, _)| taken == wanted)
+        .expect("the script holds the attack");
+    let (pass, events) = &played.steps[pushed + 1];
+    assert!(
+        matches!(pass, Action::Pass { .. }),
+        "a Pass follows the attack"
+    );
+    let Some((Event::ItemResolved { item }, rest)) = events.split_first() else {
+        panic!("a Pass starts with ItemResolved: {events:?}");
+    };
+    assert!(
+        matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack" || id.as_str() == "direct_attack"),
+        "the Pass resolves the attack: {item:?}"
+    );
+    rest
+}
+
 fn moved(card: CardInstanceId, player: u32, from: &str, to: &str) -> Event {
     Event::CardMoved {
         card,
@@ -278,7 +318,7 @@ fn the_duel_direct_kill_golden_game_holds_a_two_tribute_summon_a_tie_damage_from
     // Damage to the attacker's owner from a higher DEF: the Reed Stalker (ATK 900) attacks the
     // set Quarry Bear (DEF 1100), which is turned face-up first (ADR-0049); no card moves, and
     // seat 1 alone loses the 200 difference.
-    let events = events_of(&played, &attack(1, REED_STALKER_1, QUARRY_BEAR_0));
+    let events = resolution_of(&played, &attack(1, REED_STALKER_1, QUARRY_BEAR_0));
     assert!(
         !events
             .iter()
@@ -300,7 +340,7 @@ fn the_duel_direct_kill_golden_game_holds_a_two_tribute_summon_a_tie_damage_from
 
     // A tie: ATK 1700 against ATK 1700 sends the target and then the attacker to the Graveyard,
     // and no Player loses Life Points.
-    let events = events_of(&played, &attack(0, CINDER_OGRE_0, CINDER_OGRE_1));
+    let events = resolution_of(&played, &attack(0, CINDER_OGRE_0, CINDER_OGRE_1));
     assert_eq!(
         events,
         [
@@ -311,10 +351,12 @@ fn the_duel_direct_kill_golden_game_holds_a_two_tribute_summon_a_tie_damage_from
         "a tie destroys the target and then the attacker, and costs neither Player Life Points"
     );
 
-    // A kill by direct attack: the last Action takes seat 1 from 2,100 Life Points to -500 and
-    // ends the Game with one Loss, seat 1's, for `life_out`.
-    let (last_action, events) = played.steps.last().expect("the script has Actions");
-    assert_eq!(*last_action, direct_attack(0, ABYSS_LEVIATHAN_0));
+    // A kill by direct attack: the Pass that resolves the last attack takes seat 1 from 2,100 Life
+    // Points to -500 and ends the Game with one Loss, seat 1's, for `life_out`.
+    let (last_action, last_events) = played.steps.last().expect("the script has Actions");
+    assert_eq!(*last_action, pass(1));
+    let events = resolution_of(&played, &direct_attack(0, ABYSS_LEVIATHAN_0));
+    assert_eq!(events, &last_events[1..]);
     assert_eq!(
         events[..events.len() - 1],
         [attacked(ABYSS_LEVIATHAN_0), life_points(1, -500)],

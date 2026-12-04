@@ -162,13 +162,16 @@ pub struct ParamDraft {
     pub cards: ParamCardsDraft,
 }
 
-/// The two ways a param is written. `Single` is the simple form `{ name, zone, card_type, owner?,
+/// The three ways a param is written. `Single` is the simple form `{ name, zone, card_type, owner?,
 /// where? }`, one alternative; `OneOf` is `{ name, one_of: [alternative, ...] }`. Validation
 /// rejects an empty `OneOf`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParamCardsDraft {
     Single(ParamAlternativeDraft),
     OneOf(Vec<ParamAlternativeDraft>),
+    /// `from_item_below: <param>`: the card that the Stack Item directly below binds to `<param>`.
+    /// Only an activated ability's param has this form (ADR-0051).
+    FromItemBelow(String),
 }
 
 /// An unvalidated alternative of a param: the zone and card type of the card it takes, who owns

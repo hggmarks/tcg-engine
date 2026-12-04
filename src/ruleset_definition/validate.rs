@@ -592,6 +592,65 @@ impl<'a> SelfScope<'a> {
         }
     }
 
+    /// The same scope with the ability params of an activated ability in it, for its `do`
+    /// (ADR-0051). What the item below binds is not known at load time, so a param may be any card
+    /// type: a read of one of its fields is checked against every card type of the ruleset.
+    pub(crate) fn with_ability_params(&self, names: &[ParamName]) -> Self {
+        let mut scope = Self {
+            players: self.players,
+            refs: self.refs.clone(),
+        };
+        for name in names {
+            scope.refs.params.push(ScopedParam {
+                name: name.clone(),
+                types: self
+                    .refs
+                    .card_types
+                    .iter()
+                    .map(|card_type| card_type.id.clone())
+                    .collect(),
+            });
+        }
+        scope
+    }
+
+    /// The params of an activated ability, each as `(name, the param it binds from below)` (ADR-0051).
+    /// `at` is the `params` list. Per param, in order: the name is a valid id, not a reserved word
+    /// (`player`, `self`) and not repeated; the form is `from_item_below`; the name it takes is a
+    /// valid id.
+    pub(crate) fn check_ability_params(
+        params: &[ParamDraft],
+        at: &DefinitionPath,
+    ) -> Result<Vec<(ParamName, ParamName)>, DefinitionError> {
+        let mut seen = Seen::new(at.clone());
+        let mut checked = Vec::with_capacity(params.len());
+        for (index, param) in params.iter().enumerate() {
+            check_id(at, index, "name", &param.name)?;
+            check_not_reserved(&param.name, at.clone().index(index).key("name"))?;
+            if param.name == "self" {
+                return fail(
+                    at.clone().index(index).key("name"),
+                    DefinitionErrorKind::ReservedId {
+                        id: param.name.clone(),
+                    },
+                );
+            }
+            seen.insert(&param.name, index)?;
+            let here = at.clone().id(&param.name);
+            let ParamCardsDraft::FromItemBelow(below) = &param.cards else {
+                return fail(here, DefinitionErrorKind::AbilityParamNotFromItemBelow);
+            };
+            if !is_valid_id(below) {
+                return fail(
+                    here.key("from_item_below"),
+                    DefinitionErrorKind::InvalidId { id: below.clone() },
+                );
+            }
+            checked.push((ParamName::new(&param.name), ParamName::new(below)));
+        }
+        Ok(checked)
+    }
+
     /// The `cost` of an activated ability: the action cost steps, each at its position under `at`,
     /// with only `self` in scope. The Stack is public, so the zone `self` is in once the costs are
     /// paid must be: the `to` of the last `move: self` cost must be `public` (`PushedCardNotPublic`
@@ -732,6 +791,13 @@ fn validate_param(
     let scope = ParamScope { universe, earlier };
     let mut alternatives = Vec::new();
     match &param.cards {
+        // An action's param, or a Card Choice's, is chosen: only an ability's binds from below.
+        ParamCardsDraft::FromItemBelow(_) => {
+            return fail(
+                at.key("from_item_below"),
+                DefinitionErrorKind::FromItemBelowOutsideActivatedAbility,
+            );
+        }
         ParamCardsDraft::Single(alternative) => {
             alternatives.push(validate_alternative(alternative, &name, &scope, at)?);
         }
@@ -1045,7 +1111,7 @@ fn check_pushed_params(
                 continue;
             }
             let at = match &param_draft.cards {
-                ParamCardsDraft::Single(_) => at.clone(),
+                ParamCardsDraft::Single(_) | ParamCardsDraft::FromItemBelow(_) => at.clone(),
                 ParamCardsDraft::OneOf(_) => at.clone().key("one_of").index(index),
             };
             return not_public(at, &alternative.zone);
@@ -1405,7 +1471,9 @@ fn validate_effect(
                     .map(|zone| zone.visibility);
                 if visibility.is_some_and(|seen| !decider_sees(seen, alternative.owner, decider)) {
                     let alternative_at = match &param.cards {
-                        ParamCardsDraft::Single(_) => at.clone(),
+                        ParamCardsDraft::Single(_) | ParamCardsDraft::FromItemBelow(_) => {
+                            at.clone()
+                        }
                         ParamCardsDraft::OneOf(_) => at.clone().key("one_of").index(index),
                     };
                     return fail(

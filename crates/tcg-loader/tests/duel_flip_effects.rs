@@ -20,7 +20,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
+use tcg_engine::ruleset::{EventTrace, LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
     ActionId, CardTypeId, Face, FieldValue, PhaseId, PlayerStateId, StateName, ZoneId,
 };
@@ -305,6 +305,39 @@ impl Scene {
         self.state = self.take(action).state;
     }
 
+    /// An attack only pushes (ADR-0051): the Player with Priority, the defender, Passes, which
+    /// resolves it. Takes `action`, asserts that it is only a push, takes the defender's Pass and
+    /// returns what the attack did: the final state and the trace of the Pass without its first
+    /// Event, the `ItemResolved` of the attack.
+    fn resolve(&self, action: &Action) -> Transition<GameState, Event> {
+        let pushed = self.take(action);
+        assert!(
+            matches!(pushed.trace.events(), [Event::ItemPushed { .. }]),
+            "an attack only pushes: {:?}",
+            pushed.trace.events()
+        );
+        let defender = pushed
+            .state
+            .priority()
+            .expect("an attack opens the Response Window");
+        let pass = Action::Pass { player: defender };
+        let resolution = self
+            .ruleset
+            .transition(&pushed.state, &pass)
+            .unwrap_or_else(|rejection| panic!("{pass:?} is rejected: {rejection:?}"));
+        let Some((Event::ItemResolved { .. }, rest)) = resolution.trace.events().split_first()
+        else {
+            panic!(
+                "a Pass starts with ItemResolved: {:?}",
+                resolution.trace.events()
+            );
+        };
+        Transition {
+            state: resolution.state,
+            trace: EventTrace::new(rest.to_vec()),
+        }
+    }
+
     /// Seat 0's Turn 3, in Battle: the two Players end their Turns, then seat 0 goes to Battle.
     fn go_to_seat_0_battle(&mut self) {
         self.play(&end_turn(0));
@@ -361,7 +394,7 @@ fn turned_face_up_fires_on_a_flip_by_an_attack() {
     let action = fight(attacker, seer);
     assert!(scene.legal(&action));
 
-    let hit = scene.take(&action);
+    let hit = scene.resolve(&action);
 
     assert_eq!(
         hit.trace.events().to_vec(),
@@ -555,7 +588,7 @@ fn a_flipped_monster_destroyed_by_the_attack_that_flipped_it_still_resolves_its_
     let top = top_of_deck(&scene.state, 1);
     let hand_before = cards_in(&scene.state, 1, "hand").len();
 
-    let hit = scene.take(&fight(attacker, seer));
+    let hit = scene.resolve(&fight(attacker, seer));
 
     assert_eq!(
         hit.trace.events().to_vec(),
@@ -708,7 +741,7 @@ fn a_flip_effect_paused_in_the_opponents_turn_is_answered_by_its_controller() {
     let mole = scene.face_down(1, "burrow_mole");
     scene.go_to_seat_0_battle();
 
-    let hit = scene.take(&fight(attacker, mole));
+    let hit = scene.resolve(&fight(attacker, mole));
     let events = hit.trace.events();
     assert_eq!(
         events[..3].to_vec(),

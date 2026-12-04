@@ -11,7 +11,7 @@ use tcg_engine::card_catalog::{
 };
 use tcg_engine::ruleset_definition::FieldValue;
 
-use crate::dto::{some, CostDto, EffectDto, ExpressionDto};
+use crate::dto::{some, CostDto, EffectDto, ExpressionDto, ParamDto};
 use crate::scalar::{self, ScalarDto};
 
 #[derive(Deserialize)]
@@ -93,11 +93,15 @@ struct CardEffectDto {
     activated: Option<ActivatedDto>,
 }
 
-/// `activated: { cost?, do }`: the cost steps of an action and the effects of a Card Effect. A
-/// missing `cost` is no steps; a missing `do` is the engine's error, as for a triggered effect.
+/// `activated: { if?, params?, cost?, do }`: a condition, params that bind from the item below, the
+/// cost steps of an action and the effects of a Card Effect. A missing `cost` is no steps; a missing `do` is the engine's error, as for a triggered effect.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActivatedDto {
+    #[serde(default, rename = "if", deserialize_with = "some")]
+    condition: Option<ExpressionDto>,
+    #[serde(default)]
+    params: Vec<ParamDto>,
     #[serde(default)]
     cost: Vec<CostDto>,
     #[serde(default, rename = "do", deserialize_with = "some")]
@@ -204,6 +208,8 @@ impl CardEffectDto {
                 include_self: scope.include_self,
             }),
             activated: self.activated.map(|activated| ActivatedDraft {
+                condition: activated.condition.map(ExpressionDto::into_draft),
+                params: activated.params.into_iter().map(|param| param.0).collect(),
                 cost: CostDto::into_drafts(activated.cost),
                 body: activated.body.map(EffectDto::into_drafts),
             }),

@@ -5,8 +5,8 @@ use super::draft::CardCatalogDraft;
 use super::error::CatalogError;
 use crate::id::id_type;
 use crate::ruleset_definition::{
-    CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, RulesetDefinition, RulesetId,
-    RulesetVersion, ZoneId,
+    CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, ParamName, RulesetDefinition,
+    RulesetId, RulesetVersion, ZoneId,
 };
 
 id_type!(
@@ -106,16 +106,49 @@ pub enum CardEffect {
     Activated(ActivatedCardEffect),
 }
 
-/// `activated: { cost, do }`: an ability the card's controller uses as a response (ADR-0038). Its
-/// cost and its effects read the carrying card as `self`. Its Ability Index is its position among
-/// all the effects of the card, whatever their shapes.
+/// `activated: { if?, params?, cost, do }`: an ability the card's controller uses as a response
+/// (ADR-0038, ADR-0051). Its `if`, its cost and its effects read the carrying card as `self`; its
+/// effects also read the params. Its Ability Index is its position among all the effects of the
+/// card, whatever their shapes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActivatedCardEffect {
+    pub(super) condition: Option<Expression>,
+    pub(super) params: Vec<AbilityParam>,
     pub(super) costs: Vec<Cost>,
     pub(super) body: Vec<Effect>,
 }
 
+/// An ability param `{ name, from_item_below }`: bound at activation to the card that the Stack
+/// Item directly below (the top item before the push) binds to `from_item_below` (ADR-0051).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AbilityParam {
+    pub(super) name: ParamName,
+    pub(super) from_item_below: ParamName,
+}
+
+impl AbilityParam {
+    /// The name the ability's `do` reads the bound card by.
+    pub fn name(&self) -> &ParamName {
+        &self.name
+    }
+
+    /// The param of the item below whose card this param takes.
+    pub fn from_item_below(&self) -> &ParamName {
+        &self.from_item_below
+    }
+}
+
 impl ActivatedCardEffect {
+    /// `if`, read with only `self` in scope before the costs; `None` always holds (ADR-0051).
+    pub fn condition(&self) -> Option<&Expression> {
+        self.condition.as_ref()
+    }
+
+    /// The ability params in declared order; the item binds them after `self` (ADR-0051).
+    pub fn params(&self) -> &[AbilityParam] {
+        &self.params
+    }
+
     /// The cost steps, paid in order when the ability is used; possibly none.
     pub fn costs(&self) -> &[Cost] {
         &self.costs

@@ -7,15 +7,16 @@ use super::draft::{
 };
 use super::error::{CatalogError, CatalogErrorKind};
 use super::model::{
-    ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId, CatalogMeta,
-    ContinuousCardEffect, FieldModifier, ModifierScope, ScopeOwner, TriggerMatcher,
+    AbilityParam, ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId,
+    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, ScopeOwner, TriggerMatcher,
     TriggeredCardEffect,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
 use crate::ruleset_definition::{
     CardType, CardTypeId, DefinitionError, DefinitionErrorKind, EffectDraft, ExpressionDraft,
-    FieldName, FieldType, FieldValue, ReferenceTarget, RulesetDefinition, SelfScope, ZoneId,
+    FieldName, FieldType, FieldValue, ParamName, ReferenceTarget, RulesetDefinition, SelfScope,
+    ZoneId,
 };
 
 fn fail<T>(path: DefinitionPath, kind: CatalogErrorKind) -> Result<T, CatalogError> {
@@ -230,8 +231,9 @@ fn validate_card_effect(
     }
 }
 
-/// `activated`: its `cost`, then its `do`, both with only `self` in scope and no Choice allowed
-/// (ADR-0038). The `do` is checked as a triggered one is, and likewise cannot end the Turn.
+/// `activated`: its `params`, then its `if`, its `cost` and its `do` (ADR-0038, ADR-0051). The `if`
+/// and the `cost` see only `self`; the `do` sees `self` and the params. No Choice is allowed. The
+/// `do` is checked as a triggered one is, and likewise cannot end the Turn.
 fn validate_activated(
     ruleset: &RulesetDefinition,
     card_type: &CardType,
@@ -240,6 +242,14 @@ fn validate_activated(
 ) -> Result<ActivatedCardEffect, CatalogError> {
     let scope = SelfScope::for_ability(ruleset, card_type.id());
     let activated = at.clone().key("activated");
+    let params = SelfScope::check_ability_params(&draft.params, &activated.clone().key("params"))
+        .map_err(invalid)?;
+    let condition = draft
+        .condition
+        .as_ref()
+        .map(|condition| scope.check_condition(condition, activated.clone().key("if")))
+        .transpose()
+        .map_err(invalid)?;
     let costs = scope
         .check_costs(&draft.cost, activated.clone().key("cost"))
         .map_err(invalid)?;
@@ -249,13 +259,23 @@ fn validate_activated(
         Some(body) if body.is_empty() => return fail(do_path, CatalogErrorKind::EmptyDo),
         Some(body) => body,
     };
+    let names: Vec<ParamName> = params.iter().map(|(name, _)| name.clone()).collect();
     let checked = scope
+        .with_ability_params(&names)
         .check_effects(body, do_path.clone())
         .map_err(invalid)?;
     if let Some((leaving, kind)) = find_phase_leaving(body, &do_path) {
         return fail(leaving, kind);
     }
     Ok(ActivatedCardEffect {
+        condition,
+        params: params
+            .into_iter()
+            .map(|(name, from_item_below)| AbilityParam {
+                name,
+                from_item_below,
+            })
+            .collect(),
         costs,
         body: checked,
     })

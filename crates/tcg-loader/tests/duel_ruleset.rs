@@ -16,7 +16,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::{LegalActions, Ruleset, Transition};
+use tcg_engine::ruleset::{EventTrace, LegalActions, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
     ActionId, Face, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName,
     WinConditionId, ZoneId,
@@ -159,11 +159,47 @@ fn take(
         .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"))
 }
 
-/// Takes each Action in turn and returns the last state.
+/// An attack only pushes (ADR-0051): the Player with Priority, the defender, Passes, which resolves
+/// it. Takes `action`, asserts that it is only a push, takes the defender's Pass and returns what
+/// the attack did: the final state and the trace of the Pass without its first Event, the
+/// `ItemResolved` of the attack. (This is how every test of a fight reads its Events since v6.)
+fn resolve(
+    ruleset: &DeclarativeRuleset,
+    state: &GameState,
+    action: &Action,
+) -> Transition<GameState, Event> {
+    let pushed = take(ruleset, state, action);
+    assert!(
+        matches!(pushed.trace.events(), [Event::ItemPushed { .. }]),
+        "an attack only pushes: {:?}",
+        pushed.trace.events()
+    );
+    let defender = pushed
+        .state
+        .priority()
+        .expect("an attack opens the Response Window");
+    let resolution = take(ruleset, &pushed.state, &Action::Pass { player: defender });
+    let Some((Event::ItemResolved { .. }, rest)) = resolution.trace.events().split_first() else {
+        panic!(
+            "a Pass starts with ItemResolved: {:?}",
+            resolution.trace.events()
+        );
+    };
+    Transition {
+        state: resolution.state,
+        trace: EventTrace::new(rest.to_vec()),
+    }
+}
+
+/// Takes each Action in turn and returns the last state. An Action that pushes (an attack) is
+/// followed by the defender's Pass, so that the state it returns has an empty Stack (ADR-0051).
 fn play(ruleset: &DeclarativeRuleset, state: &GameState, actions: &[Action]) -> GameState {
     let mut state = state.clone();
     for action in actions {
         state = take(ruleset, &state, action).state;
+        while let Some(defender) = state.priority() {
+            state = take(ruleset, &state, &Action::Pass { player: defender }).state;
+        }
     }
     state
 }
@@ -274,7 +310,7 @@ fn a_direct_attack_costs_the_opponent_the_attackers_atk() {
     let turn_3 = pass_to_turn(&ruleset, &summoned, 3);
     let input = take(&ruleset, &turn_3, &to_battle(0)).state;
     let before = input.clone();
-    let hit = take(&ruleset, &input, &attack(0, monster));
+    let hit = resolve(&ruleset, &input, &attack(0, monster));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -384,7 +420,7 @@ fn a_second_attack_by_the_same_monster_in_a_turn_is_rejected() {
 
     // The monster that has not attacked still can.
     assert!(is_legal(&ruleset, &both, &attack(0, second)));
-    let hit = take(&ruleset, &both, &attack(0, second));
+    let hit = resolve(&ruleset, &both, &attack(0, second));
     assert_eq!(hit.trace.events().len(), 2);
 }
 
@@ -414,7 +450,7 @@ fn the_summon_flag_and_the_attacks_reset_at_the_end_of_the_turn() {
     assert_eq!(turn_5_main.phase(), Some(&PhaseId::new("main")));
     let turn_5 = take(&ruleset, &turn_5_main, &to_battle(0)).state;
     assert!(is_legal(&ruleset, &turn_5, &attack(0, first)));
-    let hit = take(&ruleset, &turn_5, &attack(0, first));
+    let hit = resolve(&ruleset, &turn_5, &attack(0, first));
     assert_eq!(hit.trace.events().len(), 2);
 }
 
@@ -458,7 +494,7 @@ fn reaching_zero_life_points_ends_the_game() {
     let summoned = take(&ruleset, &opening, &summon(0, sniper)).state;
     let turn_3 = pass_to_turn(&ruleset, &summoned, 3);
     let in_battle = take(&ruleset, &turn_3, &to_battle(0)).state;
-    let hit = take(&ruleset, &in_battle, &attack(0, sniper));
+    let hit = resolve(&ruleset, &in_battle, &attack(0, sniper));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -864,7 +900,7 @@ fn a_higher_atk_destroys_the_attack_position_target_and_costs_its_controller_the
     assert!(is_legal(&ruleset, &input, &fight(0, attacker, target)));
     let before = input.clone();
 
-    let hit = take(&ruleset, &input, &fight(0, attacker, target));
+    let hit = resolve(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -889,7 +925,7 @@ fn a_lower_atk_destroys_the_attacker_and_costs_its_controller_the_difference() {
     let input = at_battle(&ruleset, &opening, attacker, &summon(1, target));
     let before = input.clone();
 
-    let hit = take(&ruleset, &input, &fight(0, attacker, target));
+    let hit = resolve(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -916,7 +952,7 @@ fn tied_atk_destroys_both_monsters_without_damage() {
     let input = at_battle(&ruleset, &opening, attacker, &summon(1, target));
     let before = input.clone();
 
-    let hit = take(&ruleset, &input, &fight(0, attacker, target));
+    let hit = resolve(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -944,7 +980,7 @@ fn atk_above_def_destroys_the_defence_position_target_without_damage() {
     let before = input.clone();
 
     // The set target is turned face-up first (ADR-0049), then compared with the attacker's ATK.
-    let hit = take(&ruleset, &input, &fight(0, attacker, target));
+    let hit = resolve(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -969,7 +1005,7 @@ fn atk_below_def_costs_the_attackers_controller_the_difference() {
     let input = at_battle(&ruleset, &opening, attacker, &set_monster(1, target));
     let before = input.clone();
 
-    let hit = take(&ruleset, &input, &fight(0, attacker, target));
+    let hit = resolve(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -1000,7 +1036,7 @@ fn atk_equal_to_def_changes_nothing() {
     let input = at_battle(&ruleset, &opening, attacker, &set_monster(1, target));
     let before = input.clone();
 
-    let hit = take(&ruleset, &input, &fight(0, attacker, target));
+    let hit = resolve(&ruleset, &input, &fight(0, attacker, target));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![attacked(attacker, true), turned_up(target)]
@@ -1195,7 +1231,7 @@ fn a_second_attack_by_one_monster_in_a_turn_is_rejected() {
     // attack, so only the once-per-Turn rule can refuse the second.
     let (ruleset, opening, attacker, target) = matchup("ember_fox", "thorn_knight");
     let input = at_battle(&ruleset, &opening, attacker, &set_monster(1, target));
-    let first = take(&ruleset, &input, &fight(0, attacker, target)).state;
+    let first = resolve(&ruleset, &input, &fight(0, attacker, target)).state;
     assert_eq!(monster_zone(&first, 0), vec![attacker]);
     assert_eq!(monster_zone(&first, 1), vec![target]);
     let before = first.clone();
