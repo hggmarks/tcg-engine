@@ -167,8 +167,9 @@ struct DuelUse {
     /// Flip effects that fired and resolved (ADR-0050): a `CardTurned` face-up of a `lantern_seer`
     /// followed in its trace by a `CardMoved` from `deck` to `hand` of its owner or a
     /// `DrawFromEmptyZone` of its owner, or of a `burrow_mole` followed by a `DecisionPending` of
-    /// its owner asking a Card Choice. A Burrow Mole whose opponent has no monster asks nothing
-    /// (the Choice is skipped for want of a Candidate) and is not counted.
+    /// its owner asking a Card Choice: a Mole counts when its Choice is asked, the first Event of
+    /// its effect, not when it is answered. A Burrow Mole whose opponent has no monster asks
+    /// nothing (the Choice is skipped for want of a Candidate) and is not counted.
     flip_effects_resolved: usize,
     /// `set_trap` Actions (ADR-0051).
     traps_set: usize,
