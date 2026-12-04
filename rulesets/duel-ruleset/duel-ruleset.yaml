@@ -1,11 +1,12 @@
-# The Duel Ruleset v5 (tickets [39] to [42] of the Phase G roadmap, and [46] and [47] of Phase H): a duel
-# between two Players, each with Life Points and a deck of monsters and spells, with a Main and a
+# The Duel Ruleset v6 (tickets [39] to [42] of the Phase G roadmap, and [46] to [48] of Phase H): a duel
+# between two Players, each with Life Points and a deck of monsters, spells and traps, with a Main and a
 # Battle phase, monster positions, combat between monsters, tribute summons, normal spells and
 # monsters set face-down (a set monster is face-down in defence position, a flip summon turns it
-# face-up in attack position, and an attack on it turns it face-up first), and flip effects (a monster
-# whose Card Effect fires when it is turned face-up). Spec: duel-ruleset.md.
+# face-up in attack position, and an attack on it turns it face-up first), flip effects (a monster
+# whose Card Effect fires when it is turned face-up), and normal traps (a trap is set face-down in
+# the Spell/Trap Zone and activated from there in answer to an attack). Spec: duel-ruleset.md.
 # Format: ../formats.md.
-meta: { id: duel, version: 6 }
+meta: { id: duel, version: 7 }
 
 parameters:
   players: 2
@@ -41,10 +42,21 @@ card_types:
       - { name: name, type: text }
     instance_state: []
     effects: true
+  # A normal trap (ADR-0051): set face-down in the Spell/Trap Zone, where it stays until it is
+  # activated in answer to an attack. Its ability moves it to the Graveyard as its first cost.
+  - id: trap
+    fields:
+      - { name: name, type: text }
+    instance_state:
+      # Whether the trap was set this Turn: it may not be activated then. Set by `set_trap`, reset in
+      # the End phase of its owner's Turn.
+      - { name: set_this_turn, type: bool, init: false }
+    effects: true
 
 # Where Card Effects act: a spell's `enter` trigger fires on arrival in the Spell/Trap Zone
 # (ADR-0044). A monster's flip effect (`turned_face_up`) fires wherever the monster is when it is
-# turned up, like `enter`, so the Monster Zone is not an Active Zone (ADR-0050).
+# turned up, like `enter`, so the Monster Zone is not an Active Zone (ADR-0050). A trap's activated
+# ability is used from the Spell/Trap Zone (ADR-0051).
 effects:
   active_zone: spell_trap_zone
 
@@ -54,7 +66,7 @@ player_state:
   - { id: normal_summoned, type: bool, init: false }   # whether the Player made their Normal Summon, Set, Tribute Summon or Tribute Set this Turn
 
 inputs:
-  - { id: main_deck, card_types: [monster, spell], size: 40, max_copies: 3, zone: deck }
+  - { id: main_deck, card_types: [monster, spell, trap], size: 40, max_copies: 3, zone: deck }
 
 setup:
   - shuffle: { player: each, zone: deck }
@@ -82,6 +94,7 @@ turn:
         - tribute_set_two
         - flip_summon
         - play_spell
+        - set_trap
         - change_position
         - to_battle
         - end_turn
@@ -94,6 +107,8 @@ turn:
         - set_state: { player: active, state: normal_summoned, value: false }
         - set_state: { player: active, zone: monster_zone, state: attacked, value: false }
         - set_state: { player: active, zone: monster_zone, state: position_fixed, value: false }
+        # The traps set this Turn can be activated from the next Turn on.
+        - set_state: { player: active, zone: spell_trap_zone, state: set_this_turn, value: false }
 
 actions:
   # A monster of level 1 to 4 goes from the hand to the Monster Zone in attack position, once per
@@ -257,12 +272,26 @@ actions:
       - name: card
         zone: hand
         card_type: spell
-        # States the rule: a spell leaves the Spell/Trap Zone in the transition that plays it, so the zone
-        # is empty whenever this is read and the clause cannot fail in today's play.
+        # A spell leaves the Spell/Trap Zone in the transition that plays it, but a trap stays there
+        # (ADR-0051): the zone holds the traps set so far, and a full one (3) refuses the spell.
         where: { lte: [{ count: { zone: spell_trap_zone, player: active } }, 2] }
     cost:
       - move: { card: { ref: card }, to: spell_trap_zone }
     effects: []
+
+  # A normal trap from the hand goes face-down to the Spell/Trap Zone while it holds at most 2 (so it
+  # holds 3 at most), and is not activatable until the next Turn (`set_this_turn`, ADR-0051). Only a
+  # trap can be set: a spell is played. It is listed in Main only. The zone is public and a face-down
+  # card there is a Concealed Card to the opponent (ADR-0048).
+  - id: set_trap
+    params:
+      - name: card
+        zone: hand
+        card_type: trap
+        where: { lte: [{ count: { zone: spell_trap_zone, player: active } }, 2] }
+    effects:
+      - move: { card: { ref: card }, to: spell_trap_zone, face: down }
+      - set_state: { card: { ref: card }, state: set_this_turn, value: true }
 
   # A face-up monster of the acting Player's Monster Zone that did not arrive or change position this
   # Turn goes to the other position. A face-down monster is turned up by a Flip Summon, never by this.
@@ -354,6 +383,12 @@ actions:
 
   - id: end_turn
     effects: [ { end_turn: {} } ]
+
+# An attack is a Response Window (ADR-0051): `attack` and `direct_attack` are pushed with no cost, the
+# defender holds Priority, and either Player may answer with a trap (an activated ability of a card in
+# the Spell/Trap Zone) or Pass, which resolves the top item. The window lists no action of its own.
+windows:
+  - { id: attack_response, opened_by: [attack, direct_attack], actions: [], abilities: true }
 
 # A Player loses at 0 Life Points or fewer, or on a draw from an empty deck. Both Players losing in
 # one transition is a drawn Game. Life Points come first.

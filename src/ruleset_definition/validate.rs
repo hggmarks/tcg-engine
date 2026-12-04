@@ -1471,7 +1471,9 @@ fn validate_effect(
                     .map(|zone| zone.visibility);
                 if visibility.is_some_and(|seen| !decider_sees(seen, alternative.owner, decider)) {
                     let alternative_at = match &param.cards {
-                        ParamCardsDraft::Single(_) | ParamCardsDraft::FromItemBelow(_) => at.clone(),
+                        ParamCardsDraft::Single(_) | ParamCardsDraft::FromItemBelow(_) => {
+                            at.clone()
+                        }
                         ParamCardsDraft::OneOf(_) => at.clone().key("one_of").index(index),
                     };
                     return fail(

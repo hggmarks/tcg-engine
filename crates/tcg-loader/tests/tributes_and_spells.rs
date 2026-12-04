@@ -924,11 +924,12 @@ fn playing_a_spell_outside_main_is_rejected() {
 // ---- the catalog and the decks
 
 #[test]
-fn the_sample_decks_hold_every_level_band_and_the_three_spells() {
+fn the_sample_decks_hold_every_level_band_the_three_spells_and_the_two_traps() {
     let scene = Scene::new();
     for seat in 0..2 {
         let mut bands = [0usize; 3];
         let mut spells = [0usize; 3];
+        let mut traps = [0usize; 2];
         let mut total = 0usize;
         for card in scene
             .state
@@ -944,6 +945,12 @@ fn the_sample_decks_hold_every_level_band_and_the_three_spells() {
                     "lucky_find" => spells[1] += 1,
                     "mending_light" => spells[2] += 1,
                     other => panic!("an unknown spell `{other}`"),
+                }
+            } else if card_type == CardTypeId::new("trap") {
+                match definition.as_str() {
+                    "ambush_snare" => traps[0] += 1,
+                    "rallying_cry" => traps[1] += 1,
+                    other => panic!("an unknown trap `{other}`"),
                 }
             } else {
                 let band = match scene.level(card.id()) {
@@ -964,5 +971,6 @@ fn the_sample_decks_hold_every_level_band_and_the_three_spells() {
             spells.iter().all(|&count| count > 0),
             "seat {seat}: {spells:?}"
         );
+        assert_eq!(traps, [2, 2], "seat {seat}: two of each trap");
     }
 }

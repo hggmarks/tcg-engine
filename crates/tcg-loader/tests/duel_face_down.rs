@@ -19,7 +19,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::{LegalActions, Ruleset, Transition};
+use tcg_engine::ruleset::{EventTrace, LegalActions, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
     ActionId, CardTypeId, Face, FieldName, FieldValue, ParamName, PlayerStateId, StateName, ZoneId,
 };
@@ -354,6 +354,39 @@ impl Scene {
         self.state = self.take(action).state;
     }
 
+    /// An attack only pushes (ADR-0051): the Player with Priority, the defender, Passes, which
+    /// resolves it. Takes `action`, asserts that it is only a push, takes the defender's Pass and
+    /// returns what the attack did: the final state and the trace of the Pass without its first
+    /// Event, the `ItemResolved` of the attack.
+    fn resolve(&self, action: &Action) -> Transition<GameState, Event> {
+        let pushed = self.take(action);
+        assert!(
+            matches!(pushed.trace.events(), [Event::ItemPushed { .. }]),
+            "an attack only pushes: {:?}",
+            pushed.trace.events()
+        );
+        let defender = pushed
+            .state
+            .priority()
+            .expect("an attack opens the Response Window");
+        let pass = Action::Pass { player: defender };
+        let resolution = self
+            .ruleset
+            .transition(&pushed.state, &pass)
+            .unwrap_or_else(|rejection| panic!("{pass:?} is rejected: {rejection:?}"));
+        let Some((Event::ItemResolved { .. }, rest)) = resolution.trace.events().split_first()
+        else {
+            panic!(
+                "a Pass starts with ItemResolved: {:?}",
+                resolution.trace.events()
+            );
+        };
+        Transition {
+            state: resolution.state,
+            trace: EventTrace::new(rest.to_vec()),
+        }
+    }
+
     fn refused(&self, action: &Action, expected: Rejection) {
         assert_refused(&self.ruleset, &self.state, action, expected);
     }
@@ -599,7 +632,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     scene.put_face_down(defender);
     scene.go_to_seat_0_battle();
     assert!(scene.legal(&fight(attacker, defender)));
-    let hit = scene.take(&fight(attacker, defender));
+    let hit = scene.resolve(&fight(attacker, defender));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -623,7 +656,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     let defender = scene.named(1, "stone_sentry", "hand");
     scene.put_face_down(defender);
     scene.go_to_seat_0_battle();
-    let hit = scene.take(&fight(attacker, defender));
+    let hit = scene.resolve(&fight(attacker, defender));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![
@@ -643,7 +676,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
     let defender = scene.named(1, "thorn_knight", "hand");
     scene.put_face_down(defender);
     scene.go_to_seat_0_battle();
-    let hit = scene.take(&fight(attacker, defender));
+    let hit = scene.resolve(&fight(attacker, defender));
     assert_eq!(
         hit.trace.events().to_vec(),
         vec![attacked(attacker), turned(defender, Face::Up)]
@@ -659,7 +692,7 @@ fn attacking_a_face_down_defender_turns_it_face_up_before_the_def_comparison() {
         .apply_trace(&[card_state(defender, "position", text("defence"))])
         .expect("the scenario Event is accepted");
     scene.go_to_seat_0_battle();
-    let hit = scene.take(&fight(attacker, defender));
+    let hit = scene.resolve(&fight(attacker, defender));
     assert!(hit
         .trace
         .events()

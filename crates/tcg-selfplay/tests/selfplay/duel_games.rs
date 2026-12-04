@@ -10,7 +10,8 @@
 use std::sync::OnceLock;
 
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, Event, GameState, ObservedEvent, ObservedGameState, Viewer,
+    Action, Argument, CardInstanceId, Event, GameState, ObservedEvent, ObservedGameState,
+    StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -52,8 +53,8 @@ fn the_duel_sample_decks_are_legal() {
         assert_eq!(deck.inputs().len(), 1);
     }
 
-    // The main deck admits monsters and spells (ticket #99): both decks hold spells, and the
-    // validation accepted them.
+    // The main deck admits monsters, spells (ticket #99) and traps (ticket #113): both decks hold
+    // spells and traps, and the validation accepted them.
     let creation = ruleset
         .create_game(&duel_decks(&ruleset), Seed(0))
         .expect("the decks create a game");
@@ -72,20 +73,34 @@ fn the_duel_sample_decks_are_legal() {
             })
             .count();
         assert!(spells > 0, "the deck of seat {seat} holds no spell");
+        let traps = creation
+            .opening
+            .state
+            .cards()
+            .iter()
+            .filter(|card| card.owner() == PlayerId(seat))
+            .filter(|card| {
+                ruleset
+                    .catalog()
+                    .card(card.definition())
+                    .is_some_and(|definition| definition.card_type().as_str() == "trap")
+            })
+            .count();
+        assert_eq!(traps, 4, "the deck of seat {seat} holds four traps");
     }
 
     // The same validation refuses a deck that is not legal, so the check above means something: a
     // fourth copy of a card, and a deck of 39 cards.
     let four_copies = edit(
         DUEL_DECK_A,
-        "{ card: lantern_moth, count: 3 }",
-        "{ card: lantern_moth, count: 4 }",
+        "{ card: moss_toad, count: 2 }",
+        "{ card: moss_toad, count: 4 }",
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &four_copies).is_err());
     let short = edit(
         DUEL_DECK_A,
-        "{ card: lantern_moth, count: 3 }",
-        "{ card: lantern_moth, count: 2 }",
+        "{ card: moss_toad, count: 2 }",
+        "{ card: moss_toad, count: 1 }",
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
 }
@@ -117,17 +132,19 @@ struct DuelUse {
     one_tribute_summons: usize,
     /// `tribute_summon_two` Actions: a summon with 2 tributes.
     two_tribute_summons: usize,
-    /// `attack` Actions whose trace sends both the attacker and the target to the Graveyard: an
-    /// ATK-against-ATK tie.
+    /// `attack` items that resolve, the Pass of which sends both the attacker and the target to the
+    /// Graveyard: an ATK-against-ATK tie (an attack only pushes since ADR-0051, so what it did is
+    /// in the trace of the Pass that resolves its item).
     ties: usize,
-    /// `attack` Actions that change the Life Points of the attacker's owner and move no card: the
-    /// attacker's ATK below the defence-position target's DEF.
+    /// `attack` items that resolve and change the Life Points of the attacker's owner and move no
+    /// card: the attacker's ATK below the defence-position target's DEF.
     higher_def_damage: usize,
-    /// `direct_attack` Actions.
+    /// `direct_attack` items that resolve (not the ones a trap makes Fizzle).
     direct_attacks: usize,
-    /// Cards that went from the Spell/Trap Zone to the Graveyard: a spell resolved by its own
-    /// trigger (ADR-0044). It also counts a `breaking_bolt` played with no Candidate: the spell
-    /// still moves to the Graveyard and only its effect is skipped.
+    /// Cards that went from the Spell/Trap Zone to the Graveyard in a `play_spell`: a spell
+    /// resolved by its own trigger (ADR-0044). It also counts a `breaking_bolt` played with no
+    /// Candidate: the spell still moves to the Graveyard and only its effect is skipped. A trap
+    /// that goes there as its cost (ADR-0051) is not one.
     spells_resolved: usize,
     /// Games won on Life Points: exactly one Loss, for `life_out`.
     life_point_wins: usize,
@@ -170,52 +187,67 @@ fn sends_to_graveyard(events: &[Event], card: CardInstanceId) -> bool {
 fn duel_use(game: &SelfPlayGame) -> DuelUse {
     let mut used = DuelUse::default();
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
-        let Some((player, id, arguments)) = declared(action) else {
+        let events = trace.events();
+        // An `attack` and a `direct_attack` only push (ADR-0051): what they did is in the trace of
+        // the Pass that resolves their item, which an `ItemResolved` of that item opens.
+        for event in events {
+            let Event::ItemResolved { item } = event else {
+                continue;
+            };
+            let StackSource::Action(id) = &item.source else {
+                continue;
+            };
+            match id.as_str() {
+                "direct_attack" => used.direct_attacks += 1,
+                "attack" => {
+                    let [attacker, target] = item.bound.as_slice() else {
+                        panic!("an `attack` binds an attacker and a target: {item:?}");
+                    };
+                    if sends_to_graveyard(events, attacker.card)
+                        && sends_to_graveyard(events, target.card)
+                    {
+                        used.ties += 1;
+                    }
+                    let owner_damaged = events.iter().any(|event| {
+                        matches!(
+                            event,
+                            Event::PlayerStateChanged { player: changed, state, .. }
+                                if *changed == item.controller && state.as_str() == "life_points"
+                        )
+                    });
+                    let a_card_moved = events
+                        .iter()
+                        .any(|event| matches!(event, Event::CardMoved { .. }));
+                    if owner_damaged && !a_card_moved {
+                        used.higher_def_damage += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some((_, id, _)) = declared(action) else {
             continue;
         };
-        let events = trace.events();
         match id.as_str() {
             "tribute_summon_one" => used.one_tribute_summons += 1,
             "tribute_summon_two" => used.two_tribute_summons += 1,
-            "direct_attack" => used.direct_attacks += 1,
             "set_monster" => used.sets += 1,
             "change_position" => used.position_changes += 1,
-            "attack" => {
-                let [Argument::Card(attacker), Argument::Card(target)] = arguments else {
-                    panic!("an `attack` has an attacker and a target: {arguments:?}");
-                };
-                if sends_to_graveyard(events, *attacker) && sends_to_graveyard(events, *target) {
-                    used.ties += 1;
-                }
-                let owner_damaged = events.iter().any(|event| {
-                    matches!(
-                        event,
-                        Event::PlayerStateChanged { player: changed, state, .. }
-                            if *changed == player && state.as_str() == "life_points"
-                    )
-                });
-                let a_card_moved = events
+            "play_spell" => {
+                used.spells_resolved += events
                     .iter()
-                    .any(|event| matches!(event, Event::CardMoved { .. }));
-                if owner_damaged && !a_card_moved {
-                    used.higher_def_damage += 1;
-                }
+                    .filter(|event| {
+                        matches!(
+                            event,
+                            Event::CardMoved { from, to, .. }
+                                if from.as_str() == "spell_trap_zone" && to.as_str() == "graveyard"
+                        )
+                    })
+                    .count();
             }
             _ => {}
         }
     }
-    used.spells_resolved += game
-        .traces
-        .iter()
-        .flat_map(|trace| trace.events())
-        .filter(|event| {
-            matches!(
-                event,
-                Event::CardMoved { from, to, .. }
-                    if from.as_str() == "spell_trap_zone" && to.as_str() == "graveyard"
-            )
-        })
-        .count();
     if let Some(outcome) = game.state.outcome() {
         if let [loss] = outcome.losses() {
             match loss.reason.as_str() {
@@ -443,24 +475,24 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
         );
     }
 
-    // The summed counts are exactly the ones ADR-0050 measured for the Duel v5, so a broken sum over the Seed
+    // The summed counts are exactly the ones ADR-0051 measured for the Duel v6, so a broken sum over the Seed
     // Ranges fails here and not only a count of 0. If the decks or the policy change on purpose,
     // update the values with the pin.
     assert_eq!(
         used,
         DuelUse {
-            one_tribute_summons: 3207,
-            two_tribute_summons: 1038,
-            ties: 244,
-            higher_def_damage: 2076,
-            direct_attacks: 687,
-            spells_resolved: 6658,
-            life_point_wins: 896,
-            deck_out_wins: 104,
-            sets: 8808,
-            position_changes: 13090,
+            one_tribute_summons: 4009,
+            two_tribute_summons: 1279,
+            ties: 297,
+            higher_def_damage: 2106,
+            direct_attacks: 937,
+            spells_resolved: 8109,
+            life_point_wins: 648,
+            deck_out_wins: 352,
+            sets: 10554,
+            position_changes: 15386,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0050's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0051's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.

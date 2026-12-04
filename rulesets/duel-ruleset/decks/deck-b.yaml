@@ -1,7 +1,9 @@
-# Sample deck B for the Duel Ruleset: 40 cards, at most 3 copies of each: 15 of the 18 monsters of
-# level 1 to 4 (26 cards, the stronger half mostly twice, among them 2 Lantern Seer and 2 Burrow
-# Mole, the two with a flip effect), 6 monsters of level 5 to 6, 2 of level 7 to 8, and 6 spells (2
-# of each). Format: rulesets/formats.md.
+# Sample deck B for the Duel Ruleset: 40 cards, at most 3 copies of each: 13 of the 18 monsters of
+# level 1 to 4 (22 cards, the stronger half mostly twice, among them 2 Lantern Seer and 2 Burrow
+# Mole, the two with a flip effect), 6 monsters of level 5 to 6, 2 of level 7 to 8, 6 spells (2 of
+# each) and 4 traps (2 Ambush Snare and 2 Rallying Cry). The traps replace, line for line, the two
+# Frost Wardens and the two Quarry Bears, so every other Card Instance Id is unchanged.
+# Format: rulesets/formats.md.
 inputs:
   - input: main_deck
     cards:
@@ -16,8 +18,8 @@ inputs:
       - { card: iron_beetle, count: 2 }
       - { card: gale_hawk, count: 2 }
       - { card: stone_sentry, count: 2 }
-      - { card: frost_warden, count: 2 }
-      - { card: quarry_bear, count: 2 }
+      - { card: rallying_cry, count: 2 }
+      - { card: ambush_snare, count: 2 }
       - { card: cinder_ogre, count: 3 }
       - { card: thorn_knight, count: 2 }
       - { card: obsidian_golem, count: 2 }

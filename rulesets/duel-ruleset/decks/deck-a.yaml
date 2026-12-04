@@ -1,18 +1,21 @@
-# Sample deck A for the Duel Ruleset: 40 cards, at most 3 copies of each: 16 of the 18 monsters of
-# level 1 to 4 (26 cards, the lower half mostly twice, among them 2 Lantern Seer and 2 Burrow Mole,
-# the two with a flip effect), 6 monsters of level 5 to 6, 2 of level 7 to 8, and 6 spells (2 of
-# each). Format: rulesets/formats.md.
+# Sample deck A for the Duel Ruleset: 40 cards, at most 3 copies of each: 15 of the 18 monsters of
+# level 1 to 4 (22 cards, the lower half mostly twice, among them 2 Lantern Seer and 2 Burrow Mole,
+# the two with a flip effect), 6 monsters of level 5 to 6, 2 of level 7 to 8, 6 spells (2 of each)
+# and 4 traps (2 Ambush Snare and 2 Rallying Cry). The traps replace, line for line, two of the
+# three Lantern Moths and the two Bramble Wolves, so every other Card Instance Id is unchanged.
+# Format: rulesets/formats.md.
 inputs:
   - input: main_deck
     cards:
-      - { card: lantern_moth, count: 3 }
+      - { card: ambush_snare, count: 2 }
+      - { card: lantern_moth, count: 1 }
       - { card: moss_toad, count: 2 }
       - { card: ash_sprite, count: 2 }
       - { card: lantern_seer, count: 2 }
       - { card: pebble_golem, count: 2 }
       - { card: reed_stalker, count: 2 }
       - { card: burrow_mole, count: 2 }
-      - { card: bramble_wolf, count: 2 }
+      - { card: rallying_cry, count: 2 }
       - { card: ember_fox, count: 2 }
       - { card: iron_beetle, count: 1 }
       - { card: gale_hawk, count: 1 }

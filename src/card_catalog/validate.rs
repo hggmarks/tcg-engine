@@ -7,8 +7,8 @@ use super::draft::{
 };
 use super::error::{CatalogError, CatalogErrorKind};
 use super::model::{
-    AbilityParam, ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId, CatalogMeta,
-    ContinuousCardEffect, FieldModifier, ModifierScope, ScopeOwner, TriggerMatcher,
+    AbilityParam, ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId,
+    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, ScopeOwner, TriggerMatcher,
     TriggeredCardEffect,
 };
 use crate::definition_path::DefinitionPath;

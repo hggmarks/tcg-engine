@@ -1,6 +1,6 @@
 # Ruleset: Duel
 
-A duel between two Players, whose monsters may be set face-down: each holds Life Points, draws from a deck of monsters and spells, summons or sets the monsters, plays the spells (Play Spell), and attacks the other Player's monsters, or the Player directly when they have none, until one has no Life Points left or no card to draw. It is the second, independent ruleset of the engine (ticket [39] of the Phase G roadmap, #94): written from scratch, with names of its own, and the test that the engine's primitives are not shaped around one game. The first version of the rules (**v0**; `meta.version` of the files is 1) was the smallest game that plays. **v1** (`meta.version` 2, ticket [40], #97, ADR-0042) added a Battle phase, a Monster Zone of at most 3 monsters, a direct attack only on an empty Monster Zone and no attack on Turn 1. **v2** (`meta.version` 3, ticket [41], #98, ADR-0043) added monster positions, changing position and combat between monsters. **v3** (`meta.version` 4, ticket [42], #99, ADR-0044) adds tribute summons, normal spells, the Spell/Trap Zone and the first real catalog. **v4** (`meta.version` 5, ticket [46], #111, ADR-0047 to ADR-0049) sets monsters face-down, adds the Flip Summon and turns a face-down monster up when it is attacked. **v5** (`meta.version` 6, ticket [47], #112, ADR-0050) adds flip effects: two monsters whose Card Effect fires when they are turned face-up. The *Not yet* section says what is left. The encoding is `duel-ruleset.yaml`, the cards are in `duel-catalog.yaml` and two sample decks are in `decks/`.
+A duel between two Players, whose monsters may be set face-down and who may set traps: each holds Life Points, draws from a deck of monsters, spells and traps, summons or sets the monsters, plays the spells (Play Spell), sets the traps (Set Trap), and attacks the other Player's monsters, or the Player directly when they have none, until one has no Life Points left or no card to draw. It is the second, independent ruleset of the engine (ticket [39] of the Phase G roadmap, #94): written from scratch, with names of its own, and the test that the engine's primitives are not shaped around one game. The first version of the rules (**v0**; `meta.version` of the files is 1) was the smallest game that plays. **v1** (`meta.version` 2, ticket [40], #97, ADR-0042) added a Battle phase, a Monster Zone of at most 3 monsters, a direct attack only on an empty Monster Zone and no attack on Turn 1. **v2** (`meta.version` 3, ticket [41], #98, ADR-0043) added monster positions, changing position and combat between monsters. **v3** (`meta.version` 4, ticket [42], #99, ADR-0044) adds tribute summons, normal spells, the Spell/Trap Zone and the first real catalog. **v4** (`meta.version` 5, ticket [46], #111, ADR-0047 to ADR-0049) sets monsters face-down, adds the Flip Summon and turns a face-down monster up when it is attacked. **v5** (`meta.version` 6, ticket [47], #112, ADR-0050) adds flip effects: two monsters whose Card Effect fires when they are turned face-up. **v6** (`meta.version` 7, ticket [48], #113, ADR-0051) adds normal traps: a trap is set face-down in the Spell/Trap Zone and activated from there, in answer to an attack, in a Response Window the attack opens. The *Not yet* section says what is left. The encoding is `duel-ruleset.yaml`, the cards are in `duel-catalog.yaml` and two sample decks are in `decks/`.
 
 ## Parameters
 
@@ -33,7 +33,7 @@ Per Player:
 | Monster Zone | Public | No |
 | Spell/Trap Zone | Public | No |
 
-A card goes to its owner's Graveyard when it leaves play: a monster destroyed in combat, by Breaking Bolt or by Burrow Mole's flip effect, a monster sent as a tribute, and a spell once played (see *Normal Spells* and *Flip Effects*). **Every card arrives there face-up** (a move lands its card face-up, ADR-0047), so a face-down monster that is tributed, sent by Breaking Bolt or Burrow Mole, or destroyed in combat is revealed. A monster keeps its instance state as it was when it left the Monster Zone, and nothing reads it in the Graveyard. The Spell/Trap Zone holds **at most 3 cards**: a spell is in it only while its Play Spell resolves, so it is empty whenever a Player acts and the capacity rule states the rule rather than filters, as the Monster Zone's room does for a tribute summon (the zone holds 3 at most, so it cannot fail).
+A card goes to its owner's Graveyard when it leaves play: a monster destroyed in combat, by Breaking Bolt, by Burrow Mole's flip effect or by Ambush Snare, a monster sent as a tribute, a spell once played and a trap once activated (see *Normal Spells*, *Flip Effects* and *Normal Traps*). **Every card arrives there face-up** (a move lands its card face-up, ADR-0047), so a face-down monster that is tributed, sent by Breaking Bolt or Burrow Mole, or destroyed in combat is revealed. A monster keeps its instance state as it was when it left the Monster Zone, and nothing reads it in the Graveyard. The Spell/Trap Zone holds **at most 3 cards**: a spell is in it only while its Play Spell resolves, but a **trap stays in it, face-down, from its Set until it is activated**, so the zone holds the traps set so far and the capacity is a rule that filters: with 3 traps set, neither Set Trap nor Play Spell is legal.
 
 ## Cards
 
@@ -41,18 +41,19 @@ A card goes to its owner's Graveyard when it leaves play: a monster destroyed in
 |---|---|---|---|
 | **Monster** | `name` (text), `level` (int), `atk` (int), `def` (int) | `attacked` (bool, starts false), `position` (text, starts `"attack"`: the value of a card that has not arrived, since every monster arrives by a summon or a set that gives its own), `position_fixed` (bool, starts false) | Yes, only a **flip effect**, see *Flip Effects* (the type may carry Card Effects, ADR-0050) |
 | **Spell** | `name` (text) | None | Yes: a triggered Card Effect, see *Normal Spells* |
+| **Trap** | `name` (text) | `set_this_turn` (bool, starts false) | Yes: an activated Card Effect, see *Normal Traps* |
 
-`def` is the monster's defence, read when a monster attacks a monster in defence position. `position` is `"attack"` or `"defence"`; `position_fixed` is true while the monster has arrived or changed position this Turn (see *Position Change*). A monster also has a **Face**, `up` or `down` (ADR-0047), which the engine keeps and which is not an instance state: it is `up` when the card is created, `down` when it is set, and a rule reads it as `monster.face` (`"up"` or `"down"`). The catalog lists twenty-five monsters: eighteen of level 1 to 4 (ATK from 300 to 1800, two of them with a flip effect), four of level 5 to 6 (ATK 2000 to 2400) and three of level 7 to 8 (ATK 2600 to 3000), and three spells. A catalog must keep to these constraints: **level at least 1, ATK and DEF at least 0**. The rules rely on them (a monster of level 0 or below is not summonable, and an ATK below 0 would heal the opponent). **A monster carries at most a flip effect**, a Triggered Card Effect on `turned_face_up`: the card type is `effects: true`, which the loader does not narrow, so this is a rule of authoring this catalog and not one the loader checks (ADR-0050).
+`def` is the monster's defence, read when a monster attacks a monster in defence position. `position` is `"attack"` or `"defence"`; `position_fixed` is true while the monster has arrived or changed position this Turn (see *Position Change*). A monster also has a **Face**, `up` or `down` (ADR-0047), which the engine keeps and which is not an instance state: it is `up` when the card is created, `down` when it is set, and a rule reads it as `monster.face` (`"up"` or `"down"`). The catalog lists twenty-five monsters: eighteen of level 1 to 4 (ATK from 300 to 1800, two of them with a flip effect), four of level 5 to 6 (ATK 2000 to 2400) and three of level 7 to 8 (ATK 2600 to 3000), three spells and two traps. A catalog must keep to these constraints: **level at least 1, ATK and DEF at least 0**. The rules rely on them (a monster of level 0 or below is not summonable, and an ATK below 0 would heal the opponent). **A monster carries at most a flip effect**, a Triggered Card Effect on `turned_face_up`: the card type is `effects: true`, which the loader does not narrow, so this is a rule of authoring this catalog and not one the loader checks (ADR-0050).
 
 ## Decks
 
-A deck is a Player's **main deck**: 40 cards, monsters and spells, at most 3 copies of each, placed in the Deck. There is no other deck: no extra deck, no side deck, no leader.
+A deck is a Player's **main deck**: 40 cards, monsters, spells and traps, at most 3 copies of each, placed in the Deck. There is no other deck: no extra deck, no side deck, no leader.
 
 ## Game Inputs
 
 | Input | Card types | Size | Copies | Zone |
 |---|---|---|---|---|
-| Main deck | Monster, Spell | 40 | at most 3 | Deck |
+| Main deck | Monster, Spell, Trap | 40 | at most 3 | Deck |
 
 ## Setup
 
@@ -76,6 +77,7 @@ The first phase where the Active Player acts. They may take any of these Actions
 - **Tribute Summon** and **Tribute Set**, with 1 or 2 tributes
 - **Flip Summon**
 - **Play Spell**
+- **Set Trap**
 - **Change Position**
 - **To Battle**
 - **End Turn**
@@ -88,11 +90,11 @@ The second phase where the Active Player acts, entered from Main by **To Battle*
 - **Direct Attack**
 - **End Turn**
 
-An Action of Main is not legal in Battle and the other way round. A Player who never goes to Battle ends the Turn from Main, and Battle is passed over.
+An attack opens a Response Window (see *Attack* and *Normal Traps*). An Action of Main is not legal in Battle and the other way round. A Player who never goes to Battle ends the Turn from Main, and Battle is passed over.
 
 ### 4. End (automatic)
 
-Runs when the Turn ends, from Main or from Battle. The Active Player's `normal_summoned` becomes false, and the `attacked` and `position_fixed` states of every monster in their Monster Zone become false. Then the other Player's Turn begins.
+Runs when the Turn ends, from Main or from Battle. The Active Player's `normal_summoned` becomes false, the `attacked` and `position_fixed` states of every monster in their Monster Zone become false, and the `set_this_turn` state of every trap in their Spell/Trap Zone becomes false (a trap set this Turn can be activated from the next). Then the other Player's Turn begins.
 
 ## Actions
 
@@ -125,7 +127,11 @@ The Choice of the Burrow Mole lists its candidates by Card Instance Id, and a ca
 
 ### Play Spell
 
-The acting Player chooses a spell in their Hand, only in Main, while their Spell/Trap Zone holds **at most 2 cards** (a clause that states the rule and cannot fail in today's play, since the zone is empty whenever a Player acts). The spell moves to the Spell/Trap Zone as the cost, which wakes its Card Effect (see *Normal Spells*). A spell has no once-per-Turn limit.
+The acting Player chooses a spell in their Hand, only in Main, while their Spell/Trap Zone holds **at most 2 cards** (traps stay in the zone, so with 3 traps set no spell can be played). The spell moves to the Spell/Trap Zone as the cost, which wakes its Card Effect (see *Normal Spells*). A spell has no once-per-Turn limit.
+
+### Set Trap
+
+The acting Player chooses a **trap** in their Hand, only in Main, while their Spell/Trap Zone holds **at most 2 cards**. It moves to the Spell/Trap Zone **face-down** (one `CardMovedFaceDown`), and its `set_this_turn` becomes true. There is no once-per-Turn limit and the Normal Summon flag is not used. **A spell cannot be set**: only a trap is chosen, and a spell is played. The opponent sees that a card stands in the Spell/Trap Zone and that a Set Trap was taken, never which trap it is (a Concealed Card, ADR-0048).
 
 ### Change Position
 
@@ -147,16 +153,29 @@ A spell's Card Effect fires when it arrives in the Spell/Trap Zone (the zone is 
 
 ### Attack
 
-The acting Player chooses a monster in their Monster Zone, the **attacker**, that **has not attacked this Turn** (`attacked` is false), is in **attack position**, and a monster in the opponent's Monster Zone, the **target**. An attack is never legal on the Game's first Turn (no opponent monster can exist then, as the turn order leaves the opponent no Turn before it, so the rule only states what the turn order guarantees). The attacker becomes `attacked`, **a face-down target is turned face-up** (it stays in defence position) before anything is compared, and then:
+The acting Player chooses a monster in their Monster Zone, the **attacker**, that **has not attacked this Turn** (`attacked` is false), is in **attack position**, and a monster in the opponent's Monster Zone, the **target**. An attack is never legal on the Game's first Turn (no opponent monster can exist then, as the turn order leaves the opponent no Turn before it, so the rule only states what the turn order guarantees). **An attack is pushed, not resolved at once** (ADR-0051): it opens the Response Window, the defender holds Priority, and the attack does nothing until it resolves (see *Normal Traps*). When it resolves, the attacker becomes `attacked`, **a face-down target is turned face-up** (it stays in defence position) before anything is compared, and then:
 
 - **Target in attack position.** The monster with the lower ATK is destroyed (it goes to its owner's Graveyard) and its owner loses Life Points equal to the difference of the two ATK. Equal ATK destroys both monsters (the target first, then the attacker) and nobody loses Life Points.
 - **Target in defence position.** If the attacker's ATK is greater than the target's DEF the target is destroyed and nobody loses Life Points. If it is less, the attacker's owner loses Life Points equal to the difference. If they are equal nothing happens.
 
-The Life Points change comes before the destruction in the Event Trace. A destroyed monster keeps its instance state as it was when it left the Monster Zone (as does a tribute), and nothing reads it in the Graveyard. A monster in defence position cannot attack, so the attack is not legal for it, and neither is a face-down one (it is always in defence position). A face-down defender that is destroyed goes to the Graveyard face-up, after the turn; one that is not stays on the field face-up and in defence position, the opponent having seen it. The attack reads the target's ATK and DEF after the turn, so no rule reads a face-down card's fields.
+The Life Points change comes before the destruction in the Event Trace. The Players named in the attack are the attacker's owner (the active Player) and the defender, whoever passes: an attack that resolves keeps them. If a card the attack binds (the attacker or the target) has left the field by then, for instance because a trap sent it to the Graveyard, the attack **Fizzles** and does nothing. A destroyed monster keeps its instance state as it was when it left the Monster Zone (as does a tribute), and nothing reads it in the Graveyard. A monster in defence position cannot attack, so the attack is not legal for it, and neither is a face-down one (it is always in defence position). A face-down defender that is destroyed goes to the Graveyard face-up, after the turn; one that is not stays on the field face-up and in defence position, the opponent having seen it. The attack reads the target's ATK and DEF after the turn, so no rule reads a face-down card's fields.
 
 ### Direct Attack
 
-The acting Player chooses a monster in their Monster Zone that **has not attacked this Turn** (`attacked` is false) and is in **attack position**. The attack is legal only **while the opponent's Monster Zone holds no monster**, a face-down monster included, and **never on the Game's first Turn**. It becomes `attacked`, and the **opponent loses Life Points equal to the monster's ATK**. Each monster attacks at most once per Turn.
+The acting Player chooses a monster in their Monster Zone that **has not attacked this Turn** (`attacked` is false) and is in **attack position**. The attack is legal only **while the opponent's Monster Zone holds no monster**, a face-down monster included, and **never on the Game's first Turn**. It is pushed like an Attack; when it resolves it becomes `attacked`, and the **opponent loses Life Points equal to the monster's ATK**. Each monster attacks at most once per Turn.
+
+### Normal Traps
+
+A **trap** is a card set face-down in the Spell/Trap Zone (Set Trap) and activated from there, **in answer to an attack**. An Attack or a Direct Attack is pushed on the Stack, which opens the Response Window `attack_response` (no cost, no action of its own): the **defender holds Priority**, and either Player in turn may **Pass**, which resolves the top item, or **activate a trap** of their own Spell/Trap Zone, which is pushed on top. Items resolve last in, first out: a trap answered by a trap resolves last. An activation turns the trap face-up first (the opponent sees which trap it is), and it can be used only from the Turn after it was set (`set_this_turn` is false).
+
+A trap's **first cost is to go to the Graveyard**, so it is there whether its item resolves or Fizzles, and it is never left face-up in the Spell/Trap Zone. An item Fizzles when a card it binds has left.
+
+| Trap | Effect |
+|---|---|
+| **Ambush Snare** | Binds the attacker of the attack (or Direct Attack) below it and sends it to the Graveyard; the attack then Fizzles. If the attacker has left by the time the Snare resolves, the Snare Fizzles. |
+| **Rallying Cry** | No target: its controller gains 1000 Life Points. |
+
+The attacking Player may answer the defender's Ambush Snare with their own, which binds the same attacker from the Snare below it: theirs resolves first and sends the attacker away, so the defender's Snare Fizzles, and then the attack does. This is the only way a trap Fizzles. A trap set this Turn may be used by the attacking Player only from the next Turn. A trap can be activated only in an attack's window: not in Main, not in Battle outside an attack.
 
 ### End Turn
 
@@ -173,7 +192,7 @@ The first condition that holds for a Player is their reason. If both Players los
 
 ## Not yet
 
-The v5 rules (`meta.version: 6`) are the sixth step of the Duel family and the second of Phase H (#109), the face-down game. What they leave out: choosing several cards at once as a Choice, special summons, quick-play and other kinds of spell, flip effects of other kinds (a monster whose effect is continuous or activated, or fires on another Event), and, still to come in Phase H, **traps** (ticket [48]: set face-down in the Spell/Trap Zone and activated in a window opened by an attack, which may also revisit the Active Zone chosen here). Nothing else of the Phase G roadmap (#94) is left out: the correctness net over these rules (the coverage counts, the 1,000-Seed net, the Duel pin and the Golden Game) is a test matter, recorded in ADR-0045, re-measured for v4 in ADR-0049 and for v5 in ADR-0050, and changes no rule.
+The v6 rules (`meta.version: 7`) are the seventh step of the Duel family and the third of Phase H (#109), the face-down game. What they leave out: choosing several cards at once as a Choice, special summons, quick-play and other kinds of spell, setting a spell, continuous traps, negating an activation, flip effects of other kinds (a monster whose effect is continuous or activated, or fires on another Event), trap effects that name a responder who is not the active Player, and a window opened by anything but an attack. Nothing else of the Phase G roadmap (#94) is left out: the correctness net over these rules (the coverage counts, the 1,000-Seed net, the Duel pin and the Golden Game) is a test matter, recorded in ADR-0045, re-measured for v4 in ADR-0049 and for v5 in ADR-0050, and changes no rule, re-measured for v6 in ADR-0051.
 
 ## Glossary: Duel Ruleset
 
@@ -194,7 +213,10 @@ The v5 rules (`meta.version: 6`) are the sixth step of the Duel family and the s
 - **Graveyard**: the public, ordered zone, where every card arrives face-up, for cards that leave play: monsters destroyed in combat, by Breaking Bolt or by Burrow Mole's flip effect, tributes, and spells once played. A card keeps its instance state when it leaves the Monster Zone.
 - **Deck out**: drawing from an empty Deck, which makes the Player lose.
 - **Tribute Summon**: moving a monster of level 5 or more from the Hand to the Monster Zone, with 1 tribute (level 5 or 6) or 2 (level 7 or more): monsters of the summoner's Monster Zone, sent to the Graveyard as the cost. Shares the Normal Summon's once-per-Turn flag; the Monster Zone's room is checked after the tributes leave. A **Tribute Set** is the same in defence position and face-down.
-- **Spell/Trap Zone**: the public, unordered zone, at most 3 cards, where a spell stands while its Play Spell resolves. It is the ruleset's Active Zone.
+- **Spell/Trap Zone**: the public, unordered zone, at most 3 cards, where a spell stands while its Play Spell resolves and a trap stands from its Set until its activation. It is the ruleset's Active Zone.
 - **Normal Spell**: a spell played from the Hand in Main: the cost moves it to the Spell/Trap Zone, and its `enter` trigger sends it to the Graveyard and does its effect (Breaking Bolt, Lucky Find, Mending Light).
 - **Flip Effect**: a Triggered Card Effect on `turned_face_up`: it fires when its own card is turned face-up by a Flip Summon or by an attack, wherever the card is by then (Lantern Seer, Burrow Mole).
 - **Play Spell**: the Action that moves a spell from the Hand to the Spell/Trap Zone as its cost, in Main, while the zone holds at most 2 cards; the spell's Card Effect does the rest.
+- **Trap**: a card type: a card set face-down in the Spell/Trap Zone and activated from there, in answer to an attack, from the Turn after it was set. Its ability's first cost sends it to the Graveyard (Ambush Snare, Rallying Cry).
+- **Set Trap**: the Action that moves a trap from the Hand to the Spell/Trap Zone face-down, in Main, while the zone holds at most 2 cards; its `set_this_turn` becomes true until the End of the Turn. A spell cannot be set.
+- **Attack Response Window**: the Response Window an Attack or a Direct Attack opens (`attack_response`): the attack is pushed, the defender holds Priority, and Players Pass or activate traps until the Stack is empty.

@@ -12,9 +12,9 @@ use super::action_effects;
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
 use super::decision::{Answer, DecisionKind};
-use super::expression;
 use super::event::Event;
 use super::execution::Execution;
+use super::expression;
 use super::game_end;
 use super::stack::{BoundCard, StackItem, StackSource};
 use super::state::{ApplyError, CardInstanceId, GameState};
@@ -665,9 +665,9 @@ impl DeclarativeRuleset {
                 .stack()
                 .last()
                 .and_then(|item| {
-                    item.bound.iter().find(|held| {
-                        &held.param == ability_param.from_item_below() && !held.left
-                    })
+                    item.bound
+                        .iter()
+                        .find(|held| &held.param == ability_param.from_item_below() && !held.left)
                 })
                 .map(|held| held.card);
             let Some(below) = below else {
