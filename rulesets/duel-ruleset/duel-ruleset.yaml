@@ -17,7 +17,7 @@ zones:
   - { id: hand,         visibility: owner,  ordered: false }
   - { id: graveyard,    visibility: public, ordered: true }   # the top is the last card
   - { id: monster_zone, visibility: public, ordered: false }
-  - { id: spell_trap_zone, visibility: public, ordered: false }   # holds a spell while it resolves (ADR-0044)
+  - { id: spell_trap_zone, visibility: public, ordered: false }   # holds a spell while it resolves (ADR-0044) and the traps set (ADR-0051)
 
 card_types:
   - id: monster

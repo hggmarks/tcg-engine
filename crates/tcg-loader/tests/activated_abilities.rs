@@ -1850,3 +1850,46 @@ fn an_activated_ability_reads_its_params_and_its_condition_from_the_catalog() {
     assert!(without.condition().is_none());
     assert!(without.params().is_empty());
 }
+
+#[test]
+fn an_ability_param_is_typed_as_every_card_type_until_it_is_narrowed() {
+    // What the item below binds is not known at load time, so a field of an ability param must be
+    // on every card type of the ruleset: `mana` has no `power`, so the bare read is a dangling
+    // reference to the field (ADR-0051).
+    let bare = "      - { activated: { params: [ { name: victim, from_item_below: attacker } ], do: [ { if: { eq: [ { ref: victim.power }, 1 ] }, then: [ { move: { card: { ref: victim }, to: trash } } ] } ] } }\n";
+    assert_eq!(
+        catalog_error(bare),
+        invalid_card_effect(
+            sage_activated()
+                .key("do")
+                .index(0)
+                .key("if")
+                .key("eq")
+                .index(0),
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::FieldOrInstanceState,
+                id: "power".to_string(),
+            }
+        )
+    );
+
+    // Narrowed by `is_card_type` to `creature`, which has `power`, the same read loads.
+    let narrowed = "      - { activated: { params: [ { name: victim, from_item_below: attacker } ], do: [ { if: { is_card_type: [ { ref: victim }, creature ] }, then: [ { if: { eq: [ { ref: victim.power }, 1 ] }, then: [ { move: { card: { ref: victim }, to: trash } } ] } ] } ] } }\n";
+    assert!(load_card_catalog(&response_definition(), &sage_catalog(narrowed)).is_ok());
+}
+
+#[test]
+fn an_ability_param_named_player_is_a_load_error() {
+    // `player` starts the Player refs, so it is as reserved here as for an action's param.
+    assert_eq!(
+        catalog_error(&sage_ability(
+            "params: [ { name: player, from_item_below: attacker } ],"
+        )),
+        invalid_card_effect(
+            sage_activated().key("params").index(0).key("name"),
+            DefinitionErrorKind::ReservedId {
+                id: "player".to_string()
+            }
+        )
+    );
+}
