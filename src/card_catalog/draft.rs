@@ -1,6 +1,6 @@
 //! Plain data that a frontend fills before validation. No field has an invariant.
 
-use crate::ruleset_definition::{CostDraft, EffectDraft, ExpressionDraft, FieldValue};
+use crate::ruleset_definition::{CostDraft, EffectDraft, ExpressionDraft, FieldValue, ParamDraft};
 
 /// An unvalidated Card Catalog. Field names mirror the keys of the catalog format.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,10 +41,13 @@ pub struct CardEffectDraft {
     pub activated: Option<ActivatedDraft>,
 }
 
-/// An unvalidated `activated: { cost, do }`. `cost` defaults to no steps; `body` is `None` when the
-/// `do` key is missing, so that every frontend gets the same engine error.
+/// An unvalidated `activated: { if?, params?, cost, do }`. `cost` and `params` default to none;
+/// `body` is `None` when the `do` key is missing, so that every frontend gets the same engine
+/// error. Each param is a `ParamDraft` that validation requires to be `from_item_below` (ADR-0051).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ActivatedDraft {
+    pub condition: Option<ExpressionDraft>,
+    pub params: Vec<ParamDraft>,
     pub cost: Vec<CostDraft>,
     pub body: Option<Vec<EffectDraft>>,
 }

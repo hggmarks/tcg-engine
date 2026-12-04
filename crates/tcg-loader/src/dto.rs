@@ -489,7 +489,7 @@ struct ActionDto {
 /// with alternatives `{ zone, card_type, owner?, where? }`. The two forms cannot be mixed and one
 /// of them is needed. The keys are read into `RawParamDto` and the combination is checked when it
 /// becomes a `ParamDto`, so a wrong one is a syntax error at the param.
-struct ParamDto(ParamDraft);
+pub(crate) struct ParamDto(pub(crate) ParamDraft);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -505,6 +505,8 @@ struct RawParamDto {
     condition: Option<ExpressionDto>,
     #[serde(default, deserialize_with = "some")]
     one_of: Option<Vec<AlternativeDto>>,
+    #[serde(default, deserialize_with = "some")]
+    from_item_below: Option<String>,
 }
 
 /// An alternative of a `one_of`: `{ zone, card_type, owner?, where? }`.
@@ -538,11 +540,28 @@ struct ParamCardsDto {
     owner: Option<String>,
     condition: Option<ExpressionDto>,
     one_of: Option<Vec<AlternativeDto>>,
+    from_item_below: Option<String>,
 }
 
 impl ParamCardsDto {
-    /// The param named `name`: the two forms cannot be mixed and one of them is needed.
+    /// The param named `name`: the three forms cannot be mixed and one of them is needed.
     fn into_param<E: de::Error>(self, name: String) -> Result<ParamDraft, E> {
+        if let Some(below) = self.from_item_below {
+            let mixed = self.one_of.is_some()
+                || self.zone.is_some()
+                || self.card_type.is_some()
+                || self.owner.is_some()
+                || self.condition.is_some();
+            if mixed {
+                return Err(E::custom(
+                    "a param with `from_item_below` takes no `zone`, `card_type`, `owner`, `where` or `one_of`",
+                ));
+            }
+            return Ok(ParamDraft {
+                name,
+                cards: ParamCardsDraft::FromItemBelow(below),
+            });
+        }
         let cards = match (self.one_of, self.zone, self.card_type) {
             (Some(listed), None, None) if self.owner.is_none() && self.condition.is_none() => {
                 ParamCardsDraft::OneOf(listed.into_iter().map(AlternativeDto::into_draft).collect())
@@ -560,7 +579,7 @@ impl ParamCardsDto {
             }),
             (None, _, _) => {
                 return Err(E::custom(
-                    "a param needs `zone` and `card_type`, or `one_of`",
+                    "a param needs `zone` and `card_type`, `one_of`, or `from_item_below`",
                 ))
             }
         };
@@ -577,6 +596,7 @@ impl<'de> Deserialize<'de> for ParamDto {
             owner: raw.owner,
             condition: raw.condition,
             one_of: raw.one_of,
+            from_item_below: raw.from_item_below,
         };
         Ok(ParamDto(cards.into_param(raw.name)?))
     }
@@ -616,6 +636,7 @@ impl<'de> Deserialize<'de> for ChooseCardDto {
             owner: raw.owner,
             condition: raw.condition,
             one_of: raw.one_of,
+            from_item_below: None,
         };
         Ok(ChooseCardDto {
             decider: raw.decider,

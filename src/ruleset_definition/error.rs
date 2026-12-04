@@ -225,6 +225,12 @@ pub enum DefinitionErrorKind {
     /// `effects.active_zone` is not `public`. The card of an ability is bound in the Active Zone
     /// and the Stack is public (ADR-0037, ADR-0038); `zone` is the Active Zone.
     AbilitiesActiveZoneNotPublic { zone: String },
+    /// At `actions[x].params[p].from_item_below`: only an activated ability's param binds from the
+    /// Stack Item below (ADR-0051); an action's param is chosen by the Player.
+    FromItemBelowOutsideActivatedAbility,
+    /// At `cards[x].effects[i].activated.params[p]`: an ability param of the `zone` or `one_of`
+    /// form. An ability's param is bound, never chosen (ADR-0051).
+    AbilityParamNotFromItemBelow,
     /// An action named in the `opened_by` of two windows, or twice in one, at the later one, such
     /// as `windows[second].opened_by[0]`; `first` is the earlier one (ADR-0037).
     DuplicateWindowOpener {
@@ -483,6 +489,12 @@ impl fmt::Display for DefinitionErrorKind {
             Self::AbilitiesActiveZoneNotPublic { zone } => write!(
                 f,
                 "a window allows abilities, but the Active Zone `{zone}` is not public"
+            ),
+            Self::FromItemBelowOutsideActivatedAbility => f.write_str(
+                "`from_item_below` is for the param of an activated ability: an action's param is chosen by the Player",
+            ),
+            Self::AbilityParamNotFromItemBelow => f.write_str(
+                "the param of an activated ability is bound with `from_item_below`, it is not chosen",
             ),
             Self::TapCardWithoutTappedState { card_type } => write!(
                 f,

@@ -12,6 +12,7 @@ use super::action_effects;
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
 use super::decision::{Answer, DecisionKind};
+use super::expression;
 use super::event::Event;
 use super::execution::Execution;
 use super::game_end;
@@ -22,7 +23,7 @@ use crate::card_catalog::{ActivatedCardEffect, CardEffect};
 use crate::player::PlayerId;
 use crate::ruleset::{EventTrace, Ruleset, Transition};
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, FieldName, ParamName, PhaseKind, PlayerStateId, StateName, Window,
+    ActionId, CardTypeId, Face, FieldName, ParamName, PhaseKind, PlayerStateId, StateName, Window,
     WindowId, ZoneId,
 };
 
@@ -117,6 +118,11 @@ pub enum Rejection {
     /// An Activate whose Ability Index is out of range for the card's definition, or names an
     /// effect that is not activated (ADR-0038).
     NotAnActivatedAbility { card: CardInstanceId, ability: u32 },
+    /// An Activate whose ability `if` does not hold for its card (ADR-0051).
+    AbilityConditionNotMet { card: CardInstanceId, ability: u32 },
+    /// An Activate of an ability that has a param `param`, but the top Stack Item binds no card to
+    /// `below`, or the card it binds has left (ADR-0051).
+    NoCardBelow { param: ParamName, below: ParamName },
     /// A `tap: { card }` cost on a card that is tapped already.
     CardAlreadyTapped { card: CardInstanceId },
     /// The action is declared, but the current phase does not list it: there is no current phase,
@@ -266,6 +272,17 @@ impl fmt::Display for Rejection {
                 f,
                 "the effect {ability} of the card instance {} is not an activated ability",
                 card.0
+            ),
+            Self::AbilityConditionNotMet { card, ability } => write!(
+                f,
+                "the condition of the ability {ability} of the card instance {} does not hold",
+                card.0
+            ),
+            Self::NoCardBelow { param, below } => write!(
+                f,
+                "the param `{}` binds the card the item below binds to `{}`, and there is none",
+                param.as_str(),
+                below.as_str()
             ),
             Self::ActionNotInWindow { action } => write!(
                 f,
@@ -589,11 +606,13 @@ impl DeclarativeRuleset {
     }
 
     /// An Activate: uses the activated ability of `card` at Ability Index `ability` for `player`,
-    /// who has Priority (ADR-0038). The checks run in this order: a window is open, it allows
-    /// abilities, the card exists, the index is an activated effect, the Player owns the card, the
-    /// card is in the Active Zone, then each cost in order. The costs are paid at once with `self`
-    /// bound to the card, then the ability is pushed as a Stack Item that binds `self` in the zone
-    /// the card is in once the cost was paid, then the triggers the cost woke resolve.
+    /// who has Priority (ADR-0038, ADR-0051). The checks run in this order: a window is open, it
+    /// allows abilities, the card exists, the index is an activated effect, the Player owns the
+    /// card, the card is in the Active Zone, the ability `if` holds, each ability param finds its
+    /// card below, then each cost in order. A face-down card turns face-up first; the costs are
+    /// paid with `self` bound to the card; then the ability is pushed as a Stack Item that binds
+    /// `self` and the params, each in the zone it is in once the costs were paid; then the
+    /// triggers the Events woke resolve.
     fn activate(
         &self,
         state: &GameState,
@@ -633,23 +652,64 @@ impl DeclarativeRuleset {
         }
 
         let bound = BoundCards::of(this.clone(), card);
+        if let Some(condition) = activated.condition() {
+            if !expression::holds(self, state, &bound, condition)? {
+                return Err(Rejection::AbilityConditionNotMet { card, ability });
+            }
+        }
+        // Each ability param takes the card the item directly below binds to the param it names,
+        // unless that card has left. Everything is checked before the first Event.
+        let mut params = Vec::with_capacity(activated.params().len());
+        for ability_param in activated.params() {
+            let below = state
+                .stack()
+                .last()
+                .and_then(|item| {
+                    item.bound.iter().find(|held| {
+                        &held.param == ability_param.from_item_below() && !held.left
+                    })
+                })
+                .map(|held| held.card);
+            let Some(below) = below else {
+                return Err(Rejection::NoCardBelow {
+                    param: ability_param.name().clone(),
+                    below: ability_param.from_item_below().clone(),
+                });
+            };
+            params.push((ability_param.name().clone(), below));
+        }
+
         let mut execution = Execution::new(state.clone());
+        // Reveal on Activate: a face-down card turns face-up before its costs, because the Stack
+        // is public (ADR-0051).
+        if instance.face() == Face::Down {
+            execution
+                .apply(Event::CardTurned {
+                    card,
+                    face: Face::Up,
+                })
+                .map_err(Rejection::EventRejected)?;
+        }
         for cost in activated.costs() {
             action_effects::pay(self, &mut execution, &bound, player, cost)?;
         }
-        // The zone is read once the cost was paid: a cost may have moved the card.
-        let Some(zone) = execution.state.zone_of(card) else {
-            return Err(Rejection::CardDataMismatch { card });
-        };
+        // The zones are read once the costs were paid: a cost may have moved the card.
+        let mut cards = Vec::with_capacity(params.len() + 1);
+        for (name, bound_card) in std::iter::once((this, card)).chain(params) {
+            let Some(zone) = execution.state.zone_of(bound_card) else {
+                return Err(Rejection::CardDataMismatch { card: bound_card });
+            };
+            cards.push(BoundCard {
+                param: name,
+                card: bound_card,
+                zone: zone.clone(),
+                left: false,
+            });
+        }
         let item = StackItem {
             controller: player,
             source: StackSource::Ability { card, ability },
-            bound: vec![BoundCard {
-                param: this,
-                card,
-                zone: zone.clone(),
-                left: false,
-            }],
+            bound: cards,
         };
         execution
             .apply(Event::ItemPushed { item })
