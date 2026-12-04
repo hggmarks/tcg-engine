@@ -1,0 +1,225 @@
+# duel-flip-ambush observed by player 1 | seed 134 | seat 0 deck-a, seat 1 deck-b
+== creation
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
+UnseenZoneShuffled { player: PlayerId(0), zone: ZoneId("deck") }
+UnseenZoneShuffled { player: PlayerId(1), zone: ZoneId("deck") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMovedIntoSight { card: ObservedCard(0), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("gale_hawk"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(1), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("tide_scribe"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(2), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("thorn_knight"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(3), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("lantern_seer"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(4), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("sun_colossus"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+TurnBegan { player: PlayerId(0), turn: TurnNumber(1) }
+PhaseBegan { phase: PhaseId("draw") }
+PhaseBegan { phase: PhaseId("main") }
+== action 1
+TakenAction { player: PlayerId(0), action: ActionId("set_monster"), arguments: [Card(ObservedCard(5))] }
+ConcealedCardMovedIntoSight { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), card_type: CardTypeId("monster"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(5), state: StateName("position"), value: Text("defence") }
+CardStateChanged { card: ObservedCard(5), state: StateName("position_fixed"), value: Bool(true) }
+== action 2
+TakenAction { player: PlayerId(0), action: ActionId("set_trap"), arguments: [Card(ObservedCard(6))] }
+ConcealedCardMovedIntoSight { card: ObservedCard(6), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("spell_trap_zone"), card_type: CardTypeId("trap"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardStateChanged { card: ObservedCard(6), state: StateName("set_this_turn"), value: Bool(true) }
+== action 3
+TakenAction { player: PlayerId(0), action: ActionId("to_battle"), arguments: [] }
+PhaseBegan { phase: PhaseId("battle") }
+== action 4
+TakenAction { player: PlayerId(0), action: ActionId("end_turn"), arguments: [] }
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+CardStateChanged { card: ObservedCard(5), state: StateName("position_fixed"), value: Bool(false) }
+CardStateChanged { card: ObservedCard(6), state: StateName("set_this_turn"), value: Bool(false) }
+TurnBegan { player: PlayerId(1), turn: TurnNumber(2) }
+PhaseBegan { phase: PhaseId("draw") }
+CardMovedIntoSight { card: ObservedCard(7), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("gale_hawk"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+PhaseBegan { phase: PhaseId("main") }
+== action 5
+TakenAction { player: PlayerId(1), action: ActionId("normal_summon"), arguments: [Card(ObservedCard(2))] }
+CardMoved { card: ObservedCard(2), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(2), state: StateName("position_fixed"), value: Bool(true) }
+== action 6
+TakenAction { player: PlayerId(1), action: ActionId("to_battle"), arguments: [] }
+PhaseBegan { phase: PhaseId("battle") }
+== action 7
+TakenAction { player: PlayerId(1), action: ActionId("attack"), arguments: [Card(ObservedCard(2)), Card(ObservedCard(5))] }
+ItemPushed { item: ObservedStackItem { controller: PlayerId(1), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(2)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(5)) }] } }
+== action 8
+Activate { player: PlayerId(0), card: ObservedCard(6), ability: 0 }
+ConcealedCardTurnedFaceUp { card: ObservedCard(6), definition: CardId("ambush_snare") }
+CardMoved { card: ObservedCard(6), player: PlayerId(0), from: ZoneId("spell_trap_zone"), to: ZoneId("graveyard") }
+ItemPushed { item: ObservedStackItem { controller: PlayerId(0), source: Ability { card: Some(ObservedCard(6)), ability: 0 }, bound: [ObservedBoundCard { param: ParamName("self"), zone: ZoneId("graveyard"), card: Some(ObservedCard(6)) }, ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(2)) }] } }
+== action 9
+Pass { player: PlayerId(1) }
+ItemResolved { item: ObservedStackItem { controller: PlayerId(0), source: Ability { card: Some(ObservedCard(6)), ability: 0 }, bound: [ObservedBoundCard { param: ParamName("self"), zone: ZoneId("graveyard"), card: Some(ObservedCard(6)) }, ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(2)) }] } }
+CardMoved { card: ObservedCard(2), player: PlayerId(1), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
+== action 10
+Pass { player: PlayerId(0) }
+ItemFizzled { item: ObservedStackItem { controller: PlayerId(1), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: None }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(5)) }] } }
+== action 11
+TakenAction { player: PlayerId(1), action: ActionId("end_turn"), arguments: [] }
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+TurnBegan { player: PlayerId(0), turn: TurnNumber(3) }
+PhaseBegan { phase: PhaseId("draw") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+PhaseBegan { phase: PhaseId("main") }
+== action 12
+TakenAction { player: PlayerId(0), action: ActionId("tribute_summon_one"), arguments: [Card(ObservedCard(8)), Card(ObservedCard(5))] }
+ConcealedCardMovedFaceUp { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("monster_zone"), to: ZoneId("graveyard"), definition: CardId("burrow_mole") }
+CardMovedIntoSight { card: ObservedCard(8), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), definition: CardId("ashen_minotaur"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(8), state: StateName("position_fixed"), value: Bool(true) }
+== action 13
+TakenAction { player: PlayerId(0), action: ActionId("to_battle"), arguments: [] }
+PhaseBegan { phase: PhaseId("battle") }
+== action 14
+TakenAction { player: PlayerId(0), action: ActionId("direct_attack"), arguments: [Card(ObservedCard(8))] }
+ItemPushed { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(8)) }] } }
+== action 15
+Pass { player: PlayerId(1) }
+ItemResolved { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(8)) }] } }
+CardStateChanged { card: ObservedCard(8), state: StateName("attacked"), value: Bool(true) }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(2000) }
+== action 16
+TakenAction { player: PlayerId(0), action: ActionId("end_turn"), arguments: [] }
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+CardStateChanged { card: ObservedCard(8), state: StateName("attacked"), value: Bool(false) }
+CardStateChanged { card: ObservedCard(8), state: StateName("position_fixed"), value: Bool(false) }
+TurnBegan { player: PlayerId(1), turn: TurnNumber(4) }
+PhaseBegan { phase: PhaseId("draw") }
+CardMovedIntoSight { card: ObservedCard(9), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("iron_beetle"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+PhaseBegan { phase: PhaseId("main") }
+== action 17
+TakenAction { player: PlayerId(1), action: ActionId("set_monster"), arguments: [Card(ObservedCard(3))] }
+CardMovedFaceDown { card: ObservedCard(3), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(3), state: StateName("position"), value: Text("defence") }
+CardStateChanged { card: ObservedCard(3), state: StateName("position_fixed"), value: Bool(true) }
+== action 18
+TakenAction { player: PlayerId(1), action: ActionId("to_battle"), arguments: [] }
+PhaseBegan { phase: PhaseId("battle") }
+== action 19
+TakenAction { player: PlayerId(1), action: ActionId("end_turn"), arguments: [] }
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+CardStateChanged { card: ObservedCard(3), state: StateName("position_fixed"), value: Bool(false) }
+TurnBegan { player: PlayerId(0), turn: TurnNumber(5) }
+PhaseBegan { phase: PhaseId("draw") }
+UnseenCardMoved { player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+PhaseBegan { phase: PhaseId("main") }
+== action 20
+TakenAction { player: PlayerId(0), action: ActionId("normal_summon"), arguments: [Card(ObservedCard(10))] }
+CardMovedIntoSight { card: ObservedCard(10), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone"), definition: CardId("gale_hawk"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(10), state: StateName("position_fixed"), value: Bool(true) }
+== action 21
+TakenAction { player: PlayerId(0), action: ActionId("to_battle"), arguments: [] }
+PhaseBegan { phase: PhaseId("battle") }
+== action 22
+TakenAction { player: PlayerId(0), action: ActionId("attack"), arguments: [Card(ObservedCard(10)), Card(ObservedCard(3))] }
+ItemPushed { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(10)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(3)) }] } }
+== action 23
+Pass { player: PlayerId(1) }
+ItemResolved { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(10)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(3)) }] } }
+CardStateChanged { card: ObservedCard(10), state: StateName("attacked"), value: Bool(true) }
+CardTurned { card: ObservedCard(3), face: Up }
+CardMoved { card: ObservedCard(3), player: PlayerId(1), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
+CardMovedIntoSight { card: ObservedCard(11), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("ember_fox"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+== action 24
+TakenAction { player: PlayerId(0), action: ActionId("direct_attack"), arguments: [Card(ObservedCard(8))] }
+ItemPushed { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(8)) }] } }
+== action 25
+Pass { player: PlayerId(1) }
+ItemResolved { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("monster_zone"), card: Some(ObservedCard(8)) }] } }
+CardStateChanged { card: ObservedCard(8), state: StateName("attacked"), value: Bool(true) }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(0) }
+GameEnded { losses: [Loss { player: PlayerId(1), reason: WinConditionId("life_out") }] }
+== outcome
+TerminalOutcome { winners: [PlayerId(0)], losses: [Loss { player: PlayerId(1), reason: WinConditionId("life_out") }] }

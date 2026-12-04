@@ -476,6 +476,10 @@ const GALE_HAWK_0: CardInstanceId = CardInstanceId(20);
 const THORN_KNIGHT_1: CardInstanceId = CardInstanceId(64);
 const LANTERN_SEER_1: CardInstanceId = CardInstanceId(43);
 
+/// The card seat 1 draws from the top of its deck when the Lantern Seer's flip effect runs (the
+/// Seed's shuffle decides it).
+const TOP_OF_SEAT_1_DECK: CardInstanceId = CardInstanceId(49);
+
 fn set_trap(player: u32, card: CardInstanceId) -> Action {
     action(player, "set_trap", &[card])
 }
@@ -830,7 +834,7 @@ fn the_duel_flip_ambush_golden_game_holds_a_face_down_set_a_flip_by_an_attack_th
         (*player, from.as_str(), to.as_str()),
         (PlayerId(1), "deck", "hand")
     );
-    assert_ne!(*drawn, LANTERN_SEER_1);
+    assert_eq!(*drawn, TOP_OF_SEAT_1_DECK);
 
     // Action 25, the last: the Minotaur's direct attack takes seat 1 from 2,000 to 0 Life Points
     // and ends the Game with one Loss, seat 1's, for `life_out`; seat 0 wins.

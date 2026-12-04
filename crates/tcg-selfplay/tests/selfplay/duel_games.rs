@@ -1,9 +1,10 @@
 //! The correctness net over the Duel Ruleset (ticket #96, ADR-0041; v1 since ticket #97, ADR-0042;
 //! v2 since ticket #98, ADR-0043; v3 since ticket #99, ADR-0044; the net since ticket #100,
-//! ADR-0045, extended over hidden cards by ticket #114, ADR-0052): its sample decks are legal through the engine's Deck List validation; the 1,000
-//! pinned Seeds end with every Invariant checked (`Checks::On`: the twelve Invariants, the leak
-//! check included), counting what the Games exercised and pinning their records and Event Traces
-//! (the Duel Self-Play Pin); Games replay exactly and are deterministic from the same Seed.
+//! ADR-0045, extended over hidden cards by ticket #114, ADR-0052): its sample decks are legal
+//! through the engine's Deck List validation; the 1,000 pinned Seeds end with every Invariant
+//! checked (`Checks::On`: the twelve Invariants, the leak check included), counting what the Games
+//! exercised and pinning their records and Event Traces (the Duel Self-Play Pin); Games replay
+//! exactly and are deterministic from the same Seed.
 //!
 //! Everything runs on the real Duel Ruleset, catalog and sample decks.
 
@@ -625,8 +626,8 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
     }
 
     // The summed counts are exactly the ones ADR-0052 measured for the Duel v6 (the first ten are
-    // ADR-0051's, unchanged), so a broken sum over the Seed Ranges fails here and not only a count of 0. If the decks or the policy change on purpose,
-    // update the values with the pin.
+    // ADR-0051's, unchanged), so a broken sum over the Seed Ranges fails here and not only a count
+    // of 0. If the decks or the policy change on purpose, update the values with the pin.
     assert_eq!(
         used,
         DuelUse {

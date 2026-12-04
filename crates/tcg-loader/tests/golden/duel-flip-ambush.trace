@@ -1,0 +1,200 @@
+# duel-flip-ambush | seed 134 | seat 0 deck-a, seat 1 deck-b
+== creation
+CardCreated { card: CardInstanceId(0), owner: PlayerId(0), definition: CardId("ambush_snare"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(1), owner: PlayerId(0), definition: CardId("ambush_snare"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(2), owner: PlayerId(0), definition: CardId("lantern_moth"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(3), owner: PlayerId(0), definition: CardId("moss_toad"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(4), owner: PlayerId(0), definition: CardId("moss_toad"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(5), owner: PlayerId(0), definition: CardId("ash_sprite"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(6), owner: PlayerId(0), definition: CardId("ash_sprite"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(7), owner: PlayerId(0), definition: CardId("lantern_seer"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(8), owner: PlayerId(0), definition: CardId("lantern_seer"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(9), owner: PlayerId(0), definition: CardId("pebble_golem"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(10), owner: PlayerId(0), definition: CardId("pebble_golem"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(11), owner: PlayerId(0), definition: CardId("reed_stalker"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(12), owner: PlayerId(0), definition: CardId("reed_stalker"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(13), owner: PlayerId(0), definition: CardId("burrow_mole"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(14), owner: PlayerId(0), definition: CardId("burrow_mole"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(15), owner: PlayerId(0), definition: CardId("rallying_cry"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(16), owner: PlayerId(0), definition: CardId("rallying_cry"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(17), owner: PlayerId(0), definition: CardId("ember_fox"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(18), owner: PlayerId(0), definition: CardId("ember_fox"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(19), owner: PlayerId(0), definition: CardId("iron_beetle"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(20), owner: PlayerId(0), definition: CardId("gale_hawk"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(21), owner: PlayerId(0), definition: CardId("stone_sentry"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(22), owner: PlayerId(0), definition: CardId("frost_warden"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(23), owner: PlayerId(0), definition: CardId("quarry_bear"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(24), owner: PlayerId(0), definition: CardId("cinder_ogre"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(25), owner: PlayerId(0), definition: CardId("thorn_knight"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(26), owner: PlayerId(0), definition: CardId("ashen_minotaur"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(27), owner: PlayerId(0), definition: CardId("ashen_minotaur"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(28), owner: PlayerId(0), definition: CardId("tempest_roc"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(29), owner: PlayerId(0), definition: CardId("tempest_roc"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(30), owner: PlayerId(0), definition: CardId("obsidian_golem"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(31), owner: PlayerId(0), definition: CardId("dune_wyrm"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(32), owner: PlayerId(0), definition: CardId("abyss_leviathan"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(33), owner: PlayerId(0), definition: CardId("sun_colossus"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(34), owner: PlayerId(0), definition: CardId("breaking_bolt"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(35), owner: PlayerId(0), definition: CardId("breaking_bolt"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(36), owner: PlayerId(0), definition: CardId("lucky_find"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(37), owner: PlayerId(0), definition: CardId("lucky_find"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(38), owner: PlayerId(0), definition: CardId("mending_light"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(39), owner: PlayerId(0), definition: CardId("mending_light"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(40), owner: PlayerId(1), definition: CardId("lantern_moth"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(41), owner: PlayerId(1), definition: CardId("moss_toad"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(42), owner: PlayerId(1), definition: CardId("ash_sprite"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(43), owner: PlayerId(1), definition: CardId("lantern_seer"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(44), owner: PlayerId(1), definition: CardId("lantern_seer"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(45), owner: PlayerId(1), definition: CardId("reed_stalker"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(46), owner: PlayerId(1), definition: CardId("tide_scribe"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(47), owner: PlayerId(1), definition: CardId("burrow_mole"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(48), owner: PlayerId(1), definition: CardId("burrow_mole"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(49), owner: PlayerId(1), definition: CardId("ember_fox"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(50), owner: PlayerId(1), definition: CardId("ember_fox"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(51), owner: PlayerId(1), definition: CardId("iron_beetle"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(52), owner: PlayerId(1), definition: CardId("iron_beetle"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(53), owner: PlayerId(1), definition: CardId("gale_hawk"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(54), owner: PlayerId(1), definition: CardId("gale_hawk"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(55), owner: PlayerId(1), definition: CardId("stone_sentry"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(56), owner: PlayerId(1), definition: CardId("stone_sentry"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(57), owner: PlayerId(1), definition: CardId("rallying_cry"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(58), owner: PlayerId(1), definition: CardId("rallying_cry"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(59), owner: PlayerId(1), definition: CardId("ambush_snare"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(60), owner: PlayerId(1), definition: CardId("ambush_snare"), zone: ZoneId("deck"), state: [(StateName("set_this_turn"), Bool(false))] }
+CardCreated { card: CardInstanceId(61), owner: PlayerId(1), definition: CardId("cinder_ogre"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(62), owner: PlayerId(1), definition: CardId("cinder_ogre"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(63), owner: PlayerId(1), definition: CardId("cinder_ogre"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(64), owner: PlayerId(1), definition: CardId("thorn_knight"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(65), owner: PlayerId(1), definition: CardId("thorn_knight"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(66), owner: PlayerId(1), definition: CardId("obsidian_golem"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(67), owner: PlayerId(1), definition: CardId("obsidian_golem"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(68), owner: PlayerId(1), definition: CardId("dune_wyrm"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(69), owner: PlayerId(1), definition: CardId("dune_wyrm"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(70), owner: PlayerId(1), definition: CardId("ashen_minotaur"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(71), owner: PlayerId(1), definition: CardId("tempest_roc"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(72), owner: PlayerId(1), definition: CardId("storm_titan"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(73), owner: PlayerId(1), definition: CardId("sun_colossus"), zone: ZoneId("deck"), state: [(StateName("attacked"), Bool(false)), (StateName("position"), Text("attack")), (StateName("position_fixed"), Bool(false))] }
+CardCreated { card: CardInstanceId(74), owner: PlayerId(1), definition: CardId("breaking_bolt"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(75), owner: PlayerId(1), definition: CardId("breaking_bolt"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(76), owner: PlayerId(1), definition: CardId("lucky_find"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(77), owner: PlayerId(1), definition: CardId("lucky_find"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(78), owner: PlayerId(1), definition: CardId("mending_light"), zone: ZoneId("deck"), state: [] }
+CardCreated { card: CardInstanceId(79), owner: PlayerId(1), definition: CardId("mending_light"), zone: ZoneId("deck"), state: [] }
+ZoneShuffled { player: PlayerId(0), zone: ZoneId("deck"), order: [CardInstanceId(14), CardInstanceId(28), CardInstanceId(19), CardInstanceId(8), CardInstanceId(12), CardInstanceId(25), CardInstanceId(39), CardInstanceId(2), CardInstanceId(34), CardInstanceId(22), CardInstanceId(16), CardInstanceId(33), CardInstanceId(32), CardInstanceId(30), CardInstanceId(4), CardInstanceId(24), CardInstanceId(36), CardInstanceId(18), CardInstanceId(10), CardInstanceId(17), CardInstanceId(11), CardInstanceId(35), CardInstanceId(1), CardInstanceId(27), CardInstanceId(37), CardInstanceId(21), CardInstanceId(38), CardInstanceId(7), CardInstanceId(5), CardInstanceId(31), CardInstanceId(9), CardInstanceId(23), CardInstanceId(29), CardInstanceId(3), CardInstanceId(6), CardInstanceId(0), CardInstanceId(20), CardInstanceId(26), CardInstanceId(13), CardInstanceId(15)], random_state: RandomState { state: [545730486358135570, 14604863107287727164, 9531038856397394938, 7633508505405261419] } }
+ZoneShuffled { player: PlayerId(1), zone: ZoneId("deck"), order: [CardInstanceId(71), CardInstanceId(67), CardInstanceId(76), CardInstanceId(58), CardInstanceId(70), CardInstanceId(77), CardInstanceId(78), CardInstanceId(44), CardInstanceId(65), CardInstanceId(66), CardInstanceId(74), CardInstanceId(47), CardInstanceId(62), CardInstanceId(69), CardInstanceId(45), CardInstanceId(41), CardInstanceId(50), CardInstanceId(55), CardInstanceId(57), CardInstanceId(51), CardInstanceId(75), CardInstanceId(56), CardInstanceId(68), CardInstanceId(61), CardInstanceId(40), CardInstanceId(59), CardInstanceId(60), CardInstanceId(72), CardInstanceId(63), CardInstanceId(42), CardInstanceId(48), CardInstanceId(79), CardInstanceId(49), CardInstanceId(52), CardInstanceId(53), CardInstanceId(73), CardInstanceId(43), CardInstanceId(64), CardInstanceId(46), CardInstanceId(54)], random_state: RandomState { state: [1445989005415921761, 9840822314030056633, 7138786280686100302, 16698355945352433744] } }
+CardMoved { card: CardInstanceId(15), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(13), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(26), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(20), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(0), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(54), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(46), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(64), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(43), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+CardMoved { card: CardInstanceId(73), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+TurnBegan { player: PlayerId(0), turn: TurnNumber(1) }
+PhaseBegan { phase: PhaseId("draw") }
+PhaseBegan { phase: PhaseId("main") }
+== action 1: player 0 set_monster [13]
+CardMovedFaceDown { card: CardInstanceId(13), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: CardInstanceId(13), state: StateName("position"), value: Text("defence") }
+CardStateChanged { card: CardInstanceId(13), state: StateName("position_fixed"), value: Bool(true) }
+== action 2: player 0 set_trap [0]
+CardMovedFaceDown { card: CardInstanceId(0), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("spell_trap_zone") }
+CardStateChanged { card: CardInstanceId(0), state: StateName("set_this_turn"), value: Bool(true) }
+== action 3: player 0 to_battle []
+PhaseBegan { phase: PhaseId("battle") }
+== action 4: player 0 end_turn []
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+CardStateChanged { card: CardInstanceId(13), state: StateName("position_fixed"), value: Bool(false) }
+CardStateChanged { card: CardInstanceId(0), state: StateName("set_this_turn"), value: Bool(false) }
+TurnBegan { player: PlayerId(1), turn: TurnNumber(2) }
+PhaseBegan { phase: PhaseId("draw") }
+CardMoved { card: CardInstanceId(53), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+PhaseBegan { phase: PhaseId("main") }
+== action 5: player 1 normal_summon [64]
+CardMoved { card: CardInstanceId(64), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: CardInstanceId(64), state: StateName("position_fixed"), value: Bool(true) }
+== action 6: player 1 to_battle []
+PhaseBegan { phase: PhaseId("battle") }
+== action 7: player 1 attack [64, 13]
+ItemPushed { item: StackItem { controller: PlayerId(1), source: Action(ActionId("attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(64), zone: ZoneId("monster_zone"), left: false }, BoundCard { param: ParamName("target"), card: CardInstanceId(13), zone: ZoneId("monster_zone"), left: false }] } }
+== action 8: player 0 activate card 0 ability 0
+CardTurned { card: CardInstanceId(0), face: Up }
+CardMoved { card: CardInstanceId(0), player: PlayerId(0), from: ZoneId("spell_trap_zone"), to: ZoneId("graveyard") }
+ItemPushed { item: StackItem { controller: PlayerId(0), source: Ability { card: CardInstanceId(0), ability: 0 }, bound: [BoundCard { param: ParamName("self"), card: CardInstanceId(0), zone: ZoneId("graveyard"), left: false }, BoundCard { param: ParamName("attacker"), card: CardInstanceId(64), zone: ZoneId("monster_zone"), left: false }] } }
+== action 9: player 1 pass
+ItemResolved { item: StackItem { controller: PlayerId(0), source: Ability { card: CardInstanceId(0), ability: 0 }, bound: [BoundCard { param: ParamName("self"), card: CardInstanceId(0), zone: ZoneId("graveyard"), left: false }, BoundCard { param: ParamName("attacker"), card: CardInstanceId(64), zone: ZoneId("monster_zone"), left: false }] } }
+CardMoved { card: CardInstanceId(64), player: PlayerId(1), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
+== action 10: player 0 pass
+ItemFizzled { item: StackItem { controller: PlayerId(1), source: Action(ActionId("attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(64), zone: ZoneId("monster_zone"), left: true }, BoundCard { param: ParamName("target"), card: CardInstanceId(13), zone: ZoneId("monster_zone"), left: false }] } }
+== action 11: player 1 end_turn []
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+TurnBegan { player: PlayerId(0), turn: TurnNumber(3) }
+PhaseBegan { phase: PhaseId("draw") }
+CardMoved { card: CardInstanceId(6), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+PhaseBegan { phase: PhaseId("main") }
+== action 12: player 0 tribute_summon_one [26, 13]
+CardMoved { card: CardInstanceId(13), player: PlayerId(0), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
+CardMoved { card: CardInstanceId(26), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: CardInstanceId(26), state: StateName("position_fixed"), value: Bool(true) }
+== action 13: player 0 to_battle []
+PhaseBegan { phase: PhaseId("battle") }
+== action 14: player 0 direct_attack [26]
+ItemPushed { item: StackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(26), zone: ZoneId("monster_zone"), left: false }] } }
+== action 15: player 1 pass
+ItemResolved { item: StackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(26), zone: ZoneId("monster_zone"), left: false }] } }
+CardStateChanged { card: CardInstanceId(26), state: StateName("attacked"), value: Bool(true) }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(2000) }
+== action 16: player 0 end_turn []
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+CardStateChanged { card: CardInstanceId(26), state: StateName("attacked"), value: Bool(false) }
+CardStateChanged { card: CardInstanceId(26), state: StateName("position_fixed"), value: Bool(false) }
+TurnBegan { player: PlayerId(1), turn: TurnNumber(4) }
+PhaseBegan { phase: PhaseId("draw") }
+CardMoved { card: CardInstanceId(52), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+PhaseBegan { phase: PhaseId("main") }
+== action 17: player 1 set_monster [43]
+CardMovedFaceDown { card: CardInstanceId(43), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: CardInstanceId(43), state: StateName("position"), value: Text("defence") }
+CardStateChanged { card: CardInstanceId(43), state: StateName("position_fixed"), value: Bool(true) }
+== action 18: player 1 to_battle []
+PhaseBegan { phase: PhaseId("battle") }
+== action 19: player 1 end_turn []
+PhaseBegan { phase: PhaseId("end") }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("normal_summoned"), value: Bool(false) }
+CardStateChanged { card: CardInstanceId(43), state: StateName("position_fixed"), value: Bool(false) }
+TurnBegan { player: PlayerId(0), turn: TurnNumber(5) }
+PhaseBegan { phase: PhaseId("draw") }
+CardMoved { card: CardInstanceId(3), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
+PhaseBegan { phase: PhaseId("main") }
+== action 20: player 0 normal_summon [20]
+CardMoved { card: CardInstanceId(20), player: PlayerId(0), from: ZoneId("hand"), to: ZoneId("monster_zone") }
+PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("normal_summoned"), value: Bool(true) }
+CardStateChanged { card: CardInstanceId(20), state: StateName("position_fixed"), value: Bool(true) }
+== action 21: player 0 to_battle []
+PhaseBegan { phase: PhaseId("battle") }
+== action 22: player 0 attack [20, 43]
+ItemPushed { item: StackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(20), zone: ZoneId("monster_zone"), left: false }, BoundCard { param: ParamName("target"), card: CardInstanceId(43), zone: ZoneId("monster_zone"), left: false }] } }
+== action 23: player 1 pass
+ItemResolved { item: StackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(20), zone: ZoneId("monster_zone"), left: false }, BoundCard { param: ParamName("target"), card: CardInstanceId(43), zone: ZoneId("monster_zone"), left: false }] } }
+CardStateChanged { card: CardInstanceId(20), state: StateName("attacked"), value: Bool(true) }
+CardTurned { card: CardInstanceId(43), face: Up }
+CardMoved { card: CardInstanceId(43), player: PlayerId(1), from: ZoneId("monster_zone"), to: ZoneId("graveyard") }
+CardMoved { card: CardInstanceId(49), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+== action 24: player 0 direct_attack [26]
+ItemPushed { item: StackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(26), zone: ZoneId("monster_zone"), left: false }] } }
+== action 25: player 1 pass
+ItemResolved { item: StackItem { controller: PlayerId(0), source: Action(ActionId("direct_attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(26), zone: ZoneId("monster_zone"), left: false }] } }
+CardStateChanged { card: CardInstanceId(26), state: StateName("attacked"), value: Bool(true) }
+PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("life_points"), value: Int(0) }
+GameEnded { losses: [Loss { player: PlayerId(1), reason: WinConditionId("life_out") }] }
+== outcome
+TerminalOutcome { winners: [PlayerId(0)], losses: [Loss { player: PlayerId(1), reason: WinConditionId("life_out") }] }
