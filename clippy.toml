@@ -1,3 +1,10 @@
+# Tests may unwrap, expect, panic and index: the panic lints denied at the crate roots of tcg-engine
+# and tcg-loader (ADR-0053) do not reach `#[cfg(test)]` code.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
 disallowed-types = [
     { path = "std::collections::HashMap", reason = "iteration order is nondeterministic; use BTreeMap or a Vec" },
     { path = "std::collections::HashSet", reason = "iteration order is nondeterministic; use BTreeSet or a Vec" },

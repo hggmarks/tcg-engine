@@ -8,6 +8,20 @@
 //! environment access or I/O; seeded randomness only; no panics) are listed
 //! in the "Determinism rules" section of `CLAUDE.md`, and most are enforced
 //! by `clippy.toml` and `[workspace.lints]`.
+//!
+//! "No panics on any input" is a lint (ADR-0053): the attribute below denies it for the whole
+//! crate, and the root `clippy.toml` allows `unwrap`, `expect`, `panic` and indexing in tests only.
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects
+)]
+
 pub mod random;
 
 pub mod card_catalog;

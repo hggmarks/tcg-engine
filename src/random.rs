@@ -76,13 +76,13 @@ impl RandomState {
     /// Always consumes at least one raw draw, including for a bound of 1.
     pub fn next_below(&mut self, bound: NonZeroU64) -> u64 {
         let s = bound.get();
-        let mut m = u128::from(self.next_u64()) * u128::from(s);
+        let mut m = u128::from(self.next_u64()).wrapping_mul(u128::from(s));
         // Keeping the low 64 bits is the intent of this truncation.
         let mut low = m as u64;
         if low < s {
-            let threshold = s.wrapping_neg() % s;
+            let threshold = s.wrapping_neg().checked_rem(s).unwrap_or(0);
             while low < threshold {
-                m = u128::from(self.next_u64()) * u128::from(s);
+                m = u128::from(self.next_u64()).wrapping_mul(u128::from(s));
                 low = m as u64;
             }
         }

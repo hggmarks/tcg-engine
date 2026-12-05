@@ -15,6 +15,7 @@
 //!   2. the same, for a sentence that begins with `This amends `;
 //!   3. a sentence of X contains ` it amends ADR-N`, outside parentheses and brackets: only the ADR
 //!      named right after `it amends`.
+//!
 //!   An ADR named inside a parenthesis, such as the `Amended by ADR-0042` of a clause, is not
 //!   amended. A relative clause such as `ADR-0048, which already amends ADR-0034's "sees"` is not a
 //!   statement of X: it begins no sentence and has no ` it amends `.
