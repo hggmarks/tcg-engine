@@ -4,7 +4,8 @@ use std::fmt;
 
 use crate::definition_path::DefinitionPath;
 use crate::ruleset_definition::{
-    DefinitionErrorKind, FieldName, FieldType, ReferenceTarget, RulesetId, RulesetVersion,
+    DefinitionErrorKind, FieldName, FieldType, ParamName, ReferenceTarget, RulesetId,
+    RulesetVersion,
 };
 
 /// The first error found in a draft, and where.
@@ -71,6 +72,10 @@ pub enum CatalogErrorKind {
     /// The `advance_phase` itself, such as `cards[goblin].effects[0].do[1]` or `...do[0].then[0]`: a
     /// Card Effect does not move the Turn to another phase (ADR-0042).
     AdvancePhaseInCardEffect,
+    /// At `cards[sentinel].effects[0].activated.params[watcher].from_item_below`: the name it takes
+    /// from the item below is the param of no ruleset action and of no activated ability of the
+    /// catalog (ADR-0053). It is checked after every card has validated.
+    FromItemBelowNamesNoDeclaredParam { name: ParamName },
     /// An expression, ref or Action Effect of a Card Effect that Ruleset Definition checking
     /// rejects; the error keeps its own path, such as `cards[goblin].effects[0].if.and[0].eq[1]`.
     InvalidCardEffect { error: Box<DefinitionErrorKind> },
@@ -151,6 +156,11 @@ impl fmt::Display for CatalogErrorKind {
             Self::AdvancePhaseInCardEffect => {
                 write!(f, "a Card Effect cannot advance the phase")
             }
+            Self::FromItemBelowNamesNoDeclaredParam { name } => write!(
+                f,
+                "`{}` is the param of no action and of no activated ability: the ability would never be listed",
+                name.as_str()
+            ),
             Self::InvalidCardEffect { error } => write!(f, "{error}"),
         }
     }

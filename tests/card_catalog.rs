@@ -12,8 +12,9 @@ use tcg_engine::card_catalog::{
     CatalogError, CatalogErrorKind,
 };
 use tcg_engine::ruleset_definition::{
-    CardTypeId, EffectDraft, FieldName, FieldType, FieldValue, ParamCardsDraft, ParamDraft,
-    ParamName, RefDraft, ReferenceTarget, RulesetDefinition, RulesetId,
+    ActionDraft, CardTypeId, EffectDraft, FieldName, FieldType, FieldValue, ParamAlternativeDraft,
+    ParamCardsDraft, ParamDraft, ParamName, PhaseDraft, RefDraft, ReferenceTarget,
+    RulesetDefinition, RulesetId, TurnDraft,
 };
 
 fn int(value: i64) -> FieldValue {
@@ -485,11 +486,32 @@ fn card_catalog_reports_the_first_error_in_file_order() {
 
 // ---- the `from_item_below` of an ability param names a declared param (ADR-0053)
 
-/// The Small Ruleset structure with creatures allowed to carry Card Effects. Its only action with
-/// a param named `attacker` is `attack`.
+/// The Small Ruleset structure with creatures allowed to carry Card Effects, and one action,
+/// `attack`, whose only param is named `attacker`.
 fn effects_definition() -> RulesetDefinition {
     let mut draft = small_draft();
     draft.card_types[1].effects = true;
+    draft.actions.push(ActionDraft {
+        id: "attack".to_string(),
+        params: vec![ParamDraft {
+            name: "attacker".to_string(),
+            cards: ParamCardsDraft::Single(ParamAlternativeDraft {
+                zone: "field".to_string(),
+                card_type: "creature".to_string(),
+                owner: None,
+                condition: None,
+            }),
+        }],
+        cost: vec![],
+        effects: vec![EffectDraft::EndTurn],
+    });
+    draft.turn = Some(TurnDraft {
+        phases: vec![PhaseDraft {
+            id: "main".to_string(),
+            automatic: None,
+            actions: Some(vec!["attack".to_string()]),
+        }],
+    });
     RulesetDefinition::validate(draft).expect("the effects ruleset draft is valid")
 }
 
