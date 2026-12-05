@@ -145,6 +145,15 @@ fn small_record() -> GameRecord {
     record
 }
 
+/// A record of the real Small Ruleset whose Action 0 is by the wrong Player: replaying it under
+/// the same ruleset fails at index 0, so any error before that is a check of the identities.
+fn record_with_a_rejected_first_action() -> GameRecord {
+    let ruleset = small();
+    let mut record = GameRecord::new(&ruleset, &decks(&ruleset), Seed(2));
+    record.push_accepted(pass(1));
+    record
+}
+
 #[test]
 fn a_game_record_holds_both_content_hashes() {
     let ruleset = small();
@@ -187,7 +196,26 @@ fn replay_rejects_a_record_whose_ruleset_text_was_edited() {
     };
 
     assert_eq!(edited.replay(&record).err(), Some(expected.clone()));
-    assert_eq!(edited.check_record_identities(&record), Err(expected));
+    assert_eq!(
+        edited.check_record_identities(&record),
+        Err(expected.clone())
+    );
+
+    // Before any Action: a record whose Action 0 is rejected is still rejected for its ruleset
+    // text, not for the Action.
+    let unreplayable = record_with_a_rejected_first_action();
+    assert_eq!(edited.replay(&unreplayable).err(), Some(expected));
+    assert_eq!(
+        small().replay(&unreplayable).err(),
+        Some(ReplayError::ActionRejected {
+            index: 0,
+            rejection: Rejection::NotDecidingPlayer {
+                player: p(1),
+                deciding: p(0),
+            },
+        }),
+        "the unedited ruleset reaches the Action"
+    );
 }
 
 #[test]
@@ -205,7 +233,16 @@ fn replay_rejects_a_record_whose_catalog_text_was_edited() {
     };
 
     assert_eq!(edited.replay(&record).err(), Some(expected.clone()));
-    assert_eq!(edited.check_record_identities(&record), Err(expected));
+    assert_eq!(
+        edited.check_record_identities(&record),
+        Err(expected.clone())
+    );
+
+    // Before any Action: the rejected Action 0 is not reached.
+    assert_eq!(
+        edited.replay(&record_with_a_rejected_first_action()).err(),
+        Some(expected)
+    );
 }
 
 #[test]
@@ -219,6 +256,22 @@ fn the_ruleset_hash_is_checked_before_the_catalog_identity() {
         Some(ReplayError::RulesetContentHashMismatch {
             record: content_hash(SMALL_RULESET),
             ruleset: content_hash(&with_comment(SMALL_RULESET)),
+        })
+    );
+
+    // The ruleset text edited and a catalog of another version (and another text): both the
+    // ruleset Content Hash and the catalog identity fail, and the ruleset Content Hash, the
+    // earlier check, is the one reported.
+    let edited_ruleset_text = with_comment(SMALL_RULESET);
+    let edited_definition =
+        load_ruleset_definition(&edited_ruleset_text).expect("the edited ruleset loads");
+    let hash_and_identity =
+        DeclarativeRuleset::new(edited_definition, small_version_2().catalog().clone());
+    assert_eq!(
+        hash_and_identity.replay(&record).err(),
+        Some(ReplayError::RulesetContentHashMismatch {
+            record: content_hash(SMALL_RULESET),
+            ruleset: content_hash(&edited_ruleset_text),
         })
     );
 

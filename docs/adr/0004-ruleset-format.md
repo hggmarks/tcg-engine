@@ -5,6 +5,7 @@
 - Amended by ADR-0028: the recorded open item on hidden information is decided, and the three Visibility values get their exact meaning (`public` every Viewer, `owner` its owner only, `hidden` nobody, its owner included).
 - Amended by ADR-0041: the ruleset also declares Player-State Schemas, a top-level `player_state` list (marked in decision 1).
 - Amended by ADR-0046: decision 2's "YAML" is YAML 1.2, read by `serde-saphyr`, in which the unquoted key `on` of a triggered Card Effect is the string `on` (YAML 1.1 reads it as `true`); the catalogs keep it unquoted, and a test pins it (marked in decision 2).
+- Amended by ADR-0054: the "identifiable by version or hash" consequence is decided (the Content Hash of a ruleset file and of a catalog file); marked where it stands.
 - Date: 2026-10-23
 
 ## Context
@@ -54,7 +55,11 @@ Online multiplayer is a future goal, not a current requirement.
   changing the core.
 - For future multiplayer, ruleset and catalog must be identifiable by version
   or hash, so client and server can guarantee identical data. Nothing beyond
-  that is decided now.
+  that is decided now. *(Amended by ADR-0054: the hash is decided. It is the
+  Content Hash, the SHA-256 of the exact text of a ruleset or catalog file,
+  computed by the loader and held in the definition's `Meta` and in
+  `CatalogMeta`; a Game Record holds both and Replay checks them. Anything
+  beyond that, such as a wire format, is still not decided.)*
 
 ## Review criteria
 

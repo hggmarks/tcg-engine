@@ -144,3 +144,68 @@ fn a_comment_edit_changes_the_content_hash() {
     assert_ne!(edited.meta().content_hash(), catalog.meta().content_hash());
     assert_eq!(edited.meta().content_hash(), content_hash(&edited_text));
 }
+
+/// `text` with the one occurrence of `from` replaced by `to`.
+fn replaced(text: &str, from: &str, to: &str) -> String {
+    assert_eq!(text.matches(from).count(), 1, "`{from}` occurs once");
+    text.replace(from, to)
+}
+
+#[test]
+fn a_one_byte_a_whitespace_or_a_line_ending_edit_changes_the_content_hash() {
+    let (definition, _) = loaded(SMALL_RULESET, SMALL_CATALOG);
+    let original = definition.meta().content_hash();
+    assert_eq!(original, content_hash(SMALL_RULESET));
+
+    // One byte: a letter of an existing comment (`# the top is the last card`).
+    let one_byte = replaced(SMALL_RULESET, "the last card", "the last cart");
+    assert_eq!(one_byte.len(), SMALL_RULESET.len());
+    // Whitespace only: the file has no final newline, so one is added; and a space is added at
+    // the end of a comment.
+    let final_newline = format!("{SMALL_RULESET}\n");
+    let trailing_space = replaced(SMALL_RULESET, "the last card", "the last card ");
+    // Line endings: every LF becomes CRLF. The same text to a reader, and another file.
+    assert!(
+        !SMALL_RULESET.contains('\r'),
+        "the shipped file has LF only"
+    );
+    let crlf = SMALL_RULESET.replace('\n', "\r\n");
+
+    for (what, text) in [
+        ("one byte", &one_byte),
+        ("a final newline", &final_newline),
+        ("a trailing space", &trailing_space),
+        ("CRLF", &crlf),
+    ] {
+        let (changed, _) = loaded(text, SMALL_CATALOG);
+        assert_ne!(changed.meta().content_hash(), original, "{what}");
+        assert_eq!(changed.meta().content_hash(), content_hash(text), "{what}");
+        assert_eq!(changed.meta().id(), definition.meta().id(), "{what}");
+        assert_eq!(
+            changed.meta().version(),
+            definition.meta().version(),
+            "{what}"
+        );
+    }
+
+    // The four edits are four different texts with four different hashes: no normalisation.
+    let hashes = [&one_byte, &final_newline, &trailing_space, &crlf].map(|text| content_hash(text));
+    for (i, first) in hashes.iter().enumerate() {
+        for second in &hashes[i + 1..] {
+            assert_ne!(first, second);
+        }
+    }
+
+    // The same for a catalog.
+    assert!(
+        !SMALL_CATALOG.contains('\r'),
+        "the shipped file has LF only"
+    );
+    let catalog_crlf = SMALL_CATALOG.replace('\n', "\r\n");
+    assert_ne!(content_hash(&catalog_crlf), content_hash(SMALL_CATALOG));
+    let (_, crlf_catalog) = loaded(SMALL_RULESET, &catalog_crlf);
+    assert_eq!(
+        crlf_catalog.meta().content_hash(),
+        content_hash(&catalog_crlf)
+    );
+}

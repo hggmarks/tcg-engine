@@ -184,8 +184,9 @@ impl std::error::Error for ReplayError {}
 
 impl DeclarativeRuleset {
     /// Checks that `record` was made with this Ruleset: first the ruleset id and version, then its
-    /// Content Hash, then the catalog identity, then its Content Hash. It is the first step of [`replay`](Self::replay), offered on its own so
-    /// that a caller walking the record itself rejects a foreign record the same way.
+    /// Content Hash, then the catalog identity, then its Content Hash. It is the first step of
+    /// [`replay`](Self::replay), offered on its own so that a caller walking the record itself
+    /// rejects a foreign record the same way.
     pub fn check_record_identities(&self, record: &GameRecord) -> Result<(), ReplayError> {
         let meta = self.definition().meta();
         if record.ruleset_id() != meta.id() || record.ruleset_version() != meta.version() {

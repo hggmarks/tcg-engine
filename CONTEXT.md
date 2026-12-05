@@ -121,7 +121,7 @@ _Avoid_: Ruleset (for this model)
 The plain, unchecked data a frontend fills (strings for ids, no invariants) and hands to `RulesetDefinition::validate`.
 
 **Loader**:
-The component that turns file text into a Ruleset Draft and checks syntax only; every semantic check belongs to the engine.
+The component that turns file text into a Ruleset Draft and checks syntax only; every semantic check belongs to the engine. It also computes the **Content Hash** of the text it is given and fills the draft with it (ADR-0054).
 
 **Definition Path**:
 The location of an element in a Ruleset Definition, Card Catalog or Deck List, such as `card_types[creature].fields[cost]` or `inputs[1].cards[3]`; semantic errors address declarations by id and references (deck list elements) by position, syntax errors by position.
