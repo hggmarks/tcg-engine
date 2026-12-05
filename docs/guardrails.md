@@ -53,7 +53,7 @@ Catch a mistake at the lowest layer that can catch it. The lower the layer, the 
 | No `unsafe` | 1 | `unsafe_code = "forbid"` in `[workspace.lints]` | From the start |
 | Overflow checks in every profile | 1 | `overflow-checks = true` in each `[profile.*]` | From the start |
 | An `allow` or `expect` states its reason | 2 | `clippy::allow_attributes_without_reason` | From the start |
-| Frozen rulesets, pins, Golden Games and snapshots stay byte-identical | 3 | the pin comparisons and snapshot tests (from [52] #124, also the Content Hash of each shipped file) | ADR-0022, ADR-0037, ADR-0041 |
+| Frozen rulesets, pins, Golden Games and snapshots stay byte-identical | 3 | the pin comparisons and snapshot tests, and the Content Hash of each shipped ruleset and catalog file (`the_content_hash_of_each_shipped_ruleset_and_catalog_is_pinned`, ADR-0054) | ADR-0022, ADR-0037, ADR-0041 |
 | A PR is merged only when the last verdict is READY TO MERGE for its head | 4 | `.github/workflows/review-verdict.yml`, a required status | PR #92 (pushed after merge, needed PR #93), PR #118 (merged on CHANGES NEEDED, needed PR #119) |
 | Every ADR an ADR amends carries its `Amended by` back-link | 3 | planned in [51] #123 | [46]–[49]: four fix rounds, each for an unmarked amendment |
 | No panics in the engine and the loader (`unwrap`, `expect`, `panic`, `unreachable`, indexing, unchecked arithmetic) | 2 | planned in [51] #123 | `CLAUDE.md` rule enforced only in review |

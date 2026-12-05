@@ -10,7 +10,7 @@ Every declared id and name matches `[a-z][a-z0-9_]*` and is not `true`, `false` 
 
 ## Ruleset structure
 
-See `small-ruleset/small-ruleset.yaml`. The structural sections are `meta`, `parameters`, `zones`, `card_types` and `inputs`. `player_state` *(ADR-0041)*, `setup`, `turn`, `actions`, `win_conditions` and `effects` are loaded (see below).
+See `small-ruleset/small-ruleset.yaml`. The structural sections are `meta`, `parameters`, `zones`, `card_types` and `inputs`. The `meta` of a ruleset file is `{ id, version }` and has no hash key: the ruleset's **Content Hash** is the SHA-256 of the exact text the loader is given, computed by the loader and kept in the definition's `Meta` (ADR-0054). `player_state` *(ADR-0041)*, `setup`, `turn`, `actions`, `win_conditions` and `effects` are loaded (see below).
 
 Each entry of `inputs` is `{ id, card_types, size, max_copies?, zone }`, with these constraints:
 
@@ -133,7 +133,7 @@ cards:
   - { id: mana, type: mana, fields: {} }
 ```
 
-- `meta.ruleset` and `meta.ruleset_version` name the ruleset the catalog is written for; they must equal the loaded ruleset's `meta`.
+- `meta.ruleset` and `meta.ruleset_version` name the ruleset the catalog is written for; they must equal the loaded ruleset's `meta`. The file has no hash key: its **Content Hash** is the SHA-256 of the exact text the loader is given, computed by the loader and kept in the catalog's `meta` (ADR-0054); a comment or whitespace edit changes it, and a Game Record taken with another text is not replayed.
 - Each card has `id` (unique in the catalog), `type` (a card type of the ruleset), `fields` (required, a map; `{}` for a type without fields) and optionally `effects`.
 - `fields` must give exactly the fields of the card type, each once, in any order. The loader keeps the file order; the model keeps the schema order. A field's kind comes from the scalar: `5` is an int, `"5"` is a text, `true` is a bool, so a quoted number is a type mismatch for an int field. Floating point numbers, nulls and nested values are rejected.
 - `effects` is an optional list of Card Effects, the **Card Effect envelope** (ADR-0022). It must be empty or absent on a card type with `effects: false` (the Effects Ruleset sets `effects: true` on `creature`). An element has one of three shapes *(Amended by ADR-0038: the activated shape)*:
