@@ -1,0 +1,72 @@
+# Guardrails
+
+A rule written only in prose is the weakest kind: an agent or a person forgets it, and a reviewer has to catch it again every time. This file holds the procedure that turns each repeated mistake into a check, and the registry of every check that exists.
+
+## The trust pyramid
+
+Catch a mistake at the lowest layer that can catch it. The lower the layer, the earlier and the more certainly the mistake is stopped:
+
+1. **Repository constraint**: the mistake cannot be written. A type, a crate boundary, a missing dependency, `forbid`, a profile setting.
+2. **Static analysis**: the mistake fails `cargo clippy`. A lint in `[workspace.lints]`, a `#![deny(...)]` at a crate root, `disallowed-types` or `disallowed-methods` in the root `clippy.toml`.
+3. **Test**: the mistake fails `cargo test`. An architecture test that reads files (`Cargo.toml`, `src/`, `docs/`), a pin, a mutant test.
+4. **Runtime check**: the mistake fails a run. A self-play Invariant, a CI status (`review-verdict`).
+5. **Review**: a reviewer catches it. Only for what no layer above can express; the registry says why.
+
+## The procedure
+
+**When.** Any of these is a trigger:
+- a review finding (blocking or not) of a kind that has happened before, or that a check could plainly have caught;
+- a fix round, a follow-up PR or a revert;
+- the user correcting an agent;
+- a rule that `CLAUDE.md`, an ADR or an agent definition states and that is enforced only "in review".
+
+**What.** Ask: *what check would have failed before the commit?* Then:
+1. Search this registry and the open issues labelled `guardrail`. If the guardrail exists and failed to catch the mistake, the check is too weak: say so on its issue or open one.
+2. Otherwise open an issue labelled `guardrail` with the body below. Do not add another sentence of prose to `CLAUDE.md` or to an agent definition instead: prose is the layer this procedure replaces.
+3. The issue is implemented by a ticket (see *Who implements it*). That ticket adds a row to the registry and rewrites the prose rule it replaces to point at the check (for example, moving a row of `CLAUDE.md`'s determinism table from "documented, enforced in review" to the lint).
+
+```markdown
+## Mistake
+<what went wrong, with links: PR, review comment, ticket>
+
+## Occurrences
+- <PR or session, date>
+
+## Proposed check
+<layer (1–5), mechanism, where it lives, and the cheapest form that would have failed>
+
+## Cost and false positives
+<what it costs to run; what legitimate code it could reject>
+```
+
+**Who implements it.**
+- A second occurrence within a phase: the orchestrator adds the guardrail to the scope of the next not-yet-started ticket of the current roadmap that touches the same area, and links the issue.
+- Otherwise: the first ticket of the next phase (its known-gaps ticket) implements every open `guardrail` issue. A checkpoint does not close while a `guardrail` issue has no ticket.
+
+## Registry
+
+| Guardrail | Layer | Enforced by | Origin |
+|---|---|---|---|
+| No `HashMap`/`HashSet` | 2 | `clippy.toml` `disallowed-types` | Determinism, from the start |
+| No wall-clock time, threads or environment access | 2 | `clippy.toml` `disallowed-methods` | Determinism, from the start |
+| No floating point arithmetic | 2 | `clippy::float_arithmetic` in `[workspace.lints]` | Determinism, from the start |
+| No `unsafe` | 1 | `unsafe_code = "forbid"` in `[workspace.lints]` | From the start |
+| Overflow checks in every profile | 1 | `overflow-checks = true` in each `[profile.*]` | From the start |
+| An `allow` or `expect` states its reason | 2 | `clippy::allow_attributes_without_reason` | From the start |
+| Frozen rulesets, pins, Golden Games and snapshots stay byte-identical | 3 | the pin comparisons and snapshot tests (from [52] #124, also the Content Hash of each shipped file) | ADR-0022, ADR-0037, ADR-0041 |
+| A PR is merged only when the last verdict is READY TO MERGE for its head | 4 | `.github/workflows/review-verdict.yml`, a required status | PR #92 (pushed after merge, needed PR #93), PR #118 (merged on CHANGES NEEDED, needed PR #119) |
+| Every ADR an ADR amends carries its `Amended by` back-link | 3 | planned in [51] #123 | [46]–[49]: four fix rounds, each for an unmarked amendment |
+| No panics in the engine and the loader (`unwrap`, `expect`, `panic`, `unreachable`, indexing, unchecked arithmetic) | 2 | planned in [51] #123 | `CLAUDE.md` rule enforced only in review |
+| The engine has no dependency and no I/O | 3 | planned in [51] #123 (architecture test) | `CLAUDE.md` rule enforced only in review; Phase I's "no serde, no hash" |
+| A `from_item_below` names a declared param | 3 | planned in [51] #123 (load error) | ADR-0051's known limit |
+
+## Still in review only
+
+Each stays here until someone finds a check; the reason says why none exists yet.
+
+| Rule | Why no check yet |
+|---|---|
+| Each amended clause is marked where it stands (not only the back-link) | finding stale prose needs understanding the change |
+| A test's assertion is as strong as its criterion (exact values, not `>= 1`) | candidate: mutation testing of the diff (`cargo mutants --in-diff`), being measured at #115's follow-up |
+| Names use `CONTEXT.md` vocabulary | no mechanical test of meaning |
+| Anything where order matters is a list (ADR-0004) | needs judgement about which orders matter |

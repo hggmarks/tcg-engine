@@ -1,0 +1,52 @@
+# The merge guard of CLAUDE.md as a check (docs/guardrails.md): a PR's head is ready only when the
+# last review verdict posted on the PR names that exact head. The ticket-reviewer ends its comment
+# with a marker line:
+#   <!-- review-verdict: READY TO MERGE @ <40-hex head sha> -->
+#   <!-- review-verdict: CHANGES NEEDED @ <40-hex head sha> -->
+# Only comments by the repository's owner, members or collaborators count. The result is a commit
+# status named `review-verdict` on the PR head: success, pending (no verdict for this head yet) or
+# failure (CHANGES NEEDED for this head). A new push makes it pending again.
+name: review-verdict
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  statuses: write
+  pull-requests: read
+  issues: read
+
+jobs:
+  review-verdict:
+    if: github.event_name == 'pull_request' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set the review-verdict status on the PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          marker=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq '.[] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR") | .body' \
+            | grep -oE '<!-- review-verdict: (READY TO MERGE|CHANGES NEEDED) @ [0-9a-f]{40} -->' \
+            | tail -n 1 || true)
+          if [ -z "$marker" ]; then
+            state=pending; desc="No review verdict on this PR yet"
+          else
+            sha=$(printf '%s' "$marker" | grep -oE '[0-9a-f]{40}')
+            if [ "$sha" != "$head" ]; then
+              state=pending; desc="The last verdict covers ${sha:0:7}, not the head ${head:0:7}"
+            elif printf '%s' "$marker" | grep -q 'READY TO MERGE'; then
+              state=success; desc="READY TO MERGE at ${head:0:7}"
+            else
+              state=failure; desc="CHANGES NEEDED at ${head:0:7}"
+            fi
+          fi
+          echo "$state: $desc"
+          gh api "repos/$REPO/statuses/$head" -f state="$state" -f context=review-verdict -f description="$desc" > /dev/null

@@ -123,6 +123,15 @@ cargo build -p tcg-engine --target wasm32-unknown-unknown
 - The current roadmap is the single open issue labelled `roadmap`, one per phase; tickets are its sub-issues, taken in `[nn]` order once unblocked.
 - One branch `ticket/<n>-<slug>` and one PR containing `Closes #<n>` per ticket.
 - Stop and ask: when an ambiguity the ticket does not cover would change game rules or a public contract, do not invent a rule. Comment the question, the options and a recommendation on the ticket, add the `needs-info` label, and stop.
+- A PR is merged only when its `review-verdict` status is green: the last review comment ends with `<!-- review-verdict: READY TO MERGE @ <head sha> -->` for its current head. Nothing is pushed to a merged branch; a late fix goes in a follow-up PR.
+
+## Guardrails: every repeated mistake becomes a check
+
+Prose rules are the weakest layer. `docs/guardrails.md` holds the procedure, the trust pyramid (repository constraint > static analysis > test > runtime check > review) and the registry of every check.
+
+- When a review finding repeats a past one, a fix round or follow-up PR happens, or the user corrects an agent, ask what check would have failed before the commit, and open an issue labelled `guardrail` (body template in `docs/guardrails.md`). Do this without being asked.
+- Do not answer a mistake by adding a sentence to this file or to an agent definition when a lint, a test or a type could catch it instead.
+- A ticket that implements a guardrail adds its registry row and rewrites the prose rule it replaces to point at the check.
 
 ## Where things live
 
