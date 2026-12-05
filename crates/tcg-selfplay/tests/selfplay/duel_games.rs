@@ -1,22 +1,26 @@
 //! The correctness net over the Duel Ruleset (ticket #96, ADR-0041; v1 since ticket #97, ADR-0042;
 //! v2 since ticket #98, ADR-0043; v3 since ticket #99, ADR-0044; the net since ticket #100,
-//! ADR-0045): its sample decks are legal through the engine's Deck List validation; the 1,000
-//! pinned Seeds end with every Invariant checked (`Checks::On`: the twelve Invariants, the leak
-//! check included), counting what the Games exercised and pinning their records and Event Traces
-//! (the Duel Self-Play Pin); Games replay exactly and are deterministic from the same Seed.
+//! ADR-0045, extended over hidden cards by ticket #114, ADR-0052): its sample decks are legal
+//! through the engine's Deck List validation; the 1,000 pinned Seeds end with every Invariant
+//! checked (`Checks::On`: the twelve Invariants, the leak check included), counting what the Games
+//! exercised and pinning their records and Event Traces (the Duel Self-Play Pin); Games replay
+//! exactly and are deterministic from the same Seed.
 //!
 //! Everything runs on the real Duel Ruleset, catalog and sample decks.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, Event, GameState, ObservedEvent, ObservedGameState,
-    StackSource, Viewer,
+    Action, Argument, CardInstanceId, DecisionKind, Event, GameState, ObservedEvent,
+    ObservedGameState, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
-use tcg_engine::ruleset_definition::{ActionId, FieldName, FieldValue, PhaseId, StateName, ZoneId};
+use tcg_engine::ruleset_definition::{
+    ActionId, Face, FieldName, FieldValue, PhaseId, StateName, ZoneId,
+};
 use tcg_selfplay::{self_play, verify_record, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
@@ -122,10 +126,10 @@ const DIGESTS_PATH: &str = concat!(
     "/tests/selfplay/golden/duel-self-play-seeds-0-1000.digest"
 );
 
-/// What the Duel Games of the pinned Seeds exercised, counted from the Game Records and the Event
-/// Traces only (ADR-0045), as ADR-0035 counts Choices and ADR-0039 the Response uses. Each is a
-/// count of occurrences over all Games, except the two wins, which count Games. Each is asserted
-/// at least 1.
+/// What the Duel Games of the pinned Seeds exercised, counted from the Game Records, the creation
+/// traces and the Event Traces only (ADR-0045, and ADR-0052 for the last seven), as ADR-0035
+/// counts Choices and ADR-0039 the Response uses. Each is a count of occurrences over all Games,
+/// except the two wins, which count Games. Each is asserted at least 1.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct DuelUse {
     /// `tribute_summon_one` Actions: a summon with 1 tribute.
@@ -154,6 +158,33 @@ struct DuelUse {
     sets: usize,
     /// `change_position` Actions (ticket #98).
     position_changes: usize,
+    /// `flip_summon` Actions (ADR-0050): a face-down monster turned face-up by its owner.
+    flip_summons: usize,
+    /// `attack` items that resolve whose target is turned face-up in the trace of the Pass that
+    /// resolves them: a face-down defender flipped by an attack (ADR-0049). A flip summon's turn
+    /// is in the trace of a `flip_summon`, not of a Pass, so it is not one.
+    defenders_turned_up_by_attacks: usize,
+    /// Flip effects that fired and resolved (ADR-0050): a `CardTurned` face-up of a `lantern_seer`
+    /// followed in its trace by a `CardMoved` from `deck` to `hand` of its owner or a
+    /// `DrawFromEmptyZone` of its owner, or of a `burrow_mole` followed by a `DecisionPending` of
+    /// its owner asking a Card Choice: a Mole counts when its Choice is asked, the first Event of
+    /// its effect, not when it is answered. A Burrow Mole whose opponent has no monster asks
+    /// nothing (the Choice is skipped for want of a Candidate) and is not counted.
+    flip_effects_resolved: usize,
+    /// `set_trap` Actions (ADR-0051).
+    traps_set: usize,
+    /// `ItemResolved` of an item whose source is an activated ability: a trap's `do` resolved.
+    /// Only the two traps of the Duel catalog carry an activated ability, which `duel_use` checks
+    /// for every one it counts.
+    traps_resolved: usize,
+    /// `ItemFizzled` of an activated-ability item whose Bound Card of the param `attacker` has
+    /// `left`: an `ambush_snare` whose attacker was sent away by the snare answering it. The
+    /// Fizzle of the attack item below it, or of a trap whose own card left, is not one.
+    traps_fizzled_as_their_attacker_left: usize,
+    /// `ItemPushed` of an activated-ability item pushed on top of another one, with the Stack at
+    /// depth 3 or more once it is pushed: a trap answered by a trap (the attack, a trap, a trap).
+    /// The depth is the Stack over the whole Game, read push by push across the traces.
+    traps_answered_by_traps: usize,
 }
 
 impl DuelUse {
@@ -168,6 +199,13 @@ impl DuelUse {
         self.deck_out_wins += other.deck_out_wins;
         self.sets += other.sets;
         self.position_changes += other.position_changes;
+        self.flip_summons += other.flip_summons;
+        self.defenders_turned_up_by_attacks += other.defenders_turned_up_by_attacks;
+        self.flip_effects_resolved += other.flip_effects_resolved;
+        self.traps_set += other.traps_set;
+        self.traps_resolved += other.traps_resolved;
+        self.traps_fizzled_as_their_attacker_left += other.traps_fizzled_as_their_attacker_left;
+        self.traps_answered_by_traps += other.traps_answered_by_traps;
     }
 }
 
@@ -182,12 +220,102 @@ fn sends_to_graveyard(events: &[Event], card: CardInstanceId) -> bool {
     })
 }
 
-/// The coverage counts of one Game, read from its record and its Event Traces alone (never by
-/// replaying it).
+/// The owner and the definition id of every card of the Game, read from the `CardCreated` Events
+/// of its creation trace: no instance id is written in `duel_use`.
+fn definitions_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, (PlayerId, String)> {
+    game.creation
+        .opening
+        .trace
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardCreated {
+                card,
+                owner,
+                definition,
+                ..
+            } => Some((*card, (*owner, definition.as_str().to_string()))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether the flip effect of `definition`, owned by `owner`, ran after the card was turned
+/// face-up: `after_the_turn` are the Events that follow the `CardTurned` in its trace.
+fn flip_effect_ran(definition: &str, owner: PlayerId, after_the_turn: &[Event]) -> bool {
+    match definition {
+        // Lantern Seer: its controller draws 1 card, or finds the deck empty.
+        "lantern_seer" => after_the_turn.iter().any(|event| match event {
+            Event::CardMoved {
+                player, from, to, ..
+            } => *player == owner && from.as_str() == "deck" && to.as_str() == "hand",
+            Event::DrawFromEmptyZone { player, .. } => *player == owner,
+            _ => false,
+        }),
+        // Burrow Mole: its controller is asked to choose a monster (the Choice is skipped, and the
+        // trace holds nothing more, when the opponent has no monster).
+        "burrow_mole" => after_the_turn.iter().any(|event| {
+            matches!(
+                event,
+                Event::DecisionPending { decider, kind: DecisionKind::Card, .. }
+                    if *decider == owner
+            )
+        }),
+        _ => false,
+    }
+}
+
+/// The coverage counts of one Game, read from its record, its creation trace and its Event Traces
+/// alone (never by replaying it).
 fn duel_use(game: &SelfPlayGame) -> DuelUse {
     let mut used = DuelUse::default();
+    let definitions = definitions_of(game);
+    // The sources of the Stack Items on the Stack, bottom first, across the Game's traces.
+    let mut stack: Vec<StackSource> = Vec::new();
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
         let events = trace.events();
+        for (index, event) in events.iter().enumerate() {
+            match event {
+                Event::ItemPushed { item } => {
+                    if matches!(item.source, StackSource::Ability { .. })
+                        && matches!(stack.last(), Some(StackSource::Ability { .. }))
+                        && stack.len() + 1 >= 3
+                    {
+                        used.traps_answered_by_traps += 1;
+                    }
+                    stack.push(item.source.clone());
+                }
+                Event::ItemResolved { item } | Event::ItemFizzled { item } => {
+                    stack.pop();
+                    if let StackSource::Ability { card, .. } = &item.source {
+                        let (_, definition) = &definitions[card];
+                        assert!(
+                            matches!(definition.as_str(), "ambush_snare" | "rallying_cry"),
+                            "only a trap carries an activated ability in the Duel catalog: {definition}"
+                        );
+                        if matches!(event, Event::ItemResolved { .. }) {
+                            used.traps_resolved += 1;
+                        } else if item
+                            .bound
+                            .iter()
+                            .any(|bound| bound.param.as_str() == "attacker" && bound.left)
+                        {
+                            used.traps_fizzled_as_their_attacker_left += 1;
+                        }
+                    }
+                }
+                Event::CardTurned {
+                    card,
+                    face: Face::Up,
+                } => {
+                    let (owner, definition) = &definitions[card];
+                    if flip_effect_ran(definition, *owner, &events[index + 1..]) {
+                        used.flip_effects_resolved += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
         // An `attack` and a `direct_attack` only push (ADR-0051): what they did is in the trace of
         // the Pass that resolves their item, which an `ItemResolved` of that item opens.
         for event in events {
@@ -203,6 +331,14 @@ fn duel_use(game: &SelfPlayGame) -> DuelUse {
                     let [attacker, target] = item.bound.as_slice() else {
                         panic!("an `attack` binds an attacker and a target: {item:?}");
                     };
+                    if events.iter().any(|event| {
+                        matches!(
+                            event,
+                            Event::CardTurned { card, face: Face::Up } if *card == target.card
+                        )
+                    }) {
+                        used.defenders_turned_up_by_attacks += 1;
+                    }
                     if sends_to_graveyard(events, attacker.card)
                         && sends_to_graveyard(events, target.card)
                     {
@@ -233,6 +369,8 @@ fn duel_use(game: &SelfPlayGame) -> DuelUse {
             "tribute_summon_two" => used.two_tribute_summons += 1,
             "set_monster" => used.sets += 1,
             "change_position" => used.position_changes += 1,
+            "flip_summon" => used.flip_summons += 1,
+            "set_trap" => used.traps_set += 1,
             "play_spell" => {
                 used.spells_resolved += events
                     .iter()
@@ -468,6 +606,19 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
         ("deck_out_wins", used.deck_out_wins),
         ("sets", used.sets),
         ("position_changes", used.position_changes),
+        ("flip_summons", used.flip_summons),
+        (
+            "defenders_turned_up_by_attacks",
+            used.defenders_turned_up_by_attacks,
+        ),
+        ("flip_effects_resolved", used.flip_effects_resolved),
+        ("traps_set", used.traps_set),
+        ("traps_resolved", used.traps_resolved),
+        (
+            "traps_fizzled_as_their_attacker_left",
+            used.traps_fizzled_as_their_attacker_left,
+        ),
+        ("traps_answered_by_traps", used.traps_answered_by_traps),
     ] {
         assert!(
             count >= 1,
@@ -475,9 +626,9 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
         );
     }
 
-    // The summed counts are exactly the ones ADR-0051 measured for the Duel v6, so a broken sum over the Seed
-    // Ranges fails here and not only a count of 0. If the decks or the policy change on purpose,
-    // update the values with the pin.
+    // The summed counts are exactly the ones ADR-0052 measured for the Duel v6 (the first ten are
+    // ADR-0051's, unchanged), so a broken sum over the Seed Ranges fails here and not only a count
+    // of 0. If the decks or the policy change on purpose, update the values with the pin.
     assert_eq!(
         used,
         DuelUse {
@@ -491,8 +642,15 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
             deck_out_wins: 352,
             sets: 10554,
             position_changes: 15386,
+            flip_summons: 6425,
+            defenders_turned_up_by_attacks: 3729,
+            flip_effects_resolved: 1135,
+            traps_set: 5386,
+            traps_resolved: 4193,
+            traps_fizzled_as_their_attacker_left: 271,
+            traps_answered_by_traps: 822,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0051's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0052's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.

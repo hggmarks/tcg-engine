@@ -4,6 +4,8 @@ Amended by ADR-0048: the Observed Step holds the Viewer's Observed Legal Actions
 
 Amended by ADR-0045: the Duel Golden Game also has an observed snapshot per Player, and the throughput table has a Duel row (ADR-0045's).
 
+Amended by ADR-0052: the second Duel Golden Game, `duel-flip-ambush`, has an observed snapshot per Player too, showing each Player's Concealed Cards, and the Duel row of the throughput table is re-measured (ADR-0052's table).
+
 Amended by ADR-0039: the Response Golden Game also has an observed snapshot per Player, and the throughput table has a Response row (ADR-0039's).
 
 Amended by ADR-0038: the Relabelling also renames the card of an `Ability` source and the card of an `Activate`.
@@ -53,7 +55,7 @@ The harness of ADR-0020 and ADR-0026 now also checks what each Viewer observes (
 | Small | 195 (7,644) | 153 (6,024) | 19 (736) |
 | Effects | 128 (5,886) | 107 (4,930) | 13 (603) |
 
-*(Amended by ADR-0039: the Response Ruleset's row is in ADR-0039's table.)* *(Amended by ADR-0045: the Duel Ruleset's row is in ADR-0045's table.)*
+*(Amended by ADR-0039: the Response Ruleset's row is in ADR-0039's table.)* *(Amended by ADR-0045: the Duel Ruleset's row is in ADR-0045's table; amended by ADR-0052: all four rows are measured again in one run, with the Duel Ruleset v6, in ADR-0052's table.)*
 
 Observing every Viewer at every step costs about 8 times the nine engine checks, the O(steps squared) Relabelled Game. It is a self-play and CI cost, never an engine cost; it is not optimised here (an incremental Relabelled Game is a later ticket if a measurement asks for it).
 
