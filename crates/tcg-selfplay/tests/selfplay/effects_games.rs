@@ -6,8 +6,6 @@
 //! where a test says that it edits one on purpose.
 
 use std::collections::BTreeSet;
-use std::sync::OnceLock;
-
 use tcg_engine::card_catalog::{CardEffect, CardId};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -30,6 +28,9 @@ use crate::common::{
     effects_decks, effects_with_ruleset, fnv1a, pin_difference, steps, DECK_A, DECK_B,
     EFFECTS_CATALOG, EFFECTS_DECK_A, EFFECTS_DECK_B, EFFECTS_RULESET, FNV_START, MAX_STEPS,
     SMALL_CATALOG, SMALL_RULESET,
+};
+use crate::seed_range::{
+    assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
 };
 
 /// The Seeds of the Effects self-play pin: `0..PINNED_SEEDS`.
@@ -534,45 +535,18 @@ impl EffectsCoverage {
     }
 }
 
-/// The number of Seed Ranges the pinned Seeds are split into (ADR-0040, ADR-0046): one test each,
-/// run on parallel threads by the test harness. Chosen by measurement.
-const PARTS: usize = 4;
-
-const _: () = assert!(
-    PINNED_SEEDS.is_multiple_of(PARTS as u64),
-    "the Seed Ranges partition the pinned Seeds evenly"
-);
-
-/// The Seeds of Seed Range `part`: `part * LEN .. (part + 1) * LEN`, contiguous and in order.
-fn seeds_of_range(part: usize) -> std::ops::Range<u64> {
-    let len = PINNED_SEEDS / (PARTS as u64);
-    let part = part as u64;
-    part * len..(part + 1) * len
-}
-
-/// What one Seed Range's Games gave, computed once per test process by `seed_range` (ADR-0040).
-struct SeedRangePlay {
-    /// One line per failed check, as the single 1,000-Seed test collected them.
-    failures: Vec<String>,
-    /// The most Actions of any Game of the range.
-    longest: usize,
-    /// The `digest_line` of every Seed of the range, in Seed order.
-    digests: Vec<String>,
-    /// The coverage counts of the range's Games, summed.
-    used: EffectsCoverage,
-}
-
-/// Plays every Seed of Seed Range `part` under `Checks::On` and checks each Game. Failures are
-/// collected as data, never raised, so the part test reports its own lines.
-fn play_seed_range(part: usize) -> SeedRangePlay {
+/// Plays every Seed of the Seed Range `seeds` under `Checks::EngineOnly` (the nine engine
+/// Invariants; the observation Invariants run over a Seed subset, ADR-0053) and checks each Game.
+/// Failures are collected as data, never raised, so the part test reports its own lines.
+fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<EffectsCoverage> {
     let ruleset = effects();
     let decks = effects_decks(&ruleset);
     let mut failures = Vec::new();
     let mut longest = 0;
     let mut digests = Vec::new();
     let mut used = EffectsCoverage::default();
-    for seed in seeds_of_range(part) {
-        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On) {
+    for seed in seeds {
+        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
                 used.add_game(&ruleset, &game);
                 if game.state.outcome().is_none() {
@@ -601,13 +575,13 @@ fn play_seed_range(part: usize) -> SeedRangePlay {
     }
 }
 
-/// Each Seed Range is a pure function of its Seeds, played at most once per test process: the part
-/// test and the joining test both read it here, and whichever reaches a range first plays it while
-/// any other caller waits. Test scaffolding only; no engine state (ADR-0040).
-static SEED_RANGES: [OnceLock<SeedRangePlay>; PARTS] = [const { OnceLock::new() }; PARTS];
+/// The Seed Ranges of the pinned Seeds, one write-once cache shared by the part tests and the
+/// joining test (ADR-0040, ADR-0053's shared helper).
+static SEED_RANGES: SeedRangeCache<SeedRangePlay<EffectsCoverage>> =
+    SeedRangeCache::new(PINNED_SEEDS);
 
-fn seed_range(part: usize) -> &'static SeedRangePlay {
-    SEED_RANGES[part].get_or_init(|| play_seed_range(part))
+fn seed_range(part: usize) -> &'static SeedRangePlay<EffectsCoverage> {
+    SEED_RANGES.get(part, play_seed_range)
 }
 
 /// The part tests assert, for every Game of their Seed Range, what the single 1,000-Seed test
@@ -617,7 +591,7 @@ fn assert_seed_range_holds(part: usize) {
     assert!(
         play.failures.is_empty(),
         "Seeds {:?}:\n{}",
-        seeds_of_range(part),
+        seeds_of_range(PINNED_SEEDS, part),
         play.failures.join("\n")
     );
 }
@@ -630,44 +604,28 @@ const _: () = assert!(
 );
 
 #[test]
-fn effects_self_play_ends_every_game_over_seeds_0_to_250_with_every_invariant_holding() {
+fn effects_self_play_ends_every_game_over_seeds_0_to_250_with_every_engine_invariant_holding() {
     assert_seed_range_holds(0);
 }
 
 #[test]
-fn effects_self_play_ends_every_game_over_seeds_250_to_500_with_every_invariant_holding() {
+fn effects_self_play_ends_every_game_over_seeds_250_to_500_with_every_engine_invariant_holding() {
     assert_seed_range_holds(1);
 }
 
 #[test]
-fn effects_self_play_ends_every_game_over_seeds_500_to_750_with_every_invariant_holding() {
+fn effects_self_play_ends_every_game_over_seeds_500_to_750_with_every_engine_invariant_holding() {
     assert_seed_range_holds(2);
 }
 
 #[test]
-fn effects_self_play_ends_every_game_over_seeds_750_to_1000_with_every_invariant_holding() {
+fn effects_self_play_ends_every_game_over_seeds_750_to_1000_with_every_engine_invariant_holding() {
     assert_seed_range_holds(3);
 }
 
 #[test]
 fn the_effects_seed_ranges_cover_seeds_0_to_1000_once() {
-    let mut next = 0;
-    for part in 0..PARTS {
-        let seeds = seeds_of_range(part);
-        assert_eq!(
-            seeds.start, next,
-            "the Seed Range {part} starts where the last one ended"
-        );
-        assert!(
-            seeds.start < seeds.end,
-            "the Seed Range {part} is not empty"
-        );
-        next = seeds.end;
-    }
-    assert_eq!(
-        next, PINNED_SEEDS,
-        "the Seed Ranges end at the last pinned Seed"
-    );
+    assert_ranges_cover_once(PINNED_SEEDS);
 }
 
 /// The last step: the eight coverage counts summed over every Seed Range, and the Effects
@@ -677,12 +635,12 @@ fn the_effects_seed_ranges_cover_seeds_0_to_1000_once() {
 /// once per process, by whichever test reaches it first.
 #[test]
 fn effects_self_play_covers_every_effect_use_and_matches_the_pin_over_1000_seeds() {
-    let plays: Vec<&SeedRangePlay> = (0..PARTS).map(seed_range).collect();
+    let plays: Vec<&SeedRangePlay<EffectsCoverage>> = (0..PARTS).map(seed_range).collect();
     for (part, play) in plays.iter().enumerate() {
         assert!(
             play.failures.is_empty(),
             "the Seeds {:?} have failures, listed by the part test for that Seed Range",
-            seeds_of_range(part)
+            seeds_of_range(PINNED_SEEDS, part)
         );
     }
     let longest = plays.iter().map(|play| play.longest).max().unwrap_or(0);

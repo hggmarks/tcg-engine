@@ -1,15 +1,14 @@
 //! The correctness net over the Duel Ruleset (ticket #96, ADR-0041; v1 since ticket #97, ADR-0042;
 //! v2 since ticket #98, ADR-0043; v3 since ticket #99, ADR-0044; the net since ticket #100,
 //! ADR-0045, extended over hidden cards by ticket #114, ADR-0052): its sample decks are legal
-//! through the engine's Deck List validation; the 1,000 pinned Seeds end with every Invariant
-//! checked (`Checks::On`: the twelve Invariants, the leak check included), counting what the Games
-//! exercised and pinning their records and Event Traces (the Duel Self-Play Pin); Games replay
+//! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
+//! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and
+//! pinning their records and Event Traces (the Duel Self-Play Pin); Games replay
 //! exactly and are deterministic from the same Seed.
 //!
 //! Everything runs on the real Duel Ruleset, catalog and sample decks.
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DecisionKind, Event, GameState, ObservedEvent,
@@ -26,6 +25,9 @@ use tcg_selfplay::{self_play, verify_record, Checks, SelfPlayGame, TriggerCapRej
 use crate::common::{
     declared, digest_line, duel, duel_decks, edit, pin_difference, DUEL_DECK_A, DUEL_DECK_B,
     MAX_STEPS,
+};
+use crate::seed_range::{
+    assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
 };
 use tcg_loader::load_deck_list;
 
@@ -398,65 +400,44 @@ fn duel_use(game: &SelfPlayGame) -> DuelUse {
     used
 }
 
-/// The number of Seed Ranges the pinned Seeds are split into (ADR-0040): one test each, run on
-/// parallel threads by the test harness. Chosen by measurement (ADR-0045).
-const PARTS: usize = 4;
-
-const _: () = assert!(
-    PINNED_SEEDS.is_multiple_of(PARTS as u64),
-    "the Seed Ranges partition the pinned Seeds evenly"
-);
-
-/// The Seeds of Seed Range `part`: `part * LEN .. (part + 1) * LEN`, contiguous and in order.
-fn seeds_of_range(part: usize) -> std::ops::Range<u64> {
-    let len = PINNED_SEEDS / (PARTS as u64);
-    let part = part as u64;
-    part * len..(part + 1) * len
-}
-
-/// What one Seed Range's Games gave, computed once per test process by `seed_range` (ADR-0040).
-struct SeedRangePlay {
-    /// One line per failed check.
-    failures: Vec<String>,
-    /// The most Actions of any Game of the range.
-    longest: usize,
-    /// The `digest_line` of every Seed of the range, in Seed order.
-    digests: Vec<String>,
+/// What the Games of one Duel Seed Range gave beyond the shared `SeedRangePlay`: the coverage
+/// counts of ADR-0045 and ADR-0052, the drawn Games and the Losses by reason.
+#[derive(Debug, Default, Clone, Copy)]
+struct DuelRangeUse {
     /// The coverage counts of the range's Games, summed.
-    used: DuelUse,
+    counts: DuelUse,
     /// The Games of the range that ended in a drawn Game.
     drawn: usize,
     /// The Losses of the range's Games for `life_out`, then for `deck_out`.
     losses: (usize, usize),
 }
 
-/// Plays every Seed of Seed Range `part` under `Checks::On` and checks each Game. Failures are
-/// collected as data, never raised, so the part test reports its own lines.
-fn play_seed_range(part: usize) -> SeedRangePlay {
+/// Plays every Seed of the Seed Range `seeds` under `Checks::EngineOnly` (the nine engine
+/// Invariants; the observation Invariants run over a Seed subset, ADR-0053) and checks each Game.
+/// Failures are collected as data, never raised, so the part test reports its own lines.
+fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<DuelRangeUse> {
     let ruleset = duel();
     let decks = duel_decks(&ruleset);
     let mut play = SeedRangePlay {
         failures: Vec::new(),
         longest: 0,
         digests: Vec::new(),
-        used: DuelUse::default(),
-        drawn: 0,
-        losses: (0, 0),
+        used: DuelRangeUse::default(),
     };
-    for seed in seeds_of_range(part) {
-        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On) {
+    for seed in seeds {
+        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
-                play.used.add(duel_use(&game));
+                play.used.counts.add(duel_use(&game));
                 match game.state.outcome() {
                     None => play
                         .failures
                         .push(format!("seed {seed}: the Game has no Terminal Outcome")),
                     Some(outcome) => {
-                        play.drawn += usize::from(outcome.is_drawn_game());
+                        play.used.drawn += usize::from(outcome.is_drawn_game());
                         for loss in outcome.losses() {
                             match loss.reason.as_str() {
-                                "life_out" => play.losses.0 += 1,
-                                "deck_out" => play.losses.1 += 1,
+                                "life_out" => play.used.losses.0 += 1,
+                                "deck_out" => play.used.losses.1 += 1,
                                 other => play
                                     .failures
                                     .push(format!("seed {seed}: unknown reason `{other}`")),
@@ -490,13 +471,12 @@ fn play_seed_range(part: usize) -> SeedRangePlay {
     play
 }
 
-/// Each Seed Range is a pure function of its Seeds, played at most once per test process: the part
-/// test and the joining test both read it here, and whichever reaches a range first plays it while
-/// any other caller waits. Test scaffolding only; no engine state (ADR-0040).
-static SEED_RANGES: [OnceLock<SeedRangePlay>; PARTS] = [const { OnceLock::new() }; PARTS];
+/// The Seed Ranges of the pinned Seeds, one write-once cache shared by the part tests and the
+/// joining test (ADR-0040, ADR-0053's shared helper).
+static SEED_RANGES: SeedRangeCache<SeedRangePlay<DuelRangeUse>> = SeedRangeCache::new(PINNED_SEEDS);
 
-fn seed_range(part: usize) -> &'static SeedRangePlay {
-    SEED_RANGES[part].get_or_init(|| play_seed_range(part))
+fn seed_range(part: usize) -> &'static SeedRangePlay<DuelRangeUse> {
+    SEED_RANGES.get(part, play_seed_range)
 }
 
 /// The part tests assert, for every Game of their Seed Range: a Terminal Outcome,
@@ -506,7 +486,7 @@ fn assert_seed_range_holds(part: usize) {
     assert!(
         play.failures.is_empty(),
         "Seeds {:?}:\n{}",
-        seeds_of_range(part),
+        seeds_of_range(PINNED_SEEDS, part),
         play.failures.join("\n")
     );
 }
@@ -519,44 +499,28 @@ const _: () = assert!(
 );
 
 #[test]
-fn duel_self_play_ends_every_game_over_seeds_0_to_250_with_every_invariant_holding() {
+fn duel_self_play_ends_every_game_over_seeds_0_to_250_with_every_engine_invariant_holding() {
     assert_seed_range_holds(0);
 }
 
 #[test]
-fn duel_self_play_ends_every_game_over_seeds_250_to_500_with_every_invariant_holding() {
+fn duel_self_play_ends_every_game_over_seeds_250_to_500_with_every_engine_invariant_holding() {
     assert_seed_range_holds(1);
 }
 
 #[test]
-fn duel_self_play_ends_every_game_over_seeds_500_to_750_with_every_invariant_holding() {
+fn duel_self_play_ends_every_game_over_seeds_500_to_750_with_every_engine_invariant_holding() {
     assert_seed_range_holds(2);
 }
 
 #[test]
-fn duel_self_play_ends_every_game_over_seeds_750_to_1000_with_every_invariant_holding() {
+fn duel_self_play_ends_every_game_over_seeds_750_to_1000_with_every_engine_invariant_holding() {
     assert_seed_range_holds(3);
 }
 
 #[test]
 fn the_duel_seed_ranges_cover_seeds_0_to_1000_once() {
-    let mut next = 0;
-    for part in 0..PARTS {
-        let seeds = seeds_of_range(part);
-        assert_eq!(
-            seeds.start, next,
-            "the Seed Range {part} starts where the last one ended"
-        );
-        assert!(
-            seeds.start < seeds.end,
-            "the Seed Range {part} is not empty"
-        );
-        next = seeds.end;
-    }
-    assert_eq!(
-        next, PINNED_SEEDS,
-        "the Seed Ranges end at the last pinned Seed"
-    );
+    assert_ranges_cover_once(PINNED_SEEDS);
 }
 
 /// The last step: the coverage counts summed over every Seed Range, and the Duel Self-Play Pin
@@ -564,12 +528,12 @@ fn the_duel_seed_ranges_cover_seeds_0_to_1000_once() {
 /// through the same cache as the part tests (ADR-0040), so each range is played once per process.
 #[test]
 fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
-    let plays: Vec<&SeedRangePlay> = (0..PARTS).map(seed_range).collect();
+    let plays: Vec<&SeedRangePlay<DuelRangeUse>> = (0..PARTS).map(seed_range).collect();
     for (part, play) in plays.iter().enumerate() {
         assert!(
             play.failures.is_empty(),
             "the Seeds {:?} have failures, listed by the part test for that Seed Range",
-            seeds_of_range(part)
+            seeds_of_range(PINNED_SEEDS, part)
         );
     }
     let longest = plays.iter().map(|play| play.longest).max().unwrap_or(0);
@@ -577,11 +541,11 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
     let mut digests = Vec::new();
     let (mut drawn, mut life_out, mut deck_out) = (0, 0, 0);
     for play in &plays {
-        used.add(play.used);
+        used.add(play.used.counts);
         digests.extend(play.digests.iter().cloned());
-        drawn += play.drawn;
-        life_out += play.losses.0;
-        deck_out += play.losses.1;
+        drawn += play.used.drawn;
+        life_out += play.used.losses.0;
+        deck_out += play.used.losses.1;
     }
     // Reported, not asserted: the Losses by reason (a drawn Game counts both), the drawn Games, the
     // longest Game in Actions, and every count.

@@ -21,3 +21,14 @@ pub mod ruleset_definition;
 pub mod runtime;
 pub mod toy;
 pub mod turn;
+
+#[cfg(test)]
+mod panic_lint_tests {
+    /// The panic lints denied at the crate root (ADR-0053) do not reach `#[cfg(test)]` code: the
+    /// root `clippy.toml` allows `unwrap`, `expect`, `panic` and indexing in tests.
+    #[test]
+    fn a_test_only_unwrap_still_compiles() {
+        let parsed = "7".parse::<u8>().unwrap();
+        assert_eq!(parsed, 7);
+    }
+}

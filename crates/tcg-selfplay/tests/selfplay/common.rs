@@ -25,7 +25,7 @@ pub const EFFECTS_DECK_B: &str =
     include_str!("../../../../rulesets/effects-ruleset/decks/deck-b.yaml");
 
 /// The Step Cap of the full Games of these tests. It is far above the longest Game of seeds
-/// 0..1000 (see the test `self_play_ends_every_game_over_1000_seeds_with_every_invariant_holding`).
+/// 0..1000 (see the test `self_play_ends_every_game_over_1000_seeds_with_every_engine_invariant_holding`).
 pub const MAX_STEPS: usize = 1_000;
 
 /// `text` with the one occurrence of `from` replaced by `to`.

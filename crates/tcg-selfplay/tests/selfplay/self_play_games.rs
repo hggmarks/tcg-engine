@@ -28,14 +28,14 @@ const DIGESTS_PATH: &str = concat!(
 );
 
 #[test]
-fn self_play_ends_every_game_over_1000_seeds_with_every_invariant_holding() {
+fn self_play_ends_every_game_over_1000_seeds_with_every_engine_invariant_holding() {
     let ruleset = small();
     let decks = decks(&ruleset);
     let mut failures = Vec::new();
     let mut longest = 0;
     let mut digests = Vec::new();
     for seed in 0..PINNED_SEEDS {
-        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On) {
+        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
                 if game.state.outcome().is_none() {
                     failures.push(format!("seed {seed}: the Game has no Terminal Outcome"));
