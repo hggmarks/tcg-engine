@@ -487,6 +487,7 @@ fn taken_argument(after: &Observer, before: &Observer, card: CardInstanceId) -> 
 mod tests {
     use super::*;
     use crate::card_catalog::{CardCatalog, CardCatalogDraft, CardId, CatalogMetaDraft};
+    use crate::content_hash::ContentHash;
     use crate::declarative::observation::viewer::{ObservedCard, Viewer};
     use crate::declarative::state::CardInstanceId;
     use crate::player::{PlayerId, PlayerOrder};
@@ -502,6 +503,7 @@ mod tests {
             meta: MetaDraft {
                 id: "unit".to_string(),
                 version: 1,
+                content_hash: ContentHash::from_bytes([0; 32]),
             },
             parameters: ParametersDraft {
                 players: 2,
@@ -536,6 +538,7 @@ mod tests {
                 meta: CatalogMetaDraft {
                     ruleset: "unit".to_string(),
                     ruleset_version: 1,
+                    content_hash: ContentHash::from_bytes([0; 32]),
                 },
                 cards: Vec::new(),
             },

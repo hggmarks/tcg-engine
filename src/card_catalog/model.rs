@@ -3,6 +3,7 @@
 
 use super::draft::CardCatalogDraft;
 use super::error::CatalogError;
+use crate::content_hash::ContentHash;
 use crate::id::id_type;
 use crate::ruleset_definition::{
     CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, ParamName, RulesetDefinition,
@@ -49,6 +50,7 @@ impl CardCatalog {
 pub struct CatalogMeta {
     pub(super) ruleset: RulesetId,
     pub(super) ruleset_version: RulesetVersion,
+    pub(super) content_hash: ContentHash,
 }
 
 impl CatalogMeta {
@@ -58,6 +60,11 @@ impl CatalogMeta {
 
     pub fn ruleset_version(&self) -> RulesetVersion {
         self.ruleset_version
+    }
+
+    /// The Content Hash of the catalog file this catalog was loaded from (ADR-0054).
+    pub fn content_hash(&self) -> ContentHash {
+        self.content_hash
     }
 }
 

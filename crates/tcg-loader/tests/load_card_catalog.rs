@@ -10,8 +10,8 @@ use tcg_engine::ruleset_definition::{
     CardTypeId, FieldName, FieldType, FieldValue, RulesetDefinition,
 };
 use tcg_loader::{
-    load_card_catalog, load_ruleset_definition, parse_card_catalog_draft, CatalogLoadError,
-    Location, YamlError, YamlErrorKind, YamlFeature,
+    content_hash, load_card_catalog, load_ruleset_definition, parse_card_catalog_draft,
+    CatalogLoadError, Location, YamlError, YamlErrorKind, YamlFeature,
 };
 
 /// The structure of the Small Ruleset: meta, parameters, zones, card types and inputs.
@@ -87,6 +87,7 @@ fn catalog_draft_keeps_file_order_and_scalar_kinds() {
             meta: CatalogMetaDraft {
                 ruleset: "small".to_string(),
                 ruleset_version: 1,
+                content_hash: content_hash(&yaml),
             },
             cards: vec![
                 goblin_draft_card(),
@@ -161,6 +162,7 @@ fn card_catalog_loads_against_the_ruleset() {
             meta: CatalogMetaDraft {
                 ruleset: "small".to_string(),
                 ruleset_version: 1,
+                content_hash: content_hash(&yaml),
             },
             cards: vec![
                 goblin_draft_card(),
@@ -361,6 +363,7 @@ fn yaml_and_code_frontends_get_identical_catalog_errors() {
         meta: CatalogMetaDraft {
             ruleset: "small".to_string(),
             ruleset_version: 1,
+            content_hash: content_hash(&yaml),
         },
         cards: vec![
             CardDraft {

@@ -350,6 +350,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         meta: Meta {
             id: RulesetId::new(meta.id),
             version: RulesetVersion(meta.version),
+            content_hash: meta.content_hash,
         },
         parameters: Parameters {
             player_count: PlayerCount(players),

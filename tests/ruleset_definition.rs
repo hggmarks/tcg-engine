@@ -5,6 +5,7 @@
 
 use std::num::NonZeroU32;
 
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::definition_path::{DefinitionPath, PathSegment};
 use tcg_engine::ruleset_definition::{
     ActionDraft, ActionId, AutomaticStep, AutomaticStepDraft, CardTypeDraft, CardTypeId, Condition,
@@ -85,6 +86,7 @@ fn small_ruleset_draft() -> RulesetDraft {
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
+            content_hash: ContentHash::from_bytes([0; 32]),
         },
         parameters: ParametersDraft {
             players: 2,
@@ -155,6 +157,7 @@ fn draft_with_card_types(card_types: Vec<CardTypeDraft>) -> RulesetDraft {
         meta: MetaDraft {
             id: "test".to_string(),
             version: 1,
+            content_hash: ContentHash::from_bytes([0; 32]),
         },
         parameters: ParametersDraft {
             players: 2,
@@ -584,6 +587,7 @@ fn ids_may_repeat_across_lists() {
         meta: MetaDraft {
             id: "namespaces".to_string(),
             version: 1,
+            content_hash: ContentHash::from_bytes([0; 32]),
         },
         parameters: ParametersDraft {
             players: 2,

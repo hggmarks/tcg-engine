@@ -6,6 +6,7 @@
 //! The same constructs read from the real Small Ruleset file, and combat played on it, are tested
 //! in the loader crate (`crates/tcg-loader/tests/combat.rs`).
 
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::declarative::{CardInstanceId, GameCreationError, Rejection};
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
@@ -73,6 +74,7 @@ fn base() -> RulesetDraft {
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
+            content_hash: ContentHash::from_bytes([0; 32]),
         },
         parameters: ParametersDraft {
             players: 2,

@@ -11,8 +11,8 @@ use tcg_engine::ruleset_definition::{
     ZoneDraft, ZoneId,
 };
 use tcg_loader::{
-    load_ruleset_definition, parse_ruleset_draft, LoadError, Location, YamlError, YamlErrorKind,
-    YamlFeature,
+    content_hash, load_ruleset_definition, parse_ruleset_draft, LoadError, Location, YamlError,
+    YamlErrorKind, YamlFeature,
 };
 
 /// Lines 1-44 of `rulesets/small-ruleset/small-ruleset.yaml`: meta, parameters, zones, card types
@@ -92,6 +92,7 @@ fn small_ruleset_draft() -> RulesetDraft {
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
+            content_hash: content_hash(FIXTURE),
         },
         parameters: ParametersDraft {
             players: 2,
@@ -548,14 +549,17 @@ fn yaml_and_code_frontends_get_identical_semantic_errors() {
 
 #[test]
 fn loader_parses_semantically_invalid_files_into_drafts() {
-    assert_eq!(
-        parse_ruleset_draft(&fixture_with_duplicate_zone()),
-        Ok(draft_with_duplicate_zone())
-    );
-    assert_eq!(
-        parse_ruleset_draft(&fixture_with_dangling_zone()),
-        Ok(draft_with_dangling_zone())
-    );
+    // The edited text has its own Content Hash: the hand-built draft carries the hash of the text
+    // it stands for.
+    let duplicate_zone = fixture_with_duplicate_zone();
+    let mut expected = draft_with_duplicate_zone();
+    expected.meta.content_hash = content_hash(&duplicate_zone);
+    assert_eq!(parse_ruleset_draft(&duplicate_zone), Ok(expected));
+
+    let dangling_zone = fixture_with_dangling_zone();
+    let mut expected = draft_with_dangling_zone();
+    expected.meta.content_hash = content_hash(&dangling_zone);
+    assert_eq!(parse_ruleset_draft(&dangling_zone), Ok(expected));
 }
 
 #[test]

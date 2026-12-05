@@ -9,6 +9,7 @@ use tcg_engine::card_catalog::{
     ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, CatalogMetaDraft, ModifyDraft,
     ScopeDraft, TriggerMatcherDraft,
 };
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::ruleset_definition::FieldValue;
 
 use crate::dto::{some, CostDto, EffectDto, ExpressionDto, ParamDto};
@@ -218,11 +219,12 @@ impl CardEffectDto {
 }
 
 impl CatalogDto {
-    pub(crate) fn into_draft(self) -> CardCatalogDraft {
+    pub(crate) fn into_draft(self, content_hash: ContentHash) -> CardCatalogDraft {
         CardCatalogDraft {
             meta: CatalogMetaDraft {
                 ruleset: self.meta.ruleset,
                 ruleset_version: self.meta.ruleset_version,
+                content_hash,
             },
             cards: self
                 .cards

@@ -1138,7 +1138,8 @@ fn every_scope_form_the_catalog_accepts_acts() {
     );
     assert_ne!(explicit, CATALOG);
     let explicit = ruleset_from(&format!("{explicit}\n{TEST_CARDS}"));
-    assert_eq!(explicit.catalog(), ruleset.catalog());
+    // The text differs, so the Content Hash does: the Card Definitions are what must be equal.
+    assert_eq!(explicit.catalog().cards(), ruleset.catalog().cards());
 }
 
 #[test]

@@ -11,6 +11,7 @@ use common::{
     small_draft,
 };
 use tcg_engine::card_catalog::{CardCatalog, CardCatalogDraft, CardId};
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::deck_list::{DeckEntryDraft, DeckInputCardsDraft, DeckList, DeckListDraft};
 use tcg_engine::declarative::{
     ApplyError, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
@@ -637,6 +638,7 @@ fn catalog_for(id: &str, version: u32) -> (CardCatalog, RulesetDefinition) {
     draft.meta = MetaDraft {
         id: id.to_string(),
         version,
+        content_hash: ContentHash::from_bytes([0; 32]),
     };
     let definition = RulesetDefinition::validate(draft).expect("a valid draft");
     let catalog = CardCatalog::validate(
