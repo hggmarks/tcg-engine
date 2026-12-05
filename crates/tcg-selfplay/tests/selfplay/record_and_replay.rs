@@ -228,8 +228,23 @@ fn the_ruleset_hash_is_checked_before_the_catalog_identity() {
         load_ruleset_definition(SMALL_RULESET).expect("the ruleset loads"),
         small_version_2().catalog().clone(),
     );
-    assert!(matches!(
+    assert_eq!(
         mismatched.replay(&record).err(),
-        Some(ReplayError::CatalogMismatch { .. })
-    ));
+        Some(ReplayError::CatalogMismatch {
+            record: record.catalog().clone(),
+            ruleset: small_version_2().catalog().meta().clone(),
+        })
+    );
+
+    // Another id-and-version ruleset, with another text too: the id and version come first, so
+    // the ruleset Content Hash is not the one reported.
+    assert_eq!(
+        small_version_2().replay(&record).err(),
+        Some(ReplayError::RulesetMismatch {
+            record_id: RulesetId::new("small"),
+            record_version: record.ruleset_version(),
+            ruleset_id: RulesetId::new("small"),
+            ruleset_version: small_version_2().definition().meta().version(),
+        })
+    );
 }
