@@ -76,6 +76,7 @@ pub(super) fn validate(
         meta: CatalogMeta {
             ruleset: ruleset.meta().id().clone(),
             ruleset_version: ruleset.meta().version(),
+            content_hash: draft.meta.content_hash,
         },
         cards,
     })

@@ -24,7 +24,9 @@ mod scalar;
 
 use serde::de::DeserializeOwned;
 use serde_saphyr::Error as SaphyrError;
+use sha2::{Digest, Sha256};
 use tcg_engine::card_catalog::{CardCatalog, CardCatalogDraft};
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::deck_list::{DeckList, DeckListDraft};
 use tcg_engine::definition_path::{DefinitionPath, PathSegment};
 use tcg_engine::ruleset_definition::{RulesetDefinition, RulesetDraft};
@@ -43,9 +45,16 @@ pub fn load_ruleset_definition(yaml: &str) -> Result<RulesetDefinition, LoadErro
     Ok(RulesetDefinition::validate(draft)?)
 }
 
-/// Parses YAML text into a draft without checking its meaning: syntax only.
+/// The Content Hash of `text`: the SHA-256 of its exact bytes, with no normalisation (ADR-0054).
+/// A comment or whitespace edit changes it. The loader is the only place that computes one.
+pub fn content_hash(text: &str) -> ContentHash {
+    ContentHash::from_bytes(Sha256::digest(text.as_bytes()).into())
+}
+
+/// Parses YAML text into a draft without checking its meaning: syntax only. The draft's Content
+/// Hash is that of `yaml` (ADR-0054).
 pub fn parse_ruleset_draft(yaml: &str) -> Result<RulesetDraft, YamlError> {
-    Ok(parse::<RulesetDto>(yaml)?.into_draft())
+    Ok(parse::<RulesetDto>(yaml)?.into_draft(content_hash(yaml)))
 }
 
 /// Loads a card catalog and validates it against the ruleset it targets: stage 2 of ADR-0004's
@@ -58,9 +67,10 @@ pub fn load_card_catalog(
     Ok(CardCatalog::validate(ruleset, draft)?)
 }
 
-/// Parses YAML text into a card catalog draft without checking its meaning: syntax only.
+/// Parses YAML text into a card catalog draft without checking its meaning: syntax only. The
+/// draft's Content Hash is that of `yaml` (ADR-0054).
 pub fn parse_card_catalog_draft(yaml: &str) -> Result<CardCatalogDraft, YamlError> {
-    Ok(parse::<CatalogDto>(yaml)?.into_draft())
+    Ok(parse::<CatalogDto>(yaml)?.into_draft(content_hash(yaml)))
 }
 
 /// Loads a deck list and validates it against the ruleset's deck inputs and the card catalog.

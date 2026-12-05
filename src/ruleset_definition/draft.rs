@@ -1,6 +1,7 @@
 //! Plain data that a frontend fills before validation. No field has an invariant.
 
 use super::model::{FieldValue, Visibility};
+use crate::content_hash::ContentHash;
 
 /// An unvalidated Ruleset Definition. Field names mirror the keys of the ruleset format.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +38,9 @@ pub struct EffectsDraft {
 pub struct MetaDraft {
     pub id: String,
     pub version: u32,
+    /// The Content Hash of the ruleset file (ADR-0054). Required: whoever builds a draft supplies
+    /// it, and the loader fills it from the text it is given.
+    pub content_hash: ContentHash,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

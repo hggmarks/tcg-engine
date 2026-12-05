@@ -9,6 +9,7 @@ use std::fmt;
 use crate::scalar::{self, ScalarDto};
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::ruleset_definition::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
     EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, FieldValue,
@@ -1184,11 +1185,12 @@ struct InputDto {
 }
 
 impl RulesetDto {
-    pub(crate) fn into_draft(self) -> RulesetDraft {
+    pub(crate) fn into_draft(self, content_hash: ContentHash) -> RulesetDraft {
         RulesetDraft {
             meta: MetaDraft {
                 id: self.meta.id,
                 version: self.meta.version,
+                content_hash,
             },
             parameters: ParametersDraft {
                 players: self.parameters.players,

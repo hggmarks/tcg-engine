@@ -2,6 +2,7 @@
 //! card catalog for it, both built in Rust the way a code frontend would build them.
 
 use tcg_engine::card_catalog::{CardCatalog, CardCatalogDraft, CardDraft, CatalogMetaDraft};
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
     CardTypeDraft, DeckInputDraft, FieldDraft, FieldTypeDraft, FieldValue, InitializerDraft,
@@ -76,6 +77,7 @@ pub fn small_draft() -> RulesetDraft {
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
+            content_hash: ContentHash::from_bytes([0; 32]),
         },
         parameters: ParametersDraft {
             players: 2,
@@ -160,6 +162,7 @@ pub fn catalog_meta(ruleset: &str, ruleset_version: u32) -> CatalogMetaDraft {
     CatalogMetaDraft {
         ruleset: ruleset.to_string(),
         ruleset_version,
+        content_hash: ContentHash::from_bytes([0; 32]),
     }
 }
 
