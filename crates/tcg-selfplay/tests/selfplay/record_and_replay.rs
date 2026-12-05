@@ -3,9 +3,12 @@
 use tcg_engine::declarative::{DeclarativeRuleset, GameRecord, Rejection, ReplayError};
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset_definition::RulesetId;
+use tcg_loader::{content_hash, load_card_catalog, load_ruleset_definition};
 use tcg_selfplay::{self_play, Checks};
 
-use crate::common::{decks, p, pass, small, small_version_2, MAX_STEPS};
+use crate::common::{
+    decks, p, pass, ruleset_from, small, small_version_2, MAX_STEPS, SMALL_CATALOG, SMALL_RULESET,
+};
 
 #[test]
 fn a_game_record_holds_the_identities_the_seed_and_the_accepted_actions() {
@@ -125,4 +128,108 @@ fn replay_reports_the_index_of_a_rejected_action() {
             rejection: Rejection::GameOver,
         })
     );
+}
+
+/// The text of a file with a comment line appended: the same id and version, other bytes.
+fn with_comment(text: &str) -> String {
+    format!("{text}\n# a comment edit\n")
+}
+
+/// A record of the real Small Ruleset with at least one Action.
+fn small_record() -> GameRecord {
+    let ruleset = small();
+    let record = self_play(&ruleset, &decks(&ruleset), Seed(1), 10, Checks::On)
+        .expect_err("a cap of 10 stops the Game")
+        .record;
+    assert!(!record.actions().is_empty(), "the record has an Action");
+    record
+}
+
+#[test]
+fn a_game_record_holds_both_content_hashes() {
+    let ruleset = small();
+    let record = GameRecord::new(&ruleset, &decks(&ruleset), Seed(5));
+
+    assert_eq!(
+        record.ruleset_content_hash(),
+        ruleset.definition().meta().content_hash()
+    );
+    assert_eq!(record.ruleset_content_hash(), content_hash(SMALL_RULESET));
+    assert_eq!(
+        record.catalog().content_hash(),
+        ruleset.catalog().meta().content_hash()
+    );
+    assert_eq!(record.catalog().content_hash(), content_hash(SMALL_CATALOG));
+
+    // The record of a played Game holds the same two hashes.
+    let game = self_play(&ruleset, &decks(&ruleset), Seed(5), MAX_STEPS, Checks::On)
+        .expect("the Game ends");
+    assert_eq!(
+        game.record.ruleset_content_hash(),
+        content_hash(SMALL_RULESET)
+    );
+    assert_eq!(
+        game.record.catalog().content_hash(),
+        content_hash(SMALL_CATALOG)
+    );
+}
+
+#[test]
+fn replay_rejects_a_record_whose_ruleset_text_was_edited() {
+    let record = small_record();
+
+    // The same id and version, the text edited, the same catalog text.
+    let edited_text = with_comment(SMALL_RULESET);
+    let edited = ruleset_from(&edited_text, SMALL_CATALOG);
+    let expected = ReplayError::RulesetContentHashMismatch {
+        record: content_hash(SMALL_RULESET),
+        ruleset: content_hash(&edited_text),
+    };
+
+    assert_eq!(edited.replay(&record).err(), Some(expected.clone()));
+    assert_eq!(edited.check_record_identities(&record), Err(expected));
+}
+
+#[test]
+fn replay_rejects_a_record_whose_catalog_text_was_edited() {
+    let record = small_record();
+
+    // The same ruleset text, the catalog text edited: the same ruleset id and version, other bytes.
+    let edited_text = with_comment(SMALL_CATALOG);
+    let definition = load_ruleset_definition(SMALL_RULESET).expect("the ruleset loads");
+    let catalog = load_card_catalog(&definition, &edited_text).expect("the catalog loads");
+    let edited = DeclarativeRuleset::new(definition, catalog);
+    let expected = ReplayError::CatalogContentHashMismatch {
+        record: content_hash(SMALL_CATALOG),
+        ruleset: content_hash(&edited_text),
+    };
+
+    assert_eq!(edited.replay(&record).err(), Some(expected.clone()));
+    assert_eq!(edited.check_record_identities(&record), Err(expected));
+}
+
+#[test]
+fn the_ruleset_hash_is_checked_before_the_catalog_identity() {
+    let record = small_record();
+
+    // Both texts edited: the ruleset Content Hash is the one reported.
+    let edited = ruleset_from(&with_comment(SMALL_RULESET), &with_comment(SMALL_CATALOG));
+    assert_eq!(
+        edited.replay(&record).err(),
+        Some(ReplayError::RulesetContentHashMismatch {
+            record: content_hash(SMALL_RULESET),
+            ruleset: content_hash(&with_comment(SMALL_RULESET)),
+        })
+    );
+
+    // A catalog of another version and another text: the catalog identity is reported, not the
+    // catalog Content Hash.
+    let mismatched = DeclarativeRuleset::new(
+        load_ruleset_definition(SMALL_RULESET).expect("the ruleset loads"),
+        small_version_2().catalog().clone(),
+    );
+    assert!(matches!(
+        mismatched.replay(&record).err(),
+        Some(ReplayError::CatalogMismatch { .. })
+    ));
 }
