@@ -11,3 +11,5 @@ Accepted residuals: `True` and `TRUE` read as booleans, and integers may be writ
 **Status**: accepted
 
 Amended by ADR-0054: *the plain `RulesetDraft` the loader produces also carries the Content Hash of the text it parsed* (`MetaDraft::content_hash`, required, not an `Option`). `tcg-loader` computes it with a pinned `sha2` (`content_hash(text)`, the SHA-256 of `text.as_bytes()`), and `parse_ruleset_draft` always fills it, so `load_ruleset_definition` cannot skip it. The engine still has no serde, YAML or hash dependency and never computes a hash.
+
+Amended by ADR-0055: *a third crate, `tcg-wire`, beside the loader*. `tcg-loader` is still the only crate that parses YAML and the only path from text to a definition; `tcg-wire` writes and reads the Game Record and the Action as canonical JSON with `serde_json` (and `serde` without `derive`), builds for `wasm32-unknown-unknown`, and depends on the engine only. The engine still has no serde, YAML, JSON or hash dependency, and the loader gets `tcg-wire` as a dev-dependency only (for its Golden Record tests).

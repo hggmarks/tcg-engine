@@ -1,0 +1,730 @@
+{
+  "format_version": 1,
+  "ruleset": {
+    "id": "small",
+    "version": 1,
+    "content_hash": "00d7f07296ba311384837f1c233b83fa77919ca0ae65411c3e4a2920ed404de4"
+  },
+  "catalog": {
+    "ruleset": "small",
+    "ruleset_version": 1,
+    "content_hash": "d7f86dc9a686247fc7472aa42088fe0ac000410f100c1e9645bc9aa27c1ab82f"
+  },
+  "decks": [
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "captain_ardel",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "goblin_scout",
+              "count": 4
+            },
+            {
+              "card": "moss_sprite",
+              "count": 4
+            },
+            {
+              "card": "ember_hound",
+              "count": 4
+            },
+            {
+              "card": "river_otter",
+              "count": 4
+            },
+            {
+              "card": "stone_golem",
+              "count": 4
+            },
+            {
+              "card": "shadow_cat",
+              "count": 4
+            },
+            {
+              "card": "iron_guard",
+              "count": 4
+            },
+            {
+              "card": "wind_hawk",
+              "count": 4
+            },
+            {
+              "card": "thorn_boar",
+              "count": 4
+            },
+            {
+              "card": "frost_wolf",
+              "count": 4
+            },
+            {
+              "card": "ash_drake",
+              "count": 4
+            },
+            {
+              "card": "tide_serpent",
+              "count": 4
+            },
+            {
+              "card": "sun_knight",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "warden_ilse",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "moss_sprite",
+              "count": 4
+            },
+            {
+              "card": "ember_hound",
+              "count": 4
+            },
+            {
+              "card": "river_otter",
+              "count": 4
+            },
+            {
+              "card": "stone_golem",
+              "count": 4
+            },
+            {
+              "card": "shadow_cat",
+              "count": 4
+            },
+            {
+              "card": "iron_guard",
+              "count": 4
+            },
+            {
+              "card": "wind_hawk",
+              "count": 4
+            },
+            {
+              "card": "thorn_boar",
+              "count": 4
+            },
+            {
+              "card": "frost_wolf",
+              "count": 4
+            },
+            {
+              "card": "ash_drake",
+              "count": 4
+            },
+            {
+              "card": "tide_serpent",
+              "count": 2
+            },
+            {
+              "card": "sun_knight",
+              "count": 2
+            },
+            {
+              "card": "moon_witch",
+              "count": 2
+            },
+            {
+              "card": "bone_giant",
+              "count": 2
+            },
+            {
+              "card": "storm_roc",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "seed": "1",
+  "actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
+}

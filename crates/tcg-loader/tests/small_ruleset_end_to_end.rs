@@ -6,6 +6,12 @@
 //! one `Debug` line per Event, compared byte for byte (ADR-0017). A snapshot changes only by the
 //! ignored test `regenerate_golden_snapshots`, never by a normal run.
 
+#[path = "common/scripts/small_deck_out.rs"]
+mod small_deck_out_script;
+#[path = "common/scripts/small_leader_kill.rs"]
+mod small_leader_kill_script;
+
+use small_leader_kill_script::{MOSS_0, OTTER_0};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameRecord, GameState, Loss,
@@ -37,30 +43,6 @@ const LEADER_KILL_PATH: &str = concat!(
 );
 const REGENERATE_COMMAND: &str =
     "cargo test -p tcg-loader --test small_ruleset_end_to_end -- --ignored regenerate_golden_snapshots";
-
-/// The Seed of the deck-out Golden Game: nothing but passes, so any Seed would do.
-const DECK_OUT_SEED: u64 = 1;
-
-/// The Seed of the Leader-kill Golden Game. With it seat 0 opens with `goblin_scout` (1, cost 1,
-/// power 1), `river_otter` (13, cost 2, power 3), `moss_sprite` (7, cost 1, power 2),
-/// `thorn_boar` (35, cost 4, power 4) and `ash_drake`; it draws `thorn_boar` (34) on Turn 3,
-/// `wind_hawk` (31) on Turn 5 and `shadow_cat` on Turn 7. Seat 1 opens with `moss_sprite` (63),
-/// `sun_knight`, `stone_golem` (75), `river_otter` (72) and `ash_drake`; it draws `iron_guard`
-/// (85) on Turn 2, `wind_hawk` (88) on Turn 4 and `shadow_cat` (80) on Turn 6.
-const LEADER_KILL_SEED: u64 = 9;
-
-const LEADER_0: CardInstanceId = CardInstanceId(0);
-const LEADER_1: CardInstanceId = CardInstanceId(61);
-const GOBLIN_0: CardInstanceId = CardInstanceId(1);
-const MOSS_0: CardInstanceId = CardInstanceId(7);
-const OTTER_0: CardInstanceId = CardInstanceId(13);
-const HAWK_0: CardInstanceId = CardInstanceId(31);
-const BOAR_0: CardInstanceId = CardInstanceId(35);
-const MOSS_1: CardInstanceId = CardInstanceId(63);
-const OTTER_1: CardInstanceId = CardInstanceId(72);
-const GOLEM_1: CardInstanceId = CardInstanceId(75);
-const CAT_1: CardInstanceId = CardInstanceId(80);
-const GUARD_1: CardInstanceId = CardInstanceId(85);
 
 // ---- helpers
 
@@ -106,18 +88,9 @@ fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     }
 }
 
-fn play(player: u32, card: CardInstanceId) -> Action {
-    action(player, "play_creature", &[card])
-}
-
 fn pass(player: u32) -> Action {
     action(player, "pass_turn", &[])
 }
-
-fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
-    action(player, "attack", &[attacker, target])
-}
-
 fn cards_in(state: &GameState, player: u32, zone_id: &str) -> Vec<CardInstanceId> {
     state
         .zone(p(player), &zone(zone_id))
@@ -211,61 +184,22 @@ fn play_game(
     }
 }
 
-/// Both players pass, 91 times: seat 1 draws from an empty deck when Turn 92 begins.
-fn deck_out_script() -> Vec<Action> {
-    (0..91).map(|pass_number| pass(pass_number % 2)).collect()
-}
-
 fn play_deck_out(ruleset: &DeclarativeRuleset, seed: u64) -> Played {
-    play_game(ruleset, "small-deck-out", seed, &deck_out_script())
-}
-
-/// Seat 0 races seat 1's Leader (life 6) and seat 1 answers; the script is read turn by turn.
-fn leader_kill_script() -> Vec<Action> {
-    vec![
-        // Turn 1, seat 0 (2 mana): two creatures.
-        play(0, MOSS_0),
-        play(0, GOBLIN_0),
-        pass(0),
-        // Turn 2, seat 1 (2 mana): `river_otter`.
-        play(1, OTTER_1),
-        pass(1),
-        // Turn 3, seat 0 (4 mana): both creatures hit the Leader of seat 1 (6 to 4); then another
-        // creature.
-        attack(0, MOSS_0, LEADER_1),
-        attack(0, GOBLIN_0, LEADER_1),
-        play(0, OTTER_0),
-        pass(0),
-        // Turn 4, seat 1 (4 mana): its otter (power 3) kills the tapped moss sprite (power 2); then
-        // two creatures.
-        attack(1, OTTER_1, MOSS_0),
-        play(1, GOLEM_1),
-        play(1, MOSS_1),
-        pass(1),
-        // Turn 5, seat 0 (6 mana): the goblin (power 1) attacks the tapped otter (power 3) and
-        // only taps; the otter hits the Leader (4 to 3); then two creatures.
-        attack(0, GOBLIN_0, OTTER_1),
-        attack(0, OTTER_0, LEADER_1),
-        play(0, BOAR_0),
-        play(0, HAWK_0),
-        pass(0),
-        // Turn 6, seat 1 (6 mana): the otter kills the tapped otter of seat 0, and two creatures
-        // hit the Leader of seat 0 (5 to 3); then two creatures.
-        attack(1, OTTER_1, OTTER_0),
-        attack(1, GOLEM_1, LEADER_0),
-        attack(1, MOSS_1, LEADER_0),
-        play(1, CAT_1),
-        play(1, GUARD_1),
-        pass(1),
-        // Turn 7, seat 0: three ready creatures take the Leader of seat 1 from 3 to 0.
-        attack(0, GOBLIN_0, LEADER_1),
-        attack(0, BOAR_0, LEADER_1),
-        attack(0, HAWK_0, LEADER_1),
-    ]
+    play_game(
+        ruleset,
+        small_deck_out_script::NAME,
+        seed,
+        &small_deck_out_script::script(),
+    )
 }
 
 fn play_leader_kill(ruleset: &DeclarativeRuleset, seed: u64) -> Played {
-    play_game(ruleset, "small-leader-kill", seed, &leader_kill_script())
+    play_game(
+        ruleset,
+        small_leader_kill_script::NAME,
+        seed,
+        &small_leader_kill_script::script(),
+    )
 }
 
 /// The text of a Golden Snapshot (ADR-0017). It ends with exactly one newline.
@@ -491,7 +425,7 @@ fn pass_turn_is_taken_in_main_and_resolves_end() {
 #[test]
 fn the_deck_out_golden_game_matches_its_snapshot() {
     let ruleset = small();
-    let played = play_deck_out(&ruleset, DECK_OUT_SEED);
+    let played = play_deck_out(&ruleset, small_deck_out_script::SEED);
     assert_matches_snapshot("small-deck-out", DECK_OUT_SNAPSHOT, &render(&played));
 
     let outcome = played.final_state.outcome().expect("the Game ended");
@@ -504,8 +438,8 @@ fn the_deck_out_golden_game_matches_its_snapshot() {
 fn the_leader_kill_golden_game_matches_its_snapshot() {
     let ruleset = small();
     // Every scripted Action is accepted: `play_game` panics on the first one that is not.
-    let played = play_leader_kill(&ruleset, LEADER_KILL_SEED);
-    assert_eq!(played.steps.len(), leader_kill_script().len());
+    let played = play_leader_kill(&ruleset, small_leader_kill_script::SEED);
+    assert_eq!(played.steps.len(), small_leader_kill_script::script().len());
     assert_matches_snapshot("small-leader-kill", LEADER_KILL_SNAPSHOT, &render(&played));
 
     let outcome = played.final_state.outcome().expect("the Game ended");
@@ -529,9 +463,9 @@ fn a_golden_snapshot_pins_the_whole_event_trace() {
     // The same script with another Seed gives another trace, and the comparison sees it: the
     // snapshot is not compared in a way that every trace passes.
     let ruleset = small();
-    let other = render(&play_deck_out(&ruleset, DECK_OUT_SEED + 1));
+    let other = render(&play_deck_out(&ruleset, small_deck_out_script::SEED + 1));
     assert_ne!(other, DECK_OUT_SNAPSHOT);
-    let same = render(&play_deck_out(&ruleset, DECK_OUT_SEED));
+    let same = render(&play_deck_out(&ruleset, small_deck_out_script::SEED));
     assert_eq!(same, DECK_OUT_SNAPSHOT);
 
     // A snapshot ends with exactly one newline, so a trace with one more or one less differs.
@@ -574,15 +508,15 @@ fn assert_replaying_the_record_reproduces(
 #[test]
 fn replaying_the_record_of_small_deck_out_reproduces_its_game() {
     let ruleset = small();
-    let played = play_deck_out(&ruleset, DECK_OUT_SEED);
-    assert_replaying_the_record_reproduces(&ruleset, &played, &deck_out_script());
+    let played = play_deck_out(&ruleset, small_deck_out_script::SEED);
+    assert_replaying_the_record_reproduces(&ruleset, &played, &small_deck_out_script::script());
 }
 
 #[test]
 fn replaying_the_record_of_small_leader_kill_reproduces_its_game() {
     let ruleset = small();
-    let played = play_leader_kill(&ruleset, LEADER_KILL_SEED);
-    assert_replaying_the_record_reproduces(&ruleset, &played, &leader_kill_script());
+    let played = play_leader_kill(&ruleset, small_leader_kill_script::SEED);
+    assert_replaying_the_record_reproduces(&ruleset, &played, &small_leader_kill_script::script());
 }
 
 #[test]
@@ -592,13 +526,13 @@ fn the_same_seed_and_actions_give_identical_event_traces_and_final_gamestate() {
     let games = [
         (
             "deck-out",
-            play_deck_out(&first, DECK_OUT_SEED),
-            play_deck_out(&second, DECK_OUT_SEED),
+            play_deck_out(&first, small_deck_out_script::SEED),
+            play_deck_out(&second, small_deck_out_script::SEED),
         ),
         (
             "leader-kill",
-            play_leader_kill(&first, LEADER_KILL_SEED),
-            play_leader_kill(&second, LEADER_KILL_SEED),
+            play_leader_kill(&first, small_leader_kill_script::SEED),
+            play_leader_kill(&second, small_leader_kill_script::SEED),
         ),
     ];
     for (name, one, two) in games {
@@ -660,8 +594,8 @@ fn the_golden_snapshots_end_with_the_game_end() {
 #[ignore = "deliberate update: rewrites the golden snapshots"]
 fn regenerate_golden_snapshots() {
     let ruleset = small();
-    let deck_out = render(&play_deck_out(&ruleset, DECK_OUT_SEED));
-    let leader_kill = render(&play_leader_kill(&ruleset, LEADER_KILL_SEED));
+    let deck_out = render(&play_deck_out(&ruleset, small_deck_out_script::SEED));
+    let leader_kill = render(&play_leader_kill(&ruleset, small_leader_kill_script::SEED));
     std::fs::write(DECK_OUT_PATH, deck_out).expect("the deck-out snapshot is written");
     std::fs::write(LEADER_KILL_PATH, leader_kill).expect("the leader-kill snapshot is written");
 }

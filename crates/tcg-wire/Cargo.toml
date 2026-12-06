@@ -1,0 +1,18 @@
+[package]
+name = "tcg-wire"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+tcg-engine = { path = "../.." }
+# No `derive` feature: nothing in this crate derives (ADR-0055). serde_json parses text into a
+# private tree and the rest is checked by hand; the default features only, never `preserve_order`
+# or `arbitrary_precision`.
+serde = { version = "=1.0.229", default-features = false, features = ["std"] }
+serde_json = "=1.0.154"

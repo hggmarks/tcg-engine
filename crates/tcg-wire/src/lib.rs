@@ -1,0 +1,73 @@
+//! The Wire Format of the engine's values: a Game Record and an Action as canonical JSON
+//! (ADR-0055).
+//!
+//! A document is a JSON object whose first field is `format_version`; only Format Version 1
+//! exists. The text is canonical: fields in a fixed declared order, no maps, one fixed pretty
+//! layout and a final newline, so the same value always writes the same bytes. Every 64-bit value
+//! (the Seed) is a decimal JSON string, exact in JavaScript; a `u32` is a JSON number; a Content
+//! Hash is 64 lowercase hexadecimal digits. The shape of each document is in
+//! `rulesets/formats.md`.
+//!
+//! Writing is by hand and cannot fail. Reading goes through an ordered tree (`serde_json` parses
+//! the text, nothing else of it is used), is liberal in whitespace and in the order of fields and
+//! strict otherwise, and returns a [`WireError`] naming where it failed, never a panic. In an
+//! object the first error found wins, in this order: a duplicate field, an unknown field, a
+//! missing field, then the values in declared order; in a tagged object the `kind` is read first.
+//! `format_version` is checked before anything else. Two stages follow: every shape error of the
+//! whole document (types, ranges, decimals, hexadecimal digits, kinds), then every engine check
+//! (the identifier grammar, then the Deck Lists, in declared field order).
+//!
+//! What is read is not checked against a ruleset beyond its Deck Lists, which are validated with
+//! the ruleset the record is read with. Whether the record is of that ruleset (ids, versions,
+//! Content Hashes) and whether its Actions are legal is Replay's (ADR-0019, ADR-0054). A record of
+//! another ruleset can therefore fail as an invalid Deck List before Replay could say it is of
+//! another ruleset.
+//!
+//! "No panics on any input" is a lint (ADR-0053), as in the engine and the loader.
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::dbg_macro
+)]
+
+mod error;
+mod fields;
+mod node;
+mod read;
+mod write;
+
+use tcg_engine::declarative::{Action, DeclarativeRuleset, GameRecord};
+
+pub use error::{WireError, WireErrorKind, WireType};
+
+/// The only Format Version there is.
+pub const FORMAT_VERSION: u32 = 1;
+
+/// Writes a Game Record as a canonical JSON document.
+pub fn write_game_record(record: &GameRecord) -> String {
+    write::write_game_record(record)
+}
+
+/// Reads a Game Record. Its Deck Lists are validated with `ruleset`'s definition and catalog; its
+/// identity is not compared with `ruleset`'s (Replay does that).
+pub fn read_game_record(text: &str, ruleset: &DeclarativeRuleset) -> Result<GameRecord, WireError> {
+    read::read_game_record(text, ruleset)
+}
+
+/// Writes an Action as a canonical JSON document.
+pub fn write_action(action: &Action) -> String {
+    write::write_action(action)
+}
+
+/// Reads an Action document.
+pub fn read_action(text: &str) -> Result<Action, WireError> {
+    read::read_action(text)
+}

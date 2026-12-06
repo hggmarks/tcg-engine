@@ -11,9 +11,7 @@
 use tcg_engine::card_catalog::{
     CardEffectDraft, CatalogError, CatalogErrorKind, ModifyDraft, ScopeDraft, TriggerMatcherDraft,
 };
-use tcg_engine::declarative::{
-    Action, Answer, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
-};
+use tcg_engine::declarative::{DecisionKind, DeclarativeRuleset, Event};
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -27,11 +25,16 @@ use tcg_loader::{
 };
 
 mod common;
+#[path = "common/scripts/effects.rs"]
+mod effects_script;
+#[path = "common/scripts/small_leader_kill.rs"]
+mod small_leader_kill_script;
 
 use common::golden::{
-    action, assert_matches_snapshot, assert_replaying_the_record_reproduces, attack, decks,
-    play_game, render, render_observed, GoldenGame, Played,
+    assert_matches_snapshot, assert_replaying_the_record_reproduces, render_observed,
 };
+use common::played::{decks, play_game, render, GoldenGame, Played};
+use effects_script::{play, EFFECTS_LAMP_0};
 
 const SMALL_RULESET: &str = include_str!("../../../rulesets/small-ruleset/small-ruleset.yaml");
 const SMALL_CATALOG: &str = include_str!("../../../rulesets/small-ruleset/small-catalog.yaml");
@@ -52,35 +55,6 @@ const LEADER_KILL_PATH: &str = concat!(
 );
 const REGENERATE_COMMAND: &str =
     "cargo test -p tcg-loader --test effects_ruleset -- --ignored regenerate_golden_snapshot";
-
-/// The Seed of both Leader-kill Golden Games.
-const LEADER_KILL_SEED: u64 = 9;
-
-/// The cards of the Small Ruleset's Leader-kill script, which the Small sample decks number.
-const LEADER_1: CardInstanceId = CardInstanceId(61);
-const LEADER_0: CardInstanceId = CardInstanceId(0);
-const GOBLIN_0: CardInstanceId = CardInstanceId(1);
-const MOSS_0: CardInstanceId = CardInstanceId(7);
-const OTTER_0: CardInstanceId = CardInstanceId(13);
-const HAWK_0: CardInstanceId = CardInstanceId(31);
-const BOAR_0: CardInstanceId = CardInstanceId(35);
-const MOSS_1: CardInstanceId = CardInstanceId(63);
-const OTTER_1: CardInstanceId = CardInstanceId(72);
-const GOLEM_1: CardInstanceId = CardInstanceId(75);
-const CAT_1: CardInstanceId = CardInstanceId(80);
-const GUARD_1: CardInstanceId = CardInstanceId(85);
-
-/// The cards of the Effects Ruleset's own Leader-kill script, in the Opening Position of Seed 9
-/// with the Effects sample decks (Deck A numbers its main deck from 1 in file order, Deck B from
-/// 62: seat 1's Leader is 61).
-const EFFECTS_LEADER_1: CardInstanceId = CardInstanceId(61);
-const EFFECTS_GOBLIN_0: CardInstanceId = CardInstanceId(1);
-const EFFECTS_MOSS_0: CardInstanceId = CardInstanceId(7);
-const EFFECTS_OTTER_0: CardInstanceId = CardInstanceId(13);
-const EFFECTS_CAT_0: CardInstanceId = CardInstanceId(22);
-const EFFECTS_LAMP_0: CardInstanceId = CardInstanceId(31);
-const EFFECTS_DAWN_0: CardInstanceId = CardInstanceId(34);
-const EFFECTS_BANNER_0: CardInstanceId = CardInstanceId(48);
 
 // ---- helpers
 
@@ -104,172 +78,30 @@ fn effects() -> DeclarativeRuleset {
     DeclarativeRuleset::new(definition, catalog)
 }
 
-/// Ends the Turn of `player`.
-fn pass(player: u32) -> Action {
-    action(player, "pass_turn", &[])
-}
-
-fn play(player: u32, card: CardInstanceId) -> Action {
-    action(player, "play_creature", &[card])
-}
-
-/// Seat 0 races seat 1's Leader (life 6) and seat 1 answers: the Small Ruleset's Leader-kill
-/// script, literally.
-fn small_leader_kill_script() -> Vec<Action> {
-    vec![
-        play(0, MOSS_0),
-        play(0, GOBLIN_0),
-        pass(0),
-        play(1, OTTER_1),
-        pass(1),
-        attack(0, MOSS_0, LEADER_1),
-        attack(0, GOBLIN_0, LEADER_1),
-        play(0, OTTER_0),
-        pass(0),
-        attack(1, OTTER_1, MOSS_0),
-        play(1, GOLEM_1),
-        play(1, MOSS_1),
-        pass(1),
-        attack(0, GOBLIN_0, OTTER_1),
-        attack(0, OTTER_0, LEADER_1),
-        play(0, BOAR_0),
-        play(0, HAWK_0),
-        pass(0),
-        attack(1, OTTER_1, OTTER_0),
-        attack(1, GOLEM_1, LEADER_0),
-        attack(1, MOSS_1, LEADER_0),
-        play(1, CAT_1),
-        play(1, GUARD_1),
-        pass(1),
-        attack(0, GOBLIN_0, LEADER_1),
-        attack(0, BOAR_0, LEADER_1),
-        attack(0, HAWK_0, LEADER_1),
-    ]
-}
-
-/// Seat 0 races seat 1's Leader (life 6) with the Effects sample decks while seat 1 only passes.
-/// Playing the Lamp Keeper is a trigger resolution (its `enter` trigger draws a card), and the
-/// Banner Bearer, an aura, is in the field when the last four attacks land.
-fn effects_leader_kill_script() -> Vec<Action> {
-    vec![
-        play(0, EFFECTS_GOBLIN_0),
-        play(0, EFFECTS_MOSS_0),
-        pass(0),
-        pass(1),
-        play(0, EFFECTS_OTTER_0),
-        play(0, EFFECTS_DAWN_0),
-        attack(0, EFFECTS_GOBLIN_0, EFFECTS_LEADER_1),
-        attack(0, EFFECTS_MOSS_0, EFFECTS_LEADER_1),
-        pass(0),
-        pass(1),
-        play(0, EFFECTS_LAMP_0),
-        play(0, EFFECTS_BANNER_0),
-        play(0, EFFECTS_CAT_0),
-        attack(0, EFFECTS_GOBLIN_0, EFFECTS_LEADER_1),
-        attack(0, EFFECTS_MOSS_0, EFFECTS_LEADER_1),
-        attack(0, EFFECTS_OTTER_0, EFFECTS_LEADER_1),
-        attack(0, EFFECTS_DAWN_0, EFFECTS_LEADER_1),
-    ]
-}
-
-fn answer(player: u32, answer: Answer) -> Action {
-    Action::Answer {
-        player: PlayerId(player),
-        answer,
-    }
-}
-
-/// The Seed of the Effects pausing Golden Game, found by a search over the Seeds that played a
-/// scripted bot at the shipped Effects decks and kept the shortest Game that holds the three
-/// Choices below and ends. The search is not committed: the script is the Game.
-const PAUSING_SEED: u64 = 204;
-
-/// The cards of the pausing Golden Game's script: their Card Instance Ids in the Opening Position of
-/// Seed 204 with the shipped Effects decks (Deck A numbers its main deck from 1 in file order,
-/// Deck B from 62, so seat 1's Leader is 61). The number in a name is the card's position among
-/// the copies of its definition in its deck.
-const PAUSING_LEADER_0: CardInstanceId = CardInstanceId(0);
-const PAUSING_GOBLIN_0: CardInstanceId = CardInstanceId(1);
-const PAUSING_GOBLIN_3: CardInstanceId = CardInstanceId(4);
-const PAUSING_OWL_0: CardInstanceId = CardInstanceId(11);
-const PAUSING_OTTER_0: CardInstanceId = CardInstanceId(13);
-const PAUSING_GOLEM_3: CardInstanceId = CardInstanceId(20);
-const PAUSING_CAT_1: CardInstanceId = CardInstanceId(22);
-const PAUSING_DAWN_1: CardInstanceId = CardInstanceId(34);
-const PAUSING_LEADER_1: CardInstanceId = CardInstanceId(61);
-const PAUSING_HOUND_0: CardInstanceId = CardInstanceId(66);
-const PAUSING_VINE_1: CardInstanceId = CardInstanceId(83);
-const PAUSING_LEECH_1: CardInstanceId = CardInstanceId(85);
-
-/// The pausing Golden Game: the Effects sample decks and Seed 204, 23 Actions, with the three kinds
-/// of Choice in it, each answered through `Action::Answer`:
-///
-/// - `curious_owl`, an Option Choice of seat 0, answered with option 0 (draw);
-/// - `mind_leech`, played by seat 1, a Card Choice decided by its opponent, seat 0, who moves its
-///   own `goblin_scout` to its trash;
-/// - `snare_vine`, played by seat 1 while seat 0 has creatures in the field, a Card Choice decided
-///   by its controller, who taps seat 0's first `goblin_scout`.
-///
-/// Seat 0 then kills seat 1's Leader (life 6) with four attackers in the last Turn.
-fn effects_pausing_script() -> Vec<Action> {
-    vec![
-        // Turn 1, seat 0: `curious_owl` pauses for its Option Choice.
-        play(0, PAUSING_OWL_0),
-        answer(0, Answer::Option(0)),
-        play(0, PAUSING_GOBLIN_0),
-        pass(0),
-        // Turn 2, seat 1: `mind_leech` pauses for seat 0, the opponent, to choose a creature of
-        // its own hand.
-        play(1, PAUSING_LEECH_1),
-        answer(0, Answer::Card(PAUSING_GOBLIN_3)),
-        pass(1),
-        // Turn 3, seat 0.
-        play(0, PAUSING_OTTER_0),
-        play(0, PAUSING_DAWN_1),
-        attack(0, PAUSING_GOBLIN_0, PAUSING_LEADER_1),
-        attack(0, PAUSING_OWL_0, PAUSING_LEADER_1),
-        pass(0),
-        // Turn 4, seat 1: `snare_vine` pauses for its controller, who taps a creature in seat 0's
-        // field.
-        play(1, PAUSING_VINE_1),
-        answer(1, Answer::Card(PAUSING_GOBLIN_0)),
-        play(1, PAUSING_HOUND_0),
-        attack(1, PAUSING_LEECH_1, PAUSING_LEADER_0),
-        pass(1),
-        // Turn 5, seat 0: the last attacks land on seat 1's Leader.
-        play(0, PAUSING_GOLEM_3),
-        play(0, PAUSING_CAT_1),
-        attack(0, PAUSING_GOBLIN_0, PAUSING_LEADER_1),
-        attack(0, PAUSING_OWL_0, PAUSING_LEADER_1),
-        attack(0, PAUSING_OTTER_0, PAUSING_LEADER_1),
-        attack(0, PAUSING_DAWN_1, PAUSING_LEADER_1),
-    ]
-}
-
 /// The Effects Leader-kill Golden Game: the Effects sample decks, Seed 9.
 fn effects_leader_kill() -> GoldenGame {
     GoldenGame {
-        name: "effects-leader-kill",
-        seed: LEADER_KILL_SEED,
-        script: effects_leader_kill_script(),
+        name: effects_script::LEADER_KILL_NAME,
+        seed: effects_script::LEADER_KILL_SEED,
+        script: effects_script::leader_kill_script(),
     }
 }
 
 /// The Small Ruleset's Leader-kill Golden Game: the Small sample decks, Seed 9.
 fn small_leader_kill() -> GoldenGame {
     GoldenGame {
-        name: "small-leader-kill",
-        seed: LEADER_KILL_SEED,
-        script: small_leader_kill_script(),
+        name: small_leader_kill_script::NAME,
+        seed: small_leader_kill_script::SEED,
+        script: small_leader_kill_script::script(),
     }
 }
 
-/// The pausing Golden Game: the Effects sample decks, `PAUSING_SEED`.
+/// The pausing Golden Game: the Effects sample decks, `effects_script::PAUSING_SEED`.
 fn effects_pausing() -> GoldenGame {
     GoldenGame {
-        name: "effects-pausing",
-        seed: PAUSING_SEED,
-        script: effects_pausing_script(),
+        name: effects_script::PAUSING_NAME,
+        seed: effects_script::PAUSING_SEED,
+        script: effects_script::pausing_script(),
     }
 }
 
@@ -400,7 +232,10 @@ fn effects_ruleset_loads_and_creates_a_game() {
 #[test]
 fn the_effects_leader_kill_golden_game_matches_its_snapshot() {
     let played = play_effects_leader_kill();
-    assert_eq!(played.steps.len(), effects_leader_kill_script().len());
+    assert_eq!(
+        played.steps.len(),
+        effects_script::leader_kill_script().len()
+    );
 
     // A trigger resolution is in the snapshot: the Action that plays the Lamp Keeper moves the
     // card to the field, and the draw its `enter` trigger resolves follows in the same trace.
@@ -934,7 +769,7 @@ fn play_effects_pausing() -> Played {
 #[test]
 fn the_pausing_golden_game_matches_its_snapshot() {
     let played = play_effects_pausing();
-    assert_eq!(played.steps.len(), effects_pausing_script().len());
+    assert_eq!(played.steps.len(), effects_script::pausing_script().len());
 
     // The script plays the Game to its end, caught here and not only by the snapshot: seat 0 wins.
     let outcome = played

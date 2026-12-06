@@ -1,0 +1,558 @@
+{
+  "format_version": 1,
+  "ruleset": {
+    "id": "response",
+    "version": 1,
+    "content_hash": "7acac8f7fa90a60fac164472593f30c062e659a8d0e3f57d398ec7e43c04ea95"
+  },
+  "catalog": {
+    "ruleset": "response",
+    "ruleset_version": 1,
+    "content_hash": "195e7b31412ff6bf9fbc18e1456271e5bec509df873bac47292e4006851b0e99"
+  },
+  "decks": [
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "captain_ardel",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "goblin_scout",
+              "count": 2
+            },
+            {
+              "card": "swift_sparrow",
+              "count": 2
+            },
+            {
+              "card": "moss_sprite",
+              "count": 4
+            },
+            {
+              "card": "flash_fox",
+              "count": 2
+            },
+            {
+              "card": "curious_owl",
+              "count": 2
+            },
+            {
+              "card": "river_otter",
+              "count": 4
+            },
+            {
+              "card": "stone_golem",
+              "count": 2
+            },
+            {
+              "card": "skittish_hare",
+              "count": 2
+            },
+            {
+              "card": "shadow_cat",
+              "count": 4
+            },
+            {
+              "card": "snare_vine",
+              "count": 2
+            },
+            {
+              "card": "mind_leech",
+              "count": 2
+            },
+            {
+              "card": "lamp_keeper",
+              "count": 4
+            },
+            {
+              "card": "dawn_scout",
+              "count": 4
+            },
+            {
+              "card": "grave_jackal",
+              "count": 2
+            },
+            {
+              "card": "eager_recruit",
+              "count": 2
+            },
+            {
+              "card": "battle_veteran",
+              "count": 2
+            },
+            {
+              "card": "weary_ox",
+              "count": 2
+            },
+            {
+              "card": "pyre_imp",
+              "count": 2
+            },
+            {
+              "card": "banner_bearer",
+              "count": 2
+            },
+            {
+              "card": "rally_captain",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "warden_ilse",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "moss_sprite",
+              "count": 2
+            },
+            {
+              "card": "swift_sparrow",
+              "count": 2
+            },
+            {
+              "card": "flash_fox",
+              "count": 2
+            },
+            {
+              "card": "curious_owl",
+              "count": 2
+            },
+            {
+              "card": "river_otter",
+              "count": 4
+            },
+            {
+              "card": "stone_golem",
+              "count": 2
+            },
+            {
+              "card": "skittish_hare",
+              "count": 2
+            },
+            {
+              "card": "shadow_cat",
+              "count": 4
+            },
+            {
+              "card": "snare_vine",
+              "count": 2
+            },
+            {
+              "card": "mind_leech",
+              "count": 2
+            },
+            {
+              "card": "thorn_boar",
+              "count": 4
+            },
+            {
+              "card": "lamp_keeper",
+              "count": 4
+            },
+            {
+              "card": "dawn_scout",
+              "count": 4
+            },
+            {
+              "card": "grave_jackal",
+              "count": 2
+            },
+            {
+              "card": "eager_recruit",
+              "count": 2
+            },
+            {
+              "card": "battle_veteran",
+              "count": 2
+            },
+            {
+              "card": "weary_ox",
+              "count": 2
+            },
+            {
+              "card": "pyre_imp",
+              "count": 2
+            },
+            {
+              "card": "dread_herald",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "seed": "294",
+  "actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 30
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 62
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 77
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 30
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 31
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 46
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 62
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 0
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 77
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 0
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 65
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 71
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        },
+        {
+          "kind": "card",
+          "card": 77
+        }
+      ]
+    },
+    {
+      "kind": "activate",
+      "player": 1,
+      "card": 77,
+      "ability": 0
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "fast_play",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 10
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "pass",
+      "player": 0
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 30
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 31
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    }
+  ]
+}

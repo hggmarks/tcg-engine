@@ -2456,3 +2456,42 @@ fn turn_cycle_errors_are_reported_in_validation_order() {
         }
     );
 }
+
+// ---- the wire constructors (ticket #125, ADR-0055)
+
+#[test]
+fn an_identifier_parses_only_when_it_matches_the_identifier_grammar() {
+    use tcg_engine::card_catalog::CardId;
+    use tcg_engine::ruleset_definition::RulesetId;
+
+    for bad in [
+        "", "Play", "9a", "true", "false", "null", "a-b", "a b", "_a", "\u{e9}",
+    ] {
+        assert_eq!(ActionId::parse(bad), None, "{bad:?}");
+        assert_eq!(RulesetId::parse(bad), None, "{bad:?}");
+        assert_eq!(CardId::parse(bad), None, "{bad:?}");
+    }
+    for good in ["a", "a_1", "play_creature", "x9", "a__b", "truee"] {
+        assert_eq!(ActionId::parse(good), Some(ActionId::new(good)), "{good:?}");
+        assert_eq!(
+            RulesetId::parse(good),
+            Some(RulesetId::new(good)),
+            "{good:?}"
+        );
+        assert_eq!(CardId::parse(good), Some(CardId::new(good)), "{good:?}");
+    }
+}
+
+#[test]
+fn a_ruleset_version_and_a_catalog_meta_are_built_from_their_parts() {
+    use tcg_engine::card_catalog::CatalogMeta;
+    use tcg_engine::ruleset_definition::{RulesetId, RulesetVersion};
+
+    assert_eq!(RulesetVersion::new(7).get(), 7);
+    assert_eq!(RulesetVersion::new(u32::MAX).get(), u32::MAX);
+    let hash = ContentHash::from_bytes([9; 32]);
+    let meta = CatalogMeta::new(RulesetId::new("small"), RulesetVersion::new(2), hash);
+    assert_eq!(meta.ruleset(), &RulesetId::new("small"));
+    assert_eq!(meta.ruleset_version().get(), 2);
+    assert_eq!(meta.content_hash(), hash);
+}
