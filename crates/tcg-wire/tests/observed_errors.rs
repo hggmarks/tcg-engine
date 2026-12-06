@@ -11,9 +11,10 @@
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    ApplyError, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedBoundCard,
-    ObservedCard, ObservedEvent, ObservedPendingDecision, ObservedStackItem, ObservedStackSource,
-    ObservedStep, ObservedZone, TakenArgument, TerminalOutcome, Viewer, VisibleCard,
+    ApplyError, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedApplyError,
+    ObservedBoundCard, ObservedCard, ObservedEvent, ObservedPendingDecision, ObservedStackItem,
+    ObservedStackSource, ObservedStep, ObservedZone, TakenArgument, TerminalOutcome, Viewer,
+    VisibleCard,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::{PlayerId, PlayerOrder, PlayerOrderError};
@@ -759,6 +760,22 @@ fn a_bool_or_a_null_where_a_number_is_expected_is_still_a_number_error_in_an_act
     }
 }
 
+#[test]
+fn a_zone_count_read_at_the_top_of_the_range_cannot_grow() {
+    let zones = r#"[{"player":0,"zones":[{"kind":"unseen","zone":"deck","count":4294967295}]}]"#;
+    let read = read_step(&with_state(&[("zones", zones)]));
+    // The checked `u32` increment of `apply` fails with the existing error, state untouched.
+    let mut full = read.state.clone();
+    assert_eq!(
+        full.apply(&ObservedEvent::UnseenCardCreated {
+            owner: p(0),
+            zone: ZoneId::new("deck"),
+        }),
+        Err(ObservedApplyError::EventDoesNotFit)
+    );
+    assert_eq!(full, read.state);
+}
+
 // ---- ranges and decimals
 
 #[test]
@@ -780,10 +797,7 @@ fn an_observed_step_with_a_number_out_of_range_is_rejected() {
     let read = read_step(&with_state(&[("zones", zones)]));
     assert_eq!(
         read.state.zone(p(0), &ZoneId::new("deck")),
-        Some(&ObservedZone::unseen(
-            ZoneId::new("deck"),
-            usize::try_from(u32::MAX).expect("a usize holds a u32")
-        ))
+        Some(&ObservedZone::unseen(ZoneId::new("deck"), u32::MAX))
     );
     // Turn Numbers are 1-based: 0 is out of range, in the state and in an event.
     assert_step_error(
@@ -1509,4 +1523,888 @@ fn a_deeply_nested_document_is_malformed_json_and_not_a_panic() {
         error_of(&deep_field).kind,
         WireErrorKind::MalformedJson { .. }
     ));
+}
+
+// ---- the declared order, field by field
+
+/// How a value can be wrong: the document member that replaces the valid one, where the error is
+/// (the path below the field) and what it is.
+struct Wrong {
+    json: String,
+    below: Vec<&'static str>,
+    kind: WireErrorKind,
+}
+
+fn wrong(json: &str, below: &[&'static str], kind: WireErrorKind) -> Wrong {
+    Wrong {
+        json: json.to_string(),
+        below: below.to_vec(),
+        kind,
+    }
+}
+
+/// One field of an object under test, in declared order: a valid value, a stage 1 way to be wrong
+/// (`shape`) and, for a field that holds an identifier, the Player order or a Terminal Outcome,
+/// a stage 2 one (`engine`).
+struct Field {
+    name: &'static str,
+    valid: String,
+    shape: Wrong,
+    engine: Option<Wrong>,
+}
+
+fn field(name: &'static str, valid: &str, shape: Wrong, engine: Option<Wrong>) -> Field {
+    Field {
+        name,
+        valid: valid.to_string(),
+        shape,
+        engine,
+    }
+}
+
+const INT_VALUE: &str = r#"{"kind":"int","value":"1"}"#;
+const BAD_ENTRY: &str = r#"[{"state":"Bad","value":{"kind":"int","value":"1"}}]"#;
+const BAD_ITEM: &str = r#"{"controller":0,"source":{"kind":"action","action":"Bad"},"bound":[]}"#;
+const ACTION_ITEM: &str = r#"{"controller":0,"source":{"kind":"action","action":"x"},"bound":[]}"#;
+
+fn not_an(expected: WireType) -> Wrong {
+    wrong("5", &[], wrong_type(expected))
+}
+
+fn number(name: &'static str) -> Field {
+    field(
+        name,
+        "0",
+        wrong(r#""x""#, &[], wrong_type(WireType::Number)),
+        None,
+    )
+}
+
+/// A card that may be absent: `null` is valid.
+fn maybe_card(name: &'static str) -> Field {
+    field(
+        name,
+        "null",
+        wrong(r#""x""#, &[], wrong_type(WireType::Number)),
+        None,
+    )
+}
+
+fn identifier(name: &'static str) -> Field {
+    field(
+        name,
+        r#""some_id""#,
+        not_an(WireType::String),
+        Some(wrong(r#""Bad""#, &[], invalid_identifier("Bad"))),
+    )
+}
+
+/// A list of `{ state, value }` entries.
+fn entries(name: &'static str) -> Field {
+    field(
+        name,
+        "[]",
+        not_an(WireType::Array),
+        Some(wrong(BAD_ENTRY, &["0", "state"], invalid_identifier("Bad"))),
+    )
+}
+
+fn value(name: &'static str) -> Field {
+    field(name, INT_VALUE, not_an(WireType::Object), None)
+}
+
+fn decimal(name: &'static str) -> Field {
+    field(
+        name,
+        r#""1""#,
+        wrong(r#""+1""#, &[], invalid_decimal("+1")),
+        None,
+    )
+}
+
+fn face(name: &'static str) -> Field {
+    field(
+        name,
+        r#""up""#,
+        wrong(r#""sideways""#, &[], unknown_kind("sideways")),
+        None,
+    )
+}
+
+fn decision(name: &'static str) -> Field {
+    field(
+        name,
+        r#""option""#,
+        wrong(r#""zzz""#, &[], unknown_kind("zzz")),
+        None,
+    )
+}
+
+fn turn(name: &'static str) -> Field {
+    field(name, "1", wrong("0", &[], WireErrorKind::OutOfRange), None)
+}
+
+/// A list with no error of its own below its elements' shape: cards, arguments.
+fn list(name: &'static str) -> Field {
+    field(name, "[]", not_an(WireType::Array), None)
+}
+
+fn answer(name: &'static str) -> Field {
+    field(
+        name,
+        r#"{"kind":"hidden_card"}"#,
+        not_an(WireType::Object),
+        None,
+    )
+}
+
+fn losses(name: &'static str) -> Field {
+    field(
+        name,
+        "[]",
+        not_an(WireType::Array),
+        Some(wrong(
+            r#"[{"player":0,"reason":"Bad"}]"#,
+            &["0", "reason"],
+            invalid_identifier("Bad"),
+        )),
+    )
+}
+
+fn item(name: &'static str) -> Field {
+    field(
+        name,
+        ACTION_ITEM,
+        not_an(WireType::Object),
+        Some(wrong(
+            BAD_ITEM,
+            &["source", "action"],
+            invalid_identifier("Bad"),
+        )),
+    )
+}
+
+/// The object of `fields` in declared order, tagged by `tag` when there is one, with `overrides`.
+fn object_of(tag: Option<&str>, fields: &[Field], overrides: &[(&str, &str)]) -> String {
+    let tag = tag.map(|tag| format!("\"{tag}\""));
+    let mut defaults: Vec<(&str, &str)> = Vec::new();
+    if let Some(tag) = &tag {
+        defaults.push(("kind", tag));
+    }
+    for field in fields {
+        defaults.push((field.name, &field.valid));
+    }
+    object(&defaults, overrides)
+}
+
+/// A document built from overrides of the members of the object under test.
+type DocumentOf<'a> = dyn Fn(&[(&str, &str)]) -> String + 'a;
+
+/// Checks that the first error of an object is the earlier field's, for fields of `fields`
+/// (declared order) that fail together, in each stage:
+/// - every field alone gives its own error (so the table is right);
+/// - each adjacent pair of stage 1 errors reports the earlier field;
+/// - each adjacent pair of stage 2 errors (among the fields that have one) reports the earlier;
+/// - a stage 1 error of any field comes before a stage 2 error of any other, wherever they are.
+///
+/// `document` builds a document from overrides of the object's members; `at` is the path of the
+/// object in it and `error` the reader.
+fn check_declared_order(
+    shape: &str,
+    at: &[&str],
+    fields: &[Field],
+    document: &DocumentOf<'_>,
+    error: fn(&str) -> WireError,
+) {
+    let expect = |text: &str, field: &Field, wrong: &Wrong, context: &str| {
+        let mut segments = at.to_vec();
+        segments.push(field.name);
+        segments.extend(wrong.below.iter().copied());
+        assert_eq!(
+            error(text),
+            wire_error(&segments, wrong.kind.clone()),
+            "{shape}: {context}\n{text}"
+        );
+    };
+    for field in fields {
+        let text = document(&[(field.name, &field.shape.json)]);
+        expect(&text, field, &field.shape, "stage 1, alone");
+        if let Some(engine) = &field.engine {
+            let text = document(&[(field.name, &engine.json)]);
+            expect(&text, field, engine, "stage 2, alone");
+        }
+    }
+    for pair in fields.windows(2) {
+        let [earlier, later] = pair else { continue };
+        let text = document(&[
+            (earlier.name, &earlier.shape.json),
+            (later.name, &later.shape.json),
+        ]);
+        let context = format!("stage 1, {} before {}", earlier.name, later.name);
+        expect(&text, earlier, &earlier.shape, &context);
+    }
+    let with_engine: Vec<(&Field, &Wrong)> = fields
+        .iter()
+        .filter_map(|field| field.engine.as_ref().map(|engine| (field, engine)))
+        .collect();
+    for pair in with_engine.windows(2) {
+        let [(earlier, earlier_wrong), (later, later_wrong)] = pair else {
+            continue;
+        };
+        let text = document(&[
+            (earlier.name, &earlier_wrong.json),
+            (later.name, &later_wrong.json),
+        ]);
+        let context = format!("stage 2, {} before {}", earlier.name, later.name);
+        expect(&text, earlier, earlier_wrong, &context);
+    }
+    for (with_stage_two, engine) in &with_engine {
+        for other in fields {
+            if other.name == with_stage_two.name {
+                continue;
+            }
+            let text = document(&[
+                (with_stage_two.name, &engine.json),
+                (other.name, &other.shape.json),
+            ]);
+            let context = format!(
+                "stage 1 of {} before stage 2 of {}",
+                other.name, with_stage_two.name
+            );
+            expect(&text, other, &other.shape, &context);
+        }
+    }
+}
+
+fn empty_player_order() -> WireErrorKind {
+    WireErrorKind::InvalidPlayerOrder {
+        error: PlayerOrderError::Empty,
+    }
+}
+
+fn root_fields() -> Vec<Field> {
+    vec![
+        field("viewer", VIEWER, not_an(WireType::Object), None),
+        field(
+            "events",
+            "[]",
+            wrong(r#"[{"kind":"zzz"}]"#, &["0", "kind"], unknown_kind("zzz")),
+            Some(wrong(
+                r#"[{"kind":"phase_began","phase":"Bad"}]"#,
+                &["0", "phase"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "taken",
+            "null",
+            wrong(r#"{"kind":"zzz"}"#, &["kind"], unknown_kind("zzz")),
+            Some(wrong(
+                r#"{"kind":"declared","player":0,"action":"Bad","arguments":[]}"#,
+                &["action"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "state",
+            &state(&[]),
+            not_an(WireType::Object),
+            Some(wrong(
+                &state(&[("players", "[]")]),
+                &["players"],
+                empty_player_order(),
+            )),
+        ),
+        field(
+            "derived_reads",
+            "[]",
+            wrong(
+                r#"[{"card":0,"field":"atk","value":"+1"}]"#,
+                &["0", "value"],
+                invalid_decimal("+1"),
+            ),
+            Some(wrong(
+                r#"[{"card":0,"field":"Bad","value":"1"}]"#,
+                &["0", "field"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "legal_actions",
+            "[]",
+            wrong(r#"[{"kind":"zzz"}]"#, &["0", "kind"], unknown_kind("zzz")),
+            Some(wrong(
+                r#"[{"kind":"declared","player":0,"action":"Bad","arguments":[]}]"#,
+                &["0", "action"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+    ]
+}
+
+/// The fields of an Observed GameState, in declared order.
+fn state_fields() -> Vec<Field> {
+    vec![
+        field(
+            "players",
+            "[0,1]",
+            wrong(r#"["x"]"#, &["0"], wrong_type(WireType::Number)),
+            Some(wrong("[]", &[], empty_player_order())),
+        ),
+        number("active_player"),
+        field(
+            "turn_number",
+            "null",
+            wrong("0", &[], WireErrorKind::OutOfRange),
+            None,
+        ),
+        field(
+            "phase",
+            "null",
+            not_an(WireType::String),
+            Some(wrong(r#""Bad""#, &[], invalid_identifier("Bad"))),
+        ),
+        field(
+            "outcome",
+            "null",
+            not_an(WireType::Object),
+            Some(wrong(
+                r#"{"losses":[]}"#,
+                &[],
+                WireErrorKind::InvalidTerminalOutcome {
+                    error: ApplyError::NoLoser,
+                },
+            )),
+        ),
+        field("pending", "null", not_an(WireType::Object), None),
+        field(
+            "stack",
+            "[]",
+            not_an(WireType::Array),
+            Some(wrong(
+                &format!("[{BAD_ITEM}]"),
+                &["0", "source", "action"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "player_state",
+            EMPTY_PLAYERS,
+            not_an(WireType::Array),
+            Some(wrong(
+                &format!(r#"[{{"player":0,"states":{BAD_ENTRY}}}]"#),
+                &["0", "states", "0", "state"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "zones",
+            EMPTY_ZONES,
+            not_an(WireType::Array),
+            Some(wrong(
+                r#"[{"player":0,"zones":[{"kind":"seen","zone":"Bad","cards":[]}]}]"#,
+                &["0", "zones", "0", "zone"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "cards",
+            "[]",
+            not_an(WireType::Array),
+            Some(wrong(
+                r#"[{"card":0,"owner":0,"definition":"Bad","state":[],"face":"up"}]"#,
+                &["0", "definition"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "concealed",
+            "[]",
+            not_an(WireType::Array),
+            Some(wrong(
+                r#"[{"card":0,"owner":0,"card_type":"Bad","state":[]}]"#,
+                &["0", "card_type"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+    ]
+}
+
+#[test]
+fn the_first_error_of_a_step_follows_the_declared_order_of_its_fields_and_of_its_state() {
+    check_declared_order("step", &[], &root_fields(), &step, error_of);
+    check_declared_order("state", &["state"], &state_fields(), &with_state, error_of);
+}
+
+/// The Observed Events, one shape each, with their fields in declared order.
+fn event_shapes() -> Vec<(&'static str, Vec<Field>)> {
+    let moved = || {
+        vec![
+            number("card"),
+            number("player"),
+            identifier("from"),
+            identifier("to"),
+        ]
+    };
+    let moved_and = |more: Vec<Field>| {
+        let mut fields = moved();
+        fields.extend(more);
+        fields
+    };
+    vec![
+        (
+            "card_created",
+            vec![
+                number("card"),
+                number("owner"),
+                identifier("definition"),
+                identifier("zone"),
+                entries("state"),
+            ],
+        ),
+        (
+            "unseen_card_created",
+            vec![number("owner"), identifier("zone")],
+        ),
+        ("card_moved", moved()),
+        (
+            "card_moved_into_sight",
+            moved_and(vec![identifier("definition"), entries("state")]),
+        ),
+        ("card_moved_out_of_sight", moved()),
+        (
+            "unseen_card_moved",
+            vec![number("player"), identifier("from"), identifier("to")],
+        ),
+        ("card_moved_face_down", moved()),
+        (
+            "card_moved_face_down_into_sight",
+            moved_and(vec![identifier("definition"), entries("state")]),
+        ),
+        (
+            "concealed_card_moved_into_sight",
+            moved_and(vec![identifier("card_type"), entries("state")]),
+        ),
+        (
+            "card_moved_face_down_concealed",
+            moved_and(vec![identifier("card_type")]),
+        ),
+        ("card_turned", vec![number("card"), face("face")]),
+        (
+            "card_turned_concealed",
+            vec![number("card"), identifier("card_type")],
+        ),
+        (
+            "concealed_card_turned_face_up",
+            vec![number("card"), identifier("definition")],
+        ),
+        (
+            "concealed_card_moved_face_up",
+            moved_and(vec![identifier("definition")]),
+        ),
+        (
+            "zone_shuffled",
+            vec![number("player"), identifier("zone"), list("order")],
+        ),
+        (
+            "unseen_zone_shuffled",
+            vec![number("player"), identifier("zone")],
+        ),
+        (
+            "card_state_changed",
+            vec![number("card"), identifier("state"), value("value")],
+        ),
+        (
+            "player_state_changed",
+            vec![number("player"), identifier("state"), value("value")],
+        ),
+        ("turn_began", vec![number("player"), turn("turn")]),
+        ("phase_began", vec![identifier("phase")]),
+        (
+            "draw_from_empty_zone",
+            vec![number("player"), identifier("zone")],
+        ),
+        ("game_ended", vec![losses("losses")]),
+        (
+            "decision_pending",
+            vec![number("decider"), decision("decision")],
+        ),
+        (
+            "decision_answered",
+            vec![number("player"), answer("answer")],
+        ),
+        ("item_pushed", vec![item("item")]),
+        ("item_resolved", vec![item("item")]),
+        ("item_fizzled", vec![item("item")]),
+    ]
+}
+
+#[test]
+fn the_first_error_of_an_observed_event_follows_the_declared_order_of_its_fields() {
+    let shapes = event_shapes();
+    assert_eq!(shapes.len(), 27, "one shape per Observed Event");
+    for (kind, fields) in &shapes {
+        let document =
+            |overrides: &[(&str, &str)]| with_events(&[&object_of(Some(kind), fields, overrides)]);
+        // The valid shape reads, so every error below is the override's.
+        assert_eq!(read_step(&document(&[])).events.len(), 1, "{kind}");
+        check_declared_order(kind, &["events", "0"], fields, &document, error_of);
+    }
+}
+
+/// An `item_pushed` event holding the Stack Item `item`.
+fn item_event(item: &str) -> String {
+    format!(r#"{{"kind":"item_pushed","item":{item}}}"#)
+}
+
+fn item_fields() -> Vec<Field> {
+    vec![
+        number("controller"),
+        field(
+            "source",
+            r#"{"kind":"action","action":"x"}"#,
+            not_an(WireType::Object),
+            Some(wrong(
+                r#"{"kind":"action","action":"Bad"}"#,
+                &["action"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+        field(
+            "bound",
+            "[]",
+            not_an(WireType::Array),
+            Some(wrong(
+                r#"[{"param":"Bad","zone":"hand","card":null}]"#,
+                &["0", "param"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+    ]
+}
+
+#[test]
+fn the_first_error_of_a_stack_item_and_of_what_it_holds_follows_the_declared_order() {
+    let in_item = |overrides: &[(&str, &str)]| {
+        with_events(&[&item_event(&object_of(None, &item_fields(), overrides))])
+    };
+    check_declared_order(
+        "item",
+        &["events", "0", "item"],
+        &item_fields(),
+        &in_item,
+        error_of,
+    );
+    let bound = vec![identifier("param"), identifier("zone"), maybe_card("card")];
+    let in_bound = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &bound, overrides);
+        let item = object_of(None, &item_fields(), &[("bound", &format!("[{one}]"))]);
+        with_events(&[&item_event(&item)])
+    };
+    check_declared_order(
+        "bound card",
+        &["events", "0", "item", "bound", "0"],
+        &bound,
+        &in_bound,
+        error_of,
+    );
+    let ability = vec![maybe_card("card"), number("ability")];
+    let in_ability = |overrides: &[(&str, &str)]| {
+        let source = object_of(Some("ability"), &ability, overrides);
+        let item = object_of(None, &item_fields(), &[("source", &source)]);
+        with_events(&[&item_event(&item)])
+    };
+    check_declared_order(
+        "ability source",
+        &["events", "0", "item", "source"],
+        &ability,
+        &in_ability,
+        error_of,
+    );
+}
+
+#[test]
+fn the_first_error_of_a_derived_read_a_loss_and_a_pending_decision_follows_the_declared_order() {
+    let read = vec![number("card"), identifier("field"), decimal("value")];
+    let in_reads = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &read, overrides);
+        step(&[("derived_reads", &format!("[{one}]"))])
+    };
+    check_declared_order(
+        "derived read",
+        &["derived_reads", "0"],
+        &read,
+        &in_reads,
+        error_of,
+    );
+    let loss = vec![number("player"), identifier("reason")];
+    let in_losses = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &loss, overrides);
+        with_events(&[&format!(r#"{{"kind":"game_ended","losses":[{one}]}}"#)])
+    };
+    check_declared_order(
+        "loss",
+        &["events", "0", "losses", "0"],
+        &loss,
+        &in_losses,
+        error_of,
+    );
+    let pending = vec![number("decider"), decision("decision")];
+    let in_pending = |overrides: &[(&str, &str)]| {
+        with_state(&[("pending", &object_of(None, &pending, overrides))])
+    };
+    check_declared_order(
+        "pending decision",
+        &["state", "pending"],
+        &pending,
+        &in_pending,
+        error_of,
+    );
+}
+
+#[test]
+fn the_first_error_of_the_lists_of_a_state_follows_the_declared_order_of_their_elements() {
+    let entry = vec![identifier("state"), value("value")];
+    let in_entries = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &entry, overrides);
+        with_state(&[(
+            "player_state",
+            &format!(r#"[{{"player":0,"states":[{one}]}}]"#),
+        )])
+    };
+    check_declared_order(
+        "player state entry",
+        &["state", "player_state", "0", "states", "0"],
+        &entry,
+        &in_entries,
+        error_of,
+    );
+    let of_player = vec![
+        number("player"),
+        field(
+            "states",
+            "[]",
+            not_an(WireType::Array),
+            Some(wrong(BAD_ENTRY, &["0", "state"], invalid_identifier("Bad"))),
+        ),
+    ];
+    let in_player_states = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &of_player, overrides);
+        with_state(&[("player_state", &format!("[{one}]"))])
+    };
+    check_declared_order(
+        "player state of a Player",
+        &["state", "player_state", "0"],
+        &of_player,
+        &in_player_states,
+        error_of,
+    );
+    let zones_of_player = vec![
+        number("player"),
+        field(
+            "zones",
+            "[]",
+            not_an(WireType::Array),
+            Some(wrong(
+                r#"[{"kind":"seen","zone":"Bad","cards":[]}]"#,
+                &["0", "zone"],
+                invalid_identifier("Bad"),
+            )),
+        ),
+    ];
+    let in_zones = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &zones_of_player, overrides);
+        with_state(&[("zones", &format!("[{one}]"))])
+    };
+    check_declared_order(
+        "zones of a Player",
+        &["state", "zones", "0"],
+        &zones_of_player,
+        &in_zones,
+        error_of,
+    );
+    for (tag, fields) in [
+        ("seen", vec![identifier("zone"), list("cards")]),
+        ("unseen", vec![identifier("zone"), number("count")]),
+    ] {
+        let in_view = |overrides: &[(&str, &str)]| {
+            let view = object_of(Some(tag), &fields, overrides);
+            with_state(&[("zones", &format!(r#"[{{"player":0,"zones":[{view}]}}]"#))])
+        };
+        check_declared_order(
+            tag,
+            &["state", "zones", "0", "zones", "0"],
+            &fields,
+            &in_view,
+            error_of,
+        );
+    }
+    let visible = vec![
+        number("card"),
+        number("owner"),
+        identifier("definition"),
+        entries("state"),
+        face("face"),
+    ];
+    let in_cards = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &visible, overrides);
+        with_state(&[("cards", &format!("[{one}]"))])
+    };
+    check_declared_order(
+        "visible card",
+        &["state", "cards", "0"],
+        &visible,
+        &in_cards,
+        error_of,
+    );
+    let concealed = vec![
+        number("card"),
+        number("owner"),
+        identifier("card_type"),
+        entries("state"),
+    ];
+    let in_concealed = |overrides: &[(&str, &str)]| {
+        let one = object_of(None, &concealed, overrides);
+        with_state(&[("concealed", &format!("[{one}]"))])
+    };
+    check_declared_order(
+        "concealed card",
+        &["state", "concealed", "0"],
+        &concealed,
+        &in_concealed,
+        error_of,
+    );
+}
+
+/// The Observed Actions of each shape, as the member of the Action document, as a step's `taken`
+/// and as one of its Legal Actions.
+#[test]
+fn the_first_error_of_an_observed_action_follows_the_declared_order_of_its_fields() {
+    let shapes = vec![
+        (
+            "declared",
+            vec![number("player"), identifier("action"), list("arguments")],
+        ),
+        ("answer", vec![number("player"), answer("answer")]),
+        (
+            "activate",
+            vec![number("player"), number("card"), number("ability")],
+        ),
+    ];
+    for (kind, fields) in &shapes {
+        let in_document = |overrides: &[(&str, &str)]| {
+            action_document(&[("action", &object_of(Some(kind), fields, overrides))])
+        };
+        read_action_document(&in_document(&[]));
+        check_declared_order(kind, &["action"], fields, &in_document, action_error_of);
+        let in_taken = |overrides: &[(&str, &str)]| {
+            step(&[("taken", &object_of(Some(kind), fields, overrides))])
+        };
+        check_declared_order(kind, &["taken"], fields, &in_taken, error_of);
+        let in_legal = |overrides: &[(&str, &str)]| {
+            with_legal_actions(&[&object_of(Some(kind), fields, overrides)])
+        };
+        check_declared_order(kind, &["legal_actions", "0"], fields, &in_legal, error_of);
+    }
+}
+
+#[test]
+fn the_kind_of_a_tagged_object_is_read_before_a_duplicate_an_unknown_or_a_missing_member() {
+    type Embedding<'a> = (&'a str, Box<dyn Fn(&str) -> String>, Vec<&'a str>);
+    let embeddings: Vec<Embedding> = vec![
+        (
+            "action document",
+            Box::new(|object| action_document(&[("action", object)])),
+            vec!["action"],
+        ),
+        (
+            "taken",
+            Box::new(|object| step(&[("taken", object)])),
+            vec!["taken"],
+        ),
+        (
+            "legal action",
+            Box::new(|object| with_legal_actions(&[object])),
+            vec!["legal_actions", "0"],
+        ),
+        (
+            "viewer",
+            Box::new(|object| step(&[("viewer", object)])),
+            vec!["viewer"],
+        ),
+        (
+            "event",
+            Box::new(|object| with_events(&[object])),
+            vec!["events", "0"],
+        ),
+        (
+            "field value",
+            Box::new(|object| with_events(&[&state_changed(object)])),
+            vec!["events", "0", "value"],
+        ),
+        (
+            "answer",
+            Box::new(|object| {
+                with_events(&[&format!(
+                    r#"{{"kind":"decision_answered","player":0,"answer":{object}}}"#
+                )])
+            }),
+            vec!["events", "0", "answer"],
+        ),
+        (
+            "stack item source",
+            Box::new(|object| {
+                let item = object_of(None, &item_fields(), &[("source", object)]);
+                with_events(&[&item_event(&item)])
+            }),
+            vec!["events", "0", "item", "source"],
+        ),
+        (
+            "zone",
+            Box::new(|object| {
+                with_state(&[("zones", &format!(r#"[{{"player":0,"zones":[{object}]}}]"#))])
+            }),
+            vec!["state", "zones", "0", "zones", "0"],
+        ),
+        (
+            "taken argument",
+            Box::new(|object| {
+                let taken = format!(
+                    r#"{{"kind":"declared","player":0,"action":"x","arguments":[{object}]}}"#
+                );
+                step(&[("taken", &taken)])
+            }),
+            vec!["taken", "arguments", "0"],
+        ),
+    ];
+    for (name, document, at) in &embeddings {
+        let error_of = if *name == "action document" {
+            action_error_of
+        } else {
+            error_of
+        };
+        let at_kind: Vec<&str> = at.iter().copied().chain(["kind"]).collect();
+        let expect = |object: &str, segments: &[&str], kind: WireErrorKind| {
+            let text = document(object);
+            assert_eq!(
+                error_of(&text),
+                wire_error(segments, kind),
+                "{name}: {object}"
+            );
+        };
+        // An unknown kind, with a duplicate and an unknown field after it.
+        expect(
+            r#"{"kind":"zzz","player":0,"player":1,"extra":2}"#,
+            &at_kind,
+            unknown_kind("zzz"),
+        );
+        // A kind of the wrong type, with a duplicate field after it.
+        expect(
+            r#"{"kind":5,"player":0,"player":1}"#,
+            &at_kind,
+            wrong_type(WireType::String),
+        );
+        // No kind, with a duplicate field.
+        expect(r#"{"player":0,"player":1}"#, at, missing("kind"));
+    }
 }

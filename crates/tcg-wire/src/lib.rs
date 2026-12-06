@@ -16,8 +16,9 @@
 //! object the first error found wins, in this order: a duplicate field, an unknown field, a
 //! missing field, then the values in declared order; in a tagged object the `kind` is read first.
 //! `format_version` is checked before anything else. Two stages follow: every shape error of the
-//! whole document (types, ranges, decimals, hexadecimal digits, kinds), then every engine check
-//! (the identifier grammar, then the Deck Lists, in declared field order).
+//! whole document (types, ranges, decimals, hexadecimal digits, kinds), then every engine check,
+//! in declared field order: the identifier grammar and the Deck Lists of a Game Record; the
+//! identifier grammar, the Player Order and the Terminal Outcome of an Observed Step.
 //!
 //! What is read is not checked against a ruleset beyond its Deck Lists, which are validated with
 //! the ruleset the record is read with. Whether the record is of that ruleset (ids, versions,

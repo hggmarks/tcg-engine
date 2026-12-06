@@ -744,14 +744,14 @@ impl ObservedGameState {
             }
             ObservedEvent::DrawFromEmptyZone { player, zone } => {
                 let at = self.locate(*player, zone).ok_or(misfit)?;
-                let count = self
+                let empty = self
                     .view_at(at)
                     .map(|view| match view {
-                        ZoneView::Seen(cards) => cards.len(),
-                        ZoneView::Unseen { count } => *count,
+                        ZoneView::Seen(cards) => cards.is_empty(),
+                        ZoneView::Unseen { count } => *count == 0,
                     })
                     .ok_or(misfit)?;
-                if count != 0 {
+                if !empty {
                     return Err(misfit);
                 }
                 Ok(())
@@ -888,7 +888,7 @@ impl ObservedGameState {
     }
 
     /// The count of a zone the Viewer cannot see.
-    fn unseen_count(&self, at: ZoneAt) -> Option<usize> {
+    fn unseen_count(&self, at: ZoneAt) -> Option<u32> {
         match self.view_at(at)? {
             ZoneView::Seen(_) => None,
             ZoneView::Unseen { count } => Some(*count),
@@ -907,7 +907,7 @@ impl ObservedGameState {
         }
     }
 
-    fn set_unseen_count(&mut self, at: ZoneAt, count: usize) {
+    fn set_unseen_count(&mut self, at: ZoneAt, count: u32) {
         if let Some(ZoneView::Unseen { count: held }) = self.view_mut_at(at) {
             *held = count;
         }
@@ -1002,7 +1002,7 @@ enum ZoneView {
     /// The Viewer sees the cards, bottom first.
     Seen(Vec<ObservedCard>),
     /// The Viewer sees only the count: not which cards, nor their order.
-    Unseen { count: usize },
+    Unseen { count: u32 },
 }
 
 impl ObservedZone {
@@ -1014,8 +1014,9 @@ impl ObservedZone {
         }
     }
 
-    /// A zone the Viewer cannot see: only how many cards it holds.
-    pub fn unseen(zone: ZoneId, count: usize) -> Self {
+    /// A zone the Viewer cannot see: only how many cards it holds. The count is a `u32`, as the
+    /// Card Instance Ids a zone holds are, so no zone of a Game holds more.
+    pub fn unseen(zone: ZoneId, count: u32) -> Self {
         Self {
             zone,
             view: ZoneView::Unseen { count },
@@ -1031,7 +1032,16 @@ impl ObservedZone {
     pub fn count(&self) -> usize {
         match &self.view {
             ZoneView::Seen(cards) => cards.len(),
-            ZoneView::Unseen { count } => *count,
+            ZoneView::Unseen { count } => usize::try_from(*count).unwrap_or(usize::MAX),
+        }
+    }
+
+    /// The exact number of cards of a zone the Viewer cannot see; `None` when the Viewer sees the
+    /// zone (its cards are then [`cards`](Self::cards)).
+    pub fn unseen_count(&self) -> Option<u32> {
+        match &self.view {
+            ZoneView::Seen(_) => None,
+            ZoneView::Unseen { count } => Some(*count),
         }
     }
 
@@ -1190,7 +1200,8 @@ pub(super) fn observe(
                 ZoneView::Seen(handles)
             } else {
                 ZoneView::Unseen {
-                    count: stored.cards().len(),
+                    count: u32::try_from(stored.cards().len())
+                        .map_err(|_| ObservationError::ObserverOutOfStep)?,
                 }
             };
             observed.push(ObservedZone {

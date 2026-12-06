@@ -620,7 +620,7 @@ The order of a Legal Action Listing in the Declarative Ruleset: while a Response
 The optional capability of a Ruleset whose GameState a Viewer can observe, a trait beside `LegalActions` that the Declarative Ruleset implements and the Toy Ruleset does not (a `compile_fail` doctest pins it). `observer(viewer, empty, events)` builds an Observer by folding Events applied to the Empty GameState; `observe(observer, state)` gives the Observed GameState. `Ruleset` is unchanged, there is no serde and no I/O (ADR-0028).
 
 **Viewer**:
-Who observes. Its only kind is a Player of the Game (`Viewer::Player`); a Spectator is a later, additive kind (the enum is non-exhaustive).
+Who observes. Its only kind is a Player of the Game (`Viewer::Player`); a Spectator is a later, additive kind (the enum is non-exhaustive) *(Amended by ADR-0056: the Wire Format has the kind `player` only; a Viewer added later is written `unsupported`, which the reader rejects, and needs a kind of its own)*.
 
 **Observation**:
 What a Viewer is given of a Game: an Observed GameState and, for each accepted transition, Observed Events and an Observed Transition (ADR-0028, ADR-0029). It holds base facts only; Derived Reads are asked beside it, never stored in it (ADR-0028).

@@ -182,10 +182,7 @@ fn mid_game_state() -> ObservedGameState {
                     ObservedZone::unseen(z("hand"), 5),
                     ObservedZone::seen(z("field"), vec![h(3)]),
                     ObservedZone::seen(z("graveyard"), Vec::new()),
-                    ObservedZone::unseen(
-                        z("deck"),
-                        usize::try_from(u32::MAX).expect("a usize holds a u32"),
-                    ),
+                    ObservedZone::unseen(z("deck"), u32::MAX),
                 ],
             ),
         ],

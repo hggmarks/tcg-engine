@@ -527,23 +527,21 @@ fn outcome_out(outcome: &TerminalOutcome) -> Out {
 }
 
 fn zone_out(zone: &ObservedZone) -> Out {
-    match zone.cards() {
-        Some(cards) => tagged(
-            "seen",
-            vec![
-                ("zone", text(zone.zone().as_str())),
-                ("cards", list(cards, |card| card_out(*card))),
-            ],
-        ),
-        None => tagged(
+    match zone.unseen_count() {
+        Some(count) => tagged(
             "unseen",
             vec![
                 ("zone", text(zone.zone().as_str())),
-                // A zone cannot hold more cards than there are `u32` Card Instance Ids, so the
-                // count always fits; the bound is only to keep the conversion total.
+                ("count", Out::Number(count)),
+            ],
+        ),
+        None => tagged(
+            "seen",
+            vec![
+                ("zone", text(zone.zone().as_str())),
                 (
-                    "count",
-                    Out::Number(u32::try_from(zone.count()).unwrap_or(u32::MAX)),
+                    "cards",
+                    list(zone.cards().unwrap_or(&[]), |card| card_out(*card)),
                 ),
             ],
         ),

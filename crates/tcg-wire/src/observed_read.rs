@@ -84,10 +84,11 @@ pub(crate) fn read_observed_step(text: &str) -> Result<ObservedStep, WireError> 
     for (index, action) in array(legal, &legal_at)?.iter().enumerate() {
         legal_actions.push(reader.action(action, &legal_at.clone().index(index))?);
     }
-    // Stage 2: the first engine error of the document, in declared order.
+    // Stage 2: the first engine error of the document, in declared order. A state that is an
+    // error is also in `deferred`, in its place, so the second pattern is the same error.
     match (reader.deferred.into_iter().next(), state) {
-        (Some(error), _) => Err(error),
-        (None, Some(state)) => Ok(ObservedStep {
+        (Some(error), _) | (None, Err(error)) => Err(error),
+        (None, Ok(state)) => Ok(ObservedStep {
             viewer,
             events: read_events,
             taken,
@@ -95,13 +96,6 @@ pub(crate) fn read_observed_step(text: &str) -> Result<ObservedStep, WireError> 
             derived_reads,
             legal_actions,
         }),
-        // A state without a Player Order always has its error deferred, so this is not reached.
-        (None, None) => Err(WireError::new(
-            root.key("state").key("players"),
-            WireErrorKind::InvalidPlayerOrder {
-                error: tcg_engine::player::PlayerOrderError::Empty,
-            },
-        )),
     }
 }
 
@@ -774,23 +768,22 @@ impl Reader {
             "unseen" => {
                 let [_, zone, count] = take(members, at, ["kind", "zone", "count"])?;
                 let zone = self.zone(zone, &at.clone().key("zone"))?;
-                let count_at = at.clone().key("count");
-                let count = usize::try_from(unsigned_32(count, &count_at)?)
-                    .map_err(|_| WireError::new(count_at, WireErrorKind::OutOfRange))?;
+                let count = unsigned_32(count, &at.clone().key("count"))?;
                 Ok(ObservedZone::unseen(zone, count))
             }
             other => Err(unknown_kind(other, at)),
         }
     }
 
-    /// The Observed GameState, with the step's `viewer`. `None` when `players` is not a Player
-    /// Order, which is then the first error of stage 2 so far.
+    /// The Observed GameState, with the step's `viewer`. The outer `Err` is a stage 1 error. The
+    /// inner `Err` is `players` not being a Player Order: a state needs one, so there is none to
+    /// return, and the error is also deferred, in its place among the stage 2 errors.
     fn state(
         &mut self,
         viewer: Viewer,
         node: &Node,
         at: &DefinitionPath,
-    ) -> Result<Option<ObservedGameState>, WireError> {
+    ) -> Result<Result<ObservedGameState, WireError>, WireError> {
         let [players, active_player, turn_number, phase, outcome, pending, stack, player_state, zones, cards, concealed] =
             take(
                 object(node, at)?,
@@ -817,13 +810,15 @@ impl Reader {
             seats.push(Self::player(player, &players_at.clone().index(index))?);
         }
         // Stage 2, here in reading order: the Player Order.
-        let order = match PlayerOrder::new(seats) {
-            Ok(order) => Some(order),
-            Err(error) => {
-                self.defer(&players_at, WireErrorKind::InvalidPlayerOrder { error });
-                None
-            }
-        };
+        let order = PlayerOrder::new(seats).map_err(|error| {
+            WireError::new(
+                players_at.clone(),
+                WireErrorKind::InvalidPlayerOrder { error },
+            )
+        });
+        if let Err(error) = &order {
+            self.deferred.push(error.clone());
+        }
 
         let active_player = Self::player(active_player, &key("active_player"))?;
         let turn_number = match present(turn_number) {
@@ -842,7 +837,7 @@ impl Reader {
                 let losses = self.losses(losses, &outcome_at.clone().key("losses"))?;
                 // Stage 2: the winners are rebuilt from the Player Order and the losses.
                 match &order {
-                    Some(order) => match TerminalOutcome::of(order, &losses) {
+                    Ok(order) => match TerminalOutcome::of(order, &losses) {
                         Ok(outcome) => Some(outcome),
                         Err(error) => {
                             self.defer(
@@ -852,7 +847,7 @@ impl Reader {
                             None
                         }
                     },
-                    None => None,
+                    Err(_) => None,
                 }
             }
         };
