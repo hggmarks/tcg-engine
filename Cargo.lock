@@ -309,6 +309,7 @@ version = "0.1.0"
 dependencies = [
  "tcg-engine",
  "tcg-loader",
+ "tcg-wire",
 ]
 
 [[package]]
