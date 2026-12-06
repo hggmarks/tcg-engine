@@ -1,0 +1,371 @@
+{
+  "format_version": 1,
+  "viewer": {
+    "kind": "player",
+    "player": 0
+  },
+  "events": [
+    {
+      "kind": "item_fizzled",
+      "item": {
+        "controller": 1,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "monster_zone",
+            "card": null
+          },
+          {
+            "param": "target",
+            "zone": "monster_zone",
+            "card": 1
+          }
+        ]
+      }
+    }
+  ],
+  "taken": {
+    "kind": "pass",
+    "player": 0
+  },
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 1,
+    "turn_number": 2,
+    "phase": "battle",
+    "outcome": null,
+    "pending": null,
+    "stack": [],
+    "player_state": [
+      {
+        "player": 0,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "4000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "4000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "player": 0,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 35
+          },
+          {
+            "kind": "seen",
+            "zone": "hand",
+            "cards": [
+              0,
+              2,
+              3
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": [
+              4
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": [
+              1
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 34
+          },
+          {
+            "kind": "unseen",
+            "zone": "hand",
+            "count": 5
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": [
+              5
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      }
+    ],
+    "cards": [
+      {
+        "card": 0,
+        "owner": 0,
+        "definition": "rallying_cry",
+        "state": [
+          {
+            "state": "set_this_turn",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 1,
+        "owner": 0,
+        "definition": "burrow_mole",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "defence"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "down"
+      },
+      {
+        "card": 2,
+        "owner": 0,
+        "definition": "ashen_minotaur",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 3,
+        "owner": 0,
+        "definition": "gale_hawk",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 4,
+        "owner": 0,
+        "definition": "ambush_snare",
+        "state": [
+          {
+            "state": "set_this_turn",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 5,
+        "owner": 1,
+        "definition": "thorn_knight",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ],
+        "face": "up"
+      }
+    ],
+    "concealed": []
+  },
+  "derived_reads": [
+    {
+      "card": 1,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 1,
+      "field": "atk",
+      "value": "600"
+    },
+    {
+      "card": 1,
+      "field": "def",
+      "value": "400"
+    },
+    {
+      "card": 2,
+      "field": "level",
+      "value": "5"
+    },
+    {
+      "card": 2,
+      "field": "atk",
+      "value": "2000"
+    },
+    {
+      "card": 2,
+      "field": "def",
+      "value": "1600"
+    },
+    {
+      "card": 3,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 3,
+      "field": "atk",
+      "value": "1400"
+    },
+    {
+      "card": 3,
+      "field": "def",
+      "value": "600"
+    },
+    {
+      "card": 5,
+      "field": "level",
+      "value": "4"
+    },
+    {
+      "card": 5,
+      "field": "atk",
+      "value": "1800"
+    },
+    {
+      "card": 5,
+      "field": "def",
+      "value": "1200"
+    }
+  ],
+  "legal_actions": []
+}

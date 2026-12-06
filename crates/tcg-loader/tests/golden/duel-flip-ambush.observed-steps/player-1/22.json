@@ -1,0 +1,662 @@
+{
+  "format_version": 1,
+  "viewer": {
+    "kind": "player",
+    "player": 1
+  },
+  "events": [
+    {
+      "kind": "item_pushed",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "monster_zone",
+            "card": 10
+          },
+          {
+            "param": "target",
+            "zone": "monster_zone",
+            "card": 3
+          }
+        ]
+      }
+    }
+  ],
+  "taken": {
+    "kind": "declared",
+    "player": 0,
+    "action": "attack",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 10
+      },
+      {
+        "kind": "card",
+        "card": 3
+      }
+    ]
+  },
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 0,
+    "turn_number": 5,
+    "phase": "battle",
+    "outcome": null,
+    "pending": null,
+    "stack": [
+      {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "monster_zone",
+            "card": 10
+          },
+          {
+            "param": "target",
+            "zone": "monster_zone",
+            "card": 3
+          }
+        ]
+      }
+    ],
+    "player_state": [
+      {
+        "player": 0,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "4000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "2000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "player": 0,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 33
+          },
+          {
+            "kind": "unseen",
+            "zone": "hand",
+            "count": 3
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": [
+              6,
+              5
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": [
+              8,
+              10
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 33
+          },
+          {
+            "kind": "seen",
+            "zone": "hand",
+            "cards": [
+              0,
+              1,
+              4,
+              7,
+              9
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": [
+              2
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": [
+              3
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      }
+    ],
+    "cards": [
+      {
+        "card": 0,
+        "owner": 1,
+        "definition": "gale_hawk",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 1,
+        "owner": 1,
+        "definition": "tide_scribe",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 2,
+        "owner": 1,
+        "definition": "thorn_knight",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 3,
+        "owner": 1,
+        "definition": "lantern_seer",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "defence"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "down"
+      },
+      {
+        "card": 4,
+        "owner": 1,
+        "definition": "sun_colossus",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 5,
+        "owner": 0,
+        "definition": "burrow_mole",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "defence"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
+        "owner": 0,
+        "definition": "ambush_snare",
+        "state": [
+          {
+            "state": "set_this_turn",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 7,
+        "owner": 1,
+        "definition": "gale_hawk",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 8,
+        "owner": 0,
+        "definition": "ashen_minotaur",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 9,
+        "owner": 1,
+        "definition": "iron_beetle",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 10,
+        "owner": 0,
+        "definition": "gale_hawk",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ],
+        "face": "up"
+      }
+    ],
+    "concealed": []
+  },
+  "derived_reads": [
+    {
+      "card": 0,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 0,
+      "field": "atk",
+      "value": "1400"
+    },
+    {
+      "card": 0,
+      "field": "def",
+      "value": "600"
+    },
+    {
+      "card": 1,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 1,
+      "field": "atk",
+      "value": "1000"
+    },
+    {
+      "card": 1,
+      "field": "def",
+      "value": "1100"
+    },
+    {
+      "card": 2,
+      "field": "level",
+      "value": "4"
+    },
+    {
+      "card": 2,
+      "field": "atk",
+      "value": "1800"
+    },
+    {
+      "card": 2,
+      "field": "def",
+      "value": "1200"
+    },
+    {
+      "card": 3,
+      "field": "level",
+      "value": "2"
+    },
+    {
+      "card": 3,
+      "field": "atk",
+      "value": "500"
+    },
+    {
+      "card": 3,
+      "field": "def",
+      "value": "800"
+    },
+    {
+      "card": 4,
+      "field": "level",
+      "value": "7"
+    },
+    {
+      "card": 4,
+      "field": "atk",
+      "value": "2800"
+    },
+    {
+      "card": 4,
+      "field": "def",
+      "value": "2100"
+    },
+    {
+      "card": 5,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 5,
+      "field": "atk",
+      "value": "600"
+    },
+    {
+      "card": 5,
+      "field": "def",
+      "value": "400"
+    },
+    {
+      "card": 7,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 7,
+      "field": "atk",
+      "value": "1400"
+    },
+    {
+      "card": 7,
+      "field": "def",
+      "value": "600"
+    },
+    {
+      "card": 8,
+      "field": "level",
+      "value": "5"
+    },
+    {
+      "card": 8,
+      "field": "atk",
+      "value": "2000"
+    },
+    {
+      "card": 8,
+      "field": "def",
+      "value": "1600"
+    },
+    {
+      "card": 9,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 9,
+      "field": "atk",
+      "value": "1300"
+    },
+    {
+      "card": 9,
+      "field": "def",
+      "value": "1000"
+    },
+    {
+      "card": 10,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 10,
+      "field": "atk",
+      "value": "1400"
+    },
+    {
+      "card": 10,
+      "field": "def",
+      "value": "600"
+    }
+  ],
+  "legal_actions": [
+    {
+      "kind": "pass",
+      "player": 1
+    }
+  ]
+}
