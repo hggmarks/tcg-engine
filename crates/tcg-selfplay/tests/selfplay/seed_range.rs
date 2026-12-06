@@ -43,7 +43,13 @@ pub struct SeedRangeCache<P> {
 }
 
 impl<P> SeedRangeCache<P> {
+    /// A cache for `total` pinned Seeds. `total` must be a multiple of `PARTS`: the check runs at
+    /// compile time for each `static` cache (ADR-0040's "the count divides 1,000" guard).
     pub const fn new(total: u64) -> Self {
+        assert!(
+            total.is_multiple_of(PARTS as u64),
+            "the Seed Ranges partition the pinned Seeds evenly"
+        );
         Self {
             total,
             parts: [const { OnceLock::new() }; PARTS],

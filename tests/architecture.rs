@@ -10,7 +10,8 @@
 //!   `use std::{fmt, io}`, on one line or several.
 //!
 //! Both are pure functions over `&str`, each tested on fixed texts, then applied to the real files.
-//! A mention in a `//` comment is not a use.
+//! A mention in a `//` comment (doc comments included) is not a use; a string literal or a block
+//! comment naming `std::io` is flagged too: deliberate, the check stays simple and conservative.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -252,6 +253,19 @@ fn a_grouped_import_naming_std_io_is_named_on_one_line_or_several() {
     );
     let nested = "use std::{fmt::{self, Write}, fs::{self, File}};";
     assert_eq!(forbidden_std_uses(nested), vec![(1, "std::fs".to_string())]);
+}
+
+#[test]
+fn a_string_literal_or_a_block_comment_naming_std_io_is_flagged_too() {
+    // Deliberate: the check is simple and conservative, and does not parse Rust.
+    assert_eq!(
+        forbidden_std_uses("let text = \"std::io::Error\";"),
+        vec![(1, "std::io".to_string())]
+    );
+    assert_eq!(
+        forbidden_std_uses("/* see std::fs */ fn f() {}"),
+        vec![(1, "std::fs".to_string())]
+    );
 }
 
 #[test]

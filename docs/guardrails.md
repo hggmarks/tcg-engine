@@ -57,7 +57,7 @@ Catch a mistake at the lowest layer that can catch it. The lower the layer, the 
 | A PR is merged only when the last verdict is READY TO MERGE for its head | 4 | `.github/workflows/review-verdict.yml`, a required status | PR #92 (pushed after merge, needed PR #93), PR #118 (merged on CHANGES NEEDED, needed PR #119) |
 | Every ADR an ADR amends carries its `Amended by` back-link | 3 | `tests/adr_back_links.rs` (`every_amended_adr_carries_its_back_link`; the rule is in ADR-0053) | [46]–[49]: four fix rounds, each for an unmarked amendment |
 | No panics in the engine and the loader (`unwrap`, `expect`, `panic`, `unreachable`, indexing, unchecked arithmetic) | 2 | `#![deny(clippy::unwrap_used, ..)]` in `src/lib.rs` and `crates/tcg-loader/src/lib.rs`, and the `allow-*-in-tests` options of the root `clippy.toml` (ADR-0053) | `CLAUDE.md` rule enforced only in review |
-| The engine has no dependency and no I/O | 3 | `tests/architecture.rs` (`the_engine_has_no_dependency`, `the_engine_source_names_no_std_io`, ADR-0053) | `CLAUDE.md` rule enforced only in review; Phase I's "no serde, no hash" |
+| The engine has no dependency and no I/O | 2, 3 | `tests/architecture.rs` (`the_engine_has_no_dependency`, `the_engine_source_names_no_std_io`) and `clippy::print_stdout`, `clippy::print_stderr`, `clippy::dbg_macro` denied at the crate roots of `tcg-engine` and `tcg-loader` (ADR-0053) | `CLAUDE.md` rule enforced only in review; Phase I's "no serde, no hash" |
 | A `from_item_below` names a declared param | 3 | `CatalogErrorKind::FromItemBelowNamesNoDeclaredParam`, a catalog load error (ADR-0053) | ADR-0051's known limit |
 
 ## Still in review only

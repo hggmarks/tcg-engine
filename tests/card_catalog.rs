@@ -642,3 +642,26 @@ fn the_first_undeclared_from_item_below_in_card_effect_param_order_is_the_error(
         names_no_declared_param(below_path("second_effect", 1, "c"), "third_typo")
     );
 }
+
+#[test]
+fn a_later_cards_field_error_is_returned_before_an_earlier_cards_undeclared_from_item_below() {
+    // The check of the `from_item_below` names runs after every card has validated (ADR-0053), so
+    // the first error of the catalog is the Card Definition error of the later card, not the
+    // undeclared name of the earlier one. Once the field is given, the undeclared name is reported.
+    let typo = || creature_with("goblin", vec![ability(&[("victim", "nowhere")])]);
+    let missing_cost = card("broken", "creature", vec![("name", text("Broken"))]);
+    assert_eq!(
+        validated(vec![typo(), missing_cost]).expect_err("a field is missing"),
+        CatalogError {
+            path: card_path("broken").key("fields"),
+            kind: CatalogErrorKind::MissingField {
+                field: FieldName::new("cost"),
+            },
+        }
+    );
+    let complete = creature_with("broken", vec![]);
+    assert_eq!(
+        validated(vec![typo(), complete]).expect_err("the typo remains"),
+        names_no_declared_param(below_path("goblin", 0, "victim"), "nowhere")
+    );
+}
