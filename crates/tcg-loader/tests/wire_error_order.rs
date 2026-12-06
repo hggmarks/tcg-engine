@@ -5,7 +5,9 @@
 //!
 //! The documents are the committed goldens: the eight Golden Records, each of their Actions as an
 //! Action document, the 52 Golden Observed Steps of `duel-flip-ambush`, and each of their Observed
-//! Legal Actions as an Observed Action document. The text is canonical (ADR-0055): one member per
+//! Legal Actions as an Observed Action document, and the Observed Steps that `self_play_observed`
+//! hands over for a few measured Seeds of each of the four rulesets (the steps that reach a kind of
+//! Observed Event or value the goldens do not hold). The text is canonical (ADR-0055): one member per
 //! line, a fixed indent, the members in the declared order. So a line-based helper corrupts the
 //! copy of a document in memory (never a golden file): it replaces the value of a member or array
 //! item, from its line through the line that closes it, with `true` (with `"corrupt"` for a

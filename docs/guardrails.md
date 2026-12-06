@@ -59,6 +59,7 @@ Catch a mistake at the lowest layer that can catch it. The lower the layer, the 
 | No panics in the engine, the loader and the wire crate (`unwrap`, `expect`, `panic`, `unreachable`, indexing, unchecked arithmetic) | 2 | `#![deny(clippy::unwrap_used, ..)]` in `src/lib.rs`, `crates/tcg-loader/src/lib.rs` and `crates/tcg-wire/src/lib.rs` (ADR-0055), and the `allow-*-in-tests` options of the root `clippy.toml` (ADR-0053) | `CLAUDE.md` rule enforced only in review |
 | The engine has no dependency and no I/O | 2, 3 | `tests/architecture.rs` (`the_engine_has_no_dependency`, `the_engine_source_names_no_std_io`) and `clippy::print_stdout`, `clippy::print_stderr`, `clippy::dbg_macro` denied at the crate roots of `tcg-engine`, `tcg-loader` and `tcg-wire` (ADR-0053, ADR-0055) | `CLAUDE.md` rule enforced only in review; Phase I's "no serde, no hash" |
 | A `from_item_below` names a declared param | 3 | `CatalogErrorKind::FromItemBelowNamesNoDeclaredParam`, a catalog load error (ADR-0053) | ADR-0051's known limit |
+| Swapping two adjacent checks of a first-error-wins chain fails a test (#131) | 3 | a table test with a row per adjacent pair, both failing, in `crates/tcg-loader/tests/wire_error_order.rs` (`stage_1_of_a_game_record_reports_the_earlier_of_each_adjacent_pair_of_children` and its Action, Observed Step and Observed Action twins; the four `an_object_of_a_..._reports_kind_then_duplicate_then_unknown_then_missing_then_values`; `stage_2_of_a_game_record_reports_the_earlier_of_each_adjacent_pair_of_checks`, `stage_2_of_an_observed_step_reports_the_earlier_of_each_adjacent_pair_of_checks`; the three `every_kind_of_..._is_reached_by_a_generated_row_or_pinned_elsewhere`), `replay_reports_the_earlier_of_each_adjacent_pair_of_identity_checks` (`crates/tcg-selfplay/tests/selfplay/record_and_replay.rs`) and `the_first_undeclared_from_item_below_in_card_effect_param_order_is_the_error` (`tests/card_catalog.rs`) (ADR-0057) | PRs #130, #133, #134 and #136: a swapped check order found in review each time |
 
 ## Still in review only
 
@@ -67,6 +68,6 @@ Each stays here until someone finds a check; the reason says why none exists yet
 | Rule | Why no check yet |
 |---|---|
 | Each amended clause is marked where it stands (not only the back-link) | finding stale prose needs understanding the change |
-| A test's assertion is as strong as its criterion (exact values, not `>= 1`) | candidate: mutation testing of the diff (`cargo mutants --in-diff`), being measured at #115's follow-up |
+| A test's assertion is as strong as its criterion (exact values, not `>= 1`) | candidate: mutation testing of the diff (`cargo mutants --in-diff`), being measured at #115's follow-up; it is not the check for the order of a chain, because it replaces bodies, operators and match arms and never swaps two statements (ADR-0057 uses tables for that) |
 | Names use `CONTEXT.md` vocabulary | no mechanical test of meaning |
 | Anything where order matters is a list (ADR-0004) | needs judgement about which orders matter |

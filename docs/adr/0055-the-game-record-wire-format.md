@@ -20,6 +20,8 @@ Amends ADR-0004 (its "a wire format is still not decided"), ADR-0008 (the loader
 
 **Conflicts, amended in place.** ADR-0004 (a wire format "still not decided"), ADR-0008 (the loader as the only parser; a third crate), ADR-0017 (snapshots as the only committed form of a Golden Game; where the helpers live), ADR-0035, ADR-0039, ADR-0045 and ADR-0052 (the files that hold a Golden Game script and its helpers), ADR-0019 ("no serialization"), ADR-0053 (the panic lints at the crate roots of the engine and the loader) and ADR-0054 ("before any file format exists"; its out-of-scope forward reference) are each marked where they stand. ADR-0026's "serialization and record files" out of scope is the history of that ticket and is left as it was.
 
-**Out of scope.** Observed Actions and Observed Steps ([54]) *(Amended by ADR-0056: they have a Wire Format now)*, the 1,000-Seed round trip, failure reports and mutant tests ([55]), a binary format, migration between Format Versions, serializing Event Traces, file I/O outside tests, WASM bindings and a header or peek API for a record.
+**Out of scope.** Observed Actions and Observed Steps ([54]) *(Amended by ADR-0056: they have a Wire Format now)*, the 1,000-Seed round trip, failure reports and mutant tests ([55]) *(Amended by ADR-0057: they are done)*, a binary format, migration between Format Versions, serializing Event Traces, file I/O outside tests, WASM bindings and a header or peek API for a record.
 
 **Status**: accepted
+
+Amended by ADR-0057: the 1,000-Seed round trip, the failure report and the mutant tests exist (marked where they stand).
