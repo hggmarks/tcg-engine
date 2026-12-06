@@ -415,13 +415,10 @@ fn replay_reports_the_earlier_of_each_adjacent_pair_of_identity_checks() {
     }
     // Each adjacent pair of checks, both failing: the earlier one is reported, by `replay`, by
     // `verify_record`, and, for the four identity checks, by `check_record_identities`.
-    for earlier in 0..REPLAY_CHECKS.len() - 1 {
+    for (earlier, names) in REPLAY_CHECKS.windows(2).enumerate() {
         let later = earlier + 1;
         let (record, expected) = record_failing(&[earlier, later]);
-        let what = format!(
-            "{} and {} failing",
-            REPLAY_CHECKS[earlier], REPLAY_CHECKS[later]
-        );
+        let what = format!("{} and {} failing", names[0], names[1]);
         assert_eq!(
             ruleset.replay(&record).err(),
             Some(expected.clone()),

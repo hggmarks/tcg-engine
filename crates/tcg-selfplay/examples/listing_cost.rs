@@ -88,10 +88,7 @@ fn benchmark(ruleset: &DeclarativeRuleset, decks: &[DeckList], checks: Checks) -
     for seed in 0..GAMES {
         match self_play(ruleset, decks, Seed(seed), MAX_STEPS, checks) {
             Ok(game) => actions += u64::try_from(game.record.actions().len()).unwrap_or(u64::MAX),
-            Err(failure) => panic!(
-                "seed {} failed after Action index {:?}: {:?}",
-                failure.seed.0, failure.action_index, failure.kind
-            ),
+            Err(failure) => panic!("{failure}"),
         }
     }
     (actions, started.elapsed().as_nanos())

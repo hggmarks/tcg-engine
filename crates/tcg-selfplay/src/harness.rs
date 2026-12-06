@@ -313,6 +313,17 @@ fn open(
     (recomputed, observing, violations)
 }
 
+/// The Viewers of a Game and the sink that is handed the Observed Steps they build.
+type Watching<'a> = (&'a mut Observing, &'a mut dyn FnMut(&ObservedStep));
+
+/// The Viewers and the sink together, when there are Viewers.
+fn watching<'a>(
+    observing: Option<&'a mut Observing>,
+    each_step: &'a mut dyn FnMut(&ObservedStep),
+) -> Option<Watching<'a>> {
+    observing.map(|observing| (observing, each_step))
+}
+
 /// The violations of one accepted transition, and the Recomputed GameState after it: the
 /// transition check's, then the recomputation's, then the checks over Observations (consistency
 /// for each Viewer, then the leak check for each Viewer).
@@ -323,8 +334,7 @@ fn step_checks(
     action: &Action,
     transition: &Transition<GameState, Event>,
     recomputed: &GameState,
-    observing: Option<&mut Observing>,
-    each_step: &mut dyn FnMut(&ObservedStep),
+    observing: Option<Watching<'_>>,
 ) -> (GameState, Vec<InvariantViolation>) {
     let (trace, next) = (&transition.trace, &transition.state);
     let mut violations = (checker.transition)(ruleset, prior, trace, next);
@@ -338,7 +348,7 @@ fn step_checks(
             recomputed.clone()
         }
     };
-    if let Some(observing) = observing {
+    if let Some((observing, each_step)) = observing {
         violations.extend(observing.step(checker, ruleset, prior, action, transition, each_step));
     }
     (folded, violations)
@@ -469,8 +479,7 @@ fn play_observed(
                 &action,
                 &transition,
                 folded,
-                observing.as_mut(),
-                each_step,
+                watching(observing.as_mut(), &mut *each_step),
             );
             if !violations.is_empty() {
                 return Err(failure(record, FailureKind::InvariantViolated(violations)));
@@ -565,8 +574,7 @@ fn verify(
             action,
             &transition,
             &recomputed,
-            observing.as_mut(),
-            &mut no_step,
+            watching(observing.as_mut(), &mut no_step),
         );
         if !violations.is_empty() {
             return Err(cut(ruleset, record, index.saturating_add(1), violations));
