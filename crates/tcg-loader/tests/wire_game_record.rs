@@ -12,7 +12,7 @@ use tcg_engine::declarative::{
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset_definition::{ActionId, ReferenceTarget};
+use tcg_engine::ruleset_definition::{ActionId, ReferenceTarget, RulesetId, RulesetVersion};
 use tcg_loader::{content_hash, load_card_catalog, load_deck_list, load_ruleset_definition};
 use tcg_wire::{read_game_record, write_game_record, WireError, WireErrorKind, WireType};
 
@@ -419,6 +419,63 @@ fn every_shape_error_of_a_record_comes_before_every_identifier_and_deck_list_err
 }
 
 #[test]
+fn stage_two_errors_of_a_record_come_in_declared_order_pair_by_pair() {
+    let bad_deck = || {
+        write_game_record(&record_with(1, some_actions())).replacen(
+            "\"card\": \"warden_ilse\"",
+            "\"card\": \"ghost\"",
+            1,
+        )
+    };
+    // ruleset.id, then catalog.ruleset, then decks[i], then actions[i].action: each adjacent pair,
+    // the later one also wrong, reports the earlier.
+    let text = bad_deck()
+        .replacen("\"ruleset\": \"small\"", "\"ruleset\": \"true\"", 1)
+        .replacen("\"id\": \"small\"", "\"id\": \"Small\"", 1);
+    assert_eq!(
+        error_of(&text),
+        WireError {
+            path: at(&["ruleset", "id"]),
+            kind: WireErrorKind::InvalidIdentifier {
+                id: "Small".to_string()
+            },
+        }
+    );
+    // (a) a bad catalog.ruleset together with a bad deck.
+    let text = bad_deck().replacen("\"ruleset\": \"small\"", "\"ruleset\": \"true\"", 1);
+    assert_eq!(
+        error_of(&text),
+        WireError {
+            path: at(&["catalog", "ruleset"]),
+            kind: WireErrorKind::InvalidIdentifier {
+                id: "true".to_string()
+            },
+        }
+    );
+    // (b) a bad deck together with a bad action id.
+    let text = bad_deck().replacen("\"action\": \"pass_turn\"", "\"action\": \"Pass\"", 1);
+    let error = error_of(&text);
+    assert_eq!(error.path, at(&["decks"]).index(1));
+    assert!(matches!(error.kind, WireErrorKind::InvalidDeckList { .. }));
+}
+
+#[test]
+fn stage_one_errors_of_a_record_come_in_declared_field_order() {
+    // `ruleset.content_hash` is declared before `seed`.
+    let hash = ruleset_hash();
+    let bad_hash = hash.to_uppercase();
+    assert_ne!(bad_hash, hash);
+    let text = edited(&hash, &bad_hash).replacen("\"seed\": \"1\"", "\"seed\": \"1e3\"", 1);
+    assert_eq!(
+        error_of(&text),
+        WireError {
+            path: at(&["ruleset", "content_hash"]),
+            kind: WireErrorKind::InvalidContentHash { text: bad_hash },
+        }
+    );
+}
+
+#[test]
 fn a_record_of_another_ruleset_version_reads_and_replay_rejects_it() {
     // The reader does not check identity: Replay owns it (ADR-0054). The Game Record of version 9
     // reads, with the Deck Lists of the Small Ruleset, and Replay says it is not this ruleset's.
@@ -426,8 +483,13 @@ fn a_record_of_another_ruleset_version_reads_and_replay_rejects_it() {
     let ruleset = small();
     let record = read_game_record(&text, &ruleset).expect("the record reads");
     assert_eq!(record.ruleset_version().get(), 9);
-    assert!(matches!(
+    assert_eq!(
         ruleset.replay(&record),
-        Err(ReplayError::RulesetMismatch { .. })
-    ));
+        Err(ReplayError::RulesetMismatch {
+            record_id: RulesetId::new("small"),
+            record_version: RulesetVersion::new(9),
+            ruleset_id: RulesetId::new("small"),
+            ruleset_version: RulesetVersion::new(1),
+        })
+    );
 }
