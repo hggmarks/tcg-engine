@@ -14,6 +14,7 @@ mod error;
 mod follow;
 mod observed_event;
 mod observed_state;
+mod observed_step;
 mod observer;
 mod viewer;
 
@@ -24,8 +25,9 @@ pub use observed_event::{
     TakenArgument,
 };
 pub use observed_state::{
-    ConcealedCard, ObservedBoundCard, ObservedGameState, ObservedPendingDecision,
-    ObservedStackItem, ObservedStackSource, ObservedZone, VisibleCard,
+    ConcealedCard, ObservedBoundCard, ObservedGameState, ObservedGameStateParts,
+    ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedZone, VisibleCard,
 };
+pub use observed_step::ObservedStep;
 pub use observer::Observer;
 pub use viewer::{ObservedCard, Viewer};

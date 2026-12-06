@@ -17,7 +17,7 @@ use tcg_engine::ruleset::{Observations, Transition};
 use super::Checker;
 use crate::invariants::{Invariant, InvariantViolation};
 use crate::observations::{
-    hidden_cards, observed_step, relabel, replay_observed_step, GameEvents, RELABEL_STREAM,
+    hidden_cards, relabel, replay_observed_step, GameEvents, RELABEL_STREAM,
 };
 
 /// One Viewer followed through the Game. An error stops observing that Viewer for the rest of the
@@ -195,8 +195,7 @@ impl Observing {
                 continue;
             }
             let Some(live) = &followed.live else { continue };
-            match observed_step(
-                ruleset,
+            match ruleset.observed_step(
                 &live.observer,
                 state,
                 observed.events,

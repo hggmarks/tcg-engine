@@ -21,8 +21,8 @@ pub(crate) enum Node {
     Array(Vec<Node>),
     String(String),
     Number(Number),
-    /// A boolean or a null: no field of the Wire Format has either.
-    Other,
+    Bool(bool),
+    Null,
 }
 
 /// A JSON number, as far as the Wire Format reads one.
@@ -43,8 +43,8 @@ impl<'de> Visitor<'de> for NodeVisitor {
         f.write_str("a JSON value")
     }
 
-    fn visit_bool<E>(self, _value: bool) -> Result<Node, E> {
-        Ok(Node::Other)
+    fn visit_bool<E>(self, value: bool) -> Result<Node, E> {
+        Ok(Node::Bool(value))
     }
 
     fn visit_i64<E>(self, value: i64) -> Result<Node, E> {
@@ -70,11 +70,11 @@ impl<'de> Visitor<'de> for NodeVisitor {
     }
 
     fn visit_unit<E>(self) -> Result<Node, E> {
-        Ok(Node::Other)
+        Ok(Node::Null)
     }
 
     fn visit_none<E>(self) -> Result<Node, E> {
-        Ok(Node::Other)
+        Ok(Node::Null)
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Node, A::Error> {

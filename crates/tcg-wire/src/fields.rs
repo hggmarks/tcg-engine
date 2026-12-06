@@ -14,7 +14,7 @@ use crate::error::{WireError, WireErrorKind, WireType};
 use crate::node::{Node, Number};
 
 /// Stands in for a field that is missing, after the missing field was reported: never read.
-static ABSENT: Node = Node::Other;
+static ABSENT: Node = Node::Null;
 
 fn fail<T>(path: &DefinitionPath, kind: WireErrorKind) -> Result<T, WireError> {
     Err(WireError::new(path.clone(), kind))
@@ -57,6 +57,44 @@ pub(crate) fn unsigned_32(node: &Node, path: &DefinitionPath) -> Result<u32, Wir
         },
         Node::Number(_) => fail(path, WireErrorKind::OutOfRange),
         _ => wrong_type(path, WireType::Number),
+    }
+}
+
+/// A boolean.
+pub(crate) fn boolean(node: &Node, path: &DefinitionPath) -> Result<bool, WireError> {
+    match node {
+        Node::Bool(value) => Ok(*value),
+        _ => wrong_type(path, WireType::Boolean),
+    }
+}
+
+/// The value of a field that may be absent: `None` for a JSON `null`, else the node itself. What
+/// is not `null` is read as the type it should have, so a wrong type is that type's error.
+pub(crate) fn present(node: &Node) -> Option<&Node> {
+    match node {
+        Node::Null => None,
+        other => Some(other),
+    }
+}
+
+/// An `i64`, written as a string of decimal digits matching `0|-?[1-9][0-9]*`: no `+`, no `-0`,
+/// no exponent and no leading zero. `i64::MIN` is parsed as it is, never as a negated positive.
+pub(crate) fn decimal_i64(node: &Node, path: &DefinitionPath) -> Result<i64, WireError> {
+    let text = string(node, path)?;
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let only_digits = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+    let grammar = only_digits && (!digits.starts_with('0') || text == "0");
+    if !grammar {
+        return fail(
+            path,
+            WireErrorKind::InvalidDecimal {
+                text: text.to_owned(),
+            },
+        );
+    }
+    match text.parse::<i64>() {
+        Ok(value) => Ok(value),
+        Err(_) => fail(path, WireErrorKind::OutOfRange),
     }
 }
 

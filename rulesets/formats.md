@@ -1,6 +1,6 @@
 # File formats
 
-The formats of the ruleset, card catalog and deck list files, and (at the end) of the Game Record and Action documents. The first three are YAML in the restricted subset of ADR-0004: no anchors, aliases, tags, merge keys, duplicate keys or multiple documents, and no implicit typing (`yes` is not a bool, `~` is not a text). The YAML is version 1.2, read by `serde-saphyr`: the key `on` of a triggered Card Effect is written unquoted, which a YAML 1.1 reader would read as `true` (ADR-0046). Numbers and bools in the keys of the format (`version`, `players`, `size`, `max_copies`, `count`, `ordered`, `effects` and so on) must be unquoted YAML scalars: a quoted `"3"` or `"true"` is a text and is rejected, as is `yes`. Unknown keys are rejected. Anything where order matters is a list. The decisions are in ADR-0008 and ADR-0009.
+The formats of the ruleset, card catalog and deck list files, and (at the end) of the Game Record, Action, Observed Step and Observed Action documents. The first three are YAML in the restricted subset of ADR-0004: no anchors, aliases, tags, merge keys, duplicate keys or multiple documents, and no implicit typing (`yes` is not a bool, `~` is not a text). The YAML is version 1.2, read by `serde-saphyr`: the key `on` of a triggered Card Effect is written unquoted, which a YAML 1.1 reader would read as `true` (ADR-0046). Numbers and bools in the keys of the format (`version`, `players`, `size`, `max_copies`, `count`, `ordered`, `effects` and so on) must be unquoted YAML scalars: a quoted `"3"` or `"true"` is a text and is rejected, as is `yes`. Unknown keys are rejected. Anything where order matters is a list. The decisions are in ADR-0008 and ADR-0009.
 
 To write your own files step by step, see [authoring-guide.md](authoring-guide.md).
 
@@ -205,6 +205,41 @@ Every document is an object whose first field is `format_version`, a number; onl
 - **Argument**: `{ "kind": "card", "card" }`. **Answer**: `{ "kind": "option", "index" }` or `{ "kind": "card", "card" }`.
 
 Each of the eight Golden Games has a committed Golden Record, `crates/tcg-loader/tests/golden/<name>.record.json`, written by the ignored test `regenerate_golden_records`.
+
+## Observed Step and Observed Action (Format Version 1)
+
+The Wire Format of what a client receives and sends (ADR-0056), written and read by `tcg-wire` (`write_observed_step`, `read_observed_step`, `write_observed_action`, `read_observed_action`). Everything of the section above holds: canonical JSON, fixed field order, no maps, the same layout, any whitespace and any field order read, the same typed `WireError`s with the same first-error order, every error of shape before any error of an identifier or of the Player order or Terminal Outcome. Three rules are new:
+
+- **An absent value is `null`.** The field is always there; a missing field is still `MissingField`. A value of another type at such a field is the `WrongType` of the type it has when present (`expected` is never "null").
+- **An enum without fields is a snake_case string**, not an object: a Face is `"up"` or `"down"`, a decision kind `"option"` or `"card"`. Any other string is `UnknownKind` at the field itself.
+- **A signed 64-bit value** (an int field value, a Derived Read) is a **decimal string** matching `0|-?[1-9][0-9]*`: no `+`, no `-0`, no leading zero, no exponent (`InvalidDecimal` otherwise), within `-9223372036854775808` to `9223372036854775807` (`OutOfRange` otherwise). A zone count is a `u32` number and a Turn Number a `u32` number from 1 (0 is `OutOfRange`).
+
+A card is named by its **Observed Card**, a `u32` number: no document holds a Card Instance Id, and the reader never asks whether a handle is held, whether an Event applies or whether the state is consistent (that is the Observer's and `translate_action`'s). Derived values are not written: a Concealed Card's face (always down), the winners of a Terminal Outcome (rebuilt from the Player order and the losses, `InvalidTerminalOutcome` at `state.outcome` when the losses are not those of a Terminal Outcome) and the viewer of the state (the step's `viewer`). An id is a string matching the identifier grammar (`InvalidIdentifier`); `state.players` must be a Player Order (`InvalidPlayerOrder` at `state.players`: none, or a Player twice). The document holds no Content Hash and no Deck List, so neither error exists for it.
+
+- **Observed Step document**: `format_version`, `viewer`, `events` (a list of Observed Events), `taken` (a Taken Action or `null`), `state` (an Observed GameState), `derived_reads` (a list of `{ card, field, value }`) and `legal_actions` (a list of Observed Actions).
+- **Observed Action document**: `format_version` and `action`, an Observed Action.
+- **Viewer**: `{ "kind": "player", "player" }`. Format Version 1 has no other kind: a Viewer kind that does not exist yet is written `{ "kind": "unsupported" }`, which the reader rejects as `UnknownKind` at `viewer` (writing stays total, and a new kind needs its own shape).
+- **Observed Action**, tagged by `kind`, as an Action: `{ "kind": "declared", "player", "action", "arguments": [ { "kind": "card", "card" } ] }`, `{ "kind": "answer", "player", "answer" }`, `{ "kind": "pass", "player" }`, `{ "kind": "activate", "player", "card", "ability" }`. An **Observed Answer** is `{ "kind": "option", "index" }`, `{ "kind": "card", "card" }` or `{ "kind": "hidden_card" }`. **Taken Action**: the same, with an argument that is `{ "kind": "card", "card" }` or `{ "kind": "hidden_card" }`.
+- **Observed Event**: `kind` is the snake_case of the variant, then its fields in declaration order under their Rust names (`decision` is the decision kind of `decision_pending`): `card_created` (`card`, `owner`, `definition`, `zone`, `state`), `unseen_card_created` (`owner`, `zone`), `card_moved` (`card`, `player`, `from`, `to`), `card_moved_into_sight` (those and `definition`, `state`), `card_moved_out_of_sight` (`card`, `player`, `from`, `to`), `unseen_card_moved` (`player`, `from`, `to`), `card_moved_face_down` (`card`, `player`, `from`, `to`), `card_moved_face_down_into_sight` (those and `definition`, `state`), `concealed_card_moved_into_sight` (those and `card_type`, `state`), `card_moved_face_down_concealed` (`card`, `player`, `from`, `to`, `card_type`), `card_turned` (`card`, `face`), `card_turned_concealed` (`card`, `card_type`), `concealed_card_turned_face_up` (`card`, `definition`), `concealed_card_moved_face_up` (`card`, `player`, `from`, `to`, `definition`), `zone_shuffled` (`player`, `zone`, `order`: a list of cards), `unseen_zone_shuffled` (`player`, `zone`), `card_state_changed` (`card`, `state`, `value`), `player_state_changed` (`player`, `state`, `value`), `turn_began` (`player`, `turn`), `phase_began` (`phase`), `draw_from_empty_zone` (`player`, `zone`), `game_ended` (`losses`), `decision_pending` (`decider`, `decision`), `decision_answered` (`player`, `answer`), `item_pushed`, `item_resolved` and `item_fizzled` (`item`: a Stack Item).
+- **Field value**: `{ "kind": "int", "value": "<i64 decimal>" }`, `{ "kind": "bool", "value": true }` or `{ "kind": "text", "value": "..." }`. An entry of instance state or of Player state is `{ "state", "value" }`. A **loss** is `{ "player", "reason" }`.
+- **Stack Item**: `{ "controller", "source", "bound": [ { "param", "zone", "card" } ] }`, with `card` a number or `null` (a bound card that left), and `source` either `{ "kind": "action", "action" }` or `{ "kind": "ability", "card", "ability" }` (`card` a number or `null`).
+- **Observed GameState**: `players` (the Player order, a list of `u32`), `active_player`, `turn_number` (a number or `null`), `phase` (an id or `null`), `outcome` (`{ "losses": [ loss ] }` or `null`), `pending` (`{ "decider", "decision" }` or `null`), `stack` (a list of Stack Items), `player_state` (`[ { "player", "states": [ entry ] } ]`), `zones` (`[ { "player", "zones": [ zone ] } ]`), `cards` (`[ { "card", "owner", "definition", "state": [ entry ], "face" } ]`, the Visible Cards by handle) and `concealed` (`[ { "card", "owner", "card_type", "state": [ entry ] } ]`, the Concealed Cards by handle). A **zone** is `{ "kind": "seen", "zone", "cards": [ card ] }` or `{ "kind": "unseen", "zone", "count" }`.
+
+```json
+{
+  "format_version": 1,
+  "viewer": { "kind": "player", "player": 1 },
+  "events": [ { "kind": "phase_began", "phase": "battle" } ],
+  "taken": { "kind": "pass", "player": 1 },
+  "state": { "players": [0, 1], "active_player": 1, "turn_number": 2, "phase": "battle", "outcome": null, "pending": null, "stack": [], "player_state": [], "zones": [], "cards": [], "concealed": [] },
+  "derived_reads": [ { "card": 4, "field": "atk", "value": "1800" } ],
+  "legal_actions": [ { "kind": "declared", "player": 1, "action": "end_turn", "arguments": [] } ]
+}
+```
+
+(The real text is laid out one field per line, and the example is abridged: folded, with an empty Observed GameState.)
+
+The Observed Steps of the `duel-flip-ambush` Golden Game are committed for each Player, `crates/tcg-loader/tests/golden/duel-flip-ambush.observed-steps/player-<p>/<nn>.json` (`00` the Opening Position, `01` to `25` one per Action), written by the ignored test `regenerate_golden_observed_steps`.
 
 ## Starter data for the Small Ruleset
 

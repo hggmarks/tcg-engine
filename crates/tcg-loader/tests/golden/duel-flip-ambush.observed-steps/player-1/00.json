@@ -1,0 +1,964 @@
+{
+  "format_version": 1,
+  "viewer": {
+    "kind": "player",
+    "player": 1
+  },
+  "events": [
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_created",
+      "owner": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_zone_shuffled",
+      "player": 0,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_zone_shuffled",
+      "player": 1,
+      "zone": "deck"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 0,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "gale_hawk",
+      "state": [
+        {
+          "state": "attacked",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "position",
+          "value": {
+            "kind": "text",
+            "value": "attack"
+          }
+        },
+        {
+          "state": "position_fixed",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 1,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "tide_scribe",
+      "state": [
+        {
+          "state": "attacked",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "position",
+          "value": {
+            "kind": "text",
+            "value": "attack"
+          }
+        },
+        {
+          "state": "position_fixed",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 2,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "thorn_knight",
+      "state": [
+        {
+          "state": "attacked",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "position",
+          "value": {
+            "kind": "text",
+            "value": "attack"
+          }
+        },
+        {
+          "state": "position_fixed",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 3,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "lantern_seer",
+      "state": [
+        {
+          "state": "attacked",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "position",
+          "value": {
+            "kind": "text",
+            "value": "attack"
+          }
+        },
+        {
+          "state": "position_fixed",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 4,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "sun_colossus",
+      "state": [
+        {
+          "state": "attacked",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "position",
+          "value": {
+            "kind": "text",
+            "value": "attack"
+          }
+        },
+        {
+          "state": "position_fixed",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "turn_began",
+      "player": 0,
+      "turn": 1
+    },
+    {
+      "kind": "phase_began",
+      "phase": "draw"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
+    }
+  ],
+  "taken": null,
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 0,
+    "turn_number": 1,
+    "phase": "main",
+    "outcome": null,
+    "pending": null,
+    "stack": [],
+    "player_state": [
+      {
+        "player": 0,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "4000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "4000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "player": 0,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 35
+          },
+          {
+            "kind": "unseen",
+            "zone": "hand",
+            "count": 5
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 35
+          },
+          {
+            "kind": "seen",
+            "zone": "hand",
+            "cards": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      }
+    ],
+    "cards": [
+      {
+        "card": 0,
+        "owner": 1,
+        "definition": "gale_hawk",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 1,
+        "owner": 1,
+        "definition": "tide_scribe",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 2,
+        "owner": 1,
+        "definition": "thorn_knight",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 3,
+        "owner": 1,
+        "definition": "lantern_seer",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 4,
+        "owner": 1,
+        "definition": "sun_colossus",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      }
+    ],
+    "concealed": []
+  },
+  "derived_reads": [
+    {
+      "card": 0,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 0,
+      "field": "atk",
+      "value": "1400"
+    },
+    {
+      "card": 0,
+      "field": "def",
+      "value": "600"
+    },
+    {
+      "card": 1,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 1,
+      "field": "atk",
+      "value": "1000"
+    },
+    {
+      "card": 1,
+      "field": "def",
+      "value": "1100"
+    },
+    {
+      "card": 2,
+      "field": "level",
+      "value": "4"
+    },
+    {
+      "card": 2,
+      "field": "atk",
+      "value": "1800"
+    },
+    {
+      "card": 2,
+      "field": "def",
+      "value": "1200"
+    },
+    {
+      "card": 3,
+      "field": "level",
+      "value": "2"
+    },
+    {
+      "card": 3,
+      "field": "atk",
+      "value": "500"
+    },
+    {
+      "card": 3,
+      "field": "def",
+      "value": "800"
+    },
+    {
+      "card": 4,
+      "field": "level",
+      "value": "7"
+    },
+    {
+      "card": 4,
+      "field": "atk",
+      "value": "2800"
+    },
+    {
+      "card": 4,
+      "field": "def",
+      "value": "2100"
+    }
+  ],
+  "legal_actions": []
+}

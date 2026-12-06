@@ -40,6 +40,69 @@ pub struct ObservedGameState {
     concealed: Vec<ConcealedCard>,
 }
 
+/// The fields of an [`ObservedGameState`], for building one from what a Wire Format document holds
+/// (ADR-0056). Public fields, so the reader names each one: `ObservedGameState::from_parts` takes
+/// them as they are and does not check that they are consistent with each other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObservedGameStateParts {
+    pub viewer: Viewer,
+    pub player_order: PlayerOrder,
+    pub active_player: PlayerId,
+    pub turn_number: Option<TurnNumber>,
+    pub phase: Option<PhaseId>,
+    pub outcome: Option<TerminalOutcome>,
+    pub pending: Option<ObservedPendingDecision>,
+    pub stack: Vec<ObservedStackItem>,
+    /// The Player state of every Player, in the order of `zones`.
+    pub player_state: Vec<(PlayerId, Vec<(PlayerStateId, FieldValue)>)>,
+    pub zones: Vec<(PlayerId, Vec<ObservedZone>)>,
+    /// By ascending Observed Card.
+    pub cards: Vec<VisibleCard>,
+    /// By ascending Observed Card.
+    pub concealed: Vec<ConcealedCard>,
+}
+
+impl ObservedGameState {
+    /// The Observed GameState with exactly these parts. It validates nothing: the Wire Format's
+    /// reader checks the shape and the grammar of a document and no more (ADR-0056), and whether
+    /// the parts describe a Game is for `apply` and the Observer to say. Observing a GameState
+    /// (`observe`) is how a consistent one is built.
+    pub fn from_parts(parts: ObservedGameStateParts) -> Self {
+        Self {
+            viewer: parts.viewer,
+            player_order: parts.player_order,
+            active_player: parts.active_player,
+            turn_number: parts.turn_number,
+            phase: parts.phase,
+            outcome: parts.outcome,
+            pending: parts.pending,
+            stack: parts.stack,
+            player_state: parts.player_state,
+            zones: parts.zones,
+            cards: parts.cards,
+            concealed: parts.concealed,
+        }
+    }
+
+    /// The parts of this Observed GameState; `from_parts` of them is an equal one.
+    pub fn to_parts(&self) -> ObservedGameStateParts {
+        ObservedGameStateParts {
+            viewer: self.viewer,
+            player_order: self.player_order.clone(),
+            active_player: self.active_player,
+            turn_number: self.turn_number,
+            phase: self.phase.clone(),
+            outcome: self.outcome.clone(),
+            pending: self.pending,
+            stack: self.stack.clone(),
+            player_state: self.player_state.clone(),
+            zones: self.zones.clone(),
+            cards: self.cards.clone(),
+            concealed: self.concealed.clone(),
+        }
+    }
+}
+
 /// The decision a Resolution is paused at, as every Viewer sees it (ADR-0033): who is asked and
 /// what kind. Never the Paused Resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -681,14 +744,14 @@ impl ObservedGameState {
             }
             ObservedEvent::DrawFromEmptyZone { player, zone } => {
                 let at = self.locate(*player, zone).ok_or(misfit)?;
-                let count = self
+                let empty = self
                     .view_at(at)
                     .map(|view| match view {
-                        ZoneView::Seen(cards) => cards.len(),
-                        ZoneView::Unseen { count } => *count,
+                        ZoneView::Seen(cards) => cards.is_empty(),
+                        ZoneView::Unseen { count } => *count == 0,
                     })
                     .ok_or(misfit)?;
-                if count != 0 {
+                if !empty {
                     return Err(misfit);
                 }
                 Ok(())
@@ -825,7 +888,7 @@ impl ObservedGameState {
     }
 
     /// The count of a zone the Viewer cannot see.
-    fn unseen_count(&self, at: ZoneAt) -> Option<usize> {
+    fn unseen_count(&self, at: ZoneAt) -> Option<u32> {
         match self.view_at(at)? {
             ZoneView::Seen(_) => None,
             ZoneView::Unseen { count } => Some(*count),
@@ -844,7 +907,7 @@ impl ObservedGameState {
         }
     }
 
-    fn set_unseen_count(&mut self, at: ZoneAt, count: usize) {
+    fn set_unseen_count(&mut self, at: ZoneAt, count: u32) {
         if let Some(ZoneView::Unseen { count: held }) = self.view_mut_at(at) {
             *held = count;
         }
@@ -939,10 +1002,27 @@ enum ZoneView {
     /// The Viewer sees the cards, bottom first.
     Seen(Vec<ObservedCard>),
     /// The Viewer sees only the count: not which cards, nor their order.
-    Unseen { count: usize },
+    Unseen { count: u32 },
 }
 
 impl ObservedZone {
+    /// A zone the Viewer sees: its Observed Cards, bottom first.
+    pub fn seen(zone: ZoneId, cards: Vec<ObservedCard>) -> Self {
+        Self {
+            zone,
+            view: ZoneView::Seen(cards),
+        }
+    }
+
+    /// A zone the Viewer cannot see: only how many cards it holds. The count is a `u32`, as the
+    /// Card Instance Ids a zone holds are, so no zone of a Game holds more.
+    pub fn unseen(zone: ZoneId, count: u32) -> Self {
+        Self {
+            zone,
+            view: ZoneView::Unseen { count },
+        }
+    }
+
     /// The zone.
     pub fn zone(&self) -> &ZoneId {
         &self.zone
@@ -952,7 +1032,16 @@ impl ObservedZone {
     pub fn count(&self) -> usize {
         match &self.view {
             ZoneView::Seen(cards) => cards.len(),
-            ZoneView::Unseen { count } => *count,
+            ZoneView::Unseen { count } => usize::try_from(*count).unwrap_or(usize::MAX),
+        }
+    }
+
+    /// The exact number of cards of a zone the Viewer cannot see; `None` when the Viewer sees the
+    /// zone (its cards are then [`cards`](Self::cards)).
+    pub fn unseen_count(&self) -> Option<u32> {
+        match &self.view {
+            ZoneView::Seen(_) => None,
+            ZoneView::Unseen { count } => Some(*count),
         }
     }
 
@@ -979,6 +1068,24 @@ pub struct VisibleCard {
 }
 
 impl VisibleCard {
+    /// A Visible Card with these facts, for the Wire Format's reader (ADR-0056). It validates
+    /// nothing.
+    pub fn new(
+        card: ObservedCard,
+        owner: PlayerId,
+        definition: CardId,
+        state: Vec<(StateName, FieldValue)>,
+        face: Face,
+    ) -> Self {
+        Self {
+            card,
+            owner,
+            definition,
+            state,
+            face,
+        }
+    }
+
     /// The Observed Card the Viewer holds for it.
     pub fn card(&self) -> ObservedCard {
         self.card
@@ -1017,6 +1124,22 @@ pub struct ConcealedCard {
 }
 
 impl ConcealedCard {
+    /// A Concealed Card with these facts, for the Wire Format's reader (ADR-0056). It validates
+    /// nothing; its Face is always down.
+    pub fn new(
+        card: ObservedCard,
+        owner: PlayerId,
+        card_type: CardTypeId,
+        state: Vec<(StateName, FieldValue)>,
+    ) -> Self {
+        Self {
+            card,
+            owner,
+            card_type,
+            state,
+        }
+    }
+
     /// The Observed Card the Viewer holds for it.
     pub fn card(&self) -> ObservedCard {
         self.card
@@ -1077,7 +1200,8 @@ pub(super) fn observe(
                 ZoneView::Seen(handles)
             } else {
                 ZoneView::Unseen {
-                    count: stored.cards().len(),
+                    count: u32::try_from(stored.cards().len())
+                        .map_err(|_| ObservationError::ObserverOutOfStep)?,
                 }
             };
             observed.push(ObservedZone {

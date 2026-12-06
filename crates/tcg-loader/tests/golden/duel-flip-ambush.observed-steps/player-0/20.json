@@ -1,0 +1,537 @@
+{
+  "format_version": 1,
+  "viewer": {
+    "kind": "player",
+    "player": 0
+  },
+  "events": [
+    {
+      "kind": "card_moved",
+      "card": 3,
+      "player": 0,
+      "from": "hand",
+      "to": "monster_zone"
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "normal_summoned",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 3,
+      "state": "position_fixed",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    }
+  ],
+  "taken": {
+    "kind": "declared",
+    "player": 0,
+    "action": "normal_summon",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 3
+      }
+    ]
+  },
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 0,
+    "turn_number": 5,
+    "phase": "main",
+    "outcome": null,
+    "pending": null,
+    "stack": [],
+    "player_state": [
+      {
+        "player": 0,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "4000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "states": [
+          {
+            "state": "life_points",
+            "value": {
+              "kind": "int",
+              "value": "2000"
+            }
+          },
+          {
+            "state": "normal_summoned",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "player": 0,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 33
+          },
+          {
+            "kind": "seen",
+            "zone": "hand",
+            "cards": [
+              0,
+              6,
+              8
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": [
+              4,
+              1
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": [
+              2,
+              3
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 33
+          },
+          {
+            "kind": "unseen",
+            "zone": "hand",
+            "count": 5
+          },
+          {
+            "kind": "seen",
+            "zone": "graveyard",
+            "cards": [
+              5
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "monster_zone",
+            "cards": [
+              7
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "spell_trap_zone",
+            "cards": []
+          }
+        ]
+      }
+    ],
+    "cards": [
+      {
+        "card": 0,
+        "owner": 0,
+        "definition": "rallying_cry",
+        "state": [
+          {
+            "state": "set_this_turn",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 1,
+        "owner": 0,
+        "definition": "burrow_mole",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "defence"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 2,
+        "owner": 0,
+        "definition": "ashen_minotaur",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 3,
+        "owner": 0,
+        "definition": "gale_hawk",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 4,
+        "owner": 0,
+        "definition": "ambush_snare",
+        "state": [
+          {
+            "state": "set_this_turn",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 5,
+        "owner": 1,
+        "definition": "thorn_knight",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
+        "owner": 0,
+        "definition": "ash_sprite",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 8,
+        "owner": 0,
+        "definition": "moss_toad",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "attack"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      }
+    ],
+    "concealed": [
+      {
+        "card": 7,
+        "owner": 1,
+        "card_type": "monster",
+        "state": [
+          {
+            "state": "attacked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "position",
+            "value": {
+              "kind": "text",
+              "value": "defence"
+            }
+          },
+          {
+            "state": "position_fixed",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "derived_reads": [
+    {
+      "card": 1,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 1,
+      "field": "atk",
+      "value": "600"
+    },
+    {
+      "card": 1,
+      "field": "def",
+      "value": "400"
+    },
+    {
+      "card": 2,
+      "field": "level",
+      "value": "5"
+    },
+    {
+      "card": 2,
+      "field": "atk",
+      "value": "2000"
+    },
+    {
+      "card": 2,
+      "field": "def",
+      "value": "1600"
+    },
+    {
+      "card": 3,
+      "field": "level",
+      "value": "3"
+    },
+    {
+      "card": 3,
+      "field": "atk",
+      "value": "1400"
+    },
+    {
+      "card": 3,
+      "field": "def",
+      "value": "600"
+    },
+    {
+      "card": 5,
+      "field": "level",
+      "value": "4"
+    },
+    {
+      "card": 5,
+      "field": "atk",
+      "value": "1800"
+    },
+    {
+      "card": 5,
+      "field": "def",
+      "value": "1200"
+    },
+    {
+      "card": 6,
+      "field": "level",
+      "value": "1"
+    },
+    {
+      "card": 6,
+      "field": "atk",
+      "value": "500"
+    },
+    {
+      "card": 6,
+      "field": "def",
+      "value": "200"
+    },
+    {
+      "card": 8,
+      "field": "level",
+      "value": "1"
+    },
+    {
+      "card": 8,
+      "field": "atk",
+      "value": "300"
+    },
+    {
+      "card": 8,
+      "field": "def",
+      "value": "500"
+    }
+  ],
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "set_trap",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "change_position",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "to_battle",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "end_turn",
+      "arguments": []
+    }
+  ]
+}

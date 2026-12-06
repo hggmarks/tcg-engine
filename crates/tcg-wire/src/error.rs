@@ -3,7 +3,9 @@
 use std::fmt;
 
 use tcg_engine::deck_list::DeckError;
+use tcg_engine::declarative::ApplyError;
 use tcg_engine::definition_path::DefinitionPath;
+use tcg_engine::player::PlayerOrderError;
 
 /// Why a document cannot be read, and where. The first error found wins, in the order the module
 /// documentation of the crate gives.
@@ -31,13 +33,16 @@ pub enum WireErrorKind {
     DuplicateField { field: String },
     /// The value that is not of the type.
     WrongType { expected: WireType },
-    /// A `u32` that is negative, not an integer or above `u32::MAX`, or a decimal above
-    /// `u64::MAX`; the value. (A number beyond the range of `f64`, such as `1e400`, is not this: it
+    /// A `u32` that is negative, not an integer or above `u32::MAX`, a Turn Number of 0, or a
+    /// decimal beyond `u64` (a Seed) or beyond `i64` (an int field value or a Derived Read); the
+    /// value. (A number beyond the range of `f64`, such as `1e400`, is not this: it
     /// is a syntax error of the document, `MalformedJson` at the root.)
     OutOfRange,
-    /// A decimal string that does not match `0|[1-9][0-9]*`; the value.
+    /// A decimal string that does not match `0|[1-9][0-9]*` (`0|-?[1-9][0-9]*` for a signed one);
+    /// the value.
     InvalidDecimal { text: String },
-    /// The `kind` field of a tagged object, whose value is not one of its kinds.
+    /// The `kind` field of a tagged object, whose value is not one of its kinds; or a string that is
+    /// not one of the values of an enum without fields (a Face, a decision kind), at the field.
     UnknownKind { kind: String },
     /// The string that does not match the identifier grammar.
     InvalidIdentifier { id: String },
@@ -45,6 +50,11 @@ pub enum WireErrorKind {
     InvalidContentHash { text: String },
     /// `decks[i]`: the Deck List of seat `i` is not legal for the ruleset it is read with.
     InvalidDeckList { error: DeckError },
+    /// `state.players` of an Observed Step: the Players are not a Player Order (none, or one twice).
+    InvalidPlayerOrder { error: PlayerOrderError },
+    /// `state.outcome` of an Observed Step: the losses are not those of a Terminal Outcome of the
+    /// Players of the state (none, an unknown Player, or not in seat order).
+    InvalidTerminalOutcome { error: ApplyError },
 }
 
 /// The JSON type a value was expected to have.
@@ -54,6 +64,7 @@ pub enum WireType {
     Array,
     String,
     Number,
+    Boolean,
 }
 
 impl fmt::Display for WireType {
@@ -63,6 +74,7 @@ impl fmt::Display for WireType {
             Self::Array => "an array",
             Self::String => "a string",
             Self::Number => "a number",
+            Self::Boolean => "a boolean",
         })
     }
 }
@@ -91,6 +103,10 @@ impl fmt::Display for WireErrorKind {
                 write!(f, "`{text}` is not 64 lowercase hexadecimal digits")
             }
             Self::InvalidDeckList { error } => write!(f, "invalid Deck List: {error}"),
+            Self::InvalidPlayerOrder { error } => write!(f, "invalid Player Order: {error}"),
+            Self::InvalidTerminalOutcome { error } => {
+                write!(f, "invalid Terminal Outcome: {error}")
+            }
         }
     }
 }

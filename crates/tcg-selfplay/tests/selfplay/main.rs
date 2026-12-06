@@ -8,6 +8,7 @@ mod effects_games;
 mod invariant_checks;
 mod observation_checks;
 mod observation_subsets;
+mod observed_step_wire;
 mod option_choice;
 mod record_and_replay;
 mod response_games;

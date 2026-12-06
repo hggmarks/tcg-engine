@@ -1,4 +1,5 @@
 crates/tcg-loader/tests/golden/*.trace text eol=lf
 crates/tcg-loader/tests/golden/*.record.json text eol=lf
+crates/tcg-loader/tests/golden/*.observed-steps/*/*.json text eol=lf
 crates/tcg-selfplay/tests/selfplay/golden/*.digest text eol=lf
 rulesets/** text eol=lf

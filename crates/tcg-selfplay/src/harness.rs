@@ -10,7 +10,8 @@ use std::num::NonZeroU64;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, DeclarativeRuleset, Event, GameCreation, GameCreationError, GameRecord, GameState,
-    ObservedEvent, ObservedGameState, Observer, Rejection, Replay, ReplayError, Viewer,
+    ObservedEvent, ObservedGameState, ObservedStep, Observer, Rejection, Replay, ReplayError,
+    Viewer,
 };
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset::{EventTrace, LegalActions, Ruleset, Transition};
@@ -24,8 +25,7 @@ use crate::invariants::{
     InvariantViolation,
 };
 use crate::observations::{
-    check_hidden_cards_ignored, check_observed_actions, check_observed_consistency, ObservedStep,
-    ReplayedStep,
+    check_hidden_cards_ignored, check_observed_actions, check_observed_consistency, ReplayedStep,
 };
 
 /// The constant the policy's generator is derived with: the policy draws from

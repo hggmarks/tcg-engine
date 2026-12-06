@@ -125,11 +125,9 @@ impl TerminalOutcome {
 
     /// The Terminal Outcome of a Game of `players` that ends with `losses`: the winners are the
     /// Players who did not lose. Shared by `GameState::apply` and the Observed GameState's apply
-    /// (ADR-0029), so both reject the same losses.
-    pub(crate) fn of(
-        players: &PlayerOrder,
-        losses: &[Loss],
-    ) -> Result<TerminalOutcome, ApplyError> {
+    /// (ADR-0029), so both reject the same losses, and by the Wire Format's reader, which rebuilds
+    /// the outcome from the Player order and the losses (ADR-0056).
+    pub fn of(players: &PlayerOrder, losses: &[Loss]) -> Result<TerminalOutcome, ApplyError> {
         if losses.is_empty() {
             return Err(ApplyError::NoLoser);
         }
