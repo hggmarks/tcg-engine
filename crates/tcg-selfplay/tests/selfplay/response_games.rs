@@ -12,9 +12,9 @@ use tcg_engine::ruleset_definition::{ActionId, DeckInputId};
 use tcg_selfplay::{self_play, verify_record, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
-    decks, digest_line, effects, effects_decks, fnv1a, pin_difference, response, response_decks,
-    small, FNV_START, MAX_STEPS, RESPONSE_CATALOG, RESPONSE_DECK_A, RESPONSE_DECK_B,
-    RESPONSE_RULESET,
+    decks, digest_line, effects, effects_decks, fnv1a, pin_difference, record_round_trip_failure,
+    response, response_decks, small, FNV_START, MAX_STEPS, RESPONSE_CATALOG, RESPONSE_DECK_A,
+    RESPONSE_DECK_B, RESPONSE_RULESET,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -184,9 +184,12 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<ResponseUse> {
     let mut longest = 0;
     let mut digests = Vec::new();
     let mut used = ResponseUse::default();
+    let mut round_trips = 0;
     for seed in seeds {
         match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
+                round_trips += 1;
+                failures.extend(record_round_trip_failure(&ruleset, &game.record));
                 let game_use = response_use(&game);
                 used.add(game_use);
                 let pushed = ability_pushes(&game);
@@ -219,10 +222,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<ResponseUse> {
                 longest = longest.max(game.record.actions().len());
                 digests.push(digest_line(seed, &game));
             }
-            Err(failure) => failures.push(format!(
-                "seed {}: failed after Action index {:?}: {:?}",
-                failure.seed.0, failure.action_index, failure.kind
-            )),
+            Err(failure) => failures.push(failure.to_string()),
         }
     }
     SeedRangePlay {
@@ -230,6 +230,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<ResponseUse> {
         longest,
         digests,
         used,
+        round_trips,
     }
 }
 
@@ -302,6 +303,13 @@ fn response_self_play_covers_every_response_use_and_matches_the_pin_over_1000_se
         );
     }
     let longest = plays.iter().map(|play| play.longest).max().unwrap_or(0);
+    // Every Game Record of the 1,000 Seeds was written and read back (the part tests list any
+    // failure), so a range that skipped its round trips fails here.
+    assert_eq!(
+        plays.iter().map(|play| play.round_trips).sum::<usize>(),
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "the Game Records round-tripped over the Wire Format"
+    );
     let mut used = ResponseUse::default();
     let mut digests = Vec::new();
     for play in &plays {

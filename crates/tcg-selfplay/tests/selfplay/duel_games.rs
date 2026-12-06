@@ -23,8 +23,8 @@ use tcg_engine::ruleset_definition::{
 use tcg_selfplay::{self_play, verify_record, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
-    declared, digest_line, duel, duel_decks, edit, pin_difference, DUEL_DECK_A, DUEL_DECK_B,
-    MAX_STEPS,
+    declared, digest_line, duel, duel_decks, edit, pin_difference, record_round_trip_failure,
+    DUEL_DECK_A, DUEL_DECK_B, MAX_STEPS,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -423,10 +423,14 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<DuelRangeUse> {
         longest: 0,
         digests: Vec::new(),
         used: DuelRangeUse::default(),
+        round_trips: 0,
     };
     for seed in seeds {
         match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
+                play.round_trips += 1;
+                play.failures
+                    .extend(record_round_trip_failure(&ruleset, &game.record));
                 play.used.counts.add(duel_use(&game));
                 match game.state.outcome() {
                     None => play
@@ -462,10 +466,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<DuelRangeUse> {
                 play.longest = play.longest.max(game.record.actions().len());
                 play.digests.push(digest_line(seed, &game));
             }
-            Err(failure) => play.failures.push(format!(
-                "seed {}: failed after Action index {:?}: {:?}",
-                failure.seed.0, failure.action_index, failure.kind
-            )),
+            Err(failure) => play.failures.push(failure.to_string()),
         }
     }
     play
@@ -537,6 +538,13 @@ fn duel_self_play_covers_every_duel_use_and_matches_the_pin_over_1000_seeds() {
         );
     }
     let longest = plays.iter().map(|play| play.longest).max().unwrap_or(0);
+    // Every Game Record of the 1,000 Seeds was written and read back (the part tests list any
+    // failure), so a range that skipped its round trips fails here.
+    assert_eq!(
+        plays.iter().map(|play| play.round_trips).sum::<usize>(),
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "the Game Records round-tripped over the Wire Format"
+    );
     let mut used = DuelUse::default();
     let mut digests = Vec::new();
     let (mut drawn, mut life_out, mut deck_out) = (0, 0, 0);

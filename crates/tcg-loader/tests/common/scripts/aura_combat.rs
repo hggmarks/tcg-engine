@@ -23,16 +23,7 @@ pub fn header() -> String {
 }
 
 /// The cards only these tests need, appended to the text of the real catalog.
-pub const TEST_CARDS: &str = "
-  - { id: pit_brute, type: creature, fields: { name: \"Pit Brute\", cost: 2, power: 4 } }
-  - { id: proud_recruit, type: creature, fields: { name: \"Proud Recruit\", cost: 1, power: 2 }, effects: [ { on: { enter: field }, if: { gte: [ { ref: self.power }, 3 ] }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ] }
-  - { id: titan_aura, type: creature, fields: { name: \"Titan Aura\", cost: 1, power: 0 }, effects: [ { while: true, scope: { zone: field, card_type: creature }, modify: { field: power, amount: 9223372036854775807 } } ] }
-  - { id: drill_sergeant, type: creature, fields: { name: \"Drill Sergeant\", cost: 1, power: 1 }, effects: [ { while: { eq: [ { ref: self.tapped }, true ] }, scope: { zone: field, card_type: creature }, modify: { field: power, amount: 1 } } ] }
-  - { id: tithe_collector, type: creature, fields: { name: \"Tithe Collector\", cost: 1, power: 1 }, effects: [ { while: true, scope: { zone: hand, card_type: creature }, modify: { field: cost, amount: -1 } } ] }
-  - { id: proud_aura, type: creature, fields: { name: \"Proud Aura\", cost: 1, power: 2 }, effects: [ { while: true, scope: { zone: field, card_type: creature, include_self: true }, modify: { field: power, amount: 1 } }, { on: { enter: field }, if: { gte: [ { ref: self.power }, 3 ] }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ] }
-  - { id: exit_aura, type: creature, fields: { name: \"Exit Aura\", cost: 1, power: 2 }, effects: [ { while: true, scope: { zone: field, card_type: creature, include_self: true }, modify: { field: power, amount: 1 } }, { on: { enter: trash }, if: { gte: [ { ref: self.power }, 3 ] }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ] }
-  - { id: frail_leader, type: leader, fields: { name: \"Frail Leader\", power: 2, life: 1 } }
-";
+pub const TEST_CARDS: &str = include_str!("aura_combat_cards.yaml");
 
 /// The deck of a seat: 1 Leader, 50 creatures (at most 4 of each), 10 mana.
 pub fn deck_yaml(leader: &str) -> String {

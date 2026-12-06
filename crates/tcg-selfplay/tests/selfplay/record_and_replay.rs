@@ -1,10 +1,13 @@
 //! Game Records and exact Replay (ADR-0019).
 
-use tcg_engine::declarative::{DeclarativeRuleset, GameRecord, Rejection, ReplayError};
+use tcg_engine::card_catalog::CatalogMeta;
+use tcg_engine::declarative::{
+    DeclarativeRuleset, GameCreationError, GameRecord, Rejection, ReplayError,
+};
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset_definition::RulesetId;
+use tcg_engine::ruleset_definition::{RulesetId, RulesetVersion};
 use tcg_loader::{content_hash, load_card_catalog, load_ruleset_definition};
-use tcg_selfplay::{self_play, Checks};
+use tcg_selfplay::{self_play, verify_record, Checks, FailureKind};
 
 use crate::common::{
     decks, p, pass, ruleset_from, small, small_version_2, MAX_STEPS, SMALL_CATALOG, SMALL_RULESET,
@@ -300,4 +303,143 @@ fn the_ruleset_hash_is_checked_before_the_catalog_identity() {
             ruleset_version: small_version_2().definition().meta().version(),
         })
     );
+}
+
+/// The checks of Replay that come before its result, in the order ADR-0054 gives, each with a way
+/// to make a record fail it: the ruleset id and version, the ruleset Content Hash, the catalog's
+/// identity, the catalog Content Hash, the creation of the Game and the first Action.
+const REPLAY_CHECKS: [&str; 6] = [
+    "RulesetMismatch",
+    "RulesetContentHashMismatch",
+    "CatalogMismatch",
+    "CatalogContentHashMismatch",
+    "Creation",
+    "ActionRejected",
+];
+
+/// A record of the real Small Ruleset that fails each of `failing` (indexes of `REPLAY_CHECKS`) and
+/// none of the others, and the error Replay gives for the earliest of them.
+fn record_failing(failing: &[usize]) -> (GameRecord, ReplayError) {
+    let ruleset = small();
+    let good = small_record();
+    let fails = |check: usize| failing.contains(&check);
+    let ruleset_version = if fails(0) {
+        RulesetVersion::new(9)
+    } else {
+        good.ruleset_version()
+    };
+    let ruleset_hash = if fails(1) {
+        content_hash("another ruleset text")
+    } else {
+        good.ruleset_content_hash()
+    };
+    let catalog = CatalogMeta::new(
+        good.catalog().ruleset().clone(),
+        if fails(2) {
+            RulesetVersion::new(9)
+        } else {
+            good.catalog().ruleset_version()
+        },
+        if fails(3) {
+            content_hash("another catalog text")
+        } else {
+            good.catalog().content_hash()
+        },
+    );
+    let decks = if fails(4) {
+        good.decks()[..1].to_vec()
+    } else {
+        good.decks().to_vec()
+    };
+    let actions = if fails(5) {
+        vec![pass(1)]
+    } else {
+        good.actions().to_vec()
+    };
+    let record = GameRecord::from_parts(
+        good.ruleset_id().clone(),
+        ruleset_version,
+        ruleset_hash,
+        catalog.clone(),
+        decks,
+        good.seed(),
+        actions,
+    );
+    let earliest = failing.iter().min().copied().expect("a failing check");
+    let meta = ruleset.definition().meta();
+    let expected = match earliest {
+        0 => ReplayError::RulesetMismatch {
+            record_id: RulesetId::new("small"),
+            record_version: RulesetVersion::new(9),
+            ruleset_id: meta.id().clone(),
+            ruleset_version: meta.version(),
+        },
+        1 => ReplayError::RulesetContentHashMismatch {
+            record: content_hash("another ruleset text"),
+            ruleset: meta.content_hash(),
+        },
+        2 => ReplayError::CatalogMismatch {
+            record: catalog,
+            ruleset: ruleset.catalog().meta().clone(),
+        },
+        3 => ReplayError::CatalogContentHashMismatch {
+            record: content_hash("another catalog text"),
+            ruleset: ruleset.catalog().meta().content_hash(),
+        },
+        4 => ReplayError::Creation(GameCreationError::WrongDeckCount {
+            players: 2,
+            decks: 1,
+        }),
+        _ => ReplayError::ActionRejected {
+            index: 0,
+            rejection: Rejection::NotDecidingPlayer {
+                player: p(1),
+                deciding: p(0),
+            },
+        },
+    };
+    (record, expected)
+}
+
+#[test]
+fn replay_reports_the_earlier_of_each_adjacent_pair_of_identity_checks() {
+    let ruleset = small();
+    // Each check alone fails with its own error, so that a row cannot pass on another one.
+    for (check, name) in REPLAY_CHECKS.iter().enumerate() {
+        let (record, expected) = record_failing(&[check]);
+        assert_eq!(
+            ruleset.replay(&record).err(),
+            Some(expected),
+            "{name} alone"
+        );
+    }
+    // Each adjacent pair of checks, both failing: the earlier one is reported, by `replay`, by
+    // `verify_record`, and, for the four identity checks, by `check_record_identities`.
+    for earlier in 0..REPLAY_CHECKS.len() - 1 {
+        let later = earlier + 1;
+        let (record, expected) = record_failing(&[earlier, later]);
+        let what = format!(
+            "{} and {} failing",
+            REPLAY_CHECKS[earlier], REPLAY_CHECKS[later]
+        );
+        assert_eq!(
+            ruleset.replay(&record).err(),
+            Some(expected.clone()),
+            "{what}"
+        );
+        let failure = verify_record(&ruleset, &record).expect_err("the record is rejected");
+        assert_eq!(
+            failure.kind,
+            FailureKind::Replay(expected.clone()),
+            "{what}"
+        );
+        assert_eq!(failure.action_index, None, "{what}: before any Action");
+        if later < 4 {
+            assert_eq!(
+                ruleset.check_record_identities(&record),
+                Err(expected),
+                "{what}"
+            );
+        }
+    }
 }

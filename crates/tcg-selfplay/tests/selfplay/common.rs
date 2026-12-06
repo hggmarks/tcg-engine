@@ -1,12 +1,13 @@
 //! Fixtures shared by the self-play tests: the real Small Ruleset, catalog and sample decks.
 
 use tcg_engine::deck_list::DeckList;
-use tcg_engine::declarative::{Action, Argument, DeclarativeRuleset, Event, GameState};
+use tcg_engine::declarative::{Action, Argument, DeclarativeRuleset, Event, GameRecord, GameState};
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset::{EventTrace, Ruleset};
 use tcg_engine::ruleset_definition::ActionId;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 use tcg_selfplay::SelfPlayGame;
+use tcg_wire::{read_game_record, write_game_record};
 
 pub const SMALL_RULESET: &str =
     include_str!("../../../../rulesets/small-ruleset/small-ruleset.yaml");
@@ -275,4 +276,30 @@ pub fn assert_same_game_but_for_cap_rejections(one: &SelfPlayGame, other: &SelfP
     assert!(one.creation == other.creation, "{at}: creation");
     assert!(one.traces == other.traces, "{at}: Event Traces");
     assert!(one.state == other.state, "{at}: final GameState");
+}
+
+/// The round trip of a Game Record over the Wire Format (ticket #127): the record is written, read
+/// back with `ruleset` (it must be an equal value), and written again (it must be the same bytes).
+/// The answer is the line of the first thing that is wrong, or `None`.
+pub fn record_round_trip_failure(
+    ruleset: &DeclarativeRuleset,
+    record: &GameRecord,
+) -> Option<String> {
+    let seed = record.seed().0;
+    let text = write_game_record(record);
+    let read = match read_game_record(&text, ruleset) {
+        Ok(read) => read,
+        Err(error) => {
+            return Some(format!(
+                "seed {seed}: the record does not read back: {error}"
+            ))
+        }
+    };
+    if read != *record {
+        return Some(format!(
+            "seed {seed}: the record read back is not the one written"
+        ));
+    }
+    (write_game_record(&read) != text)
+        .then(|| format!("seed {seed}: the record read back writes other bytes"))
 }

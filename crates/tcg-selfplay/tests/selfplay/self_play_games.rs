@@ -2,17 +2,19 @@
 
 use std::num::NonZeroU64;
 
-use tcg_engine::declarative::{GameRecord, Rejection, ReplayError};
+use tcg_engine::declarative::{DeclarativeRuleset, GameRecord, Rejection, ReplayError};
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_selfplay::{
     self_play, verify_record, Checks, FailureKind, SelfPlayFailure, TriggerCapRejections,
-    POLICY_STREAM,
+    FAILURE_RECORD_HEADING, POLICY_STREAM,
 };
+use tcg_wire::{read_game_record, write_game_record};
 
 use crate::common::{
     assert_same_game_but_for_cap_rejections, decks, digest_line, edit, p, pass, pin_difference,
-    ruleset_from, small, small_version_2, MAX_STEPS, SMALL_CATALOG, SMALL_RULESET,
+    record_round_trip_failure, ruleset_from, small, small_version_2, MAX_STEPS, SMALL_CATALOG,
+    SMALL_RULESET,
 };
 
 /// The Seeds of the self-play pin: `0..PINNED_SEEDS`.
@@ -34,22 +36,29 @@ fn self_play_ends_every_game_over_1000_seeds_with_every_engine_invariant_holding
     let mut failures = Vec::new();
     let mut longest = 0;
     let mut digests = Vec::new();
+    let mut round_trips = 0;
     for seed in 0..PINNED_SEEDS {
         match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
+                round_trips += 1;
+                failures.extend(record_round_trip_failure(&ruleset, &game.record));
                 if game.state.outcome().is_none() {
                     failures.push(format!("seed {seed}: the Game has no Terminal Outcome"));
                 }
                 longest = longest.max(game.record.actions().len());
                 digests.push(digest_line(seed, &game));
             }
-            Err(failure) => failures.push(format!(
-                "seed {}: failed after Action index {:?}: {:?}",
-                failure.seed.0, failure.action_index, failure.kind
-            )),
+            Err(failure) => failures.push(failure.to_string()),
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    // Every Game Record of the 1,000 Seeds was written and read back as an equal value and the
+    // same bytes.
+    assert_eq!(
+        round_trips,
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "the Game Records round-tripped over the Wire Format"
+    );
     assert!(
         longest * 2 < MAX_STEPS,
         "the Step Cap of {MAX_STEPS} has no headroom over the longest Game ({longest} Actions)"
@@ -172,8 +181,9 @@ fn a_game_that_ends_on_its_last_allowed_step_is_not_a_failure() {
     assert!(none.record.actions().is_empty());
 }
 
-#[test]
-fn a_game_without_a_legal_action_is_a_failure() {
+/// The Small Ruleset with no Action that can be taken at the start: the Game is on and nothing can
+/// be done.
+fn impossible_ruleset() -> DeclarativeRuleset {
     // `play_creature` and `pass_turn` get `where: false`; `attack` has no attacker at the start. None
     // can be taken at the start: the Game is on and nothing can be done. (The Phase
     // cannot list no action: ADR-0027 asks one that ends the Turn.)
@@ -190,7 +200,12 @@ fn a_game_without_a_legal_action_is_a_failure() {
             "  - id: pass_turn\n    params:\n      - {{ name: card, zone: hand, {never}\n    effects:"
         ),
     );
-    let ruleset = ruleset_from(&impossible, SMALL_CATALOG);
+    ruleset_from(&impossible, SMALL_CATALOG)
+}
+
+#[test]
+fn a_game_without_a_legal_action_is_a_failure() {
+    let ruleset = impossible_ruleset();
     let decks = decks(&ruleset);
     let failure = self_play(&ruleset, &decks, Seed(5), MAX_STEPS, Checks::On)
         .expect_err("there is no Legal Action");
@@ -305,4 +320,57 @@ fn observing_never_changes_a_game() {
         assert!(on == engine_only, "seed {seed}: On and EngineOnly");
         assert_same_game_but_for_cap_rejections(&on, &off, &format!("seed {seed}: On and Off"));
     }
+}
+
+/// The Game Record in the report of `failure`: the report is the failure line, the heading
+/// [`FAILURE_RECORD_HEADING`] on a line of its own, and the record as Wire Format JSON, read with
+/// `ruleset`.
+fn record_in_report(
+    failure: &SelfPlayFailure,
+    ruleset: &DeclarativeRuleset,
+    first_line: &str,
+) -> GameRecord {
+    let report = failure.to_string();
+    let heading = format!("{first_line}\n{FAILURE_RECORD_HEADING}\n");
+    let json = report
+        .strip_prefix(&heading)
+        .unwrap_or_else(|| panic!("the report does not start with its two lines:\n{report}"));
+    assert_eq!(
+        json,
+        write_game_record(&failure.record),
+        "everything after the heading is the record's JSON"
+    );
+    read_game_record(json, ruleset).expect("the JSON of the report reads back")
+}
+
+#[test]
+fn a_self_play_failures_report_holds_its_record_as_wire_format_json() {
+    // A Step Cap of 5 on Seed 4.
+    let ruleset = small();
+    let failure = capped();
+    let record = record_in_report(
+        &failure,
+        &ruleset,
+        "seed 4: failed after Action index Some(4): StepCapReached { max_steps: 5 }",
+    );
+    assert!(record == failure.record, "the record read from the report");
+    // The record replays anywhere: it verifies to the GameState the failure stopped in, which has
+    // not ended.
+    let replay = verify_record(&ruleset, &record).expect("the record of a step cap verifies");
+    assert!(replay.state.outcome().is_none());
+    assert_eq!(replay.traces.len(), 5);
+
+    // No Legal Action, at the Opening Position.
+    let ruleset = impossible_ruleset();
+    let failure = self_play(&ruleset, &decks(&ruleset), Seed(5), MAX_STEPS, Checks::On)
+        .expect_err("there is no Legal Action");
+    let record = record_in_report(
+        &failure,
+        &ruleset,
+        "seed 5: failed after Action index None: NoLegalAction",
+    );
+    assert!(record == failure.record, "the record read from the report");
+    let replay = ruleset.replay(&record).expect("the record replays");
+    assert!(replay.state.outcome().is_none());
+    assert!(ruleset.legal_actions(&replay.state).is_empty());
 }

@@ -300,6 +300,7 @@ dependencies = [
  "serde_path_to_error",
  "sha2",
  "tcg-engine",
+ "tcg-selfplay",
  "tcg-wire",
 ]
 
