@@ -1,5 +1,7 @@
 # Observing transitions
 
+Amended by ADR-0056: every Observed Event, the Taken Action and the Observed Answer have a Wire Format, each Observed Event an object tagged by the snake_case of its variant; no Observed Event changes, and the reader checks the shape of an Observed Event, never whether it applies (`apply` does).
+
 Amended by ADR-0048: eight Observed Events were added for a face-down card, `CardMoved` of a Concealed Card is a reveal, and the apply knows Concealed Cards (marked below).
 
 Amended by ADR-0038: the Taken Action has a fourth variant, `Activate`, and the Observed Stack Item's source is an `ObservedStackSource`.
