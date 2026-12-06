@@ -9,8 +9,8 @@ mod invariants;
 mod observations;
 
 pub use harness::{
-    self_play, verify_record, Checks, FailureKind, SelfPlayFailure, SelfPlayGame,
-    TriggerCapRejections, POLICY_STREAM,
+    self_play, self_play_observed, verify_record, Checks, FailureKind, SelfPlayFailure,
+    SelfPlayGame, TriggerCapRejections, FAILURE_RECORD_HEADING, POLICY_STREAM,
 };
 pub use invariants::{
     check_opening, check_recomputation, check_rejection, check_transition, Invariant,
