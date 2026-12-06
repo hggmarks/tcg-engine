@@ -1172,3 +1172,39 @@ fn declarative_ruleset_plugs_into_the_runtime() {
     assert_eq!(runtime.ruleset().definition(), &small_definition());
     assert_eq!(runtime.ruleset().catalog(), &small_catalog());
 }
+
+// ---- the wire constructors (ticket #125, ADR-0055)
+
+#[test]
+fn a_game_record_from_parts_equals_the_one_new_builds() {
+    use tcg_engine::declarative::{Action, GameRecord};
+
+    let ruleset = ruleset();
+    let decks = decks();
+    let mut built = GameRecord::new(&ruleset, &decks, Seed(u64::MAX));
+    for player in [1, 0] {
+        built.push_accepted(Action::Pass { player: p(player) });
+    }
+    let from_parts = GameRecord::from_parts(
+        built.ruleset_id().clone(),
+        built.ruleset_version(),
+        built.ruleset_content_hash(),
+        built.catalog().clone(),
+        built.decks().to_vec(),
+        built.seed(),
+        built.actions().to_vec(),
+    );
+    assert_eq!(from_parts, built);
+    // Nothing is validated: other parts are just another record.
+    let other = GameRecord::from_parts(
+        built.ruleset_id().clone(),
+        built.ruleset_version(),
+        ContentHash::from_bytes([1; 32]),
+        built.catalog().clone(),
+        Vec::new(),
+        Seed(0),
+        Vec::new(),
+    );
+    assert_ne!(other, built);
+    assert!(other.decks().is_empty());
+}

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/tcg-loader", "crates/tcg-selfplay"]
+members = ["crates/tcg-loader", "crates/tcg-selfplay", "crates/tcg-wire"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
