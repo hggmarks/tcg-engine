@@ -3,8 +3,9 @@
 //! A [`GameRecord`] holds everything needed to play a Game again: the identities of the ruleset and
 //! of the catalog (id, version and Content Hash, ADR-0054), the Deck Lists, the Seed and the
 //! accepted Actions. [`DeclarativeRuleset::replay`] creates the Game again and runs each Action,
-//! and returns the Event Traces and the final GameState. The record is a plain in-memory value: it
-//! has no serialization.
+//! and returns the Event Traces and the final GameState. The record is a plain value; the engine
+//! has no serialization, and the `tcg-wire` crate writes and reads it as canonical JSON
+//! (ADR-0055), building it with [`GameRecord::from_parts`].
 
 use std::fmt;
 
@@ -49,6 +50,29 @@ impl GameRecord {
             decks: decks.to_vec(),
             seed,
             actions: Vec::new(),
+        }
+    }
+
+    /// A record from its parts, for a frontend that reads one (ADR-0055). Nothing is validated:
+    /// whether the identities match a ruleset is Replay's check (ADR-0054), whether the Deck Lists
+    /// are legal is `DeckList::validate`'s, whether the Actions are accepted is Replay's too.
+    pub fn from_parts(
+        ruleset_id: RulesetId,
+        ruleset_version: RulesetVersion,
+        ruleset_content_hash: ContentHash,
+        catalog: CatalogMeta,
+        decks: Vec<DeckList>,
+        seed: Seed,
+        actions: Vec<Action>,
+    ) -> GameRecord {
+        GameRecord {
+            ruleset_id,
+            ruleset_version,
+            ruleset_content_hash,
+            catalog,
+            decks,
+            seed,
+            actions,
         }
     }
 

@@ -54,6 +54,20 @@ pub struct CatalogMeta {
 }
 
 impl CatalogMeta {
+    /// The identity of a catalog, from its parts, for a frontend that reads one (ADR-0055). Nothing
+    /// is checked: Replay compares it with the catalog's own.
+    pub fn new(
+        ruleset: RulesetId,
+        ruleset_version: RulesetVersion,
+        content_hash: ContentHash,
+    ) -> CatalogMeta {
+        CatalogMeta {
+            ruleset,
+            ruleset_version,
+            content_hash,
+        }
+    }
+
     pub fn ruleset(&self) -> &RulesetId {
         &self.ruleset
     }

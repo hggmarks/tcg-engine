@@ -1,0 +1,297 @@
+{
+  "format_version": 1,
+  "ruleset": {
+    "id": "effects",
+    "version": 1,
+    "content_hash": "52b4b17a0ff1fa3c22eeaaf0895ffcee48080b86c972138d4656339c80cd6de7"
+  },
+  "catalog": {
+    "ruleset": "effects",
+    "ruleset_version": 1,
+    "content_hash": "d6306a5958b8aa6d22aa48926e6b3d5f2f4df5bd7ed6be10484afcfa5685fc04"
+  },
+  "decks": [
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "captain_ardel",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "banner_bearer",
+              "count": 4
+            },
+            {
+              "card": "dread_herald",
+              "count": 4
+            },
+            {
+              "card": "rally_captain",
+              "count": 4
+            },
+            {
+              "card": "battle_veteran",
+              "count": 4
+            },
+            {
+              "card": "goblin_scout",
+              "count": 4
+            },
+            {
+              "card": "moss_sprite",
+              "count": 4
+            },
+            {
+              "card": "river_otter",
+              "count": 4
+            },
+            {
+              "card": "ember_hound",
+              "count": 1
+            },
+            {
+              "card": "pit_brute",
+              "count": 3
+            },
+            {
+              "card": "proud_recruit",
+              "count": 4
+            },
+            {
+              "card": "titan_aura",
+              "count": 3
+            },
+            {
+              "card": "drill_sergeant",
+              "count": 4
+            },
+            {
+              "card": "tithe_collector",
+              "count": 4
+            },
+            {
+              "card": "proud_aura",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "frail_leader",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "banner_bearer",
+              "count": 4
+            },
+            {
+              "card": "dread_herald",
+              "count": 4
+            },
+            {
+              "card": "rally_captain",
+              "count": 4
+            },
+            {
+              "card": "battle_veteran",
+              "count": 4
+            },
+            {
+              "card": "goblin_scout",
+              "count": 4
+            },
+            {
+              "card": "moss_sprite",
+              "count": 4
+            },
+            {
+              "card": "river_otter",
+              "count": 4
+            },
+            {
+              "card": "ember_hound",
+              "count": 1
+            },
+            {
+              "card": "pit_brute",
+              "count": 3
+            },
+            {
+              "card": "proud_recruit",
+              "count": 4
+            },
+            {
+              "card": "titan_aura",
+              "count": 3
+            },
+            {
+              "card": "drill_sergeant",
+              "count": 4
+            },
+            {
+              "card": "tithe_collector",
+              "count": 4
+            },
+            {
+              "card": "proud_aura",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "seed": "244",
+  "actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 84
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 84
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 84
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    }
+  ]
+}

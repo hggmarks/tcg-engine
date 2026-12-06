@@ -17,6 +17,14 @@ macro_rules! id_type {
             pub fn as_str(&self) -> &str {
                 &self.0
             }
+
+            /// The id with this text, or `None` unless it matches the identifier grammar
+            /// (`[a-z][a-z0-9_]*`, and not `true`, `false` or `null`). A frontend that reads ids
+            /// from text and wants them checked, as the Wire Format does (ADR-0055); `new` does not
+            /// check.
+            pub fn parse(id: &str) -> Option<Self> {
+                $crate::id::is_valid_id(id).then(|| Self::new(id))
+            }
         }
     };
 }

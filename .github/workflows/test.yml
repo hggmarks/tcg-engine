@@ -17,3 +17,5 @@ jobs:
         run: cargo test --workspace
       - name: Build the engine for wasm32-unknown-unknown
         run: cargo build -p tcg-engine --target wasm32-unknown-unknown
+      - name: Build the Wire Format for wasm32-unknown-unknown
+        run: cargo build -p tcg-wire --target wasm32-unknown-unknown

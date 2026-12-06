@@ -195,6 +195,11 @@ impl Meta {
 pub struct RulesetVersion(pub(super) u32);
 
 impl RulesetVersion {
+    /// The version with this number, for a frontend that reads one (ADR-0055).
+    pub fn new(version: u32) -> RulesetVersion {
+        RulesetVersion(version)
+    }
+
     pub fn get(self) -> u32 {
         self.0
     }

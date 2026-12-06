@@ -28,7 +28,6 @@ use played::{decks, play_game, render, render_with_header, GoldenGame, Played};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, DeclarativeRuleset, GameRecord};
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::Ruleset;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 use tcg_wire::{read_game_record, write_game_record};
 
