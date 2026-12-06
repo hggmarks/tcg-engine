@@ -1,6 +1,6 @@
 # File formats
 
-The formats of the ruleset, card catalog and deck list files. All three are YAML in the restricted subset of ADR-0004: no anchors, aliases, tags, merge keys, duplicate keys or multiple documents, and no implicit typing (`yes` is not a bool, `~` is not a text). The YAML is version 1.2, read by `serde-saphyr`: the key `on` of a triggered Card Effect is written unquoted, which a YAML 1.1 reader would read as `true` (ADR-0046). Numbers and bools in the keys of the format (`version`, `players`, `size`, `max_copies`, `count`, `ordered`, `effects` and so on) must be unquoted YAML scalars: a quoted `"3"` or `"true"` is a text and is rejected, as is `yes`. Unknown keys are rejected. Anything where order matters is a list. The decisions are in ADR-0008 and ADR-0009.
+The formats of the ruleset, card catalog and deck list files, and (at the end) of the Game Record and Action documents. The first three are YAML in the restricted subset of ADR-0004: no anchors, aliases, tags, merge keys, duplicate keys or multiple documents, and no implicit typing (`yes` is not a bool, `~` is not a text). The YAML is version 1.2, read by `serde-saphyr`: the key `on` of a triggered Card Effect is written unquoted, which a YAML 1.1 reader would read as `true` (ADR-0046). Numbers and bools in the keys of the format (`version`, `players`, `size`, `max_copies`, `count`, `ordered`, `effects` and so on) must be unquoted YAML scalars: a quoted `"3"` or `"true"` is a text and is rejected, as is `yes`. Unknown keys are rejected. Anything where order matters is a list. The decisions are in ADR-0008 and ADR-0009.
 
 To write your own files step by step, see [authoring-guide.md](authoring-guide.md).
 
@@ -179,6 +179,32 @@ inputs:
 - Each entry of `cards` is `{ card, count }`: a card of the catalog and a number of copies of at least 1. A card is listed once per input; copies are never summed across entries.
 - Only card types allowed by the input are accepted, a card has at most `max_copies` copies in an input, and the counts of an input add up to exactly its `size`. The Leader input of the Small Ruleset has `size: 1`, so it takes exactly one Leader.
 - The order of the `cards` of an input is kept: it is the order the deck has when its cards are placed, before any setup step such as a shuffle.
+
+## Game Record and Action (Format Version 1)
+
+Not YAML: canonical JSON, written and read by the `tcg-wire` crate (ADR-0055). The same value always writes the same bytes: fields in the order below, no maps, two spaces of indent, `"key": value`, one field or item per line, `[]` for an empty array, and a final newline. The reader accepts any whitespace and any field order, and rejects an unknown, missing or duplicate field, a value of another type, and a number out of range, each as a typed `WireError` naming the path (`actions[3].card`). The first error found wins: a duplicate field, then an unknown one, then a missing one, then the values in declared order; in an object with a `kind`, the `kind` first; every error of shape before any error of an identifier or a Deck List.
+
+Every document is an object whose first field is `format_version`, a number; only `1` exists, and any other value is `UnsupportedFormatVersion` whatever else the document holds. A `u32` is a JSON number (an integer from 0 to 4294967295). A 64-bit value, the Seed, is a **decimal string**: `0` or a digit 1 to 9 followed by digits, no sign, exponent or leading zero, at most 18446744073709551615, so JavaScript reads it exactly. A Content Hash is a string of exactly 64 lowercase hexadecimal digits. An id is a string matching the identifier grammar above.
+
+```json
+{
+  "format_version": 1,
+  "ruleset": { "id": "small", "version": 1, "content_hash": "<64 hex digits>" },
+  "catalog": { "ruleset": "small", "ruleset_version": 1, "content_hash": "<64 hex digits>" },
+  "decks": [ { "inputs": [ { "input": "leader", "cards": [ { "card": "captain_ardel", "count": 1 } ] } ] } ],
+  "seed": "9007199254740993",
+  "actions": [ { "kind": "pass", "player": 1 } ]
+}
+```
+
+(The real text is laid out one field per line; the example is folded.)
+
+- **Game Record**: `format_version`, `ruleset` (`id`, `version`, `content_hash`: the ruleset file), `catalog` (`ruleset`, `ruleset_version`, `content_hash`: the catalog's identity, as in `CatalogMeta`), `decks` (one entry per Seat, in Seat order: `{ inputs: [ { input, cards: [ { card, count } ] } ] }`, in the order of the ruleset's deck inputs and of the entries, as a Deck List holds them), `seed` (a decimal string) and `actions` (the accepted Actions, in order). Reading validates each Deck List against the ruleset it is read with (`InvalidDeckList` at `decks[i]`); the ids, versions and Content Hashes are not compared with that ruleset, and the Actions are not played: Replay does both (ADR-0019, ADR-0054).
+- **Action document**: `format_version` and `action`, an Action.
+- **Action**, tagged by `kind`: `{ "kind": "declared", "player", "action", "arguments": [ Argument ] }`, `{ "kind": "answer", "player", "answer": Answer }`, `{ "kind": "pass", "player" }` and `{ "kind": "activate", "player", "card", "ability" }`. `player`, `card` and `ability` are `u32` numbers, `action` an id.
+- **Argument**: `{ "kind": "card", "card" }`. **Answer**: `{ "kind": "option", "index" }` or `{ "kind": "card", "card" }`.
+
+Each of the eight Golden Games has a committed Golden Record, `crates/tcg-loader/tests/golden/<name>.record.json`, written by the ignored test `regenerate_golden_records`.
 
 ## Starter data for the Small Ruleset
 

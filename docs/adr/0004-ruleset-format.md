@@ -59,7 +59,9 @@ Online multiplayer is a future goal, not a current requirement.
   Content Hash, the SHA-256 of the exact text of a ruleset or catalog file,
   computed by the loader and held in the definition's `Meta` and in
   `CatalogMeta`; a Game Record holds both and Replay checks them. Anything
-  beyond that, such as a wire format, is still not decided.)*
+  beyond that, such as a wire format, is still not decided.)* *(Amended by ADR-0055: the
+  Game Record and the Action have a Wire Format, canonical JSON in `tcg-wire`; a ruleset or
+  catalog still has none.)*
 
 ## Review criteria
 
@@ -77,3 +79,5 @@ Options: a new engine primitive or an extension mechanism in code/script.
   GameState than one list of Card Instances per Game, a listing without one
   transition per candidate, and the per-transition end-of-Game scan, which still
   visits every card.
+
+Amended by ADR-0055: the Game Record and the Action have a Wire Format (the "wire format ... still not decided" clause is marked where it stands).
