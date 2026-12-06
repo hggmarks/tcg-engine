@@ -11,15 +11,17 @@ use tcg_engine::declarative::{Action, Answer, Argument, GameRecord};
 
 use crate::FORMAT_VERSION;
 
-enum Out {
+pub(crate) enum Out {
     /// The fields, in the order they are written.
     Object(Vec<(&'static str, Out)>),
     Array(Vec<Out>),
     Text(String),
     Number(u32),
+    Bool(bool),
+    Null,
 }
 
-fn text(value: impl Into<String>) -> Out {
+pub(crate) fn text(value: impl Into<String>) -> Out {
     Out::Text(value.into())
 }
 
@@ -143,7 +145,7 @@ fn action_out(action: &Action) -> Out {
     }
 }
 
-fn render(out: &Out) -> String {
+pub(crate) fn render(out: &Out) -> String {
     let mut text = String::new();
     render_into(out, 0, &mut text);
     text.push('\n');
@@ -160,6 +162,8 @@ fn render_into(out: &Out, depth: usize, text: &mut String) {
     let inner = depth.saturating_add(1);
     match out {
         Out::Number(number) => text.push_str(&number.to_string()),
+        Out::Bool(value) => text.push_str(if *value { "true" } else { "false" }),
+        Out::Null => text.push_str("null"),
         Out::Text(value) => escape_into(value, text),
         Out::Array(items) if items.is_empty() => text.push_str("[]"),
         Out::Object(fields) if fields.is_empty() => text.push_str("{}"),

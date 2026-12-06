@@ -41,10 +41,14 @@
 mod error;
 mod fields;
 mod node;
+mod observed_read;
+mod observed_write;
 mod read;
 mod write;
 
-use tcg_engine::declarative::{Action, DeclarativeRuleset, GameRecord};
+use tcg_engine::declarative::{
+    Action, DeclarativeRuleset, GameRecord, ObservedAction, ObservedStep,
+};
 
 pub use error::{WireError, WireErrorKind, WireType};
 
@@ -70,4 +74,27 @@ pub fn write_action(action: &Action) -> String {
 /// Reads an Action document.
 pub fn read_action(text: &str) -> Result<Action, WireError> {
     read::read_action(text)
+}
+
+/// Writes an Observed Step, what a Viewer observes at one step of a Game, as a canonical JSON
+/// document (ADR-0056).
+pub fn write_observed_step(step: &ObservedStep) -> String {
+    observed_write::write_observed_step(step)
+}
+
+/// Reads an Observed Step document. Only its shape and its identifiers are checked, never its
+/// consistency with a ruleset or an Observer.
+pub fn read_observed_step(text: &str) -> Result<ObservedStep, WireError> {
+    observed_read::read_observed_step(text)
+}
+
+/// Writes an Observed Action, what a Viewer sends, as a canonical JSON document (ADR-0056).
+pub fn write_observed_action(action: &ObservedAction) -> String {
+    observed_write::write_observed_action(action)
+}
+
+/// Reads an Observed Action document. It becomes an engine Action only through
+/// `DeclarativeRuleset::translate_action`, which checks the handles against the Observer.
+pub fn read_observed_action(text: &str) -> Result<ObservedAction, WireError> {
+    observed_read::read_observed_action(text)
 }

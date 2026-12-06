@@ -31,7 +31,7 @@ use crate::FORMAT_VERSION;
 /// Parses `text` and checks its Format Version before anything else, so that a document of
 /// another version, whatever else it holds, reports its version. Returns the members of the
 /// top-level object.
-fn open(text: &str) -> Result<Node, WireError> {
+pub(crate) fn open(text: &str) -> Result<Node, WireError> {
     let root = DefinitionPath::root();
     let tree = node::parse(text)?;
     let members = object(&tree, &root)?;
