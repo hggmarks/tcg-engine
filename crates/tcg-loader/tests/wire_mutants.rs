@@ -79,6 +79,7 @@ fn a_record_with_a_changed_catalog_content_hash_is_rejected_by_replay() {
     let failure = verify_record(&golden.ruleset, &record).expect_err("the record is rejected");
     assert_eq!(failure.kind, FailureKind::Replay(expected));
     assert_eq!(failure.action_index, None, "before any Action");
+    assert!(failure.record == record);
 }
 
 #[test]

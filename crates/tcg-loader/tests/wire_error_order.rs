@@ -15,8 +15,9 @@
 //!   children in written order, which is declared order. The oracle: the error with both
 //!   corrupted is the error with only a corrupted, which is not the error with only b corrupted
 //!   (b alone does fail). Rows are deduplicated by the shape of the container (its path without
-//!   array indices, and its `kind` if it is tagged) and the index of the pair; each document type
-//!   pins its row count.
+//!   array indices, and its `kind` if it is tagged) and the index of the pair (for an array, the
+//!   first three pairs stand for all: its items are read by one loop); each document type pins its
+//!   row count.
 //! - The chain inside one object (generated, one row set per shape of object): a `kind` that is
 //!   wrong, then a duplicate field, then an unknown field, then a missing field, then the first
 //!   value, each adjacent pair both failing.
@@ -29,10 +30,15 @@
 mod wire_goldens;
 
 use std::collections::BTreeSet;
+use std::sync::OnceLock;
 
+use tcg_engine::deck_list::DeckList;
+use tcg_engine::random::Seed;
+use tcg_loader::load_deck_list;
+use tcg_selfplay::self_play_observed;
 use tcg_wire::{
     read_action, read_game_record, read_observed_action, read_observed_step, write_action,
-    write_observed_action, WireError, WireErrorKind,
+    write_observed_action, write_observed_step, WireError, WireErrorKind,
 };
 use wire_goldens::{golden_records, GOLDEN_DIR};
 
@@ -274,6 +280,8 @@ type Reading<'a> = &'a dyn Fn(&str) -> Result<(), WireError>;
 /// A row of a table: where, and the three texts of the oracle.
 struct Row {
     what: String,
+    /// The `kind` of the tagged object the pair is in, if it is tagged.
+    tag: Option<String>,
     /// The text with both checks failing, the text with only the earlier one, and the text with
     /// only the later one.
     both: String,
@@ -353,25 +361,39 @@ fn containers<'a>(part: &'a Part, path: &mut Vec<Seg>, into: &mut Vec<(Vec<Seg>,
     }
 }
 
+/// The documents, the shortest first: a row is made once for each shape, from the first document
+/// that has it, and a short document makes it cheaper than a long one.
+fn smallest_first(documents: &[(String, String)]) -> Vec<&(String, String)> {
+    let mut order: Vec<&(String, String)> = documents.iter().collect();
+    order.sort_by_key(|(_, text)| text.len());
+    order
+}
+
 /// The stage 1 rows of a set of documents: each adjacent pair of children of each container, once
 /// for each shape of container and index of the pair.
 fn stage_1_rows(documents: &[(String, String)]) -> Vec<Row> {
     let mut seen = BTreeSet::new();
     let mut rows = Vec::new();
-    for (name, text) in documents {
+    for (name, text) in smallest_first(documents) {
         let root = parse(text);
         let mut all = Vec::new();
         containers(&root, &mut Vec::new(), &mut all);
         for (path, container) in all {
             let shape = shape_of(&path, container);
             for (index, pair) in container.children().windows(2).enumerate() {
-                if !seen.insert((shape.clone(), index)) {
+                // The items of an array are read by one loop: its first three pairs stand for all.
+                let place = match container.body {
+                    Body::Array(_) => index.min(2),
+                    _ => index,
+                };
+                if !seen.insert((shape.clone(), place)) {
                     continue;
                 }
                 let a = child_path(&path, index, &pair[0]);
                 let b = child_path(&path, index + 1, &pair[1]);
                 rows.push(Row {
                     what: format!("{name}: {shape} children {index} and {}", index + 1),
+                    tag: container.tag().map(str::to_owned),
                     both: corrupt(&corrupt(text, &a), &b),
                     earlier: corrupt(text, &a),
                     later: corrupt(text, &b),
@@ -387,7 +409,7 @@ fn stage_1_rows(documents: &[(String, String)]) -> Vec<Row> {
 fn chain_rows(documents: &[(String, String)]) -> Vec<Row> {
     let mut seen = BTreeSet::new();
     let mut rows = Vec::new();
-    for (name, text) in documents {
+    for (name, text) in smallest_first(documents) {
         let root = parse(text);
         let mut all = Vec::new();
         containers(&root, &mut Vec::new(), &mut all);
@@ -420,9 +442,11 @@ fn chain_rows(documents: &[(String, String)]) -> Vec<Row> {
             if object.children().len() < 2 {
                 continue;
             }
+            let tag = object.tag().map(str::to_owned);
             let mut row = |pair: &str, both: String, earlier: String, later: String| {
                 rows.push(Row {
                     what: format!("{name}: {shape} {pair}"),
+                    tag: tag.clone(),
                     both,
                     earlier,
                     later,
@@ -500,7 +524,130 @@ fn action_documents() -> Vec<(String, String)> {
 
 const OBSERVED_STEPS: &str = "duel-flip-ambush.observed-steps";
 
+const SMALL_DECKS: [&str; 2] = [
+    include_str!("../../../rulesets/small-ruleset/decks/deck-a.yaml"),
+    include_str!("../../../rulesets/small-ruleset/decks/deck-b.yaml"),
+];
+const EFFECTS_DECKS: [&str; 2] = [
+    include_str!("../../../rulesets/effects-ruleset/decks/deck-a.yaml"),
+    include_str!("../../../rulesets/effects-ruleset/decks/deck-b.yaml"),
+];
+const RESPONSE_DECKS: [&str; 2] = [
+    include_str!("../../../rulesets/response-ruleset/decks/deck-a.yaml"),
+    include_str!("../../../rulesets/response-ruleset/decks/deck-b.yaml"),
+];
+const DUEL_DECKS: [&str; 2] = [
+    include_str!("../../../rulesets/duel-ruleset/decks/deck-a.yaml"),
+    include_str!("../../../rulesets/duel-ruleset/decks/deck-b.yaml"),
+];
+
+/// The step cap of the self-played Games: far above the longest Game of these Seeds.
+const MAX_STEPS: usize = 1_000;
+
+/// The Observed Steps self-play hands over for the Seeds `seeds` of a ruleset, written in memory:
+/// the Golden Observed Steps are all of one Duel Game, so the kinds that Game does not reach come
+/// from these. `golden` names the Golden Record whose ruleset it is.
+fn self_play_step_documents(
+    ruleset: &str,
+    golden: &str,
+    decks: [&str; 2],
+    seeds: &[u64],
+) -> Vec<(String, String)> {
+    let golden = golden_records()
+        .into_iter()
+        .find(|record| record.name == golden)
+        .expect("a Golden Record");
+    let decks: Vec<DeckList> = decks
+        .iter()
+        .map(|yaml| {
+            load_deck_list(golden.ruleset.definition(), golden.ruleset.catalog(), yaml)
+                .expect("a sample deck")
+        })
+        .collect();
+    let mut documents = Vec::new();
+    for seed in seeds {
+        let mut step = 0usize;
+        let mut each_step = |observed: &tcg_engine::declarative::ObservedStep| {
+            documents.push((
+                format!("{ruleset} seed {seed} observed step {step}"),
+                write_observed_step(observed),
+            ));
+            step += 1;
+        };
+        self_play_observed(
+            &golden.ruleset,
+            &decks,
+            Seed(*seed),
+            MAX_STEPS,
+            &mut each_step,
+        )
+        .unwrap_or_else(|failure| panic!("{failure}"));
+    }
+    documents
+}
+
+/// The Seeds of self-play whose Observed Steps join the goldens, by ruleset. Measured (see
+/// ADR-0057): the fewest Seeds of `0..40` that reach the most kinds of Observed Step.
+const SELF_PLAY_SEEDS: [(&str, &[u64]); 4] = [
+    ("small", &[0]),
+    ("effects", &[3]),
+    ("response", &[3]),
+    ("duel", &[0]),
+];
+
+fn self_play_documents() -> Vec<(String, String)> {
+    let mut documents = Vec::new();
+    for (ruleset, seeds) in SELF_PLAY_SEEDS {
+        let (golden, decks) = match ruleset {
+            "small" => ("small-deck-out", SMALL_DECKS),
+            "effects" => ("effects-leader-kill", EFFECTS_DECKS),
+            "response" => ("response-fizzle", RESPONSE_DECKS),
+            _ => ("duel-direct-kill", DUEL_DECKS),
+        };
+        documents.extend(self_play_step_documents(ruleset, golden, decks, seeds));
+    }
+    documents
+}
+
+/// The places of the document at which a `kind` is written: its indent and its value.
+fn kind_places(text: &str) -> BTreeSet<(usize, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let value = line.trim_start().strip_prefix("\"kind\": \"")?;
+            Some((
+                indent_of(line),
+                value.trim_end_matches([',', '"']).to_owned(),
+            ))
+        })
+        .collect()
+}
+
+/// The Golden Observed Steps and the self-played ones.
 fn observed_step_documents() -> Vec<(String, String)> {
+    static DOCUMENTS: OnceLock<Vec<(String, String)>> = OnceLock::new();
+    DOCUMENTS
+        .get_or_init(|| {
+            let mut documents = golden_observed_step_documents();
+            // A self-played step is kept only if it shows a kind at an indent (a place in the
+            // document) that no step kept so far shows: the others add no shape, and a long Game
+            // writes thousands of long documents.
+            let mut seen: BTreeSet<(usize, String)> = documents
+                .iter()
+                .flat_map(|(_, text)| kind_places(text))
+                .collect();
+            for (name, text) in self_play_documents() {
+                let places = kind_places(&text);
+                if !places.is_subset(&seen) {
+                    seen.extend(places);
+                    documents.push((name, text));
+                }
+            }
+            documents
+        })
+        .clone()
+}
+
+fn golden_observed_step_documents() -> Vec<(String, String)> {
     let mut documents = Vec::new();
     for seat in 0..2 {
         for step in 0..26 {
@@ -554,10 +701,10 @@ fn read_an_observed_action(text: &str) -> Result<(), WireError> {
 
 /// The row counts are pinned: a golden that gains a shape, or a reader that gains a field, changes
 /// them on purpose, and the new row is read and understood before the pin moves.
-const GAME_RECORD_STAGE_1_ROWS: usize = 143;
+const GAME_RECORD_STAGE_1_ROWS: usize = 34;
 const ACTION_STAGE_1_ROWS: usize = 15;
-const OBSERVED_STEP_STAGE_1_ROWS: usize = 301;
-const OBSERVED_ACTION_STAGE_1_ROWS: usize = 10;
+const OBSERVED_STEP_STAGE_1_ROWS: usize = 189;
+const OBSERVED_ACTION_STAGE_1_ROWS: usize = 13;
 
 #[test]
 fn stage_1_of_a_game_record_reports_the_earlier_of_each_adjacent_pair_of_children() {
@@ -599,8 +746,8 @@ fn stage_1_of_an_observed_action_reports_the_earlier_of_each_adjacent_pair_of_ch
 
 const GAME_RECORD_CHAIN_ROWS: usize = 39;
 const ACTION_CHAIN_ROWS: usize = 26;
-const OBSERVED_STEP_CHAIN_ROWS: usize = 204;
-const OBSERVED_ACTION_CHAIN_ROWS: usize = 16;
+const OBSERVED_STEP_CHAIN_ROWS: usize = 256;
+const OBSERVED_ACTION_CHAIN_ROWS: usize = 23;
 
 #[test]
 fn an_object_of_a_game_record_reports_kind_then_duplicate_then_unknown_then_missing_then_values() {
@@ -696,6 +843,7 @@ fn stage_2_rows(
         .windows(2)
         .map(|pair| Row {
             what: format!("{name}: {:?} then {:?}", pair[0].path, pair[1].path),
+            tag: None,
             both: broken(&broken(text, &pair[0]), &pair[1]),
             earlier: broken(text, &pair[0]),
             later: broken(text, &pair[1]),
@@ -712,6 +860,7 @@ fn stage_2_rows(
             .collect();
         let first = sites.first().expect("a site");
         rows.push(Row {
+            tag: None,
             what: format!(
                 "{name}: shape error at {shape_error} before {:?}",
                 first.path
@@ -848,4 +997,197 @@ fn the_outcome_is_checked_against_the_players_so_an_invalid_player_order_hides_i
         error.kind,
         WireErrorKind::InvalidPlayerOrder { .. }
     ));
+}
+
+// ---- which kinds the generated rows reach
+
+/// Every `kind` the writer can emit in a Game Record or an Action document (`rulesets/formats.md`,
+/// `write.rs`): the Actions, the card Argument and the Answers.
+const GAME_RECORD_KINDS: &[&str] = &["declared", "answer", "pass", "activate", "card", "option"];
+
+/// Every `kind` the writer can emit in an Observed Action document (`rulesets/formats.md`,
+/// `observed_write.rs`): the Observed Actions, their Arguments and their Answers.
+const OBSERVED_ACTION_KINDS: &[&str] = &[
+    "declared",
+    "answer",
+    "pass",
+    "activate",
+    "card",
+    "hidden_card",
+    "option",
+];
+
+/// Every `kind` the writer can emit in an Observed Step document: the Viewer, the Observed Events,
+/// the Taken Action, the field values, the Stack Items' sources, the zones, and what an Observed
+/// Action holds. (`unsupported`, a Viewer kind the reader rejects, has no shape to read.)
+const OBSERVED_STEP_KINDS: &[&str] = &[
+    "player",
+    "card_created",
+    "unseen_card_created",
+    "card_moved",
+    "card_moved_into_sight",
+    "card_moved_out_of_sight",
+    "unseen_card_moved",
+    "card_moved_face_down",
+    "card_moved_face_down_into_sight",
+    "concealed_card_moved_into_sight",
+    "card_moved_face_down_concealed",
+    "card_turned",
+    "card_turned_concealed",
+    "concealed_card_turned_face_up",
+    "concealed_card_moved_face_up",
+    "zone_shuffled",
+    "unseen_zone_shuffled",
+    "card_state_changed",
+    "player_state_changed",
+    "turn_began",
+    "phase_began",
+    "draw_from_empty_zone",
+    "game_ended",
+    "decision_pending",
+    "decision_answered",
+    "item_pushed",
+    "item_resolved",
+    "item_fizzled",
+    "int",
+    "bool",
+    "text",
+    "declared",
+    "answer",
+    "pass",
+    "activate",
+    "card",
+    "hidden_card",
+    "option",
+    "action",
+    "ability",
+    "seen",
+    "unseen",
+];
+
+/// The kinds that no generated row reaches, and the test that pins the order of their fields
+/// instead (a test of `tcg-wire` or of this crate, found by name). A kind is listed only if no
+/// row reaches it: when one does, the entry is stale and the test says so.
+const KINDS_PINNED_ELSEWHERE: &[(&str, &str)] = &[
+    // Events the Uniform Random Policy does not reach in Seeds 0..40 of any ruleset (no Game there
+    // shuffles a seen zone, turns a Concealed Card face-down or moves one face-down into sight).
+    (
+        "card_moved_face_down_into_sight",
+        "the_first_error_of_an_observed_event_follows_the_declared_order_of_its_fields",
+    ),
+    (
+        "card_moved_face_down_concealed",
+        "the_first_error_of_an_observed_event_follows_the_declared_order_of_its_fields",
+    ),
+    (
+        "card_turned_concealed",
+        "the_first_error_of_an_observed_event_follows_the_declared_order_of_its_fields",
+    ),
+    (
+        "zone_shuffled",
+        "the_first_error_of_an_observed_event_follows_the_declared_order_of_its_fields",
+    ),
+    // An object of one member, its `kind`: it has no pair of fields to order, and no row can be
+    // made of it. The test reads it as an argument and an answer and rejects it where the reader
+    // must.
+    (
+        "hidden_card",
+        "an_observed_step_with_an_unknown_kind_is_rejected",
+    ),
+];
+
+/// The `kind`s of the tagged objects that the rows of `documents` play with.
+fn kinds_reached(documents: &[(String, String)]) -> BTreeSet<String> {
+    stage_1_rows(documents)
+        .into_iter()
+        .chain(chain_rows(documents))
+        .filter_map(|row| row.tag)
+        .collect()
+}
+
+/// Whether a test function of that name is in the tests of `tcg-wire` or `tcg-loader`.
+fn is_a_test(name: &str) -> bool {
+    let declaration = format!("fn {name}()");
+    ["tcg-wire", "tcg-loader"].iter().any(|krate| {
+        let directory = format!("{}/../{krate}/tests", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read_dir(directory)
+            .expect("a tests directory")
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "rs"))
+            .any(|entry| {
+                std::fs::read_to_string(entry.path()).is_ok_and(|text| text.contains(&declaration))
+            })
+    })
+}
+
+/// Every listed kind is reached by a generated row or pinned elsewhere, none is both, and no row
+/// reaches a kind that is not listed, so that neither list can go stale.
+fn assert_kinds_covered(what: &str, listed: &[&str], reached: &BTreeSet<String>) {
+    let mut wrong = Vec::new();
+    for kind in reached {
+        if !listed.contains(&kind.as_str()) {
+            wrong.push(format!(
+                "{what}: a generated row reaches the kind `{kind}`, which the list of kinds lacks"
+            ));
+        }
+    }
+    for kind in listed {
+        let pinned = KINDS_PINNED_ELSEWHERE
+            .iter()
+            .find(|(pinned, _)| pinned == kind);
+        match (reached.contains(*kind), pinned) {
+            (false, None) => wrong.push(format!(
+                "{what}: no generated row reaches `{kind}` and no test pins it elsewhere: add self-play Seeds that reach it, or name its test in KINDS_PINNED_ELSEWHERE"
+            )),
+            (true, Some((_, test))) => wrong.push(format!(
+                "{what}: `{kind}` is reached by a generated row, so `{test}` is no longer needed for it: remove the entry"
+            )),
+            (false, Some((_, test))) if !is_a_test(test) => wrong.push(format!(
+                "{what}: `{kind}` is pinned by `{test}`, which is no test of tcg-wire or tcg-loader"
+            )),
+            _ => {}
+        }
+    }
+    for (kind, _) in KINDS_PINNED_ELSEWHERE {
+        let known = GAME_RECORD_KINDS
+            .iter()
+            .chain(OBSERVED_ACTION_KINDS)
+            .chain(OBSERVED_STEP_KINDS)
+            .any(|listed| listed == kind);
+        if !known {
+            wrong.push(format!(
+                "KINDS_PINNED_ELSEWHERE names `{kind}`, which no list has"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn every_kind_of_a_game_record_and_an_action_is_reached_by_a_generated_row_or_pinned_elsewhere() {
+    let mut documents = record_documents();
+    documents.extend(action_documents());
+    assert_kinds_covered(
+        "Game Record and Action",
+        GAME_RECORD_KINDS,
+        &kinds_reached(&documents),
+    );
+}
+
+#[test]
+fn every_kind_of_an_observed_step_is_reached_by_a_generated_row_or_pinned_elsewhere() {
+    assert_kinds_covered(
+        "Observed Step",
+        OBSERVED_STEP_KINDS,
+        &kinds_reached(&observed_step_documents()),
+    );
+}
+
+#[test]
+fn every_kind_of_an_observed_action_is_reached_by_a_generated_row_or_pinned_elsewhere() {
+    assert_kinds_covered(
+        "Observed Action",
+        OBSERVED_ACTION_KINDS,
+        &kinds_reached(&observed_action_documents()),
+    );
 }
