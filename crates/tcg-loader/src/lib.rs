@@ -14,6 +14,21 @@
 //!
 //! The three file kinds share steps 1 and 2; each has its own data-transfer types. The first error
 //! wins. See ADR-0008 and ADR-0009.
+//!
+//! "No panics on any input" is a lint (ADR-0053), as in the engine.
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::dbg_macro
+)]
 
 mod catalog_dto;
 mod deck_dto;

@@ -1893,3 +1893,68 @@ fn an_ability_param_named_player_is_a_load_error() {
         )
     );
 }
+
+// ---- the `from_item_below` of an ability param names a declared param (ADR-0053)
+
+#[test]
+fn a_from_item_below_naming_no_declared_param_fails_to_load() {
+    // `attacker` is a param of the `attack` action; `attaker` is declared by nothing. The error is
+    // at the `from_item_below` key of the param, and names the ability's card, its effect index and
+    // the param, and the name taken from below.
+    let error = catalog_error(&sage_ability(
+        "params: [ { name: victim, from_item_below: attaker } ],",
+    ));
+    assert_eq!(
+        error,
+        CatalogError {
+            path: sage_activated()
+                .key("params")
+                .id("victim")
+                .key("from_item_below"),
+            kind: CatalogErrorKind::FromItemBelowNamesNoDeclaredParam {
+                name: ParamName::new("attaker"),
+            },
+        }
+    );
+}
+
+#[test]
+fn a_from_item_below_naming_a_param_of_another_cards_ability_loads() {
+    let text = "meta: { ruleset: response, ruleset_version: 1 }
+cards:
+  - id: guard
+    type: creature
+    fields: { name: Guard, cost: 1, power: 1, fast: false }
+    effects:
+      - { activated: { params: [ { name: target, from_item_below: watcher } ], do: [ { move: { card: { ref: self }, to: hand } } ] } }
+  - id: sentinel
+    type: creature
+    fields: { name: Sentinel, cost: 1, power: 1, fast: false }
+    effects:
+      - { activated: { params: [ { name: watcher, from_item_below: attacker } ], do: [ { move: { card: { ref: self }, to: hand } } ] } }
+";
+    assert!(load_card_catalog(&response_definition(), text).is_ok());
+}
+
+#[test]
+fn the_four_shipped_catalogs_still_load() {
+    let shipped = [
+        (
+            include_str!("../../../rulesets/small-ruleset/small-ruleset.yaml"),
+            include_str!("../../../rulesets/small-ruleset/small-catalog.yaml"),
+        ),
+        (
+            include_str!("../../../rulesets/effects-ruleset/effects-ruleset.yaml"),
+            include_str!("../../../rulesets/effects-ruleset/effects-catalog.yaml"),
+        ),
+        (RESPONSE_RULESET, RESPONSE_CATALOG),
+        (
+            include_str!("../../../rulesets/duel-ruleset/duel-ruleset.yaml"),
+            include_str!("../../../rulesets/duel-ruleset/duel-catalog.yaml"),
+        ),
+    ];
+    for (ruleset, catalog) in shipped {
+        let definition = load_ruleset_definition(ruleset).expect("the ruleset loads");
+        load_card_catalog(&definition, catalog).expect("the shipped catalog loads");
+    }
+}

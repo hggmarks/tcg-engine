@@ -276,7 +276,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
 
     // Every action is listed by a phase or by a window's `actions`; without a `turn` no phase lists
     // anything (ADR-0027, ADR-0037). Being in a window's `opened_by` lists nothing.
-    for (index, action) in valid_actions.iter().enumerate() {
+    for action in &valid_actions {
         let listed = valid_turn.as_ref().is_some_and(|turn| {
             turn.phases.iter().any(|phase| match &phase.kind {
                 PhaseKind::Actions(ids) => ids.contains(&action.id),
@@ -287,7 +287,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             .any(|window| window.actions.contains(&action.id));
         if !listed {
             return fail(
-                actions_path.clone().id(&actions[index].id),
+                actions_path.clone().id(action.id.as_str()),
                 DefinitionErrorKind::UnlistedAction,
             );
         }
@@ -500,10 +500,10 @@ fn check_phase_leaving_placement(
     for (index, effect) in effects.iter().enumerate() {
         let at = list.clone().index(index);
         match effect {
-            Effect::EndTurn if index + 1 != effects.len() => {
+            Effect::EndTurn if index.saturating_add(1) != effects.len() => {
                 return fail(at, DefinitionErrorKind::EndTurnNotLast)
             }
-            Effect::AdvancePhase if index + 1 != effects.len() => {
+            Effect::AdvancePhase if index.saturating_add(1) != effects.len() => {
                 return fail(at, DefinitionErrorKind::AdvancePhaseNotLast)
             }
             Effect::If {

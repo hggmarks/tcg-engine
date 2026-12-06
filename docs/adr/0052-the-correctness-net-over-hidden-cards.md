@@ -17,7 +17,7 @@ Amends ADR-0017 (Golden Games and their regenerators: the Duel has two, and a sc
 | `traps_fizzled_as_their_attacker_left` | each `ItemFizzled` of an `Ability` item whose Bound Card of the param `attacker` has `left: true`. The Fizzle of the attack item below it, and a Fizzle caused by the trap's own card leaving, are not one | 271 |
 | `traps_answered_by_traps` | each `ItemPushed` of an `Ability` item pushed while the item below it is an `Ability` item and the Stack is at depth 3 or more once it is pushed. The Stack is followed across the Game's traces in order, a stack of sources per Game (`ItemPushed` pushes, `ItemResolved` and `ItemFizzled` pop), since a push and its resolution are in different Actions' traces | 822 |
 
-All seventeen are at least 1, and every Game over the 1,000 Seeds ends under `Checks::On` with a Terminal Outcome and `TriggerCapRejections::Counted(0)`; `verify_record` holds on Seeds 0..100; no `FailureKind`. The wins are as in ADR-0051 (648 `life_out`, 352 `deck_out`, no drawn Game).
+All seventeen are at least 1, and every Game over the 1,000 Seeds ends under `Checks::On` *(Amended by ADR-0053: `Checks::EngineOnly`, the nine engine Invariants; the twelve run over the Seeds `0..100`)* with a Terminal Outcome and `TriggerCapRejections::Counted(0)`; `verify_record` holds on Seeds 0..100; no `FailureKind`. The wins are as in ADR-0051 (648 `life_out`, 352 `deck_out`, no drawn Game).
 
 **The leak mutant already exists.** The ticket asks for a Duel variant whose `where` reads a face-down card's ATK, reported as `ObservationsIgnoreHiddenCards`, "if [46]'s mutant test already does exactly this, reference it". It does: `a_where_reading_a_concealed_cards_field_is_caught` (`crates/tcg-selfplay/tests/selfplay/observation_checks.rs`, ticket [46], ADR-0048). No test is written here.
 
@@ -40,6 +40,8 @@ Not optimised. The Duel row has 173,894 Actions over 1,000 Games (117,819 in ADR
 
 **Conflicts, amended in place.** ADR-0017 (the Duel's Golden Game and its regenerator; the script's Action kinds), ADR-0031 (observed Golden Games; the throughput table), ADR-0045 (the ten counts, the Duel Golden Game, the Step Cap, the throughput, the test profile), ADR-0049 (its "`flip_summon` is not counted; the new coverage counts are [49]'s" clause in the v4 counts paragraph, now `flip_summons`, and its out-of-scope sentence), ADR-0050 and ADR-0051 (their out-of-scope sentences deferring the counts, the Golden Game and the mutant test to [49]; ADR-0051's "all ten") carry an `Amended by ADR-0052:` line and are marked where they stand. `CONTEXT.md` (*Golden Game*, *Duel Golden Game*, *Golden Snapshot*, *Seed Range*, *Duel Coverage Counts*) and `duel-ruleset.md` (the *Not yet* sentence) are updated; no rule changes.
 
-**Out of scope, by design.** New Invariants, other policies, optimisation (the `selfplay` binary included), new mechanics or cards, any change to the Small, Effects or Response Rulesets, their pins, Golden Games or snapshots, a shared Seed Range helper, and a 1,000-Seed replay test.
+**Out of scope, by design.** New Invariants, other policies, optimisation (the `selfplay` binary included), new mechanics or cards, any change to the Small, Effects or Response Rulesets, their pins, Golden Games or snapshots, a shared Seed Range helper *(Amended by ADR-0053: extracted at [51], #123)*, and a 1,000-Seed replay test.
 
 **Status**: accepted
+
+Amended by ADR-0053: the 1,000-Seed tests run `Checks::EngineOnly` and the observation Invariants run over the Seeds `0..100` (marked in the counts paragraph).

@@ -694,7 +694,7 @@ impl DeclarativeRuleset {
             action_effects::pay(self, &mut execution, &bound, player, cost)?;
         }
         // The zones are read once the costs were paid: a cost may have moved the card.
-        let mut cards = Vec::with_capacity(params.len() + 1);
+        let mut cards = Vec::with_capacity(params.len().saturating_add(1));
         for (name, bound_card) in std::iter::once((this, card)).chain(params) {
             let Some(zone) = execution.state.zone_of(bound_card) else {
                 return Err(Rejection::CardDataMismatch { card: bound_card });

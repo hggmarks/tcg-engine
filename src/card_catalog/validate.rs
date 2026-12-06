@@ -72,6 +72,8 @@ pub(super) fn validate(
         cards.push(validate_card(ruleset, card)?);
     }
 
+    check_from_item_below(ruleset, &cards)?;
+
     Ok(CardCatalog {
         meta: CatalogMeta {
             ruleset: ruleset.meta().id().clone(),
@@ -80,6 +82,57 @@ pub(super) fn validate(
         },
         cards,
     })
+}
+
+/// Every ability param's `from_item_below` names a declared param: the param of an action of the
+/// ruleset or of an activated ability of this catalog, whatever the card (ADR-0053). Without it a
+/// typo loads and its ability is never listed. The first failure in card, effect and param order is
+/// the error, at the `from_item_below` of that param.
+fn check_from_item_below(
+    ruleset: &RulesetDefinition,
+    cards: &[CardDefinition],
+) -> Result<(), CatalogError> {
+    let abilities = || {
+        cards.iter().flat_map(|card| {
+            card.effects
+                .iter()
+                .enumerate()
+                .filter_map(move |(index, effect)| match effect {
+                    CardEffect::Activated(ability) => Some((card, index, ability)),
+                    CardEffect::Triggered(_) | CardEffect::Continuous(_) => None,
+                })
+        })
+    };
+    let declared = |name: &ParamName| {
+        ruleset
+            .actions()
+            .iter()
+            .flat_map(|action| action.params())
+            .any(|param| param.name() == name)
+            || abilities()
+                .any(|(_, _, ability)| ability.params.iter().any(|param| &param.name == name))
+    };
+    for (card, index, ability) in abilities() {
+        for param in &ability.params {
+            if !declared(&param.from_item_below) {
+                return fail(
+                    DefinitionPath::root()
+                        .key("cards")
+                        .id(card.id.as_str())
+                        .key("effects")
+                        .index(index)
+                        .key("activated")
+                        .key("params")
+                        .id(param.name.as_str())
+                        .key("from_item_below"),
+                    CatalogErrorKind::FromItemBelowNamesNoDeclaredParam {
+                        name: param.from_item_below.clone(),
+                    },
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_card(

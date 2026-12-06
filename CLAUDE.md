@@ -110,8 +110,8 @@ cargo build -p tcg-engine --target wasm32-unknown-unknown
 | No floating point arithmetic | `clippy::float_arithmetic` in `[workspace.lints]` |
 | No `unsafe` | `unsafe_code = "forbid"` in `[workspace.lints]` |
 | Overflow checks on in every profile, release included | `overflow-checks = true` in each `[profile.*]` |
-| No I/O in the engine core | documented, enforced in review |
-| No panics on any input: checked arithmetic, typed errors | documented, enforced in review |
+| No I/O in the engine core | `tests/architecture.rs` (`the_engine_source_names_no_std_io`, `the_engine_has_no_dependency`) and the `print_stdout`, `print_stderr` and `dbg_macro` lints denied at the crate roots (ADR-0053) |
+| No panics on any input: checked arithmetic, typed errors | `#![deny(clippy::unwrap_used, ..)]` at the crate roots of `tcg-engine` and `tcg-loader` (ADR-0053) |
 | The only randomness is the seeded RNG stored in the GameState | documented, enforced in review |
 | Anything where order matters is a list (ADR-0004) | documented, enforced in review |
 

@@ -8,11 +8,13 @@ mod common;
 
 use common::{card, catalog_meta, creature_id, path, small_catalog, small_definition, small_draft};
 use tcg_engine::card_catalog::{
-    CardCatalog, CardCatalogDraft, CardDraft, CardEffectDraft, CardId, CatalogError,
-    CatalogErrorKind,
+    ActivatedDraft, CardCatalog, CardCatalogDraft, CardDraft, CardEffectDraft, CardId,
+    CatalogError, CatalogErrorKind,
 };
 use tcg_engine::ruleset_definition::{
-    CardTypeId, FieldName, FieldType, FieldValue, ReferenceTarget, RulesetDefinition, RulesetId,
+    ActionDraft, CardTypeId, EffectDraft, FieldName, FieldType, FieldValue, ParamAlternativeDraft,
+    ParamCardsDraft, ParamDraft, ParamName, PhaseDraft, RefDraft, ReferenceTarget,
+    RulesetDefinition, RulesetId, TurnDraft,
 };
 
 fn int(value: i64) -> FieldValue {
@@ -479,5 +481,187 @@ fn card_catalog_reports_the_first_error_in_file_order() {
         ])
         .path,
         card_path("first").key("fields")
+    );
+}
+
+// ---- the `from_item_below` of an ability param names a declared param (ADR-0053)
+
+/// The Small Ruleset structure with creatures allowed to carry Card Effects, and one action,
+/// `attack`, whose only param is named `attacker`.
+fn effects_definition() -> RulesetDefinition {
+    let mut draft = small_draft();
+    draft.card_types[1].effects = true;
+    draft.actions.push(ActionDraft {
+        id: "attack".to_string(),
+        params: vec![ParamDraft {
+            name: "attacker".to_string(),
+            cards: ParamCardsDraft::Single(ParamAlternativeDraft {
+                zone: "field".to_string(),
+                card_type: "creature".to_string(),
+                owner: None,
+                condition: None,
+            }),
+        }],
+        cost: vec![],
+        effects: vec![EffectDraft::EndTurn],
+    });
+    draft.turn = Some(TurnDraft {
+        phases: vec![PhaseDraft {
+            id: "main".to_string(),
+            automatic: None,
+            actions: Some(vec!["attack".to_string()]),
+        }],
+    });
+    RulesetDefinition::validate(draft).expect("the effects ruleset draft is valid")
+}
+
+/// An activated Card Effect whose `do` moves `self` to the trash and whose params are the pairs
+/// `(name, from_item_below)`.
+fn ability(params: &[(&str, &str)]) -> CardEffectDraft {
+    CardEffectDraft {
+        activated: Some(ActivatedDraft {
+            params: params
+                .iter()
+                .map(|(name, below)| ParamDraft {
+                    name: name.to_string(),
+                    cards: ParamCardsDraft::FromItemBelow(below.to_string()),
+                })
+                .collect(),
+            body: Some(vec![EffectDraft::Move {
+                card: RefDraft("self".to_string()),
+                to: "trash".to_string(),
+                face: None,
+            }]),
+            ..ActivatedDraft::default()
+        }),
+        ..CardEffectDraft::default()
+    }
+}
+
+fn creature_with(id: &str, effects: Vec<CardEffectDraft>) -> CardDraft {
+    let mut creature = card(id, "creature", goblin_fields());
+    creature.effects = effects;
+    creature
+}
+
+/// The result of validating a catalog of these creatures against the effects ruleset.
+fn validated(cards: Vec<CardDraft>) -> Result<CardCatalog, CatalogError> {
+    CardCatalog::validate(&effects_definition(), draft_with(cards))
+}
+
+fn below_path(
+    card: &str,
+    effect: usize,
+    param: &str,
+) -> tcg_engine::definition_path::DefinitionPath {
+    path()
+        .key("cards")
+        .id(card)
+        .key("effects")
+        .index(effect)
+        .key("activated")
+        .key("params")
+        .id(param)
+        .key("from_item_below")
+}
+
+fn names_no_declared_param(
+    at: tcg_engine::definition_path::DefinitionPath,
+    name: &str,
+) -> CatalogError {
+    CatalogError {
+        path: at,
+        kind: CatalogErrorKind::FromItemBelowNamesNoDeclaredParam {
+            name: ParamName::new(name),
+        },
+    }
+}
+
+#[test]
+fn a_from_item_below_naming_a_declared_action_param_validates() {
+    // `attack` declares `attacker`.
+    let catalog = validated(vec![creature_with(
+        "goblin",
+        vec![ability(&[("victim", "attacker")])],
+    )]);
+    assert!(catalog.is_ok(), "{catalog:?}");
+}
+
+#[test]
+fn a_from_item_below_naming_no_declared_param_fails_to_validate() {
+    let error = validated(vec![creature_with(
+        "goblin",
+        vec![ability(&[("victim", "nowhere")])],
+    )])
+    .expect_err("`nowhere` is declared by no action and no ability");
+    assert_eq!(
+        error,
+        names_no_declared_param(below_path("goblin", 0, "victim"), "nowhere")
+    );
+}
+
+#[test]
+fn a_from_item_below_naming_a_param_of_another_cards_ability_validates() {
+    // `watcher` is declared by the ability of `sentinel` only; `guard` takes it from below. The
+    // order of the cards does not matter: the declared params are those of the whole catalog.
+    let sentinel = || creature_with("sentinel", vec![ability(&[("watcher", "attacker")])]);
+    let guard = || creature_with("guard", vec![ability(&[("target", "watcher")])]);
+    assert!(validated(vec![sentinel(), guard()]).is_ok());
+    assert!(validated(vec![guard(), sentinel()]).is_ok());
+    // Without the other card the name is declared by nothing.
+    assert_eq!(
+        validated(vec![guard()]).expect_err("no card declares `watcher`"),
+        names_no_declared_param(below_path("guard", 0, "target"), "watcher")
+    );
+}
+
+#[test]
+fn the_first_undeclared_from_item_below_in_card_effect_param_order_is_the_error() {
+    let first = creature_with(
+        "first",
+        vec![
+            ability(&[("a", "attacker"), ("b", "second_typo")]),
+            ability(&[("c", "third_typo")]),
+        ],
+    );
+    let later = creature_with("later", vec![ability(&[("d", "fourth_typo")])]);
+    assert_eq!(
+        validated(vec![first, later]).expect_err("typos"),
+        names_no_declared_param(below_path("first", 0, "b"), "second_typo")
+    );
+    let ok = creature_with("ok", vec![ability(&[("a", "attacker")])]);
+    let second_effect = creature_with(
+        "second_effect",
+        vec![
+            ability(&[("a", "attacker")]),
+            ability(&[("c", "third_typo")]),
+        ],
+    );
+    assert_eq!(
+        validated(vec![ok, second_effect]).expect_err("typo"),
+        names_no_declared_param(below_path("second_effect", 1, "c"), "third_typo")
+    );
+}
+
+#[test]
+fn a_later_cards_field_error_is_returned_before_an_earlier_cards_undeclared_from_item_below() {
+    // The check of the `from_item_below` names runs after every card has validated (ADR-0053), so
+    // the first error of the catalog is the Card Definition error of the later card, not the
+    // undeclared name of the earlier one. Once the field is given, the undeclared name is reported.
+    let typo = || creature_with("goblin", vec![ability(&[("victim", "nowhere")])]);
+    let missing_cost = card("broken", "creature", vec![("name", text("Broken"))]);
+    assert_eq!(
+        validated(vec![typo(), missing_cost]).expect_err("a field is missing"),
+        CatalogError {
+            path: card_path("broken").key("fields"),
+            kind: CatalogErrorKind::MissingField {
+                field: FieldName::new("cost"),
+            },
+        }
+    );
+    let complete = creature_with("broken", vec![]);
+    assert_eq!(
+        validated(vec![typo(), complete]).expect_err("the typo remains"),
+        names_no_declared_param(below_path("goblin", 0, "victim"), "nowhere")
     );
 }
