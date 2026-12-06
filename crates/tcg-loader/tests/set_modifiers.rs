@@ -27,6 +27,10 @@
 //! Every scenario is a literal list of Actions from a Seed whose opening hands hold the cards it
 //! needs; each test finds those cards in the hands and asserts that it did.
 
+#[path = "common/scripts/aura_combat.rs"]
+mod aura_combat_script;
+
+use aura_combat_script::{attack, deck_yaml, find, find_two, pass, play, TEST_CARDS};
 use tcg_engine::card_catalog::{CardEffect, ScopeOwner};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -36,9 +40,7 @@ use tcg_engine::declarative::{
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{EventTrace, LegalActions, Ruleset, Transition};
-use tcg_engine::ruleset_definition::{
-    ActionId, FieldName, FieldValue, ParamName, StateName, ZoneId,
-};
+use tcg_engine::ruleset_definition::{FieldName, FieldValue, ParamName, StateName, ZoneId};
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/effects-ruleset/effects-ruleset.yaml");
@@ -52,56 +54,13 @@ const GOLDEN_PATH: &str = concat!(
 const REGENERATE_COMMAND: &str =
     "cargo test -p tcg-loader --test set_modifiers -- --ignored regenerate_golden_snapshot";
 
-/// The cards only these tests need, appended to the text of the real catalog.
-const TEST_CARDS: &str = "
-  - { id: pit_brute, type: creature, fields: { name: \"Pit Brute\", cost: 2, power: 4 } }
-  - { id: proud_recruit, type: creature, fields: { name: \"Proud Recruit\", cost: 1, power: 2 }, effects: [ { on: { enter: field }, if: { gte: [ { ref: self.power }, 3 ] }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ] }
-  - { id: titan_aura, type: creature, fields: { name: \"Titan Aura\", cost: 1, power: 0 }, effects: [ { while: true, scope: { zone: field, card_type: creature }, modify: { field: power, amount: 9223372036854775807 } } ] }
-  - { id: drill_sergeant, type: creature, fields: { name: \"Drill Sergeant\", cost: 1, power: 1 }, effects: [ { while: { eq: [ { ref: self.tapped }, true ] }, scope: { zone: field, card_type: creature }, modify: { field: power, amount: 1 } } ] }
-  - { id: tithe_collector, type: creature, fields: { name: \"Tithe Collector\", cost: 1, power: 1 }, effects: [ { while: true, scope: { zone: hand, card_type: creature }, modify: { field: cost, amount: -1 } } ] }
-  - { id: proud_aura, type: creature, fields: { name: \"Proud Aura\", cost: 1, power: 2 }, effects: [ { while: true, scope: { zone: field, card_type: creature, include_self: true }, modify: { field: power, amount: 1 } }, { on: { enter: field }, if: { gte: [ { ref: self.power }, 3 ] }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ] }
-  - { id: exit_aura, type: creature, fields: { name: \"Exit Aura\", cost: 1, power: 2 }, effects: [ { while: true, scope: { zone: field, card_type: creature, include_self: true }, modify: { field: power, amount: 1 } }, { on: { enter: trash }, if: { gte: [ { ref: self.power }, 3 ] }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ] }
-  - { id: frail_leader, type: leader, fields: { name: \"Frail Leader\", power: 2, life: 1 } }
-";
-
-/// The deck of a seat: 1 Leader, 50 creatures (at most 4 of each), 10 mana.
-fn deck_yaml(leader: &str) -> String {
-    format!(
-        "
-inputs:
-  - input: leader
-    cards:
-      - {{ card: {leader}, count: 1 }}
-  - input: main_deck
-    cards:
-      - {{ card: banner_bearer, count: 4 }}
-      - {{ card: dread_herald, count: 4 }}
-      - {{ card: rally_captain, count: 4 }}
-      - {{ card: battle_veteran, count: 4 }}
-      - {{ card: goblin_scout, count: 4 }}
-      - {{ card: moss_sprite, count: 4 }}
-      - {{ card: river_otter, count: 4 }}
-      - {{ card: ember_hound, count: 1 }}
-      - {{ card: pit_brute, count: 3 }}
-      - {{ card: proud_recruit, count: 4 }}
-      - {{ card: titan_aura, count: 3 }}
-      - {{ card: drill_sergeant, count: 4 }}
-      - {{ card: tithe_collector, count: 4 }}
-      - {{ card: proud_aura, count: 3 }}
-  - input: mana_deck
-    cards:
-      - {{ card: mana, count: 10 }}
-"
-    )
-}
-
 // Seeds whose opening hands hold the cards of each scenario (the seat that needs a card is named).
 /// Seat 0: `banner_bearer`, `goblin_scout`. Seat 1: `goblin_scout`.
 const BANNER_SEED: u64 = 45;
 /// Seat 0: `moss_sprite`, `dread_herald`. Seat 1: `moss_sprite`.
 const DREAD_SEED: u64 = 19;
 /// Seat 0: two `goblin_scout`, `banner_bearer`. Seat 1: `moss_sprite`. Also the golden Game.
-const ENTER_SEED: u64 = 244;
+const ENTER_SEED: u64 = aura_combat_script::SEED;
 /// Seat 0: `moss_sprite`, `dread_herald`. Seat 1: `moss_sprite`, `river_otter`.
 const LEAVE_SEED: u64 = 19;
 /// Seat 0: two `banner_bearer`, `goblin_scout`. Seat 1: `river_otter`.
@@ -196,66 +155,6 @@ fn create(ruleset: &DeclarativeRuleset, seed: u64, leader_1: &str) -> GameCreati
     ruleset
         .create_game(&decks(ruleset, leader_1), Seed(seed))
         .expect("the test decks create a game")
-}
-
-/// The cards of `player`'s `zone` whose Card Definition is `definition`, in stored order.
-fn find_all(
-    state: &GameState,
-    player: u32,
-    zone_id: &str,
-    definition: &str,
-) -> Vec<CardInstanceId> {
-    state
-        .zone(p(player), &zone(zone_id))
-        .expect("the zone exists")
-        .iter()
-        .copied()
-        .filter(|&card| {
-            state
-                .card(card)
-                .is_some_and(|instance| instance.definition().as_str() == definition)
-        })
-        .collect()
-}
-
-/// The first card of `player`'s `zone` whose Card Definition is `definition`.
-fn find(state: &GameState, player: u32, zone_id: &str, definition: &str) -> CardInstanceId {
-    *find_all(state, player, zone_id, definition)
-        .first()
-        .unwrap_or_else(|| panic!("seat {player} has no `{definition}` in `{zone_id}`"))
-}
-
-/// The first and the second card of `player`'s `zone` whose Card Definition is `definition`.
-fn find_two(
-    state: &GameState,
-    player: u32,
-    zone_id: &str,
-    definition: &str,
-) -> (CardInstanceId, CardInstanceId) {
-    match find_all(state, player, zone_id, definition)[..] {
-        [first, second, ..] => (first, second),
-        _ => panic!("seat {player} has fewer than two `{definition}` in `{zone_id}`"),
-    }
-}
-
-fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
-    Action::Declared {
-        player: p(player),
-        action: ActionId::new(id),
-        arguments: cards.iter().copied().map(Argument::Card).collect(),
-    }
-}
-
-fn play(player: u32, card: CardInstanceId) -> Action {
-    action(player, "play_creature", &[card])
-}
-
-fn pass(player: u32) -> Action {
-    action(player, "pass_turn", &[])
-}
-
-fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
-    action(player, "attack", &[attacker, target])
 }
 
 fn tap(card: CardInstanceId) -> Event {
@@ -659,39 +558,10 @@ struct Aura {
     leader_1: CardInstanceId,
 }
 
-fn aura_script(
-    opening: &GameState,
-) -> (
-    Vec<Action>,
-    CardInstanceId,
-    CardInstanceId,
-    CardInstanceId,
-    CardInstanceId,
-) {
-    let banner = find(opening, 0, "hand", "banner_bearer");
-    let (first, second) = find_two(opening, 0, "hand", "goblin_scout");
-    let moss = find(opening, 1, "hand", "moss_sprite");
-    let leader_0 = find(opening, 0, "leader_zone", "captain_ardel");
-    let leader_1 = find(opening, 1, "leader_zone", "frail_leader");
-    let script = vec![
-        play(0, banner),
-        pass(0),
-        play(1, moss),
-        pass(1),
-        play(0, first),
-        play(0, second),
-        pass(0),
-        attack(1, moss, leader_0),
-        pass(1),
-        attack(0, first, moss),
-        attack(0, second, leader_1),
-    ];
-    (script, moss, first, second, leader_1)
-}
-
 fn play_aura(ruleset: &DeclarativeRuleset) -> Aura {
     let creation = create(ruleset, ENTER_SEED, "frail_leader");
-    let (script, moss, first, second, leader_1) = aura_script(&creation.opening.state);
+    let (script, moss, first, second, leader_1) =
+        aura_combat_script::script(&creation.opening.state);
     Aura {
         played: play_all(ruleset, creation, &script),
         moss,
@@ -703,9 +573,7 @@ fn play_aura(ruleset: &DeclarativeRuleset) -> Aura {
 
 /// The text of a Golden Snapshot (ADR-0017), in the format of the Effects Ruleset's snapshots.
 fn render(played: &Played) -> String {
-    let mut text = format!(
-        "# effects-aura-combat | seed {ENTER_SEED} | seat 0 deck of the aura tests, seat 1 the same with a frail leader\n== creation\n"
-    );
+    let mut text = aura_combat_script::header();
     for event in played.creation.opening.trace.events() {
         text.push_str(&format!("{event:?}\n"));
     }
