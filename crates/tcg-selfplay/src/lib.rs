@@ -17,8 +17,7 @@ pub use invariants::{
     InvariantViolation,
 };
 pub use observations::{
-    check_hidden_cards_ignored, check_observed_actions, check_observed_consistency, ObservedStep,
-    RELABEL_STREAM,
+    check_hidden_cards_ignored, check_observed_actions, check_observed_consistency, RELABEL_STREAM,
 };
 
 #[cfg(test)]

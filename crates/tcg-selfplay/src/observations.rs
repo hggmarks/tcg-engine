@@ -19,15 +19,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
     Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState,
-    ObservationError, ObservedAction, ObservedCard, ObservedEvent, ObservedGameState, Observer,
-    StackSource, TakenAction, Viewer,
+    ObservationError, ObservedEvent, ObservedGameState, ObservedStep, Observer, StackSource,
+    Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::RandomState;
 use tcg_engine::ruleset::{EventTrace, Observations, Transition};
-use tcg_engine::ruleset_definition::{
-    CardTypeId, Face, FieldName, FieldValue, StateName, Visibility, ZoneId,
-};
+use tcg_engine::ruleset_definition::{CardTypeId, Face, FieldValue, StateName, Visibility, ZoneId};
 
 use crate::invariants::{Invariant, InvariantViolation};
 
@@ -36,25 +34,6 @@ use crate::invariants::{Invariant, InvariantViolation};
 /// Random State and from the policy's ([`POLICY_STREAM`](crate::POLICY_STREAM)). The Relabelling
 /// never touches either of those, so verifying a record reproduces the same Relabelling.
 pub const RELABEL_STREAM: u64 = 0x7265_6c61_6265_6c31;
-
-/// What one Viewer observes at one step: the Opening Position (the creation trace) or one accepted
-/// transition.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ObservedStep {
-    pub viewer: Viewer,
-    /// The Observed Events of the creation trace, or of the transition.
-    pub events: Vec<ObservedEvent>,
-    /// The Taken Action; `None` at the Opening Position.
-    pub taken: Option<TakenAction>,
-    pub state: ObservedGameState,
-    /// For every Visible Card in handle order, every `FieldValue::Int` field of its Card Definition
-    /// in catalog order, through `derived_read`.
-    pub derived_reads: Vec<(ObservedCard, FieldName, i64)>,
-    /// The Viewer's Observed Legal Actions in the GameState at the end of the step, in Listing
-    /// Order (`observed_legal_actions`). A `where` that reads a card the Viewer cannot identify
-    /// changes this list under the Relabelling (ADR-0048).
-    pub legal_actions: Vec<ObservedAction>,
-}
 
 /// The Events of a Game so far, in order: the creation trace, then the trace of each accepted
 /// transition. The last trace is the current step's, or the creation is when there is none.
@@ -489,44 +468,6 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
     }
 }
 
-/// The Observed Step of one step, from what the Observer followed.
-///
-/// `observer` has followed the step, `state` is the GameState after it, `observed` is the Observed
-/// GameState after it. Derived Reads are taken of every Visible Card in handle order: every int
-/// field of its Card Definition, in catalog order; a Concealed Card has none. The Viewer's Observed
-/// Legal Actions in `state` are listed in Listing Order.
-pub(crate) fn observed_step(
-    ruleset: &DeclarativeRuleset,
-    observer: &Observer,
-    state: &GameState,
-    events: Vec<ObservedEvent>,
-    taken: Option<TakenAction>,
-    observed: ObservedGameState,
-) -> Result<ObservedStep, ObservationError> {
-    let mut derived_reads = Vec::new();
-    for card in observed.cards() {
-        let definition = ruleset
-            .catalog()
-            .card(card.definition())
-            .ok_or(ObservationError::ObserverOutOfStep)?;
-        for (field, value) in definition.fields() {
-            if matches!(value, FieldValue::Int(_)) {
-                let read = ruleset.derived_read(observer, state, card.card(), field)?;
-                derived_reads.push((card.card(), field.clone(), read));
-            }
-        }
-    }
-    let legal_actions = ruleset.observed_legal_actions(observer, state)?;
-    Ok(ObservedStep {
-        viewer: observer.viewer(),
-        events,
-        taken,
-        state: observed,
-        derived_reads,
-        legal_actions,
-    })
-}
-
 /// The Observed Step of `viewer` at the end of the last step of `events`, built from scratch: the
 /// Events folded from `empty` (`apply_trace`), a fresh Observer from `empty` over every Event
 /// before the step, then the step itself followed with `action` (`None` at the Opening Position,
@@ -583,7 +524,8 @@ pub(crate) fn replay_observed_step(
             (next, followed.events, Some(followed.action), followed.state)
         }
     };
-    let step = observed_step(ruleset, &observer, &state, observed_events, taken, observed)
+    let step = ruleset
+        .observed_step(&observer, &state, observed_events, taken, observed)
         .map_err(observation)?;
     Ok(ReplayedStep { state, step })
 }

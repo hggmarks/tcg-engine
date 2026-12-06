@@ -40,6 +40,69 @@ pub struct ObservedGameState {
     concealed: Vec<ConcealedCard>,
 }
 
+/// The fields of an [`ObservedGameState`], for building one from what a Wire Format document holds
+/// (ADR-0056). Public fields, so the reader names each one: `ObservedGameState::from_parts` takes
+/// them as they are and does not check that they are consistent with each other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObservedGameStateParts {
+    pub viewer: Viewer,
+    pub player_order: PlayerOrder,
+    pub active_player: PlayerId,
+    pub turn_number: Option<TurnNumber>,
+    pub phase: Option<PhaseId>,
+    pub outcome: Option<TerminalOutcome>,
+    pub pending: Option<ObservedPendingDecision>,
+    pub stack: Vec<ObservedStackItem>,
+    /// The Player state of every Player, in the order of `zones`.
+    pub player_state: Vec<(PlayerId, Vec<(PlayerStateId, FieldValue)>)>,
+    pub zones: Vec<(PlayerId, Vec<ObservedZone>)>,
+    /// By ascending Observed Card.
+    pub cards: Vec<VisibleCard>,
+    /// By ascending Observed Card.
+    pub concealed: Vec<ConcealedCard>,
+}
+
+impl ObservedGameState {
+    /// The Observed GameState with exactly these parts. It validates nothing: the Wire Format's
+    /// reader checks the shape and the grammar of a document and no more (ADR-0056), and whether
+    /// the parts describe a Game is for `apply` and the Observer to say. Observing a GameState
+    /// (`observe`) is how a consistent one is built.
+    pub fn from_parts(parts: ObservedGameStateParts) -> Self {
+        Self {
+            viewer: parts.viewer,
+            player_order: parts.player_order,
+            active_player: parts.active_player,
+            turn_number: parts.turn_number,
+            phase: parts.phase,
+            outcome: parts.outcome,
+            pending: parts.pending,
+            stack: parts.stack,
+            player_state: parts.player_state,
+            zones: parts.zones,
+            cards: parts.cards,
+            concealed: parts.concealed,
+        }
+    }
+
+    /// The parts of this Observed GameState; `from_parts` of them is an equal one.
+    pub fn to_parts(&self) -> ObservedGameStateParts {
+        ObservedGameStateParts {
+            viewer: self.viewer,
+            player_order: self.player_order.clone(),
+            active_player: self.active_player,
+            turn_number: self.turn_number,
+            phase: self.phase.clone(),
+            outcome: self.outcome.clone(),
+            pending: self.pending,
+            stack: self.stack.clone(),
+            player_state: self.player_state.clone(),
+            zones: self.zones.clone(),
+            cards: self.cards.clone(),
+            concealed: self.concealed.clone(),
+        }
+    }
+}
+
 /// The decision a Resolution is paused at, as every Viewer sees it (ADR-0033): who is asked and
 /// what kind. Never the Paused Resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -943,6 +1006,22 @@ enum ZoneView {
 }
 
 impl ObservedZone {
+    /// A zone the Viewer sees: its Observed Cards, bottom first.
+    pub fn seen(zone: ZoneId, cards: Vec<ObservedCard>) -> Self {
+        Self {
+            zone,
+            view: ZoneView::Seen(cards),
+        }
+    }
+
+    /// A zone the Viewer cannot see: only how many cards it holds.
+    pub fn unseen(zone: ZoneId, count: usize) -> Self {
+        Self {
+            zone,
+            view: ZoneView::Unseen { count },
+        }
+    }
+
     /// The zone.
     pub fn zone(&self) -> &ZoneId {
         &self.zone
@@ -979,6 +1058,24 @@ pub struct VisibleCard {
 }
 
 impl VisibleCard {
+    /// A Visible Card with these facts, for the Wire Format's reader (ADR-0056). It validates
+    /// nothing.
+    pub fn new(
+        card: ObservedCard,
+        owner: PlayerId,
+        definition: CardId,
+        state: Vec<(StateName, FieldValue)>,
+        face: Face,
+    ) -> Self {
+        Self {
+            card,
+            owner,
+            definition,
+            state,
+            face,
+        }
+    }
+
     /// The Observed Card the Viewer holds for it.
     pub fn card(&self) -> ObservedCard {
         self.card
@@ -1017,6 +1114,22 @@ pub struct ConcealedCard {
 }
 
 impl ConcealedCard {
+    /// A Concealed Card with these facts, for the Wire Format's reader (ADR-0056). It validates
+    /// nothing; its Face is always down.
+    pub fn new(
+        card: ObservedCard,
+        owner: PlayerId,
+        card_type: CardTypeId,
+        state: Vec<(StateName, FieldValue)>,
+    ) -> Self {
+        Self {
+            card,
+            owner,
+            card_type,
+            state,
+        }
+    }
+
     /// The Observed Card the Viewer holds for it.
     pub fn card(&self) -> ObservedCard {
         self.card

@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, CardInstanceId, DeclarativeRuleset, GameState, ObservedCard, ObservedEvent,
-    ObservedGameState, Observer, Viewer,
+    ObservedGameState, ObservedStep, Observer, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -18,7 +18,7 @@ use tcg_engine::ruleset_definition::{FieldName, FieldValue, Visibility, ZoneId};
 
 use super::{play, verify, Checker, FailureKind, ENGINE_ONLY_CHECKS, REAL_CHECKS};
 use crate::invariants::{Invariant, InvariantViolation};
-use crate::observations::{ObservedStep, ReplayedStep};
+use crate::observations::ReplayedStep;
 use crate::test_support::{effects, expected_derived_reads, independent_fold, small, viewer};
 use crate::SelfPlayGame;
 

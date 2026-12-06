@@ -5,15 +5,12 @@
 use std::collections::BTreeSet;
 
 use tcg_engine::card_catalog::CardId;
-use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event};
+use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, ObservedStep};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset_definition::{ActionId, ZoneId};
 
-use super::{
-    check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents,
-    ObservedStep,
-};
+use super::{check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents};
 use crate::invariants::Invariant;
 use crate::test_support::{effects, independent_fold, player_state, viewer};
 use crate::{self_play, Checks, SelfPlayGame};

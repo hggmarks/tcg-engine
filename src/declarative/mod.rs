@@ -34,8 +34,9 @@ pub use event::Event;
 pub use observation::{
     ConcealedCard, ObservationError, ObservedAction, ObservedAnswer, ObservedApplyError,
     ObservedArgument, ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState,
-    ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedTransition,
-    ObservedZone, Observer, TakenAction, TakenArgument, Viewer, VisibleCard,
+    ObservedGameStateParts, ObservedPendingDecision, ObservedStackItem, ObservedStackSource,
+    ObservedStep, ObservedTransition, ObservedZone, Observer, TakenAction, TakenArgument, Viewer,
+    VisibleCard,
 };
 pub use record::{GameRecord, Replay, ReplayError};
 pub use stack::{BoundCard, StackItem, StackSource};
