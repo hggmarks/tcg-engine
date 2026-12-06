@@ -32,7 +32,8 @@ pub enum WireErrorKind {
     /// The value that is not of the type.
     WrongType { expected: WireType },
     /// A `u32` that is negative, not an integer or above `u32::MAX`, or a decimal above
-    /// `u64::MAX`; the value.
+    /// `u64::MAX`; the value. (A number beyond the range of `f64`, such as `1e400`, is not this: it
+    /// is a syntax error of the document, `MalformedJson` at the root.)
     OutOfRange,
     /// A decimal string that does not match `0|[1-9][0-9]*`; the value.
     InvalidDecimal { text: String },

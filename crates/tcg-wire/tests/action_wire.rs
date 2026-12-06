@@ -570,3 +570,54 @@ fn a_wire_error_names_where_it_failed_when_displayed() {
         "the document: missing field `format_version`"
     );
 }
+
+#[test]
+fn the_kind_of_a_tagged_object_is_read_before_any_duplicate_or_unknown_field() {
+    // The kind is read first: an unknown kind is reported though the object also has a duplicate
+    // field, and a duplicate field of a known kind is reported only once the kind is known.
+    assert_eq!(
+        error_of(r#"{"format_version":1,"action":{"kind":"shout","player":0,"player":1}}"#),
+        WireError {
+            path: at(&["action", "kind"]),
+            kind: WireErrorKind::UnknownKind {
+                kind: "shout".to_string()
+            },
+        }
+    );
+    assert_eq!(
+        error_of(r#"{"format_version":1,"action":{"player":0,"player":1,"kind":"shout"}}"#),
+        WireError {
+            path: at(&["action", "kind"]),
+            kind: WireErrorKind::UnknownKind {
+                kind: "shout".to_string()
+            },
+        }
+    );
+    // A kind that is not a string is reported before a duplicate field too.
+    assert_eq!(
+        error_of(r#"{"format_version":1,"action":{"kind":3,"player":0,"player":1}}"#),
+        WireError {
+            path: at(&["action", "kind"]),
+            kind: WireErrorKind::WrongType {
+                expected: WireType::String
+            },
+        }
+    );
+}
+
+#[test]
+fn a_number_beyond_the_range_of_f64_is_malformed_json_at_the_root() {
+    // serde_json rejects it while parsing, so it is a syntax error of the document and not an
+    // `OutOfRange` of the field: 1e400 and an integer of 400 digits, in a u32 field.
+    let digits = "9".repeat(400);
+    for number in ["1e400", "-1e400", digits.as_str()] {
+        let text =
+            format!(r#"{{"format_version":1,"action":{{"kind":"pass","player":{number}}}}}"#);
+        let error = error_of(&text);
+        assert_eq!(error.path, DefinitionPath::root(), "{number}");
+        assert!(
+            matches!(error.kind, WireErrorKind::MalformedJson { line: 1, .. }),
+            "{number}: {error:?}"
+        );
+    }
+}

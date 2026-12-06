@@ -493,3 +493,58 @@ fn a_record_of_another_ruleset_version_reads_and_replay_rejects_it() {
         })
     );
 }
+
+#[test]
+fn stage_one_errors_of_a_record_come_in_declared_order_field_by_field() {
+    // Each adjacent pair of stage 1, both failing: the earlier field's error is the one reported,
+    // wherever the later one is in the text.
+    let text = write_game_record(&record_with(1, some_actions()));
+    let bad_ruleset = ("\"version\": 1", "\"version\": \"1\"");
+    let bad_catalog = ("\"ruleset_version\": 1", "\"ruleset_version\": \"1\"");
+    let bad_deck = ("\"count\": 1", "\"count\": -1");
+    let bad_seed = ("\"seed\": \"1\"", "\"seed\": \"01\"");
+    let bad_action = ("\"player\": 0", "\"player\": \"0\"");
+    let wrong_number = WireErrorKind::WrongType {
+        expected: WireType::Number,
+    };
+    let rows = [
+        (
+            bad_ruleset,
+            bad_catalog,
+            at(&["ruleset", "version"]),
+            wrong_number.clone(),
+        ),
+        (
+            bad_catalog,
+            bad_deck,
+            at(&["catalog", "ruleset_version"]),
+            wrong_number.clone(),
+        ),
+        (
+            bad_deck,
+            bad_seed,
+            at(&["decks"])
+                .index(0)
+                .key("inputs")
+                .index(0)
+                .key("cards")
+                .index(0)
+                .key("count"),
+            WireErrorKind::OutOfRange,
+        ),
+        (
+            bad_seed,
+            bad_action,
+            at(&["seed"]),
+            WireErrorKind::InvalidDecimal {
+                text: "01".to_string(),
+            },
+        ),
+    ];
+    for ((earlier, earlier_to), (later, later_to), path, kind) in rows {
+        let edited = text
+            .replacen(earlier, earlier_to, 1)
+            .replacen(later, later_to, 1);
+        assert_eq!(error_of(&edited), WireError { path, kind }, "{earlier:?}");
+    }
+}
