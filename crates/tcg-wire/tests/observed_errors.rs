@@ -9,9 +9,18 @@
 //! `InvalidContentHash` and `InvalidDeckList` cannot occur in an observation document: it holds no
 //! Content Hash and no Deck List (ADR-0056).
 
-use tcg_engine::declarative::ApplyError;
+use tcg_engine::card_catalog::CardId;
+use tcg_engine::declarative::{
+    ApplyError, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedBoundCard,
+    ObservedCard, ObservedEvent, ObservedPendingDecision, ObservedStackItem, ObservedStackSource,
+    ObservedStep, ObservedZone, TakenArgument, TerminalOutcome, Viewer, VisibleCard,
+};
 use tcg_engine::definition_path::DefinitionPath;
-use tcg_engine::player::{PlayerId, PlayerOrderError};
+use tcg_engine::player::{PlayerId, PlayerOrder, PlayerOrderError};
+use tcg_engine::ruleset_definition::{
+    Face, FieldValue, PhaseId, PlayerStateId, WinConditionId, ZoneId,
+};
+use tcg_engine::turn::TurnNumber;
 use tcg_wire::{
     read_action, read_observed_action, read_observed_step, WireError, WireErrorKind, WireType,
 };
@@ -135,6 +144,44 @@ fn action_error_of(text: &str) -> WireError {
     read_observed_action(text).expect_err("the document is not a valid Observed Action")
 }
 
+/// The Observed Step an accepted document holds.
+fn read_step(text: &str) -> ObservedStep {
+    read_observed_step(text).unwrap_or_else(|error| panic!("{error}\n{text}"))
+}
+
+/// The Observed Action an accepted document holds.
+fn read_action_document(text: &str) -> ObservedAction {
+    read_observed_action(text).unwrap_or_else(|error| panic!("{error}\n{text}"))
+}
+
+/// The Observed Event of the one-event step `text`.
+fn only_event(text: &str) -> ObservedEvent {
+    let mut events = read_step(text).events;
+    assert_eq!(events.len(), 1, "{text}");
+    events.remove(0)
+}
+
+fn p(seat: u32) -> PlayerId {
+    PlayerId(seat)
+}
+
+fn card_moved_event() -> ObservedEvent {
+    ObservedEvent::CardMoved {
+        card: ObservedCard(0),
+        player: p(0),
+        from: ZoneId::new("hand"),
+        to: ZoneId::new("field"),
+    }
+}
+
+fn life_points_changed(value: FieldValue) -> ObservedEvent {
+    ObservedEvent::PlayerStateChanged {
+        player: p(0),
+        state: PlayerStateId::new("life_points"),
+        value,
+    }
+}
+
 fn wire_error(segments: &[&str], kind: WireErrorKind) -> WireError {
     WireError {
         path: path(segments),
@@ -195,9 +242,22 @@ fn duplicate(field: &str) -> WireErrorKind {
 #[test]
 fn the_default_documents_of_these_tests_are_valid() {
     // So that every error below is the override's.
-    assert!(read_observed_step(&step(&[])).is_ok());
-    assert!(read_observed_step(&with_events(&[CARD_MOVED])).is_ok());
-    assert!(read_observed_action(&action_document(&[])).is_ok());
+    let default = read_step(&step(&[]));
+    assert_eq!(default.viewer, Viewer::Player(p(0)));
+    assert_eq!(default.events, Vec::new());
+    assert_eq!(default.taken, None);
+    assert_eq!(default.state.players(), [p(0), p(1)].as_slice());
+    assert_eq!(default.state.active_player(), p(0));
+    assert_eq!(default.derived_reads, Vec::new());
+    assert_eq!(default.legal_actions, Vec::new());
+    assert_eq!(
+        read_step(&with_events(&[CARD_MOVED])).events,
+        vec![card_moved_event()]
+    );
+    assert_eq!(
+        read_action_document(&action_document(&[])),
+        ObservedAction::Pass { player: p(0) }
+    );
 }
 
 // ---- the Format Version
@@ -717,7 +777,14 @@ fn an_observed_step_with_a_number_out_of_range_is_rejected() {
     }
     // The largest count is in range.
     let zones = r#"[{"player":0,"zones":[{"kind":"unseen","zone":"deck","count":4294967295}]}]"#;
-    assert!(read_observed_step(&with_state(&[("zones", zones)])).is_ok());
+    let read = read_step(&with_state(&[("zones", zones)]));
+    assert_eq!(
+        read.state.zone(p(0), &ZoneId::new("deck")),
+        Some(&ObservedZone::unseen(
+            ZoneId::new("deck"),
+            usize::try_from(u32::MAX).expect("a usize holds a u32")
+        ))
+    );
     // Turn Numbers are 1-based: 0 is out of range, in the state and in an event.
     assert_step_error(
         &with_state(&[("turn_number", "0")]),
@@ -734,7 +801,12 @@ fn an_observed_step_with_a_number_out_of_range_is_rejected() {
         &["state", "turn_number"],
         out_of_range.clone(),
     );
-    assert!(read_observed_step(&with_state(&[("turn_number", "4294967295")])).is_ok());
+    assert_eq!(
+        read_step(&with_state(&[("turn_number", "4294967295")]))
+            .state
+            .turn_number(),
+        TurnNumber::new(u32::MAX)
+    );
     // A handle, a player or an index above u32::MAX.
     assert_step_error(
         &with_events(&[&CARD_MOVED.replace("\"card\":0", "\"card\":4294967296")]),
@@ -769,11 +841,29 @@ fn an_observed_step_with_a_number_out_of_range_is_rejected() {
         );
     }
     // The extremes of i64 are in range.
-    for text in ["9223372036854775807", "-9223372036854775808"] {
-        assert!(read_observed_step(&with_events(&[&state_changed(&format!(
+    for (text, value) in [
+        ("9223372036854775807", i64::MAX),
+        ("-9223372036854775808", i64::MIN),
+    ] {
+        let document = with_events(&[&state_changed(&format!(
             r#"{{"kind":"int","value":"{text}"}}"#
-        ))]))
-        .is_ok());
+        ))]);
+        assert_eq!(
+            only_event(&document),
+            life_points_changed(FieldValue::Int(value))
+        );
+        let reads = step(&[(
+            "derived_reads",
+            &format!(r#"[{{"card":0,"field":"atk","value":"{text}"}}]"#),
+        )]);
+        assert_eq!(
+            read_step(&reads).derived_reads,
+            vec![(
+                ObservedCard(0),
+                tcg_engine::ruleset_definition::FieldName::new("atk"),
+                value
+            )]
+        );
     }
     // The Observed Action document.
     for number in ["4294967296", "-1", "1.5"] {
@@ -816,11 +906,19 @@ fn an_observed_step_with_an_invalid_decimal_is_rejected() {
         );
     }
     // `0` and `-1` are decimals.
-    for text in ["0", "-1", "7", "-9223372036854775808"] {
-        assert!(read_observed_step(&with_events(&[&state_changed(&format!(
+    for (text, value) in [
+        ("0", 0),
+        ("-1", -1),
+        ("7", 7),
+        ("-9223372036854775808", i64::MIN),
+    ] {
+        let document = with_events(&[&state_changed(&format!(
             r#"{{"kind":"int","value":"{text}"}}"#
-        ))]))
-        .is_ok());
+        ))]);
+        assert_eq!(
+            only_event(&document),
+            life_points_changed(FieldValue::Int(value))
+        );
     }
 }
 
@@ -942,11 +1040,16 @@ fn an_observed_step_with_an_unknown_kind_is_rejected() {
         unknown_kind("text"),
     );
     // `hidden_card` is an Answer an Observed Action can carry (translate_action refuses it).
-    assert!(read_observed_action(&action_document(&[(
-        "action",
-        r#"{"kind":"answer","player":0,"answer":{"kind":"hidden_card"}}"#,
-    )]))
-    .is_ok());
+    assert_eq!(
+        read_action_document(&action_document(&[(
+            "action",
+            r#"{"kind":"answer","player":0,"answer":{"kind":"hidden_card"}}"#,
+        )])),
+        ObservedAction::Answer {
+            player: p(0),
+            answer: ObservedAnswer::Card(TakenArgument::HiddenCard),
+        }
+    );
 }
 
 // ---- identifiers, stage 2
@@ -1211,11 +1314,26 @@ fn an_observed_step_with_an_invalid_terminal_outcome_is_rejected() {
         }),
     );
     // A drawn game is a valid outcome: every Player lost.
-    assert!(read_observed_step(&with_state(&[(
+    let drawn = read_step(&with_state(&[(
         "outcome",
         r#"{"losses":[{"player":0,"reason":"deck_out"},{"player":1,"reason":"deck_out"}]}"#,
-    )]))
-    .is_ok());
+    )]));
+    let losses = vec![
+        Loss {
+            player: p(0),
+            reason: WinConditionId::new("deck_out"),
+        },
+        Loss {
+            player: p(1),
+            reason: WinConditionId::new("deck_out"),
+        },
+    ];
+    let order = PlayerOrder::new(vec![p(0), p(1)]).expect("a Player Order");
+    assert_eq!(
+        drawn.state.outcome(),
+        Some(&TerminalOutcome::of(&order, &losses).expect("a Terminal Outcome"))
+    );
+    assert!(drawn.state.outcome().expect("an outcome").is_drawn_game());
     // The outcome is checked after the Player order and after the phase.
     assert_step_error(
         &with_state(&[("outcome", r#"{"losses":[]}"#), ("phase", r#""Phase""#)]),
@@ -1255,13 +1373,60 @@ fn the_reader_checks_shape_and_grammar_only_never_consistency() {
             ]),
         ),
     ]);
-    assert!(read_observed_step(&text).is_ok(), "{text}");
+    let read = read_step(&text);
+    assert_eq!(read.viewer, Viewer::Player(p(9)));
+    assert_eq!(read.state.viewer(), Viewer::Player(p(9)));
+    assert_eq!(
+        read.events,
+        vec![
+            ObservedEvent::GameEnded { losses: Vec::new() },
+            ObservedEvent::CardMoved {
+                card: ObservedCard(4),
+                player: p(9),
+                from: ZoneId::new("a"),
+                to: ZoneId::new("b"),
+            },
+        ]
+    );
+    assert_eq!(read.state.phase(), Some(&PhaseId::new("main")));
+    assert_eq!(
+        read.state.pending_decision(),
+        Some(&ObservedPendingDecision {
+            decider: p(9),
+            kind: DecisionKind::Card,
+        })
+    );
+    assert_eq!(
+        read.state.stack(),
+        [ObservedStackItem {
+            controller: p(9),
+            source: ObservedStackSource::Ability {
+                card: None,
+                ability: 0,
+            },
+            bound: Vec::<ObservedBoundCard>::new(),
+        }]
+    );
+    let visible = VisibleCard::new(
+        ObservedCard(0),
+        p(0),
+        CardId::new("ember_wisp"),
+        Vec::new(),
+        Face::Up,
+    );
+    assert_eq!(read.state.cards(), [visible.clone(), visible].as_slice());
     // Likewise a card handle in an Observed Action the Observer never gave.
-    assert!(read_observed_action(&action_document(&[(
-        "action",
-        r#"{"kind":"activate","player":9,"card":4000000000,"ability":7}"#,
-    )]))
-    .is_ok());
+    assert_eq!(
+        read_action_document(&action_document(&[(
+            "action",
+            r#"{"kind":"activate","player":9,"card":4000000000,"ability":7}"#,
+        )])),
+        ObservedAction::Activate {
+            player: p(9),
+            card: ObservedCard(4_000_000_000),
+            ability: 7,
+        }
+    );
 }
 
 // ---- the text
@@ -1303,8 +1468,15 @@ fn every_prefix_of_an_observed_document_is_rejected_without_panic() {
             &state(&[("phase", r#""main""#), ("turn_number", "2")]),
         )]),
     ];
+    let [events, state] = &documents;
+    assert_eq!(
+        read_step(events).events,
+        vec![card_moved_event(), life_points_changed(FieldValue::Int(-5))]
+    );
+    let read = read_step(state);
+    assert_eq!(read.state.turn_number(), TurnNumber::new(2));
+    assert_eq!(read.state.phase(), Some(&PhaseId::new("main")));
     for document in documents {
-        assert!(read_observed_step(&document).is_ok());
         for length in 0..document.len() {
             let prefix = document.get(..length).expect("the document is ASCII");
             let error = error_of(prefix);
