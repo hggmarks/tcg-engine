@@ -9,3 +9,5 @@ The first error wins, in a fixed order: `parameters.players`, `parameters.starti
 Accepted residuals: `True` and `TRUE` read as booleans, and integers may be written `0x10` or `1_000`.
 
 **Status**: accepted
+
+Amended by ADR-0054: *the plain `RulesetDraft` the loader produces also carries the Content Hash of the text it parsed* (`MetaDraft::content_hash`, required, not an `Option`). `tcg-loader` computes it with a pinned `sha2` (`content_hash(text)`, the SHA-256 of `text.as_bytes()`), and `parse_ruleset_draft` always fills it, so `load_ruleset_definition` cannot skip it. The engine still has no serde, YAML or hash dependency and never computes a hash.

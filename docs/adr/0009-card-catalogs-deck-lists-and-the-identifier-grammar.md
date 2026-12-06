@@ -21,3 +21,5 @@ This conflicts with no earlier ADR. It refines ADR-0004's "no implicit typing" a
 **Status**: accepted
 
 Amended by ADR-0022: the **Effects** paragraph above no longer holds. A card's `effects` is a list of Card Effects, each a triggered (`on`, `if`, `do`) or a continuous (`while`, `modify`) element, and every well-formed one is rejected as `UnsupportedTriggeredCardEffect` or `UnsupportedContinuousCardEffect`; `UnsupportedEffect` is gone. `EffectsNotAllowed` is unchanged. ADR-0023 then lifted the triggered rejection: `UnsupportedTriggeredCardEffect` no longer exists.
+
+Amended by ADR-0054: *`CatalogMeta` also holds the Content Hash of the catalog file* (`CatalogMeta::content_hash()`), copied unchecked from the required `CatalogMetaDraft::content_hash` by `CardCatalog::validate`; `parse_card_catalog_draft` fills it from the text. The draft of a Deck List gets none: a Game Record holds Deck Lists by value.

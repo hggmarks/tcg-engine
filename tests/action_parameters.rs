@@ -4,6 +4,7 @@
 //! The same definitions read from the real Small Ruleset file, and playing creatures, are tested
 //! in the loader crate (`crates/tcg-loader/tests/play_creature.rs`).
 
+use tcg_engine::content_hash::ContentHash;
 use tcg_engine::declarative::{CardInstanceId, Rejection};
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -35,6 +36,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
+            content_hash: ContentHash::from_bytes([0; 32]),
         },
         parameters: ParametersDraft {
             players: 2,

@@ -1,5 +1,6 @@
 //! Plain data that a frontend fills before validation. No field has an invariant.
 
+use crate::content_hash::ContentHash;
 use crate::ruleset_definition::{CostDraft, EffectDraft, ExpressionDraft, FieldValue, ParamDraft};
 
 /// An unvalidated Card Catalog. Field names mirror the keys of the catalog format.
@@ -14,6 +15,9 @@ pub struct CardCatalogDraft {
 pub struct CatalogMetaDraft {
     pub ruleset: String,
     pub ruleset_version: u32,
+    /// The Content Hash of the catalog file (ADR-0054). Required: whoever builds a draft supplies
+    /// it, and the loader fills it from the text it is given.
+    pub content_hash: ContentHash,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

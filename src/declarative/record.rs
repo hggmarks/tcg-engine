@@ -1,9 +1,10 @@
 //! Game Records and exact Replay (ADR-0019).
 //!
 //! A [`GameRecord`] holds everything needed to play a Game again: the identities of the ruleset and
-//! of the catalog, the Deck Lists, the Seed and the accepted Actions. [`DeclarativeRuleset::replay`]
-//! creates the Game again and runs each Action, and returns the Event Traces and the final
-//! GameState. The record is a plain in-memory value: it has no serialization and no content hash.
+//! of the catalog (id, version and Content Hash, ADR-0054), the Deck Lists, the Seed and the
+//! accepted Actions. [`DeclarativeRuleset::replay`] creates the Game again and runs each Action,
+//! and returns the Event Traces and the final GameState. The record is a plain in-memory value: it
+//! has no serialization.
 
 use std::fmt;
 
@@ -12,6 +13,7 @@ use super::creation::{DeclarativeRuleset, GameCreation, GameCreationError};
 use super::event::Event;
 use super::state::GameState;
 use crate::card_catalog::CatalogMeta;
+use crate::content_hash::ContentHash;
 use crate::deck_list::DeckList;
 use crate::random::Seed;
 use crate::ruleset::{EventTrace, Ruleset};
@@ -20,12 +22,14 @@ use crate::ruleset_definition::{RulesetId, RulesetVersion};
 /// A Game as played: the ruleset, catalog and Deck List identities, the Seed and the accepted
 /// Actions, in order.
 ///
-/// The ruleset is identified by its id and version, the catalog by its [`CatalogMeta`], and a
-/// Deck List, which has no id of its own, by its value: one per Seat.
+/// The ruleset is identified by its id, version and Content Hash, the catalog by its
+/// [`CatalogMeta`] (which holds its own Content Hash), and a Deck List, which has no id of its own,
+/// by its value: one per Seat.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameRecord {
     ruleset_id: RulesetId,
     ruleset_version: RulesetVersion,
+    ruleset_content_hash: ContentHash,
     catalog: CatalogMeta,
     decks: Vec<DeckList>,
     seed: Seed,
@@ -40,6 +44,7 @@ impl GameRecord {
         GameRecord {
             ruleset_id: meta.id().clone(),
             ruleset_version: meta.version(),
+            ruleset_content_hash: meta.content_hash(),
             catalog: ruleset.catalog().meta().clone(),
             decks: decks.to_vec(),
             seed,
@@ -63,7 +68,12 @@ impl GameRecord {
         self.ruleset_version
     }
 
-    /// The identity of the Card Catalog the Game was played with.
+    /// The Content Hash of the ruleset file the Game was played under.
+    pub fn ruleset_content_hash(&self) -> ContentHash {
+        self.ruleset_content_hash
+    }
+
+    /// The identity of the Card Catalog the Game was played with, its Content Hash included.
     pub fn catalog(&self) -> &CatalogMeta {
         &self.catalog
     }
@@ -96,8 +106,9 @@ pub struct Replay {
     pub state: GameState,
 }
 
-/// Why a record cannot be replayed. The first error wins: the ruleset identity is checked first,
-/// then the catalog identity, then creation, then each Action in order.
+/// Why a record cannot be replayed. The first error wins: the ruleset id and version are checked
+/// first, then the ruleset Content Hash, then the catalog identity, then the catalog Content Hash,
+/// then creation, then each Action in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplayError {
     /// The record is of another ruleset id or version than this Ruleset's definition.
@@ -107,10 +118,21 @@ pub enum ReplayError {
         ruleset_id: RulesetId,
         ruleset_version: RulesetVersion,
     },
-    /// The record's catalog identity is not that of this Ruleset's catalog.
+    /// Same ruleset id and version, other text.
+    RulesetContentHashMismatch {
+        record: ContentHash,
+        ruleset: ContentHash,
+    },
+    /// The record's catalog identity (the ruleset id and version it targets) is not that of this
+    /// Ruleset's catalog.
     CatalogMismatch {
         record: CatalogMeta,
         ruleset: CatalogMeta,
+    },
+    /// Same catalog identity, other text.
+    CatalogContentHashMismatch {
+        record: ContentHash,
+        ruleset: ContentHash,
     },
     /// The Game cannot be created from the record's Deck Lists and Seed.
     Creation(GameCreationError),
@@ -134,6 +156,10 @@ impl fmt::Display for ReplayError {
                 ruleset_id.as_str(),
                 ruleset_version.get()
             ),
+            Self::RulesetContentHashMismatch { record, ruleset } => write!(
+                f,
+                "the record is of a ruleset with the Content Hash {record}, not {ruleset}"
+            ),
             Self::CatalogMismatch { record, ruleset } => write!(
                 f,
                 "the record is of the catalog for `{}` version {}, not `{}` version {}",
@@ -141,6 +167,10 @@ impl fmt::Display for ReplayError {
                 record.ruleset_version().get(),
                 ruleset.ruleset().as_str(),
                 ruleset.ruleset_version().get()
+            ),
+            Self::CatalogContentHashMismatch { record, ruleset } => write!(
+                f,
+                "the record is of a catalog with the Content Hash {record}, not {ruleset}"
             ),
             Self::Creation(error) => write!(f, "the Game cannot be created: {error}"),
             Self::ActionRejected { index, rejection } => {
@@ -153,9 +183,10 @@ impl fmt::Display for ReplayError {
 impl std::error::Error for ReplayError {}
 
 impl DeclarativeRuleset {
-    /// Checks that `record` was made with this Ruleset: first the ruleset identity, then the
-    /// catalog identity. It is the first step of [`replay`](Self::replay), offered on its own so
-    /// that a caller walking the record itself rejects a foreign record the same way.
+    /// Checks that `record` was made with this Ruleset: first the ruleset id and version, then its
+    /// Content Hash, then the catalog identity, then its Content Hash. It is the first step of
+    /// [`replay`](Self::replay), offered on its own so that a caller walking the record itself
+    /// rejects a foreign record the same way.
     pub fn check_record_identities(&self, record: &GameRecord) -> Result<(), ReplayError> {
         let meta = self.definition().meta();
         if record.ruleset_id() != meta.id() || record.ruleset_version() != meta.version() {
@@ -166,10 +197,25 @@ impl DeclarativeRuleset {
                 ruleset_version: meta.version(),
             });
         }
-        if record.catalog() != self.catalog().meta() {
+        if record.ruleset_content_hash() != meta.content_hash() {
+            return Err(ReplayError::RulesetContentHashMismatch {
+                record: record.ruleset_content_hash(),
+                ruleset: meta.content_hash(),
+            });
+        }
+        let catalog = self.catalog().meta();
+        if record.catalog().ruleset() != catalog.ruleset()
+            || record.catalog().ruleset_version() != catalog.ruleset_version()
+        {
             return Err(ReplayError::CatalogMismatch {
                 record: record.catalog().clone(),
-                ruleset: self.catalog().meta().clone(),
+                ruleset: catalog.clone(),
+            });
+        }
+        if record.catalog().content_hash() != catalog.content_hash() {
+            return Err(ReplayError::CatalogContentHashMismatch {
+                record: record.catalog().content_hash(),
+                ruleset: catalog.content_hash(),
             });
         }
         Ok(())

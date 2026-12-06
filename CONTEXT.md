@@ -121,7 +121,7 @@ _Avoid_: Ruleset (for this model)
 The plain, unchecked data a frontend fills (strings for ids, no invariants) and hands to `RulesetDefinition::validate`.
 
 **Loader**:
-The component that turns file text into a Ruleset Draft and checks syntax only; every semantic check belongs to the engine.
+The component that turns file text into a Ruleset Draft and checks syntax only; every semantic check belongs to the engine. It also computes the **Content Hash** of the text it is given and fills the draft with it (ADR-0054).
 
 **Definition Path**:
 The location of an element in a Ruleset Definition, Card Catalog or Deck List, such as `card_types[creature].fields[cost]` or `inputs[1].cards[3]`; semantic errors address declarations by id and references (deck list elements) by position, syntax errors by position.
@@ -165,7 +165,7 @@ The number of Players in a Game, as the ruleset's `parameters.players`; at least
 A declared name (ruleset id, zone, card type, field name, instance-state name, Deck Input, card) matching `[a-z][a-z0-9_]*` and not `true`, `false` or `null`, whether or not the YAML scalar is quoted. The engine checks it; a reference that breaks it fails as a dangling reference, except the text of a Ref, which fails as `InvalidReference` (ADR-0015).
 
 **Card Catalog**:
-The validated, typed set of Card Definitions of one ruleset id and version, in file order. It is built only by `CardCatalog::validate` against an already loaded Ruleset Definition (stage 2 of loading).
+The validated, typed set of Card Definitions of one ruleset id and version, in file order. It is built only by `CardCatalog::validate` against an already loaded Ruleset Definition (stage 2 of loading). Its `CatalogMeta` holds the ruleset id and version it targets and the **Content Hash** of the catalog file *(Amended by ADR-0054: the Content Hash is new)*.
 
 **Card Definition**:
 The immutable definition of a card: its Card Id, its Card Type and one FieldValue per field of that type, kept in the schema order of the type, and its Card Effects, of any of three shapes (ADR-0022, ADR-0023, ADR-0024; *Amended by ADR-0038: the third shape is the activated one*). It is distinct from a card instance, which is runtime state.
@@ -728,10 +728,13 @@ The committed text file (`crates/tcg-loader/tests/golden/*.trace`) holding the E
 ## Self-Play and Replay
 
 **Game Record**:
-What is needed to play a Game again: the ruleset id and version, the catalog identity (`CatalogMeta`), the Deck Lists (a Deck List has no id, so its identity is its value, one per Seat), the Seed and the accepted Actions in order. It is an in-memory value with no serialization and no content hash (ADR-0019).
+What is needed to play a Game again: the ruleset id, version and **Content Hash**, the catalog identity (`CatalogMeta`: the ruleset id and version it targets, and its own Content Hash), the Deck Lists (a Deck List has no id, so its identity is its value, one per Seat), the Seed and the accepted Actions in order. It is an in-memory value with no serialization (ADR-0019) *(Amended by ADR-0054: it holds both Content Hashes; it had no content hash)*.
 
 **Replay**:
-`DeclarativeRuleset::replay(&record)`: it checks the ruleset identity, then the catalog identity, then re-runs Game creation and each Action. It returns the creation, one Event Trace per Action and the final GameState, which equal those of the original Game, or a `ReplayError` (identity mismatch, creation error, or the index of a rejected Action) (ADR-0019).
+`DeclarativeRuleset::replay(&record)`: it checks the ruleset id and version, then the ruleset Content Hash, then the catalog identity, then the catalog Content Hash *(Amended by ADR-0054: the two Content Hash checks are new; it checked the two identities only)*, then re-runs Game creation and each Action. It returns the creation, one Event Trace per Action and the final GameState, which equal those of the original Game, or a `ReplayError` (a mismatch of any of the four, a creation error, or the index of a rejected Action) (ADR-0019).
+
+**Content Hash**:
+The SHA-256 of the exact bytes of a ruleset file or a catalog file, as the text the loader is given: no normalisation, so a comment or whitespace edit changes it. `tcg-loader` computes it (`content_hash(text)`, a pinned `sha2`); the engine stores it as an opaque 32-byte `ContentHash` in the definition's `Meta` and in `CatalogMeta`, and never computes one. It is a required field of `MetaDraft` and `CatalogMetaDraft`, so a definition cannot be built without one, and the loader's parse functions always fill it. A Game Record holds both, and Replay rejects a record whose ruleset or catalog has the same identity but another Content Hash. A Deck List has none (a record holds it by value) (ADR-0054).
 
 **Self-Play**:
 Playing a whole Game with a policy that picks every Action, from one Seed, until the Game has a Terminal Outcome. It lives in the crate `tcg-selfplay` and not in the engine (ADR-0020).

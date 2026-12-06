@@ -11,6 +11,7 @@
 pub mod random;
 
 pub mod card_catalog;
+pub mod content_hash;
 pub mod deck_list;
 pub mod declarative;
 pub mod definition_path;

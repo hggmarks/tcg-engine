@@ -239,6 +239,7 @@ impl Observations for DeclarativeRuleset {
 mod tests {
     use super::*;
     use crate::card_catalog::{CardCatalog, CardCatalogDraft, CardId, CatalogMetaDraft};
+    use crate::content_hash::ContentHash;
     use crate::ruleset_definition::{
         FieldValue, MetaDraft, ParametersDraft, RulesetDefinition, RulesetDraft, StateName,
         ZoneDraft,
@@ -250,6 +251,7 @@ mod tests {
             meta: MetaDraft {
                 id: "unit".to_string(),
                 version: 1,
+                content_hash: ContentHash::from_bytes([0; 32]),
             },
             parameters: ParametersDraft {
                 players: 2,
@@ -284,6 +286,7 @@ mod tests {
                 meta: CatalogMetaDraft {
                     ruleset: "unit".to_string(),
                     ruleset_version: 1,
+                    content_hash: ContentHash::from_bytes([0; 32]),
                 },
                 cards: Vec::new(),
             },

@@ -5,6 +5,7 @@ use std::num::NonZeroU32;
 
 use super::draft::RulesetDraft;
 use super::error::DefinitionError;
+use crate::content_hash::ContentHash;
 use crate::id::id_type;
 
 id_type!(
@@ -172,6 +173,7 @@ impl RulesetDefinition {
 pub struct Meta {
     pub(super) id: RulesetId,
     pub(super) version: RulesetVersion,
+    pub(super) content_hash: ContentHash,
 }
 
 impl Meta {
@@ -181,6 +183,11 @@ impl Meta {
 
     pub fn version(&self) -> RulesetVersion {
         self.version
+    }
+
+    /// The Content Hash of the ruleset file this definition was loaded from (ADR-0054).
+    pub fn content_hash(&self) -> ContentHash {
+        self.content_hash
     }
 }
 
