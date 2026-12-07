@@ -559,12 +559,15 @@ fn a_fixture_must_be_pure_named_and_share_the_checks_function() {
     )
         + "\nfn elsewhere(text: &str) -> Vec<String> {\n    vec![text.to_owned()]\n}\n";
     assert_eq!(tests_without_fixture(row, &unrelated), only);
-    // A fixture that shares only a reader with the check does not count either.
+    // A fixture that shares only a reader with the check does not count either (it is a check too).
     let shares_reader = CHECK_AND_FIXTURE.replace(
         "assert_eq!(violations(\"bad\"), vec![\"x\".to_owned()]);",
         "assert_eq!(the_text(\"bad\").len(), 0);",
     );
-    assert_eq!(tests_without_fixture(row, &shares_reader), only);
+    assert_eq!(
+        tests_without_fixture(row, &shares_reader),
+        vec!["the_check".to_owned(), "a_fixture".to_owned()]
+    );
     // A test of the row that is not a `#[test]` is not a fixture.
     let not_a_test = CHECK_AND_FIXTURE.replace("#[test]\nfn a_fixture", "fn a_fixture");
     assert_eq!(tests_without_fixture(row, &not_a_test), only);
