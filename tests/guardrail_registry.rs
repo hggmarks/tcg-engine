@@ -343,7 +343,7 @@ fn top_level_items(source: &str) -> Vec<Item> {
             continue;
         }
         let trimmed = line.trim();
-        if trimmed == "#[test]" {
+        if is_test_attribute(trimmed) {
             is_test = true;
         } else if !trimmed.starts_with("#[") && !trimmed.is_empty() {
             is_test = false;
@@ -351,6 +351,12 @@ fn top_level_items(source: &str) -> Vec<Item> {
         at += 1;
     }
     items
+}
+
+/// Whether a masked, trimmed line is a test attribute: `#[test]` or `#[wasm_bindgen_test]` (a test
+/// of the wasm32 target, as in `crates/tcg-wasm/tests/node_smoke.rs`).
+fn is_test_attribute(line: &str) -> bool {
+    line == "#[test]" || line == "#[wasm_bindgen_test]"
 }
 
 /// The words of masked code: its maximal runs of identifier characters.
@@ -918,7 +924,7 @@ fn the_fns_of_a_source_and_their_calls_are_found() {
     let hidden = "fn a() {\n    let s = \"count(1)\"; // count()\n}\n\nfn count() {\n}\n";
     assert_eq!(closure_of(&top_level_items(hidden), "a"), ["a"]);
     // One-line fns, `pub fn`, attributes between `#[test]` and the fn, and a multi-line const.
-    let short = "#[test]\n#[allow(dead_code)]\npub fn first() {}\n\nfn second() {}\n\n#[test]\nfn third() {\n}\n\nconst LAST: u32 = 1;\npub const TWO: [&str; 2] = [\n    \"a\",\n    \"b\",\n];\n";
+    let short = "#[test]\n#[allow(dead_code)]\npub fn first() {}\n\nfn second() {}\n\n#[test]\nfn third() {\n}\n\n#[wasm_bindgen_test]\nfn fourth() {}\n\nconst LAST: u32 = 1;\npub const TWO: [&str; 2] = [\n    \"a\",\n    \"b\",\n];\n";
     let short_items = top_level_items(short);
     let summary: Vec<(&str, ItemKind, bool)> = short_items
         .iter()
@@ -930,6 +936,7 @@ fn the_fns_of_a_source_and_their_calls_are_found() {
             ("first", ItemKind::Fn, true),
             ("second", ItemKind::Fn, false),
             ("third", ItemKind::Fn, true),
+            ("fourth", ItemKind::Fn, true),
             ("LAST", ItemKind::Const, false),
             ("TWO", ItemKind::Const, false),
         ]
@@ -1231,7 +1238,7 @@ fn every_source_text_check_names_a_fixture() {
                 // are the `is_test` items, so a test hidden from the scan is found here.
                 let attributes = masked(&source)
                     .lines()
-                    .filter(|line| line.trim() == "#[test]")
+                    .filter(|line| is_test_attribute(line.trim()))
                     .count();
                 let tests = top_level_items(&source)
                     .iter()
@@ -1471,6 +1478,9 @@ fn a_source_text_check_no_row_names_is_named() {
     // A test that `include_str!`s a ruleset `.md` for its bytes is no check, so no row need name it.
     let pin = "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\n\n#[test]\nfn the_pin() {\n    assert!(!SPEC.is_empty());\n}\n";
     assert_eq!(unregistered_checks(pin, &[]), Vec::<String>::new());
+    // A `#[wasm_bindgen_test]` is a test too: a check of that kind is found and must be named.
+    let wasm = "fn the_text() -> String {\n    std::fs::read_to_string(\"src/lib.rs\").unwrap_or_default()\n}\n\n#[wasm_bindgen_test]\nfn the_wasm_check() {\n    assert!(the_text().is_empty());\n}\n";
+    assert_eq!(unregistered_checks(wasm, &[]), ["the_wasm_check"]);
 }
 
 /// The `.rs` files under `directory` (a path relative to the root of the repository), as paths
@@ -1601,7 +1611,7 @@ fn every_source_text_check_is_in_the_registry() {
         // The scan sees every test of the file, or a check could hide from it.
         let attributes = masked(&source)
             .lines()
-            .filter(|line| line.trim() == "#[test]")
+            .filter(|line| is_test_attribute(line.trim()))
             .count();
         let items = top_level_items(&source);
         let tests = items.iter().filter(|item| item.is_test).count();
@@ -1619,15 +1629,18 @@ fn every_source_text_check_is_in_the_registry() {
             failures.push(format!("{file}: `{name}` is named in no registry row"));
         }
     }
-    // The floor: every check the registry is known to name is found by this scan too.
-    let missed: Vec<&str> = KNOWN_SOURCE_TEXT_CHECKS
+    // The floor is exact: the checks of the test directories are `KNOWN_SOURCE_TEXT_CHECKS`. A new
+    // check, even one named only in a row that cites no `.rs` file, is added to the list, and so
+    // comes under the rows of #159 (a row that cites its file, a check function, a fixture).
+    let known: std::collections::BTreeSet<String> = KNOWN_SOURCE_TEXT_CHECKS
         .iter()
-        .copied()
-        .filter(|name| !found.contains(*name))
+        .map(|name| (*name).to_owned())
         .collect();
+    let missed: Vec<&String> = known.difference(&found).collect();
+    let unknown: Vec<&String> = found.difference(&known).collect();
     assert!(
-        missed.is_empty(),
-        "the scan of the test directories did not find these known checks: {missed:?}"
+        missed.is_empty() && unknown.is_empty(),
+        "the source-text checks of the test directories are not KNOWN_SOURCE_TEXT_CHECKS. Known but not found: {missed:?}. Found but not known (add them to the list and give their row a check function and a fixture): {unknown:?}"
     );
     assert!(
         failures.is_empty(),

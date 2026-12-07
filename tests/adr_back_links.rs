@@ -1332,7 +1332,7 @@ fn every_new_back_link_line_stands_under_the_title() {
     );
 }
 
-// ---- Guardrail #148: a marked CONTEXT.md line keeps its text (ticket #157, ADR-0067)
+// ---- Guardrail #148: a marked CONTEXT.md line keeps its text (guardrail #148, ADR-0067)
 
 /// The lines of `text` as `(line number from 1, Line)`, each line read alone: its markers removed
 /// and its whitespace collapsed (guardrail #135's normalisation). A line that is empty and holds no
@@ -1364,12 +1364,13 @@ fn names_an_amendment(text: &str) -> bool {
     })
 }
 
-/// Whether a line of `CONTEXT.md` *carries a marker*: it holds a standard marker (`*(Amended by
-/// ADR-NNNN: ...)*`, removed from its text), or its text still names an amendment in another form
-/// (`*Amended by ADR-NNNN: ...*` inside another parenthesis). For the second kind the marker is
-/// part of the text, so such a line is frozen as written: it may only gain a standard marker.
+/// Whether a line of `CONTEXT.md` *carries a marker*: it holds a standard marker that names an ADR
+/// (a number of digits: the `ADR-NNNN` of a line that describes the form names none), or its text
+/// still names an amendment in another form (`*Amended by ADR-0041: ...*` inside another
+/// parenthesis). For the second kind the marker is part of the text, so such a line is frozen as
+/// written: it may only gain a standard marker.
 fn carries_a_marker(line: &Line) -> bool {
-    !line.markers.is_empty() || names_an_amendment(&line.text)
+    line.markers.iter().any(|marker| !marker.adr.is_empty()) || names_an_amendment(&line.text)
 }
 
 /// How a failure shows a line: its text, or, for a line that holds only markers, its markers.
@@ -1593,6 +1594,35 @@ fn unmarked_context_lines_are_free() {
     assert_eq!(
         context_failures(NONSTANDARD_CONTEXT, &deleted),
         Vec::<String>::new()
+    );
+    // A line that describes the standard form, `*(Amended by ADR-NNNN: ...)*`, holds a marker with
+    // no ADR number: it names no amendment, so it is a mention too (the *Marker* entry of the real
+    // file): reworded, deleted, and added as a new line, none is a failure.
+    let marker_entry = "# Context\n\n**Marker**:\nThe parenthesis an amendment adds, `*(Amended by ADR-NNNN: ...)*` where it stands.\n";
+    let reworded = marker_entry.replace(
+        "The parenthesis an amendment adds",
+        "What an amendment adds",
+    );
+    assert_eq!(
+        context_failures(marker_entry, &reworded),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        context_failures(marker_entry, "# Context\n"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        context_failures("# Context\n", marker_entry),
+        Vec::<String>::new()
+    );
+    // With a number it is a marker, and the line is frozen.
+    let numbered = marker_entry.replace("ADR-NNNN", "ADR-0001");
+    assert_eq!(
+        context_failures(&numbered, &numbered.replace("The parenthesis", "What")),
+        [
+            "CONTEXT.md:4 (merge base): a marked line was reworded or deleted: `The parenthesis an amendment adds, `` where it stands.`",
+            "CONTEXT.md:4: a reworded or new line was given a marker: `What an amendment adds, `` where it stands.`"
+        ]
     );
 }
 
