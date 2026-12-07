@@ -29,7 +29,7 @@ const DECK_B: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-b.y
 const STEP_CAP: u32 = 5_000;
 
 #[wasm_bindgen(inline_js = r#"
-export function play(game, cap) {
+export function play(template, cap, ruleset, catalog, deckA, deckB) {
   // wasm-bindgen writes an absent `Option<String>` as `undefined`, not `null`.
   const isTextOrAbsent = (value) => value === undefined || typeof value === 'string';
   const text = (value, what) => {
@@ -38,6 +38,22 @@ export function play(game, cap) {
     }
     return value;
   };
+
+  // The constructor of the class runs from JavaScript: a `string[]` of Deck Lists becomes the
+  // `Vec<String>` of the binding. The game played is this instance, not the one Rust built.
+  const LocalGame = template.constructor;
+  const game = new LocalGame(ruleset, catalog, [deckA, deckB], '0', '0');
+
+  // A constructor that fails throws a string too: a Seed with a leading zero does not read.
+  let badSeed = null;
+  try {
+    new LocalGame(ruleset, catalog, [deckA, deckB], '01', '0');
+  } catch (thrown) {
+    badSeed = text(thrown, 'the value thrown by a constructor that failed');
+  }
+  if (badSeed === null) {
+    throw new Error('a constructor with a bad Seed did not throw');
+  }
 
   // `record()` before a Terminal Outcome throws, and what it throws is a string.
   let early = null;
@@ -83,12 +99,19 @@ export function play(game, cap) {
   }
 
   const record = game.record();
-  return [early, text(record, 'the final record')];
+  return [early, text(record, 'the final record'), badSeed];
 }
 "#)]
 extern "C" {
     #[wasm_bindgen(catch)]
-    fn play(game: JsValue, cap: u32) -> Result<js_sys::Array, JsValue>;
+    fn play(
+        template: JsValue,
+        cap: u32,
+        ruleset: &str,
+        catalog: &str,
+        deck_a: &str,
+        deck_b: &str,
+    ) -> Result<js_sys::Array, JsValue>;
 }
 
 fn duel() -> DeclarativeRuleset {
@@ -135,10 +158,26 @@ fn a_local_game_played_from_javascript_reaches_its_terminal_outcome() {
         "0",
     )
     .expect("a Local Game binding");
-    let returned = play(JsValue::from(game), STEP_CAP).expect("JavaScript played the Game");
-    assert_eq!(returned.length(), 2);
+    // Rust builds one binding only to hand JavaScript its class: JavaScript constructs the Game it
+    // plays, with a `string[]` of Deck Lists.
+    let returned = play(
+        JsValue::from(game),
+        STEP_CAP,
+        RULESET,
+        CATALOG,
+        DECK_A,
+        DECK_B,
+    )
+    .expect("JavaScript played the Game");
+    assert_eq!(returned.length(), 3);
     let early = returned.get(0).as_string().expect("a string");
     let record = returned.get(1).as_string().expect("a string");
+    let bad_seed = returned.get(2).as_string().expect("a string");
+
+    // The constructor that failed threw the Session Error `wire` at `seed`, as text.
+    let error = read_session_error(&bad_seed).expect("a Session Error document");
+    assert_eq!(error.kind, SessionErrorKind::Wire);
+    assert_eq!(error.path.as_deref(), Some("seed"));
 
     // The early `record()` threw the Session Error `record_unavailable`, as text.
     let error = read_session_error(&early).expect("the thrown text is a Session Error document");

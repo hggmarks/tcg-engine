@@ -14,10 +14,15 @@
 //!
 //! 1. a phrase occurs (ASCII case-insensitively) in a paragraph that does not hold
 //!    `Amended by ADR-<the declaring ADR>`; the declaring ADR itself is exempt;
-//! 2. a line of an `Amended phrases` paragraph is not of the form above.
+//! 2. a line of an `Amended phrases` paragraph is not of the form above;
+//! 3. the phrase does not occur in the ADR it names (a mistyped phrase would match nothing and
+//!    pass), or that ADR does not exist.
 //!
 //! A paragraph is a maximal run of non-blank lines. A markdown table row (a line led by `|`) is a
 //! paragraph of its own, and a doc comment line that holds only `//!` or `///` is a blank line.
+//! A phrase is matched against the lines of its paragraph joined with single spaces (doc comment
+//! prefixes stripped), so a phrase wrapped across two lines is found, and the failure names the
+//! line where the match starts.
 //! The functions are pure over (path, text) pairs, each tested on fixed texts; the last test
 //! applies them to the real files.
 
@@ -37,6 +42,14 @@ enum Failure {
     },
     /// A line of an `Amended phrases` paragraph that is not `- ADR-NNNN: "phrase"`.
     Malformed { file: String, line: usize },
+    /// The declaration at `line` of `file` names ADR `amended`, which does not hold `phrase` (or
+    /// does not exist).
+    PhraseNotInAdr {
+        file: String,
+        line: usize,
+        amended: u32,
+        phrase: String,
+    },
 }
 
 /// A phrase an ADR declares it amends.
@@ -46,6 +59,10 @@ struct Declaration {
     file: String,
     /// Its number.
     declaring: u32,
+    /// The line of the declaration (1-based).
+    line: usize,
+    /// The ADR the declaration names.
+    amended: u32,
     phrase: String,
 }
 
@@ -62,8 +79,9 @@ fn adr_file_number(path: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
-/// The phrase of a line `- ADR-NNNN: "phrase"`, or `None` when the line is not of that form.
-fn parse_phrase_line(line: &str) -> Option<String> {
+/// The ADR number and the phrase of a line `- ADR-NNNN: "phrase"`, or `None` when the line is not
+/// of that form.
+fn parse_phrase_line(line: &str) -> Option<(u32, String)> {
     let rest = line.strip_prefix("- ADR-")?;
     let digits = rest.get(..4)?;
     if !digits.chars().all(|digit| digit.is_ascii_digit()) {
@@ -71,7 +89,10 @@ fn parse_phrase_line(line: &str) -> Option<String> {
     }
     let quoted = rest.get(4..)?.strip_prefix(": \"")?;
     let phrase = quoted.strip_suffix('"')?;
-    (!phrase.is_empty()).then(|| phrase.to_owned())
+    if phrase.is_empty() {
+        return None;
+    }
+    Some((digits.parse().ok()?, phrase.to_owned()))
 }
 
 /// The declarations of one ADR text and the lines (1-based) that are malformed.
@@ -94,9 +115,11 @@ fn read_declarations(file: &str, declaring: u32, text: &str) -> (Vec<Declaration
             }
         } else if inside {
             match parse_phrase_line(line) {
-                Some(phrase) => declarations.push(Declaration {
+                Some((amended, phrase)) => declarations.push(Declaration {
                     file: file.to_owned(),
                     declaring,
+                    line: number,
+                    amended,
                     phrase,
                 }),
                 None => malformed.push(number),
@@ -107,19 +130,17 @@ fn read_declarations(file: &str, declaring: u32, text: &str) -> (Vec<Declaration
     (declarations, malformed)
 }
 
-/// One scanned line: its 1-based number, its text and the paragraph it belongs to.
+/// One scanned line: its 1-based number and its text.
 struct Scanned<'a> {
     line: usize,
     text: &'a str,
-    paragraph: usize,
 }
 
-/// The scanned lines of a file. A Rust file contributes its `//!` and `///` lines (their text after
-/// the marker); every other line ends a paragraph.
-fn scanned_lines<'a>(path: &str, text: &'a str) -> Vec<Scanned<'a>> {
+/// The scanned paragraphs of a file, each a run of lines. A Rust file contributes its `//!` and
+/// `///` lines (their text after the marker); every other line ends a paragraph.
+fn scanned_paragraphs<'a>(path: &str, text: &'a str) -> Vec<Vec<Scanned<'a>>> {
     let rust = path.ends_with(".rs");
-    let mut lines = Vec::new();
-    let mut paragraph = 0;
+    let mut paragraphs: Vec<Vec<Scanned<'a>>> = Vec::new();
     let mut in_paragraph = false;
     for (index, raw) in text.lines().enumerate() {
         let content = if rust {
@@ -136,14 +157,49 @@ fn scanned_lines<'a>(path: &str, text: &'a str) -> Vec<Scanned<'a>> {
         };
         let table_row = !rust && content.trim_start().starts_with('|');
         if !in_paragraph || table_row {
-            paragraph += 1;
+            paragraphs.push(Vec::new());
         }
         in_paragraph = !table_row;
-        lines.push(Scanned {
-            line: index + 1,
-            text: content,
-            paragraph,
-        });
+        if let Some(paragraph) = paragraphs.last_mut() {
+            paragraph.push(Scanned {
+                line: index + 1,
+                text: content.trim(),
+            });
+        }
+    }
+    paragraphs
+}
+
+/// A paragraph as one lowercase text, its lines joined with single spaces, and the byte offset at
+/// which each line starts in it.
+fn joined(paragraph: &[Scanned]) -> (String, Vec<(usize, usize)>) {
+    let mut text = String::new();
+    let mut starts = Vec::new();
+    for scanned in paragraph {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        starts.push((text.len(), scanned.line));
+        text.push_str(&scanned.text.to_ascii_lowercase());
+    }
+    (text, starts)
+}
+
+/// The lines (1-based, in order, once each) at which `phrase` starts in `paragraph`.
+fn match_lines(paragraph: &[Scanned], phrase: &str) -> Vec<usize> {
+    let (text, starts) = joined(paragraph);
+    let mut lines: Vec<usize> = Vec::new();
+    for (offset, _) in text.match_indices(&phrase.to_ascii_lowercase()) {
+        let line = starts
+            .iter()
+            .take_while(|(start, _)| *start <= offset)
+            .last()
+            .map(|(_, line)| *line);
+        if let Some(line) = line {
+            if lines.last() != Some(&line) {
+                lines.push(line);
+            }
+        }
     }
     lines
 }
@@ -163,24 +219,38 @@ fn restatement_failures(files: &[(String, String)]) -> Vec<Failure> {
             }));
         }
     }
+    for declaration in &declarations {
+        let holds = files
+            .iter()
+            .filter(|(path, _)| adr_file_number(path) == Some(declaration.amended))
+            .any(|(path, text)| {
+                scanned_paragraphs(path, text)
+                    .iter()
+                    .any(|paragraph| !match_lines(paragraph, &declaration.phrase).is_empty())
+            });
+        if !holds {
+            failures.push(Failure::PhraseNotInAdr {
+                file: declaration.file.clone(),
+                line: declaration.line,
+                amended: declaration.amended,
+                phrase: declaration.phrase.clone(),
+            });
+        }
+    }
     let mut unmarked = Vec::new();
     for (path, text) in files {
-        let lines = scanned_lines(path, text);
+        let paragraphs = scanned_paragraphs(path, text);
         for declaration in declarations.iter().filter(|d| d.file != *path) {
-            let phrase = declaration.phrase.to_ascii_lowercase();
             let marker = format!("amended by adr-{:04}", declaration.declaring);
-            for scanned in &lines {
-                if !scanned.text.to_ascii_lowercase().contains(&phrase) {
+            for paragraph in &paragraphs {
+                let lines = match_lines(paragraph, &declaration.phrase);
+                if lines.is_empty() || !match_lines(paragraph, &marker).is_empty() {
                     continue;
                 }
-                let marked = lines
-                    .iter()
-                    .filter(|other| other.paragraph == scanned.paragraph)
-                    .any(|other| other.text.to_ascii_lowercase().contains(&marker));
-                if !marked {
+                for line in lines {
                     unmarked.push(Failure::Unmarked {
                         file: path.clone(),
-                        line: scanned.line,
+                        line,
                         declaring: declaration.declaring,
                         phrase: declaration.phrase.clone(),
                     });
@@ -200,6 +270,15 @@ fn declaring() -> (String, String) {
     (
         DECLARING_PATH.to_owned(),
         "# ADR-0061\n\n**Amended phrases.**\n- ADR-0055: \"WASM bindings\"\n\nOut of scope: WASM bindings are done.\n"
+            .to_owned(),
+    )
+}
+
+/// The ADR that `declaring()` names, with the phrase marked where it stands.
+fn amended_adr() -> (String, String) {
+    (
+        "docs/adr/0055-amended.md".to_owned(),
+        "# ADR-0055\n\nOut of scope. WASM bindings *(Amended by ADR-0061: they exist)*.\n"
             .to_owned(),
     )
 }
@@ -282,13 +361,17 @@ fn a_marker_of_another_adr_does_not_mark_a_restatement() {
 #[test]
 fn the_declaring_adr_is_not_a_restatement() {
     // `declaring()` names the phrase in its own declaration and again in its text.
-    assert_eq!(restatement_failures(&[declaring()]), Vec::new());
+    assert_eq!(
+        restatement_failures(&[declaring(), amended_adr()]),
+        Vec::new()
+    );
 }
 
 #[test]
 fn the_phrase_matches_whatever_its_case() {
     let files = vec![
         declaring(),
+        amended_adr(),
         file(
             "CLAUDE.md",
             "no WASM BINDINGS yet\n\nwasm Bindings neither\n",
@@ -305,7 +388,11 @@ fn a_bare_doc_comment_line_ends_a_paragraph() {
     let source = "//! The phrase WASM bindings is here,\n//!\n//! Amended by ADR-0061: below the bare line.\n\n\
                   /// WASM bindings again\n/// Amended by ADR-0061: in the same paragraph.\nfn marked() {}\n\n\
                   // WASM bindings in a plain comment are not scanned\nlet text = \"WASM bindings\";\n";
-    let files = vec![declaring(), file("crates/tcg-wasm/src/lib.rs", source)];
+    let files = vec![
+        declaring(),
+        amended_adr(),
+        file("crates/tcg-wasm/src/lib.rs", source),
+    ];
     assert_eq!(
         restatement_failures(&files),
         vec![unmarked("crates/tcg-wasm/src/lib.rs", 1)]
@@ -316,7 +403,7 @@ fn a_bare_doc_comment_line_ends_a_paragraph() {
 fn a_table_row_is_its_own_paragraph() {
     let text = "| Rule | Check |\n|---|---|\n| WASM bindings | review |\n| Amended by ADR-0061 | the next row |\n\n\
                 | WASM bindings (Amended by ADR-0061) | marked in its own row |\n";
-    let files = vec![declaring(), file("docs/guardrails.md", text)];
+    let files = vec![declaring(), amended_adr(), file("docs/guardrails.md", text)];
     assert_eq!(
         restatement_failures(&files),
         vec![unmarked("docs/guardrails.md", 3)]
@@ -328,7 +415,17 @@ fn a_malformed_amended_phrase_line_is_reported() {
     let text = "# ADR-0063\n\n**Amended phrases.**\n- ADR-0055: \"fine phrase\"\n- ADR-55: \"short number\"\n\
                 - ADR-0056: \"\"\n- ADR-0057: unquoted\nProse.\n\nProse after a blank line is free.\n\n\
                 **Amended phrases.** with text on the marker line\n- ADR-0058: \"ok\"\n";
-    let files = vec![file("docs/adr/0063-bad.md", text)];
+    let files = vec![
+        file("docs/adr/0063-bad.md", text),
+        file(
+            "docs/adr/0055-a.md",
+            "# ADR-0055\n\nA fine phrase, Amended by ADR-0063.\n",
+        ),
+        file(
+            "docs/adr/0058-a.md",
+            "# ADR-0058\n\nIt is ok, Amended by ADR-0063.\n",
+        ),
+    ];
     let malformed = |line| Failure::Malformed {
         file: "docs/adr/0063-bad.md".to_owned(),
         line,
@@ -409,4 +506,65 @@ fn every_restated_amended_phrase_is_marked() {
         failures.is_empty(),
         "an amended phrase is restated without its marker, or a declaration is malformed:\n{failures:#?}"
     );
+}
+
+#[test]
+fn a_phrase_wrapped_across_lines_is_found() {
+    let wrapped_doc = "//! The crate names no WASM\n//! bindings yet.\n";
+    let wrapped_markdown = "Intro.\n\nSome WASM\nbindings here.\n";
+    let files = vec![
+        declaring(),
+        amended_adr(),
+        file("crates/tcg-wasm/src/lib.rs", wrapped_doc),
+        file("docs/notes.md", wrapped_markdown),
+    ];
+    // The failure names the line where the match starts.
+    assert_eq!(
+        restatement_failures(&files),
+        vec![
+            unmarked("crates/tcg-wasm/src/lib.rs", 1),
+            unmarked("docs/notes.md", 3)
+        ]
+    );
+    // A marker wrapped across two lines marks the paragraph too.
+    let marked =
+        "//! The crate names no WASM\n//! bindings yet. Amended by\n//! ADR-0061: it has.\n";
+    let files = vec![
+        declaring(),
+        amended_adr(),
+        file("crates/tcg-wasm/src/lib.rs", marked),
+    ];
+    assert_eq!(restatement_failures(&files), Vec::new());
+    // A wrapped phrase is not joined across a bare line, which ends the paragraph.
+    let split = "//! The crate names no WASM\n//!\n//! bindings yet.\n";
+    let files = vec![
+        declaring(),
+        amended_adr(),
+        file("crates/tcg-wasm/src/lib.rs", split),
+    ];
+    assert_eq!(restatement_failures(&files), Vec::new());
+}
+
+#[test]
+fn a_declared_phrase_missing_from_its_adr_is_reported() {
+    let text = "# ADR-0063\n\n**Amended phrases.**\n- ADR-0055: \"WASM bindngs\"\n- ADR-0099: \"gone phrase\"\n- ADR-0055: \"WASM bindings\"\n";
+    let files = vec![file("docs/adr/0063-typo.md", text), amended_adr()];
+    let missing = |line, amended, phrase: &str| Failure::PhraseNotInAdr {
+        file: "docs/adr/0063-typo.md".to_owned(),
+        line,
+        amended,
+        phrase: phrase.to_owned(),
+    };
+    // A typo in the phrase, and an ADR that does not exist; the right declaration passes. (The
+    // right phrase is restated unmarked by ADR-0055's own text for ADR-0063, which is also named.)
+    let failures = restatement_failures(&files);
+    assert_eq!(
+        &failures[..2],
+        [
+            missing(4, 55, "WASM bindngs"),
+            missing(5, 99, "gone phrase")
+        ]
+    );
+    assert_eq!(failures.len(), 3, "{failures:?}");
+    assert!(matches!(&failures[2], Failure::Unmarked { line: 3, .. }));
 }
