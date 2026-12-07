@@ -5,15 +5,14 @@
 //! Random State, so a Game is a pure function of the Ruleset, the Deck Lists, the Seed and the
 //! Step Cap.
 
-use std::num::NonZeroU64;
-
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, DeclarativeRuleset, Event, GameCreation, GameCreationError, GameRecord, GameState,
     ObservedEvent, ObservedGameState, ObservedStep, Observer, Rejection, Replay, ReplayError,
     Viewer,
 };
-use tcg_engine::random::{RandomState, Seed};
+use tcg_engine::policy::UniformRandomPolicy;
+use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{EventTrace, LegalActions, Ruleset, Transition};
 
 mod observing;
@@ -27,12 +26,6 @@ use crate::invariants::{
 use crate::observations::{
     check_hidden_cards_ignored, check_observed_actions, check_observed_consistency, ReplayedStep,
 };
-
-/// The constant the policy's generator is derived with: the policy draws from
-/// `RandomState::from_seed(Seed(seed.0 ^ POLICY_STREAM))`, a stream separate from the Random
-/// State inside the GameState, which the Game creation seeds with `seed` itself. The policy
-/// therefore never reads or advances the GameState's Random State.
-pub const POLICY_STREAM: u64 = 0x706f_6c69_6379_5f31;
 
 /// Whether self-play checks the invariants. `Off` exists so that the example can report the
 /// throughput of the engine alone.
@@ -160,7 +153,7 @@ fn failure(record: GameRecord, kind: FailureKind) -> Box<SelfPlayFailure> {
 
 /// Plays one Game of `ruleset` from `decks` (`decks[i]` for seat `i`) and `seed`, until it has a
 /// Terminal Outcome. Each turn the policy picks one of the Legal Actions in Listing Order,
-/// uniformly, with a generator of its own derived from `seed` (see [`POLICY_STREAM`]).
+/// uniformly, with a generator of its own derived from `seed` (see [`tcg_engine::policy::POLICY_STREAM`]).
 ///
 /// It fails, with a typed [`SelfPlayFailure`] and never a panic, if the invariants do not hold
 /// (when `checks` is [`Checks::On`]), if the Game has not ended after `max_steps` accepted
@@ -426,7 +419,7 @@ fn play_observed(
         observing = viewers;
     }
 
-    let mut policy = RandomState::from_seed(Seed(seed.0 ^ POLICY_STREAM));
+    let mut policy = UniformRandomPolicy::for_seed(seed);
     let mut state = creation.opening.state.clone();
     let mut traces = Vec::new();
     let mut trigger_cap_rejections = 0_usize;
@@ -453,11 +446,7 @@ fn play_observed(
                 }
             }
         }
-        let chosen = u64::try_from(legal.len())
-            .ok()
-            .and_then(NonZeroU64::new)
-            .and_then(|bound| usize::try_from(policy.next_below(bound)).ok())
-            .and_then(|index| legal.into_iter().nth(index));
+        let chosen = policy.choose(&legal).cloned();
         let Some(action) = chosen else {
             return Err(failure(record, FailureKind::NoLegalAction));
         };

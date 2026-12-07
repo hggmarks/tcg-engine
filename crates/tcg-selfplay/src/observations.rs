@@ -31,7 +31,7 @@ use crate::invariants::{Invariant, InvariantViolation};
 
 /// The constant the Relabelling's generator is derived with: one
 /// `RandomState::from_seed(Seed(seed.0 ^ RELABEL_STREAM))` per Game, separate from the GameState's
-/// Random State and from the policy's ([`POLICY_STREAM`](crate::POLICY_STREAM)). The Relabelling
+/// Random State and from the policy's ([`POLICY_STREAM`](tcg_engine::policy::POLICY_STREAM)). The Relabelling
 /// never touches either of those, so verifying a record reproduces the same Relabelling.
 pub const RELABEL_STREAM: u64 = 0x7265_6c61_6265_6c31;
 

@@ -1,4 +1,5 @@
-//! Seeded, portable randomness: the engine's only source of randomness.
+//! Seeded, portable randomness: the only source of randomness of game execution (the Uniform
+//! Random Policy of `crate::policy` is a caller with a generator of its own, ADR-0059).
 //!
 //! See ADR-0006. Nothing here reads the operating system, the clock or a
 //! hash seed, and everything is integer arithmetic, so a [`Seed`] gives the

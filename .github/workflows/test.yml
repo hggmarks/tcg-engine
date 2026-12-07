@@ -26,6 +26,8 @@ jobs:
         run: cargo build -p tcg-engine --target wasm32-unknown-unknown
       - name: Build the Wire Format for wasm32-unknown-unknown
         run: cargo build -p tcg-wire --target wasm32-unknown-unknown
+      - name: Build the loader for wasm32-unknown-unknown
+        run: cargo build -p tcg-loader --target wasm32-unknown-unknown
 
   # The test-time budget (guardrail #138, ADR-0058): a separate job, so it adds no wall time to
   # `test`. It fails when the `selfplay` test binary takes longer than the budget committed in
