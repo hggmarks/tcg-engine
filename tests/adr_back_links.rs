@@ -21,10 +21,17 @@
 //!   statement of X: it begins no sentence and has no ` it amends `.
 //! - The back-link exists iff the text of ADR-N contains `Amended by ADR-X` or `amended by ADR-X`.
 //!
-//! The functions below are pure over `&str`, each tested on fixed texts; the last test applies them
-//! to the real `docs/adr/`.
+//! The functions below are pure over `&str`, each tested on fixed texts; the real-repo tests apply
+//! them to `docs/adr/`.
 //!
-//! The second half is guardrail #135 (ticket #140, ADR-0058): *an amended clause keeps its text*.
+//! The second part is guardrail #147 (ADR-0062), the reverse: an ADR-N that carries `Amended by
+//! ADR-X` (or `amended by`, `Superseded by`, `superseded by`, at any marker depth and on the top
+//! line) is named by ADR-X: `amended_by(text of X)` contains N. A citation of ADR-N itself is not a
+//! back-link; a pair whose X is below `FIRST_AMENDS_SENTENCE_ADR` (ADR-0053, which introduced the
+//! `Amends` sentence rule) is grandfathered; `KNOWN_UNLINKED` lists the pairs that only cite X in
+//! passing, and the test fails on an entry that has become linked, so the list only shrinks.
+//!
+//! The third part is guardrail #135 (ticket #140, ADR-0058): *an amended clause keeps its text*.
 //! Each ADR of `docs/adr/` is compared with its version at the merge base with `origin/main`: a
 //! line that existed may only gain a marker (`*(Amended by ADR-NNNN: ...)*`) or nested markers
 //! inside a marker, at every depth; a reworded or deleted line, and a deleted or reworded marker at any
@@ -339,6 +346,317 @@ fn every_amended_adr_carries_its_back_link() {
             .iter()
             .map(|(amender, amended)| format!(
                 "ADR-{amender:04} amends ADR-{amended:04}, which lacks `Amended by ADR-{amender:04}`"
+            ))
+            .collect::<Vec<_>>()
+            .join("; ")
+    );
+}
+
+// ---- Guardrail #147: a back-link is named in its amender's `Amends` sentence (ADR-0062)
+
+/// The ADR numbers that the text of an ADR cites in a back-link form (`Amended by ADR-X`,
+/// `amended by ADR-X`, `Superseded by ADR-X`, `superseded by ADR-X`), at any marker depth and on
+/// the top `Amended by ADR-X:` line, without repeats, in order of first citation.
+fn cited_amenders(text: &str) -> Vec<u32> {
+    const FORMS: [&str; 4] = [
+        "Amended by ADR-",
+        "amended by ADR-",
+        "Superseded by ADR-",
+        "superseded by ADR-",
+    ];
+    let mut found: Vec<(usize, u32)> = Vec::new();
+    for form in FORMS {
+        for (at, _) in text.match_indices(form) {
+            let digits: String = text[at + form.len()..]
+                .chars()
+                .take(4)
+                .take_while(char::is_ascii_digit)
+                .collect();
+            if digits.len() == 4 {
+                if let Ok(number) = digits.parse() {
+                    found.push((at, number));
+                }
+            }
+        }
+    }
+    found.sort_by_key(|(at, _)| *at);
+    let mut cited = Vec::new();
+    for (_, number) in found {
+        if !cited.contains(&number) {
+            cited.push(number);
+        }
+    }
+    cited
+}
+
+/// The first ADR whose back-link is checked as a cited amender: ADR-0053 introduced the `Amends`
+/// sentence rule (`amended_by`). Earlier ADRs recorded their amendments in prose ("Conflicts,
+/// amended in place ...") that the rule does not read, and those amendments are recorded there: a
+/// pair `(N, X)` with `X` below this number is grandfathered, not backfilled (ADR-0062).
+const FIRST_AMENDS_SENTENCE_ADR: u32 = 53;
+
+/// The `(amended, cited)` pairs of `adrs` (number and text, any order) that are missing from the
+/// `Amends` sentences, for the cited ADRs from `first_checked` on: ADR `amended` cites ADR `cited`
+/// in a back-link form, and `cited` does not state that it amends `amended` by the rule of ADR-0053
+/// (`amended_by`). A cited ADR that is not in `adrs` is missing, too. An ADR citing itself (the
+/// text that describes the `Amended by` line it adds) is not a back-link and is never missing.
+fn missing_amends_from(adrs: &[(u32, String)], first_checked: u32) -> Vec<(u32, u32)> {
+    let mut missing = Vec::new();
+    for (amended, text) in adrs {
+        for cited in cited_amenders(text) {
+            if cited == *amended || cited < first_checked {
+                continue;
+            }
+            let named = adrs
+                .iter()
+                .find(|(number, _)| *number == cited)
+                .is_some_and(|(_, amender_text)| amended_by(amender_text).contains(amended));
+            if !named {
+                missing.push((*amended, cited));
+            }
+        }
+    }
+    missing
+}
+
+/// The number of `(amended, cited)` citations of `adrs` that `missing_amends_from` looks at: the
+/// citations of an ADR other than itself, with `cited` from `first_checked` on.
+fn checked_citations(adrs: &[(u32, String)], first_checked: u32) -> usize {
+    adrs.iter()
+        .map(|(amended, text)| {
+            cited_amenders(text)
+                .into_iter()
+                .filter(|cited| cited != amended && *cited >= first_checked)
+                .count()
+        })
+        .sum()
+}
+
+/// `missing_amends_from` the first ADR with an `Amends` sentence rule.
+fn missing_amends(adrs: &[(u32, String)]) -> Vec<(u32, u32)> {
+    missing_amends_from(adrs, FIRST_AMENDS_SENTENCE_ADR)
+}
+
+/// The pairs of `known` that are not missing in `adrs` (from `first_checked` on): stale entries of
+/// the allowlist.
+fn stale_known_unlinked(
+    adrs: &[(u32, String)],
+    known: &[(u32, u32)],
+    first_checked: u32,
+) -> Vec<(u32, u32)> {
+    let missing = missing_amends_from(adrs, first_checked);
+    known
+        .iter()
+        .copied()
+        .filter(|pair| !missing.contains(pair))
+        .collect()
+}
+
+/// The back-links whose cited ADR does not amend the ADR that carries them, and cannot be fixed:
+/// the marker only cites the other ADR in passing, and an existing line is never reworded
+/// (ADR-0058, #135). The list only shrinks: an entry whose pair has become linked fails the test.
+/// `(ADR that carries the marker, ADR the marker cites)`, each with a reason.
+const KNOWN_UNLINKED: [(u32, u32); 1] = [
+    // ADR-0058 quotes `*amended by ADR-0054: ...*` as an example of a marker that does not use the
+    // fixed opening (PR #130); ADR-0054 does not amend ADR-0058 (written after it, it is a content
+    // hash decision). A passing citation in a line that cannot be reworded.
+    (58, 54),
+];
+
+#[test]
+fn a_back_link_whose_amender_does_not_name_it_is_named() {
+    let adrs = [
+        (
+            10,
+            "# ADR-0010\n\nA rule. *(Amended by ADR-0020: x)* *(Amended by ADR-0021: y)*"
+                .to_string(),
+        ),
+        (20, "# ADR-0020\n\nAmends ADR-0010 (the rule).".to_string()),
+        (21, "# ADR-0021\n\nAmends ADR-0011 (another).".to_string()),
+    ];
+    // ADR-0021 does not name ADR-0010: exactly that pair.
+    assert_eq!(missing_amends_from(&adrs, 0), vec![(10, 21)]);
+    // ADR-0021 states it amends nothing at all.
+    let silent = [
+        (10, "A rule. *(Amended by ADR-0021: y)*".to_string()),
+        (21, "Nothing here.".to_string()),
+    ];
+    assert_eq!(missing_amends_from(&silent, 0), vec![(10, 21)]);
+}
+
+#[test]
+fn a_back_link_named_in_the_amends_sentence_is_not_missing() {
+    let adrs = [
+        (10, "A rule. *(Amended by ADR-0020: x)*".to_string()),
+        (20, "Amends ADR-0010 (the rule) and ADR-0011.".to_string()),
+        (11, "Another. *(amended by ADR-0020 in part)*".to_string()),
+    ];
+    assert!(missing_amends_from(&adrs, 0).is_empty());
+}
+
+#[test]
+fn a_nested_or_top_line_back_link_is_a_citation() {
+    // A nested marker, a marker inside a marker, and the top line `Amended by ADR-X:`.
+    let nested = "A clause. *(Amended by ADR-0020: x *(Amended by ADR-0021: y)*)*";
+    assert_eq!(cited_amenders(nested), vec![20, 21]);
+    let top = "# ADR-0010\n\nAmended by ADR-0022: the whole shape.\n\nBody.";
+    assert_eq!(cited_amenders(top), vec![22]);
+    // A repeat is cited once; the order is the order of the text.
+    let repeated = "*(amended by ADR-0030)* then *(Amended by ADR-0020)* and Amended by ADR-0030.";
+    assert_eq!(cited_amenders(repeated), vec![30, 20]);
+    // A form without an ADR number cites nothing.
+    assert!(cited_amenders("Amends ADR-0010. Amended by the rule; Amended by ADR-12.").is_empty());
+    // The pairs are found through the nested form.
+    let adrs = [
+        (10, nested.to_string()),
+        (20, "Amends ADR-0010.".to_string()),
+        (21, "Amends ADR-0010.".to_string()),
+    ];
+    assert!(missing_amends_from(&adrs, 0).is_empty());
+    let adrs = [
+        (10, nested.to_string()),
+        (20, "Amends ADR-0010.".to_string()),
+    ];
+    assert_eq!(missing_amends_from(&adrs, 0), vec![(10, 21)]);
+    let adrs = [
+        (10, top.replace("ADR-0022", "ADR-0020")),
+        (20, "Nothing.".to_string()),
+    ];
+    assert_eq!(missing_amends_from(&adrs, 0), vec![(10, 20)]);
+}
+
+#[test]
+fn a_superseded_by_marker_is_a_citation() {
+    assert_eq!(
+        cited_amenders("*(Superseded by ADR-0040: x)* and superseded by ADR-0041."),
+        vec![40, 41]
+    );
+    let adrs = [
+        (10, "*(Superseded by ADR-0040: x)*".to_string()),
+        (40, "Unrelated.".to_string()),
+    ];
+    assert_eq!(missing_amends_from(&adrs, 0), vec![(10, 40)]);
+}
+
+#[test]
+fn an_adr_named_only_in_parentheses_does_not_link_the_back_link() {
+    let adrs = [
+        (10, "A rule. *(Amended by ADR-0020: x)*".to_string()),
+        (
+            20,
+            "Amends ADR-0011 (a rule that ADR-0010 also touches).".to_string(),
+        ),
+    ];
+    assert_eq!(missing_amends_from(&adrs, 0), vec![(10, 20)]);
+}
+
+#[test]
+fn a_back_link_to_a_missing_adr_is_named() {
+    let adrs = [(10, "A rule. *(Amended by ADR-0099: x)*".to_string())];
+    assert_eq!(missing_amends_from(&adrs, 0), vec![(10, 99)]);
+}
+
+#[test]
+fn a_self_citation_is_not_a_back_link() {
+    // ADR-0060 describes the `Amended by ADR-0060` line it adds: that is no back-link.
+    let adrs = [(
+        60,
+        "Each carries an `Amended by ADR-0060` line.".to_string(),
+    )];
+    assert!(missing_amends(&adrs).is_empty());
+    // The same text in another ADR is a citation.
+    let adrs = [
+        (
+            61,
+            "Each carries an `Amended by ADR-0060` line.".to_string(),
+        ),
+        (60, "Nothing.".to_string()),
+    ];
+    assert_eq!(missing_amends(&adrs), vec![(61, 60)]);
+}
+
+#[test]
+fn an_amender_before_the_amends_sentence_rule_is_not_checked() {
+    let before = format!("*(Amended by ADR-{:04}: x)*", FIRST_AMENDS_SENTENCE_ADR - 1);
+    let from = format!("*(Amended by ADR-{FIRST_AMENDS_SENTENCE_ADR:04}: x)*");
+    let adrs = [
+        (60, before),
+        (FIRST_AMENDS_SENTENCE_ADR - 1, "Nothing.".to_string()),
+    ];
+    assert!(missing_amends(&adrs).is_empty());
+    // From the first ADR with the rule on, the same shape is checked.
+    let adrs = [
+        (60, from),
+        (FIRST_AMENDS_SENTENCE_ADR, "Nothing.".to_string()),
+    ];
+    assert_eq!(missing_amends(&adrs), vec![(60, FIRST_AMENDS_SENTENCE_ADR)]);
+}
+
+#[test]
+fn checked_citations_leave_out_self_citations_and_amenders_below_the_cutoff() {
+    let adrs = [
+        (
+            60,
+            "*(Amended by ADR-0060: s)* *(Amended by ADR-0052: b)* *(Amended by ADR-0061: c)*"
+                .to_string(),
+        ),
+        (61, "*(Amended by ADR-0053: d)*".to_string()),
+    ];
+    assert_eq!(checked_citations(&adrs, 53), 2);
+    assert_eq!(checked_citations(&adrs, 0), 3);
+}
+
+#[test]
+fn a_linked_pair_on_the_known_unlinked_list_is_stale() {
+    let adrs = [
+        (
+            10,
+            "A rule. *(Amended by ADR-0020: x)* *(Amended by ADR-0021: y)*".to_string(),
+        ),
+        (20, "Amends ADR-0010.".to_string()),
+        (21, "Nothing.".to_string()),
+    ];
+    // (10, 20) is linked: a stale entry. (10, 21) is still missing: not stale.
+    assert_eq!(
+        stale_known_unlinked(&adrs, &[(10, 20), (10, 21)], 0),
+        vec![(10, 20)]
+    );
+    // A pair that never was missing is stale as well.
+    assert_eq!(stale_known_unlinked(&adrs, &[(77, 78)], 0), vec![(77, 78)]);
+}
+
+#[test]
+fn every_back_link_is_named_in_its_amenders_amends_sentence() {
+    let adrs = read_adrs();
+    assert!(adrs.len() >= 52, "docs/adr holds the ADRs: {}", adrs.len());
+    // The rule checks pairs (a test that checks none would pass for nothing): the citations of an
+    // ADR other than itself, of an amender from the cutoff on.
+    let checked = checked_citations(&adrs, FIRST_AMENDS_SENTENCE_ADR);
+    assert!(
+        checked >= 50,
+        "the rule checks the back-links of docs/adr: {checked}"
+    );
+    let stale = stale_known_unlinked(&adrs, &KNOWN_UNLINKED, FIRST_AMENDS_SENTENCE_ADR);
+    assert!(
+        stale.is_empty(),
+        "KNOWN_UNLINKED lists a pair that is linked now (remove it): {}",
+        stale
+            .iter()
+            .map(|(amended, cited)| format!("ADR-{amended:04}/ADR-{cited:04}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let missing: Vec<(u32, u32)> = missing_amends(&adrs)
+        .into_iter()
+        .filter(|pair| !KNOWN_UNLINKED.contains(pair))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "an ADR carries a back-link whose ADR does not name it in an `Amends` sentence: {}",
+        missing
+            .iter()
+            .map(|(amended, cited)| format!(
+                "ADR-{amended:04} carries `Amended by ADR-{cited:04}`, but ADR-{cited:04} does not state that it amends ADR-{amended:04}"
             ))
             .collect::<Vec<_>>()
             .join("; ")
