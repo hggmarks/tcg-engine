@@ -245,3 +245,37 @@ fn the_bindings_name_no_javascript_value_beyond_strings() {
         assert!(result_ok, "`{name}` returns `{result}`");
     }
 }
+
+#[test]
+fn a_local_game_binding_does_not_implement_debug_or_display() {
+    // The class JavaScript holds wraps the session: a `Debug` or a `Display` of it would print the
+    // GameState, the Seed and every seat's Observer, as one of the session would.
+    use std::fmt::{Debug, Display};
+    use std::marker::PhantomData;
+    trait NotImplemented {
+        const IMPLEMENTED: bool = false;
+    }
+    impl<T> NotImplemented for T {}
+    struct DebugProbe<T>(PhantomData<T>);
+    impl<T: Debug> DebugProbe<T> {
+        const IMPLEMENTED: bool = true;
+    }
+    struct DisplayProbe<T>(PhantomData<T>);
+    impl<T: Display> DisplayProbe<T> {
+        const IMPLEMENTED: bool = true;
+    }
+    const { assert!(!<DebugProbe<LocalGameBinding>>::IMPLEMENTED) };
+    const {
+        assert!(
+            <DebugProbe<String>>::IMPLEMENTED,
+            "the probe sees a Debug type"
+        )
+    };
+    const { assert!(!<DisplayProbe<LocalGameBinding>>::IMPLEMENTED) };
+    const {
+        assert!(
+            <DisplayProbe<String>>::IMPLEMENTED,
+            "the probe sees a Display type"
+        )
+    };
+}
