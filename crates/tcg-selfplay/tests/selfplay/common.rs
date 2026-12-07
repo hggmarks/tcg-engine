@@ -6,7 +6,7 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset::{EventTrace, Ruleset};
 use tcg_engine::ruleset_definition::ActionId;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
-use tcg_selfplay::SelfPlayGame;
+use tcg_selfplay::{verify_record, SelfPlayGame};
 use tcg_wire::{read_game_record, write_game_record};
 
 pub const SMALL_RULESET: &str =
@@ -302,4 +302,52 @@ pub fn record_round_trip_failure(
     }
     (write_game_record(&read) != text)
         .then(|| format!("seed {seed}: the record read back writes other bytes"))
+}
+
+/// The replay from the wire of a Game (ticket #127, ADR-0057; run inside the Seed Ranges by ticket
+/// #140, ADR-0058): the record of `game` is written as Wire Format JSON and read back with
+/// `ruleset` (it must be an equal value), and `verify_record` (all twelve Invariants, observation
+/// included) must accept the record that was read and replay it to the same creation, the same
+/// Event Traces and the same final GameState as the Game that was played. The answer is the line of
+/// the first thing that is wrong, or `None`.
+pub fn replay_from_wire_failure(
+    ruleset: &DeclarativeRuleset,
+    game: &SelfPlayGame,
+) -> Option<String> {
+    let seed = game.record.seed().0;
+    let text = write_game_record(&game.record);
+    let record = match read_game_record(&text, ruleset) {
+        Ok(record) => record,
+        Err(error) => {
+            return Some(format!(
+                "seed {seed}: the JSON of the record does not read: {error}"
+            ))
+        }
+    };
+    if record != game.record {
+        return Some(format!(
+            "seed {seed}: the record read from JSON is not the one written"
+        ));
+    }
+    let replay = match verify_record(ruleset, &record) {
+        Ok(replay) => replay,
+        Err(failure) => {
+            return Some(format!(
+                "seed {seed}: the record read from JSON does not verify: {:?}",
+                failure.kind
+            ))
+        }
+    };
+    if replay.creation != game.creation {
+        return Some(format!(
+            "seed {seed}: the replay from JSON has another creation"
+        ));
+    }
+    if replay.traces != game.traces {
+        return Some(format!(
+            "seed {seed}: the replay from JSON has other Event Traces"
+        ));
+    }
+    (replay.state != game.state)
+        .then(|| format!("seed {seed}: the replay from JSON ends in another final GameState"))
 }

@@ -1,7 +1,10 @@
-//! Replay from the wire (ticket #127, ADR-0057): over Seeds 0..100 of each ruleset, a Game Record
-//! written as Wire Format JSON and read back replays with `verify_record` to the same creation, the
-//! same Event Traces and the same final GameState as the Game that was played. The Games are played
-//! with `Checks::Off`, which is cheap; `verify_record` runs every Invariant on the replay.
+//! Replay from the wire (ticket #127, ADR-0057): over Seeds 0..100 of the Small and Effects
+//! Rulesets, a Game Record written as Wire Format JSON and read back replays with `verify_record`
+//! to the same creation, the same Event Traces and the same final GameState as the Game that was
+//! played. The Games are played with `Checks::Off`, which is cheap; `verify_record` runs every
+//! Invariant on the replay. The Response and Duel Rulesets run the same assertions inside their
+//! Seed Ranges (`replay_from_wire_failure` in `common.rs`, ticket #140, ADR-0058), where
+//! `verify_record` already ran on Seeds 0..100, so they are not played twice for it.
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::DeclarativeRuleset;
@@ -9,9 +12,7 @@ use tcg_engine::random::Seed;
 use tcg_selfplay::{self_play, verify_record, Checks};
 use tcg_wire::{read_game_record, write_game_record};
 
-use crate::common::{
-    decks, duel, duel_decks, effects, effects_decks, response, response_decks, small, MAX_STEPS,
-};
+use crate::common::{decks, effects, effects_decks, small, MAX_STEPS};
 
 /// The Seeds replayed from the wire: `0..REPLAYED_SEEDS`.
 const REPLAYED_SEEDS: u64 = 100;
@@ -50,16 +51,4 @@ fn small_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() 
 fn effects_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() {
     let ruleset = effects();
     assert_replays_from_json("Effects", &ruleset, &effects_decks(&ruleset));
-}
-
-#[test]
-fn response_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() {
-    let ruleset = response();
-    assert_replays_from_json("Response", &ruleset, &response_decks(&ruleset));
-}
-
-#[test]
-fn duel_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() {
-    let ruleset = duel();
-    assert_replays_from_json("Duel", &ruleset, &duel_decks(&ruleset));
 }

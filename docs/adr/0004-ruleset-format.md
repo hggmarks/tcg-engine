@@ -6,6 +6,7 @@
 - Amended by ADR-0041: the ruleset also declares Player-State Schemas, a top-level `player_state` list (marked in decision 1).
 - Amended by ADR-0046: decision 2's "YAML" is YAML 1.2, read by `serde-saphyr`, in which the unquoted key `on` of a triggered Card Effect is the string `on` (YAML 1.1 reads it as `true`); the catalogs keep it unquoted, and a test pins it (marked in decision 2).
 - Amended by ADR-0054: the "identifiable by version or hash" consequence is decided (the Content Hash of a ruleset file and of a catalog file); marked where it stands.
+- Amended by ADR-0023: the recorded open item on the effect resolution model is decided there (marked where it stands in *Recorded open items*; found by the open-item registry, ADR-0058).
 - Date: 2026-10-23
 
 ## Context
@@ -72,7 +73,7 @@ Options: a new engine primitive or an extension mechanism in code/script.
 ## Recorded open items
 
 - Validate item 6 with a second ruleset that has a different number of players.
-- Effect resolution model and hidden information are not yet decided. *Amended by ADR-0028: hidden information is decided (Viewers, Observers and Observed GameStates); the effect resolution model is ADR-0023's.*
+- Effect resolution model and hidden information are not yet decided. *Amended by ADR-0028: hidden information is decided (Viewers, Observers and Observed GameStates); the effect resolution model is ADR-0023's.* *(Amended by ADR-0023: the effect resolution model is decided there, in the resolution of Triggered Card Effects.)*
 - State size (performance): ADR-0021 decided that the GameState shares what a
   transition does not change (ids and Card Instance state are `Arc`s, copied on
   write) and measured the cost of Legal Action listing. Still open: a smaller

@@ -9,12 +9,12 @@ use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{Action, Event, StackItem, StackSource};
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset_definition::{ActionId, DeckInputId};
-use tcg_selfplay::{self_play, verify_record, Checks, SelfPlayGame, TriggerCapRejections};
+use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
     decks, digest_line, effects, effects_decks, fnv1a, pin_difference, record_round_trip_failure,
-    response, response_decks, small, FNV_START, MAX_STEPS, RESPONSE_CATALOG, RESPONSE_DECK_A,
-    RESPONSE_DECK_B, RESPONSE_RULESET,
+    replay_from_wire_failure, response, response_decks, small, FNV_START, MAX_STEPS,
+    RESPONSE_CATALOG, RESPONSE_DECK_A, RESPONSE_DECK_B, RESPONSE_RULESET,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -212,12 +212,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<ResponseUse> {
                     ));
                 }
                 if seed < VERIFIED_SEEDS {
-                    if let Err(failure) = verify_record(&ruleset, &game.record) {
-                        failures.push(format!(
-                            "seed {seed}: the record does not verify: {:?}",
-                            failure.kind
-                        ));
-                    }
+                    failures.extend(replay_from_wire_failure(&ruleset, &game));
                 }
                 longest = longest.max(game.record.actions().len());
                 digests.push(digest_line(seed, &game));

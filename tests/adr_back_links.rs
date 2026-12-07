@@ -23,8 +23,15 @@
 //!
 //! The functions below are pure over `&str`, each tested on fixed texts; the last test applies them
 //! to the real `docs/adr/`.
+//!
+//! The second half is guardrail #135 (ticket #140, ADR-0058): *an amended clause keeps its text*.
+//! Each ADR of `docs/adr/` is compared with its version at the merge base with `origin/main`: a
+//! line that existed may only gain a marker (`*(Amended by ADR-NNNN: ...)*`) or nested markers
+//! inside a marker, at every depth; a reworded or deleted line, and a deleted or reworded marker at any
+//! depth, fail, naming the ADR and the line.
 
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 
 /// The sentences of `text`, each with its text trimmed of leading whitespace, as defined above.
@@ -266,6 +273,24 @@ fn an_amended_adr_that_does_not_exist_is_named() {
     assert_eq!(missing_back_links(&adrs), vec![(20, 10)]);
 }
 
+/// Whether a file name of `docs/adr/` is an ADR: four digits, a `-` and the `.md` extension. The
+/// registry `open-items.md` and any other document of the directory are not ADRs (ticket #140).
+fn is_adr_file_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let digits = chars.by_ref().take(4).filter(char::is_ascii_digit).count();
+    digits == 4 && chars.next() == Some('-') && name.ends_with(".md")
+}
+
+#[test]
+fn only_a_file_named_with_four_digits_and_a_dash_is_an_adr() {
+    assert!(is_adr_file_name("0058-known-gaps.md"));
+    assert!(!is_adr_file_name("open-items.md"));
+    assert!(!is_adr_file_name("README.md"));
+    assert!(!is_adr_file_name("0058.md"));
+    assert!(!is_adr_file_name("0058-known-gaps.txt"));
+    assert!(!is_adr_file_name("058-known-gaps.md"));
+}
+
 fn adr_directory() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/adr")
 }
@@ -276,7 +301,11 @@ fn read_adrs() -> Vec<(u32, String)> {
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_adr_file_name)
+        })
         .collect();
     paths.sort();
     paths
@@ -313,5 +342,479 @@ fn every_amended_adr_carries_its_back_link() {
             ))
             .collect::<Vec<_>>()
             .join("; ")
+    );
+}
+
+// ---- Guardrail #135: an amended clause keeps its text (ticket #140, ADR-0058)
+
+/// The openings of a marker parenthesis.
+const MARKER_OPENINGS: [&str; 4] = [
+    "(Amended by ADR-",
+    "(amended by ADR-",
+    "(Superseded by ADR-",
+    "(superseded by ADR-",
+];
+
+/// The index of the `)` that closes the `(` at `open`, counting every parenthesis in between.
+fn balanced_close(chars: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (at, c) in chars.iter().enumerate().skip(open) {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A marker, as a tree: its kind (`amended` or `superseded`, lowercase), the ADR number it names
+/// (four digits as written), its own text after the number (with the markers nested inside it
+/// removed and its whitespace collapsed) and the markers nested inside it, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Marker {
+    kind: String,
+    adr: String,
+    text: String,
+    nested: Vec<Marker>,
+}
+
+/// `text` with its whitespace collapsed to single spaces and trimmed.
+fn collapsed(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The marker whose parenthesis holds `inner` (the characters between `(` and `)`).
+fn marker_of(inner: &[char]) -> Marker {
+    let inner: String = inner.iter().collect();
+    let kind = inner
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_lowercase();
+    let after = inner
+        .split_once("ADR-")
+        .map(|(_, after)| after)
+        .unwrap_or_default();
+    let adr: String = after.chars().take_while(char::is_ascii_digit).collect();
+    let rest = after.get(adr.len()..).unwrap_or_default();
+    let (own_text, nested) = strip_markers(rest);
+    Marker {
+        kind,
+        adr,
+        text: collapsed(&own_text),
+        nested: nested.into_iter().map(|(_, marker)| marker).collect(),
+    }
+}
+
+/// `text` without its marker parentheses: every `(` immediately followed by `Amended by ADR-`,
+/// `amended by ADR-`, `Superseded by ADR-` or `superseded by ADR-`, up to its balanced `)`
+/// (markers nest), together with the `*` emphasis around it (when both sides have one) and one
+/// preceding space. A marker whose parenthesis never closes is left as it is. With the markers
+/// removed, each with the index of the line (of the text that is left) it stood in.
+fn strip_markers(text: &str) -> (String, Vec<(usize, Marker)>) {
+    let chars: Vec<char> = text.chars().collect();
+    let mut kept: Vec<char> = Vec::new();
+    let mut markers = Vec::new();
+    let mut line = 0;
+    let mut at = 0;
+    while at < chars.len() {
+        let opens_marker = chars.get(at) == Some(&'(')
+            && MARKER_OPENINGS
+                .iter()
+                .any(|opening| starts_with_at(&chars, at, opening));
+        if let Some(close) = opens_marker.then(|| balanced_close(&chars, at)).flatten() {
+            markers.push((
+                line,
+                marker_of(chars.get(at + 1..close).unwrap_or_default()),
+            ));
+            at = close + 1;
+            if kept.last() == Some(&'*') && chars.get(at) == Some(&'*') {
+                kept.pop();
+                at += 1;
+            }
+            if kept.last() == Some(&' ') {
+                kept.pop();
+            }
+        } else {
+            if chars.get(at) == Some(&'\n') {
+                line += 1;
+            }
+            kept.extend(chars.get(at));
+            at += 1;
+        }
+    }
+    (kept.into_iter().collect(), markers)
+}
+
+/// A line of an ADR with its markers removed: its text, trimmed and with its whitespace collapsed,
+/// and the markers that stood in it, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Line {
+    text: String,
+    markers: Vec<Marker>,
+}
+
+/// The lines of `text` as [`Line`]s. A line that is empty and holds no marker is dropped; a line
+/// that holds only markers is kept (its markers must survive too).
+fn marked_lines(text: &str) -> Vec<Line> {
+    let (stripped, markers) = strip_markers(text);
+    stripped
+        .split('\n')
+        .enumerate()
+        .map(|(index, line)| Line {
+            text: collapsed(line),
+            markers: markers
+                .iter()
+                .filter(|(at, _)| *at == index)
+                .map(|(_, marker)| marker.clone())
+                .collect(),
+        })
+        .filter(|line| !line.text.is_empty() || !line.markers.is_empty())
+        .collect()
+}
+
+/// Whether the marker `base` survives as `head`: the same kind, ADR number and own text, and every
+/// marker nested in `base` survives, in order, among those nested in `head` (at every depth).
+fn marker_survives(base: &Marker, head: &Marker) -> bool {
+    base.kind == head.kind
+        && base.adr == head.adr
+        && base.text == head.text
+        && nested_survive(&base.nested, &head.nested)
+}
+
+/// Whether every marker of `base` survives, in order, among `head` (so `head` may hold more).
+fn nested_survive(base: &[Marker], head: &[Marker]) -> bool {
+    let mut cursor = 0;
+    base.iter().all(|marker| {
+        let found = head
+            .iter()
+            .skip(cursor)
+            .position(|held| marker_survives(marker, held));
+        found.map(|found| cursor += found + 1).is_some()
+    })
+}
+
+/// Whether every marker of `base` survives among `head`, each head marker used once (a marker of
+/// the line may gain markers at any depth and is never deleted or reworded).
+fn markers_survive(base: &[Marker], head: &[Marker]) -> bool {
+    let mut remaining: Vec<&Marker> = head.iter().collect();
+    base.iter().all(|marker| {
+        remaining
+            .iter()
+            .position(|held| marker_survives(marker, held))
+            .map(|found| remaining.remove(found))
+            .is_some()
+    })
+}
+
+/// The lines of `base` that `head` no longer holds. A base line matches a head line iff (i) their
+/// texts are equal once every marker is removed (a marker is a `(` immediately followed by
+/// `Amended by ADR-`, `amended by ADR-`, `Superseded by ADR-` or `superseded by ADR-`, up to its
+/// balanced `)`, markers nest; with the `*` emphasis around it and one preceding space; then the
+/// line is trimmed and its whitespace collapsed) and (ii) every marker of the base line survives in
+/// the head line, at every depth (a marker may gain nested markers, but none is deleted or reworded). Every
+/// non-empty base line must match, in order, a line of `head`, new lines of `head` being free
+/// anywhere. The answer is those base lines, normalised, in order (a line that holds only markers
+/// is named by its markers).
+fn changed_lines(base: &str, head: &str) -> Vec<String> {
+    let head = marked_lines(head);
+    let mut cursor = 0;
+    let mut changed = Vec::new();
+    for line in marked_lines(base) {
+        let found = head.iter().skip(cursor).position(|held| {
+            held.text == line.text && markers_survive(&line.markers, &held.markers)
+        });
+        match found {
+            Some(found) => cursor += found + 1,
+            None if line.text.is_empty() => {
+                changed.extend(line.markers.iter().map(|marker| {
+                    format!("({} by ADR-{}{})", marker.kind, marker.adr, marker.text)
+                }))
+            }
+            None => changed.push(line.text),
+        }
+    }
+    changed
+}
+
+/// The failures of `(file name, text at the base, text now)` triples, one line each, naming the ADR
+/// file and the line.
+fn text_failures(adrs: &[(String, String, String)]) -> Vec<String> {
+    adrs.iter()
+        .flat_map(|(name, base, head)| {
+            changed_lines(base, head)
+                .into_iter()
+                .map(move |line| format!("{name}: `{line}` was reworded or deleted"))
+        })
+        .collect()
+}
+
+const BASE_ADR: &str = "# The Events\n\nA first clause that stays.\nA second clause that is exact.\n\n**Status**: accepted\n";
+
+#[test]
+fn a_reworded_line_of_an_existing_adr_is_named() {
+    let head = BASE_ADR.replace("that is exact", "that is now vague");
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec!["A second clause that is exact.".to_string()]
+    );
+    // The failure line names the ADR file and the base line.
+    assert_eq!(
+        text_failures(&[("0010-the-events.md".to_string(), BASE_ADR.to_string(), head)]),
+        vec![
+            "0010-the-events.md: `A second clause that is exact.` was reworded or deleted"
+                .to_string()
+        ]
+    );
+    // A change of the heading is a reworded line too, and the order of the answer follows the base.
+    let head = BASE_ADR
+        .replace("The Events", "The Event Log")
+        .replace("accepted", "rejected");
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec![
+            "# The Events".to_string(),
+            "**Status**: accepted".to_string()
+        ]
+    );
+}
+
+#[test]
+fn a_deleted_line_of_an_existing_adr_is_named() {
+    let head = BASE_ADR.replace("A first clause that stays.\n", "");
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec!["A first clause that stays.".to_string()]
+    );
+    // Moving a line before another is a reorder, not an unchanged text: the monotone match fails.
+    let head = BASE_ADR.replace(
+        "A first clause that stays.\nA second clause that is exact.",
+        "A second clause that is exact.\nA first clause that stays.",
+    );
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec!["A second clause that is exact.".to_string()]
+    );
+}
+
+#[test]
+fn a_clause_that_gains_an_amended_by_marker_keeps_its_text() {
+    // An inline marker after the clause, one in the middle of a line, a nested one, and a new
+    // `Amended by` line on top: the text of every base line is still there.
+    let head = "Amended by ADR-0099: the first clause is marked where it stands.\n\
+        # The Events\n\n\
+        A first clause that stays. *(Amended by ADR-0099: it is `v2` now (see ADR-0098). *(Superseded by ADR-0100: v3.)*)*\n\
+        A second *(amended by ADR-0099: the word.)* clause that is exact.\n\n\
+        **Status**: accepted\n";
+    assert!(changed_lines(BASE_ADR, head).is_empty());
+    // A marker whose first `)` is inside a sub-parenthesis is removed up to its balanced one.
+    let nested = "# The Events\nA first clause that stays. *(Amended by ADR-0099: a (b) c)* tail\n";
+    assert_eq!(
+        changed_lines("# The Events\nA first clause that stays. tail\n", nested),
+        Vec::<String>::new()
+    );
+    // The same markers in the base are ignored too, so a line keeps matching once it is marked.
+    assert!(changed_lines(head, head).is_empty());
+    // An unbalanced marker is not removed, so the line it sits in no longer matches.
+    let unbalanced = "# The Events\nA first clause that stays. *(Amended by ADR-0099: open\n";
+    assert_eq!(
+        changed_lines("# The Events\nA first clause that stays.\n", unbalanced),
+        vec!["A first clause that stays.".to_string()]
+    );
+}
+
+#[test]
+fn added_lines_whitespace_and_nested_markers_are_free() {
+    // New lines anywhere: first, between, after.
+    let head = "A new first line\n# The Events\n\nA new paragraph.\n\nA first clause that stays.\nOne more line\nA second clause that is exact.\n\n**Status**: accepted\nAmended by ADR-0099: x\n";
+    assert!(changed_lines(BASE_ADR, head).is_empty());
+    // Whitespace around the markers and between words does not count.
+    let head = "# T\nA   clause.   *(Amended by ADR-0099: x)*   \n";
+    assert!(changed_lines("# T\nA clause.\n", head).is_empty());
+    // An existing marker may gain a nested marker, and keeps matching once it has one.
+    let base = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now.)*\n";
+    let head = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now. *(Superseded by ADR-0099: 80 s.)*)*\n";
+    assert!(changed_lines(base, head).is_empty());
+    assert!(changed_lines(head, head).is_empty());
+    // A nested marker may gain a nested marker in turn (depth 2), and keeps matching.
+    let deeper = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now. *(Superseded by ADR-0099: 80 s. *(Amended by ADR-0100: and 60 s.)*)*)*\n";
+    assert!(changed_lines(head, deeper).is_empty());
+    assert!(changed_lines(deeper, deeper).is_empty());
+    // A new nested marker next to an old one, before or after it.
+    let two = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now. *(Amended by ADR-0101: new.)* *(Superseded by ADR-0099: 80 s.)* *(Amended by ADR-0102: newer.)*)*\n";
+    assert!(changed_lines(head, two).is_empty());
+    // Two markers on a line, both kept, with another added between them.
+    let base = "# T\nA clause. *(Amended by ADR-0098: one.)* *(Amended by ADR-0097: two.)*\n";
+    let head = "# T\nA clause. *(Amended by ADR-0098: one.)* *(Amended by ADR-0099: new.)* *(Amended by ADR-0097: two.)*\n";
+    assert!(changed_lines(base, head).is_empty());
+}
+
+#[test]
+fn a_deleted_marker_of_an_existing_line_is_named() {
+    let base = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now.)*\n";
+    // The clause stays but its marker is gone.
+    assert_eq!(
+        changed_lines(base, "# T\nA clause.\n"),
+        vec!["A clause.".to_string()]
+    );
+    // One of two markers is gone.
+    let two = "# T\nA clause. *(Amended by ADR-0098: one.)* *(Amended by ADR-0097: two.)*\n";
+    let one = "# T\nA clause. *(Amended by ADR-0097: two.)*\n";
+    assert_eq!(changed_lines(two, one), vec!["A clause.".to_string()]);
+    // A line that holds only a marker is named by it when the marker goes.
+    let alone = "# T\n*(Amended by ADR-0098: kept.)*\nA clause.\n";
+    assert_eq!(
+        changed_lines(alone, "# T\nA clause.\n"),
+        vec!["(amended by ADR-0098: kept.)".to_string()]
+    );
+}
+
+#[test]
+fn a_deleted_nested_marker_is_named() {
+    let base = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two.)*)*\n";
+    // The outer marker stays, the nested one is gone (and so is the outer one's own change).
+    assert_eq!(
+        changed_lines(base, "# T\nA clause. *(Amended by ADR-0098: one.)*\n"),
+        vec!["A clause.".to_string()]
+    );
+    // The nested marker was removed from the outer marker of the base that held it.
+    let nested = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two. *(Superseded by ADR-0100: three.)*)*)*\n";
+    let without_deepest =
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two.)*)*\n";
+    assert_eq!(
+        changed_lines(nested, without_deepest),
+        vec!["A clause.".to_string()]
+    );
+    // One of two nested markers is gone.
+    let two = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: a.)* *(Amended by ADR-0100: b.)*)*\n";
+    let one = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0100: b.)*)*\n";
+    assert_eq!(changed_lines(two, one), vec!["A clause.".to_string()]);
+    // Two nested markers swapped are not kept in order.
+    let swapped = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0100: b.)* *(Amended by ADR-0099: a.)*)*\n";
+    assert_eq!(changed_lines(two, swapped), vec!["A clause.".to_string()]);
+}
+
+#[test]
+fn a_reworded_nested_marker_is_named() {
+    let base = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two.)*)*\n";
+    for head in [
+        // The text of the nested marker changed.
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: three.)*)*\n",
+        // Its ADR number changed.
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0100: two.)*)*\n",
+        // Its kind changed.
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Superseded by ADR-0099: two.)*)*\n",
+        // The own text of the outer marker changed, around an unchanged nested one.
+        "# T\nA clause. *(Amended by ADR-0098: uno. *(Amended by ADR-0099: two.)*)*\n",
+    ] {
+        assert_eq!(
+            changed_lines(base, head),
+            vec!["A clause.".to_string()],
+            "{head}"
+        );
+    }
+    // A marker nested two deep is protected too.
+    let deep = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two. *(Amended by ADR-0100: three.)*)*)*\n";
+    let reworded = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two. *(Amended by ADR-0100: four.)*)*)*\n";
+    assert_eq!(changed_lines(deep, reworded), vec!["A clause.".to_string()]);
+}
+
+#[test]
+fn a_reworded_marker_is_named() {
+    let base = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now.)*\n";
+    // The text inside the marker changed.
+    assert_eq!(
+        changed_lines(
+            base,
+            "# T\nA clause. *(Amended by ADR-0098: it is 80 s now.)*\n"
+        ),
+        vec!["A clause.".to_string()]
+    );
+    // The ADR number changed, and the kind changed.
+    for head in [
+        "# T\nA clause. *(Amended by ADR-0099: it is 531 s now.)*\n",
+        "# T\nA clause. *(Superseded by ADR-0098: it is 531 s now.)*\n",
+    ] {
+        assert_eq!(
+            changed_lines(base, head),
+            vec!["A clause.".to_string()],
+            "{head}"
+        );
+    }
+    // The case of the opening is not a rewording.
+    let lowercase = "# T\nA clause. *(amended by ADR-0098: it is 531 s now.)*\n";
+    assert!(changed_lines(base, lowercase).is_empty());
+}
+
+#[test]
+fn every_existing_adr_keeps_the_text_of_its_lines() {
+    // The merge base with `origin/main`, or `main` when there is no remote. Without git or without
+    // a merge base the check cannot run: say so, visibly (CI fetches the history and a step before
+    // the tests fails when there is no merge base).
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let git = |args: &[&str]| -> Option<String> {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&root)
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    let Some(base) = ["origin/main", "main"]
+        .iter()
+        .find_map(|branch| git(&["merge-base", "HEAD", branch]))
+        .map(|base| base.trim().to_string())
+    else {
+        // Written to stderr directly: `eprintln!` is captured by libtest and never shown for a
+        // passing test.
+        let _ = writeln!(
+            std::io::stderr(),
+            "SKIPPED every_existing_adr_keeps_the_text_of_its_lines: no git history, or no merge base of HEAD with origin/main or main"
+        );
+        return;
+    };
+    let mut compared = Vec::new();
+    let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
+        .expect("docs/adr is readable")
+        .map(|entry| entry.expect("a directory entry").path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_adr_file_name)
+        })
+        .collect();
+    paths.sort();
+    for path in paths {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a file name")
+            .to_string();
+        // An ADR absent at the base is new, and new ADRs are free.
+        let Some(at_base) = git(&["show", &format!("{base}:docs/adr/{name}")]) else {
+            continue;
+        };
+        let now = fs::read_to_string(&path).expect("an ADR is readable");
+        compared.push((name, at_base, now));
+    }
+    // A base exists, so ADRs were compared: a broken `git show` path must not pass silently.
+    assert!(
+        !compared.is_empty(),
+        "no ADR of docs/adr was found at the merge base {base}"
+    );
+    let failures = text_failures(&compared);
+    assert!(
+        failures.is_empty(),
+        "an existing ADR line was reworded or deleted (it may only gain a marker or new lines): {}",
+        failures.join("; ")
     );
 }

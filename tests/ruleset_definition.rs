@@ -782,9 +782,24 @@ fn definition_path_displays_ids_in_brackets() {
 
 #[test]
 fn engine_crate_has_no_yaml_or_serde_dependency() {
+    // The `[profile.test.package.serde_json]` table names a crate that the engine does not use (it
+    // sets the optimisation level of the dependency of `tcg-wire`, ADR-0058): a profile table is
+    // not a dependency, so the text outside the profile tables is what is checked. The real check
+    // of the engine's dependencies is `the_engine_has_no_dependency` of `tests/architecture.rs`.
     let manifest = include_str!("../Cargo.toml");
-    assert!(!manifest.contains("serde"));
-    assert!(!manifest.contains("yaml"));
+    let mut in_profile = false;
+    let mut outside_profiles = String::new();
+    for line in manifest.lines() {
+        if line.trim_start().starts_with('[') {
+            in_profile = line.trim_start().starts_with("[profile.");
+        }
+        if !in_profile {
+            outside_profiles.push_str(line);
+            outside_profiles.push('\n');
+        }
+    }
+    assert!(!outside_profiles.contains("serde"));
+    assert!(!outside_profiles.contains("yaml"));
 }
 
 // ---- identifier grammar (ticket #20)
