@@ -53,6 +53,7 @@ mod write;
 use tcg_engine::declarative::{
     Action, DeclarativeRuleset, GameRecord, ObservedAction, ObservedStep,
 };
+use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 
 pub use error::{WireError, WireErrorKind, WireType};
@@ -120,4 +121,11 @@ pub fn read_session_error(text: &str) -> Result<SessionError, WireError> {
 /// root (ADR-0060).
 pub fn read_seed(text: &str) -> Result<Seed, WireError> {
     session_error::read_seed(text)
+}
+
+/// Reads a Player id as bare text, with the decimal rule of [`read_seed`] within the range of a
+/// `u32`: the Human Seat of a Local Game crosses a binding as text (ADR-0061). The error is at the
+/// root.
+pub fn read_player_id(text: &str) -> Result<PlayerId, WireError> {
+    session_error::read_player_id(text)
 }

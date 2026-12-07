@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local Game check page</title>
+</head>
+<body>
+<h1>Local Game check page</h1>
+<p>Plays the shipped Duel against the Uniform Random Policy. Build and serve it as the README says.</p>
+
+<p>
+  <label>Seed <input id="seed" value="0"></label>
+  <label>Human Seat <input id="seat" value="0"></label>
+  <button id="start">Start</button>
+</p>
+
+<h2>Error</h2>
+<pre id="error"></pre>
+
+<h2>Legal Actions</h2>
+<div id="actions"></div>
+
+<h2>Observed GameState</h2>
+<pre id="state"></pre>
+
+<h2>Observed Events</h2>
+<pre id="events"></pre>
+
+<h2>Game Record</h2>
+<pre id="record"></pre>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

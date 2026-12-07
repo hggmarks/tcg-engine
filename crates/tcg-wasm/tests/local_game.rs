@@ -53,7 +53,7 @@ fn new_game(seed: u64, human: u32) -> LocalGame {
         CATALOG,
         &[DECK_A, DECK_B],
         &seed.to_string(),
-        PlayerId(human),
+        &human.to_string(),
     )
     .expect("a Local Game")
 }
@@ -470,7 +470,17 @@ fn creation_error(
     seed: &str,
     human: u32,
 ) -> SessionError {
-    LocalGame::new(ruleset, catalog, decks, seed, PlayerId(human))
+    creation_error_for_seat_text(ruleset, catalog, decks, seed, &human.to_string())
+}
+
+fn creation_error_for_seat_text(
+    ruleset: &str,
+    catalog: &str,
+    decks: &[&str],
+    seed: &str,
+    human_seat: &str,
+) -> SessionError {
+    LocalGame::new(ruleset, catalog, decks, seed, human_seat)
         .err()
         .expect("a Session Error")
 }
@@ -493,7 +503,7 @@ fn a_bad_seed_is_wire() {
     }
     // The greatest Seed and the least are Seeds.
     for seed in ["0", "18446744073709551615"] {
-        assert!(LocalGame::new(RULESET, CATALOG, &[DECK_A, DECK_B], seed, PlayerId(0)).is_ok());
+        assert!(LocalGame::new(RULESET, CATALOG, &[DECK_A, DECK_B], seed, "0").is_ok());
     }
 }
 
@@ -547,6 +557,38 @@ fn a_wrong_number_of_decks_is_creation() {
     let error = creation_error(RULESET, CATALOG, &[DECK_A], "0", 0);
     assert_eq!(error.kind, SessionErrorKind::Creation);
     assert_eq!(error.path, None);
+}
+
+#[test]
+fn a_malformed_human_seat_is_a_wire_error_at_human_seat() {
+    for seat in [
+        "",
+        "01",
+        "-1",
+        "+1",
+        "1e3",
+        "0x1",
+        "abc",
+        " 1",
+        "4294967296",
+    ] {
+        let error = creation_error_for_seat_text(RULESET, CATALOG, &[DECK_A, DECK_B], "0", seat);
+        assert_eq!(error.kind, SessionErrorKind::Wire, "seat {seat:?}");
+        assert_eq!(error.path.as_deref(), Some("human_seat"), "seat {seat:?}");
+    }
+    // A seat that reads but is no seat of the Game is `unknown_seat`, not `wire`: the greatest
+    // `u32` reads.
+    let error =
+        creation_error_for_seat_text(RULESET, CATALOG, &[DECK_A, DECK_B], "0", "4294967295");
+    assert_eq!(error.kind, SessionErrorKind::UnknownSeat);
+    // The Seed is checked before the Human Seat text.
+    let error = creation_error_for_seat_text(RULESET, CATALOG, &[DECK_A, DECK_B], "01", "01");
+    assert_eq!(error.kind, SessionErrorKind::Wire);
+    assert_eq!(error.path.as_deref(), Some("seed"));
+    // The Human Seat text is checked before the ruleset: a broken ruleset with a bad seat is `wire`.
+    let error = creation_error_for_seat_text("not: [valid", CATALOG, &[DECK_A, DECK_B], "0", "01");
+    assert_eq!(error.kind, SessionErrorKind::Wire);
+    assert_eq!(error.path.as_deref(), Some("human_seat"));
 }
 
 #[test]
