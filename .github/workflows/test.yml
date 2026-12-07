@@ -43,3 +43,19 @@ jobs:
         run: cargo test -p tcg-selfplay --test selfplay --no-run
       - name: Run the selfplay test binary within its budget
         run: bash .github/scripts/selfplay-time-budget.sh
+
+  # The Node smoke test of the WASM Binding (ADR-0061): a separate job, so it adds no wall time to
+  # `test`. Node and the `wasm-bindgen` CLI are pinned exactly; the CLI's version must equal the
+  # `wasm-bindgen` pin of crates/tcg-wasm/Cargo.toml, or the test runner refuses the binary.
+  wasm-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.11.1"
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the pinned wasm-bindgen CLI
+        run: cargo install wasm-bindgen-cli --version =0.2.130 --locked
+      - name: Play a Duel through the JavaScript boundary
+        run: cargo test -p tcg-wasm --target wasm32-unknown-unknown --test node_smoke

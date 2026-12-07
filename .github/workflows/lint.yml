@@ -17,3 +17,7 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy with warnings denied
         run: cargo clippy --workspace --all-targets -- -D warnings
+      # The smoke test of the WASM Binding exists only on wasm32, so the workspace run above does
+      # not lint it (ADR-0061).
+      - name: Clippy for wasm32 with warnings denied
+        run: cargo clippy -p tcg-wasm --target wasm32-unknown-unknown --all-targets -- -D warnings

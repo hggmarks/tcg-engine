@@ -88,7 +88,7 @@ A ticket is done when all of this holds:
 - Every acceptance criterion is covered by a test named in `CONTEXT.md` vocabulary.
 - New or changed domain terms are in `CONTEXT.md`.
 - Decisions are recorded as short ADRs in `docs/adr/`, and any conflict with an existing ADR is flagged.
-- When a new ADR changes a statement of an older ADR, the same PR edits the older ADR's body with an `Amended by ADR-NNNN:` line and marks each affected clause where it stands (flagging the conflict alone is not enough); the old text is kept, which `tests/adr_back_links.rs` checks against the merge base (ADR-0058), and an open item an ADR decides is amended too (`docs/adr/open-items.md`, `tests/adr_open_items.rs`, ADR-0058).
+- When a new ADR changes a statement of an older ADR, the same PR edits the older ADR's body with an `Amended by ADR-NNNN:` line and marks each affected clause where it stands (flagging the conflict alone is not enough); the old text is kept, which `tests/adr_back_links.rs` checks against the merge base (ADR-0058), and an open item an ADR decides is amended too (`docs/adr/open-items.md`, `tests/adr_open_items.rs`, ADR-0058), and a phrase the ADR lists in its `**Amended phrases.**` paragraph is marked `Amended by ADR-NNNN` wherever it is restated, in docs and in doc comments (`tests/adr_restatements.rs`, ADR-0061).
 - Rule decisions are mirrored in `rulesets/duel-ruleset/duel-ruleset.md` and `.yaml`. The Small Ruleset (`rulesets/small-ruleset/`) is frozen since Phase C, the Effects Ruleset (`rulesets/effects-ruleset/`) since Phase F and the Response Ruleset (`rulesets/response-ruleset/`) since Phase G: none changes (ADR-0022, ADR-0037, ADR-0041).
 - Nothing under the ticket's *Out of scope* is introduced.
 
@@ -97,12 +97,16 @@ The gate (toolchain pinned in `rust-toolchain.toml`; `--all`/`--workspace` so la
 ```
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p tcg-wasm --target wasm32-unknown-unknown --all-targets -- -D warnings
 cargo test --workspace
 cargo build -p tcg-engine --target wasm32-unknown-unknown
 cargo build -p tcg-wire --target wasm32-unknown-unknown
 cargo build -p tcg-loader --target wasm32-unknown-unknown
 cargo build -p tcg-wasm --target wasm32-unknown-unknown
+cargo test -p tcg-wasm --target wasm32-unknown-unknown --test node_smoke
 ```
+
+The last line needs Node and `wasm-bindgen-cli` at the pinned version (`crates/tcg-wasm/README.md`, ADR-0061); `cargo test --workspace` needs neither.
 
 ## Determinism rules
 
