@@ -394,19 +394,109 @@ fn a_rejected_act_names_no_hidden_card() {
 
 #[test]
 fn a_local_game_does_not_implement_debug() {
-    // A derived `Debug` would print the GameState, the Seed and every seat's Observer.
-    use std::fmt::Debug;
+    // A derived `Debug` would print the GameState, the Seed and every seat's Observer; a `Display`
+    // would be as free to print them.
+    use std::fmt::{Debug, Display};
     use std::marker::PhantomData;
-    trait NotDebug {
+    trait NotImplemented {
         const IMPLEMENTED: bool = false;
     }
-    impl<T> NotDebug for T {}
+    impl<T> NotImplemented for T {}
     struct Probe<T>(PhantomData<T>);
     impl<T: Debug> Probe<T> {
         const IMPLEMENTED: bool = true;
     }
+    struct DisplayProbe<T>(PhantomData<T>);
+    impl<T: Display> DisplayProbe<T> {
+        const IMPLEMENTED: bool = true;
+    }
     const { assert!(!<Probe<LocalGame>>::IMPLEMENTED) };
     const { assert!(<Probe<String>>::IMPLEMENTED, "the probe sees a Debug type") };
+    const { assert!(!<DisplayProbe<LocalGame>>::IMPLEMENTED) };
+    const {
+        assert!(
+            <DisplayProbe<String>>::IMPLEMENTED,
+            "the probe sees a Display type"
+        )
+    };
+}
+
+/// `source` up to its `#[cfg(test)]` module, without comment lines: the code that ships.
+fn shipped_code(source: &str) -> String {
+    let before_tests = source.split("#[cfg(test)]").next().unwrap_or(source);
+    before_tests
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// How often `code` names the function `name` (a word of its own: `into_session_error(` is not
+/// `session_error(`).
+fn names_function(code: &str, name: &str) -> usize {
+    code.match_indices(name)
+        .filter(|(at, _)| {
+            !code[..*at]
+                .chars()
+                .next_back()
+                .is_some_and(|before| before.is_alphanumeric() || before == '_')
+        })
+        .count()
+}
+
+#[test]
+fn the_play_code_builds_session_errors_only_through_play_error() {
+    // Guardrail #152 (ADR-0063): after creation a Session Error is built only by
+    // `PlayError::into_session_error`, from fixed texts, so no engine value can reach a message.
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/session");
+    let read = |name: &str| {
+        let source = std::fs::read_to_string(format!("{dir}/{name}"))
+            .unwrap_or_else(|error| panic!("src/session/{name} is readable: {error}"));
+        shipped_code(&source)
+    };
+    let play = read("mod.rs");
+    for forbidden in ["SessionError {", "format!", "to_string()", "{:?}"] {
+        assert!(
+            !play.contains(forbidden),
+            "src/session/mod.rs builds a message with `{forbidden}`"
+        );
+    }
+
+    assert_eq!(
+        names_function(&play, "session_error("),
+        0,
+        "src/session/mod.rs calls the builder that takes a message text"
+    );
+
+    let errors = read("play_error.rs");
+    assert_eq!(
+        errors
+            .lines()
+            .filter(|line| line.contains("SessionError {") && !line.contains("fn "))
+            .count(),
+        1,
+        "play_error.rs builds a Session Error once, in `into_session_error`"
+    );
+    assert_eq!(errors.matches("fn into_session_error").count(), 1);
+    // Every `to_string()` of the file is of the client's own `WireError`, in the `Wire` arm.
+    assert_eq!(errors.matches("to_string()").count(), 2);
+    for line in errors.lines().filter(|line| line.contains("to_string()")) {
+        assert!(
+            line.contains("error.to_string()") || line.contains("error.path.to_string()"),
+            "a `to_string()` that is not of the `WireError`: {line}"
+        );
+    }
+    for forbidden in ["format!", "{:?}"] {
+        assert!(
+            !errors.contains(forbidden),
+            "play_error.rs uses `{forbidden}`"
+        );
+    }
+    assert_eq!(names_function(&errors, "session_error("), 0);
+
+    // `session_error(`, the builder that takes a message text, is creation's alone.
+    let creation = read("creation.rs");
+    assert_eq!(names_function(&creation, "fn session_error("), 1);
 }
 
 #[test]
