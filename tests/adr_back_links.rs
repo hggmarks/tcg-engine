@@ -36,6 +36,12 @@
 //! line that existed may only gain a marker (`*(Amended by ADR-NNNN: ...)*`) or nested markers
 //! inside a marker, at every depth; a reworded or deleted line, and a deleted or reworded marker at any
 //! depth, fail, naming the ADR and the line.
+//!
+//! The fourth part is guardrail #156 (ADR-0064): *a back-link line stands under the title*. A top
+//! back-link line (it begins `Amended by ADR-` or `Superseded by ADR-` once its leading `*` is
+//! stripped) that is new against the same merge base stands in the top block, the blank lines and
+//! back-link lines right after the title, and not after the first other line. An old trailing
+//! line is never checked, so no allowlist is needed.
 
 use std::fs;
 use std::io::Write;
@@ -1068,6 +1074,45 @@ fn a_reworded_marker_is_named() {
     // The case of the opening is not a rewording.
     let lowercase = "# T\nA clause. *(amended by ADR-0098: it is 531 s now.)*\n";
     assert!(changed_lines(base, lowercase).is_empty());
+}
+
+// ---- Guardrail #156: a back-link line stands under the title (ticket #156, ADR-0064)
+
+/// Whether `line` is a *top back-link line*: after its leading `*` (bold or italic emphasis) it
+/// begins `Amended by ADR-` or `Superseded by ADR-`. An inline marker (`*(Amended by ...)*`), an
+/// indented line and a prose sentence that merely mentions the words are not.
+fn is_back_link_line(line: &str) -> bool {
+    let line = line.trim_start_matches('*');
+    line.starts_with("Amended by ADR-") || line.starts_with("Superseded by ADR-")
+}
+
+/// A line as it is compared with the base: its markers removed, its whitespace collapsed
+/// (guardrail #135), so that an old line that gained a nested marker is the same line.
+fn line_key(line: &str) -> String {
+    collapsed(&strip_markers(line).0)
+}
+
+/// The 1-based line numbers of the new top back-link lines of `head` that stand outside its top
+/// block. The *top block* starts at line 1 (the title) and holds the lines that follow while each
+/// is blank or a top back-link line; it ends at the first other line. A line is *new* when its
+/// key (`line_key`) is that of no line of `base`; with no base (a new ADR) every line is new.
+/// Only new lines are checked: old ADRs keep their trailing lines (ADR-0058 forbids moving them).
+fn misplaced_back_link_lines(base: Option<&str>, head: &str) -> Vec<usize> {
+    let old: Vec<String> = base
+        .map(|base| base.lines().map(line_key).collect())
+        .unwrap_or_default();
+    let mut in_top_block = true;
+    let mut misplaced = Vec::new();
+    for (index, line) in head.lines().enumerate().skip(1) {
+        let back_link = is_back_link_line(line);
+        if !(line.trim().is_empty() || back_link) {
+            in_top_block = false;
+        }
+        if back_link && !in_top_block && !old.contains(&line_key(line)) {
+            misplaced.push(index + 1);
+        }
+    }
+    misplaced
 }
 
 /// The ADRs of `docs/adr/` against the merge base, as `(file name, text at the base, text now)`,

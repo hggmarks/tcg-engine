@@ -1,11 +1,19 @@
-//! The registry of the first-error-wins tables stays true to its tests (ticket #143, guardrail #146,
-//! the narrow check proposed on PR #151): the `(#131)` row of `docs/guardrails.md` names every
-//! `#[test]` function of `crates/tcg-loader/tests/wire_error_order.rs`, and ADR-0057 names every
-//! `*_KINDS` constant of that file. A new table test or kind list that the registry and the ADR
-//! do not name fails, naming what is missing.
+//! The registry `docs/guardrails.md` stays true to the tests it names. Two parts, both read only:
 //!
-//! The functions are pure over texts, each tested on fixed texts; the last two tests apply them to
-//! the real files (read only).
+//! 1. Guardrail #146 (ticket #143, ADR-0061, the first check proposed on PR #151): the `(#131)` row
+//!    names every `#[test]` function of `crates/tcg-loader/tests/wire_error_order.rs`, and ADR-0057
+//!    names every `*_KINDS` constant of that file. A new table test or kind list that the registry
+//!    and the ADR do not name fails, naming what is missing.
+//! 2. Guardrail #159 (ADR-0065): a registry row that names a *source-text check* (a test that
+//!    reads a `.rs` or `.md` text) names at least one *fixture* of it, a test that calls the
+//!    check's pure function on a literal text. The rule is `tests_without_fixture`. Whether a
+//!    fixture fails for every rule of the check stays in review (`docs/guardrails.md`, *Still in
+//!    review only*).
+//!
+//! The functions are pure over texts, each tested on fixed texts; the real-file tests apply them to
+//! the real files. Part 2 reads rustfmt-formatted sources by their shape: a fn starts at a line
+//! that begins with `fn ` or `pub fn ` and its body ends at the next line that is exactly `}`. The
+//! threat model is an honest mistake, not code written to defeat the check.
 
 use std::fs;
 use std::path::Path;
@@ -72,6 +80,234 @@ fn registry_row<'a>(registry: &'a str, tag: &str) -> Option<&'a str> {
     registry
         .lines()
         .find(|line| line.starts_with('|') && line.contains(tag))
+}
+
+/// The backticked spans of a registry row, in order (the odd pieces of a split at the backticks).
+fn backticked(row: &str) -> Vec<&str> {
+    row.split('`').skip(1).step_by(2).collect()
+}
+
+/// The table lines (`| ...`) of the `## Registry` section of `docs/guardrails.md`, each with its
+/// line number counted from 1, header and separator included (they cite no file). The section ends
+/// at the next `## ` heading.
+fn registry_rows(guardrails: &str) -> Vec<(usize, String)> {
+    let mut in_registry = false;
+    let mut rows = Vec::new();
+    for (index, line) in guardrails.lines().enumerate() {
+        if line.starts_with("## ") {
+            in_registry = line.trim_end() == "## Registry";
+        } else if in_registry && line.starts_with('|') {
+            rows.push((index + 1, line.to_owned()));
+        }
+    }
+    rows
+}
+
+/// The test files a row cites, in order and once each: a backticked path ending in `.rs` that
+/// starts with `tests/` or with `crates/<name>/tests/`.
+fn cited_test_files(row: &str) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for span in backticked(row) {
+        let in_tests = span.starts_with("tests/")
+            || span
+                .strip_prefix("crates/")
+                .and_then(|rest| rest.split_once('/'))
+                .is_some_and(|(_, rest)| rest.starts_with("tests/"));
+        if in_tests && span.ends_with(".rs") && !files.iter().any(|file| file == span) {
+            files.push(span.to_owned());
+        }
+    }
+    files
+}
+
+/// A top-level fn of a Rust source: its name, whether `#[test]` marks it, and its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FnItem {
+    name: String,
+    is_test: bool,
+    body: String,
+}
+
+fn is_word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// The name of the fn that a line starting at column 0 declares (`fn name` or `pub fn name`).
+fn declared_fn_name(line: &str) -> Option<String> {
+    let rest = line
+        .strip_prefix("pub fn ")
+        .or_else(|| line.strip_prefix("fn "))?;
+    let name: String = rest.chars().take_while(|c| is_word_char(*c)).collect();
+    (!name.is_empty()).then_some(name)
+}
+
+/// The top-level fns of a Rust source, in source order. A fn starts at a line that begins with
+/// `fn ` or `pub fn `; its body ends at the next line that is exactly `}` (a fn whose first line
+/// also ends in `}` is that one line). An indented `}` does not end it, so a nested block or a
+/// `}` inside a continued string is safe under rustfmt; a fn that is not at column 0 is not an
+/// item here. That is the threat model: rustfmt-formatted files and honest mistakes.
+fn fn_items(source: &str) -> Vec<FnItem> {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut items = Vec::new();
+    let mut is_test = false;
+    let mut at = 0;
+    while let Some(line) = lines.get(at) {
+        if let Some(name) = declared_fn_name(line) {
+            let one_line = line.contains('{') && line.trim_end().ends_with('}');
+            let mut end = at;
+            while !one_line && lines.get(end).is_some_and(|held| *held != "}") {
+                end += 1;
+            }
+            let last = end.min(lines.len().saturating_sub(1));
+            items.push(FnItem {
+                name,
+                is_test,
+                body: lines.get(at..=last).unwrap_or_default().join("\n"),
+            });
+            is_test = false;
+            at = end + 1;
+            continue;
+        }
+        let trimmed = line.trim();
+        if trimmed == "#[test]" {
+            is_test = true;
+        } else if !trimmed.starts_with("#[") && !trimmed.starts_with("//") {
+            is_test = false;
+        }
+        at += 1;
+    }
+    items
+}
+
+/// The names that `body` calls: whole identifiers followed by `(`.
+fn called_names(body: &str) -> Vec<&str> {
+    let mut calls = Vec::new();
+    let mut start = None;
+    for (at, c) in body.char_indices() {
+        match (is_word_char(c), start) {
+            (true, None) => start = Some(at),
+            (false, Some(from)) => {
+                if c == '(' {
+                    calls.extend(body.get(from..at));
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    calls
+}
+
+/// The names of the fn `name` and of every fn of `items` it calls, transitively, sorted.
+fn closure_of(items: &[FnItem], name: &str) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut pending = vec![name.to_owned()];
+    while let Some(next) = pending.pop() {
+        if seen.contains(&next) {
+            continue;
+        }
+        if let Some(item) = items.iter().find(|item| item.name == next) {
+            for call in called_names(&item.body) {
+                if items.iter().any(|held| held.name == call) {
+                    pending.push(call.to_owned());
+                }
+            }
+        }
+        seen.push(next);
+    }
+    seen.sort();
+    seen
+}
+
+/// What makes a fn a *reader*: its own text holds one of these.
+const READER_MARKERS: [&str; 4] = ["read_to_string", "read_dir", "include_str!", "fs::read"];
+
+/// What makes a file read *source text*: a string literal that ends a `.rs` or `.md` name, or is
+/// the extension itself. A `#[path = "..."]` line names a module file, not a text that is read.
+const SOURCE_TEXT_MARKERS: [&str; 4] = [".rs\"", ".md\"", "\"rs\"", "\"md\""];
+
+fn is_reader(item: &FnItem) -> bool {
+    READER_MARKERS
+        .iter()
+        .any(|marker| item.body.contains(marker))
+}
+
+/// Whether a Rust source names a `.rs` or `.md` file (or extension) in a string literal.
+fn reads_source_text(source: &str) -> bool {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("#[path"))
+        .any(|line| {
+            SOURCE_TEXT_MARKERS
+                .iter()
+                .any(|marker| line.contains(marker))
+        })
+}
+
+/// The tests of `source` that `row` names (backticked whole identifiers that are `#[test]` fns of
+/// `source`), in source order.
+fn named_tests(row: &str, source: &str) -> Vec<String> {
+    let spans = backticked(row);
+    test_function_names(source)
+        .into_iter()
+        .filter(|name| spans.contains(&name.as_str()))
+        .collect()
+}
+
+/// The *source-text checks* the row names in `source`: its named tests whose closure holds a
+/// reader, in a file that reads source text.
+fn source_text_checks(row: &str, source: &str) -> Vec<String> {
+    if !reads_source_text(source) {
+        return Vec::new();
+    }
+    let items = fn_items(source);
+    let reads = |name: &str| {
+        closure_of(&items, name).iter().any(|called| {
+            items
+                .iter()
+                .any(|item| item.name == *called && is_reader(item))
+        })
+    };
+    named_tests(row, source)
+        .into_iter()
+        .filter(|name| items.iter().any(|item| item.name == *name) && reads(name))
+        .collect()
+}
+
+/// The source-text checks of `source` that `row` names without a fixture. A *fixture* of a check
+/// is another test the row names, whose closure holds no reader and shares with the check's
+/// closure a fn that is neither a reader nor a test: it calls the check's pure function on a text
+/// of its own.
+fn tests_without_fixture(row: &str, source: &str) -> Vec<String> {
+    let items = fn_items(source);
+    let named = named_tests(row, source);
+    let is_reader_name = |name: &str| {
+        items
+            .iter()
+            .any(|item| item.name == name && is_reader(item))
+    };
+    let is_plain = |name: &str| {
+        items
+            .iter()
+            .any(|item| item.name == name && !is_reader(item) && !item.is_test)
+    };
+    source_text_checks(row, source)
+        .into_iter()
+        .filter(|check| {
+            let checked = closure_of(&items, check);
+            !named.iter().any(|fixture| {
+                let called = closure_of(&items, fixture);
+                fixture != check
+                    && items
+                        .iter()
+                        .any(|item| item.name == *fixture && item.is_test)
+                    && !called.iter().any(|name| is_reader_name(name))
+                    && called
+                        .iter()
+                        .any(|name| checked.contains(name) && is_plain(name))
+            })
+        })
+        .collect()
 }
 
 // ---- fixtures
@@ -222,8 +458,8 @@ fn the_fns_of_a_source_and_their_calls_are_found() {
             .map(|item| item.body.as_str())
             .unwrap_or_default()
     };
-    assert!(body_of("the_text").contains("read_to_string"));
-    assert!(!body_of("violations").contains("read_to_string"));
+    assert!(body_of("the_text").contains("unwrap_or_default"));
+    assert!(!body_of("violations").contains("unwrap_or_default"));
     assert!(body_of("violations").contains("count(text);"));
     assert!(!body_of("count").contains("count(text)"));
     // The closure of a fn is itself and every same-file fn it calls, transitively, by name order.
@@ -308,7 +544,11 @@ fn a_fixture_must_be_pure_named_and_share_the_checks_function() {
         "assert_eq!(violations(&the_text(SOURCE)), vec![\"x\".to_owned()]);",
     );
     let row = "| a check | 3 | tests/x.rs (`the_check`, `a_fixture`) | origin |";
-    assert_eq!(tests_without_fixture(row, &reading), only);
+    // It becomes a source-text check itself, so both are reported.
+    assert_eq!(
+        tests_without_fixture(row, &reading),
+        vec!["the_check".to_owned(), "a_fixture".to_owned()]
+    );
     // A fixture the row does not name does not count.
     let unnamed = "| a check | 3 | tests/x.rs (`the_check`) | origin |";
     assert_eq!(tests_without_fixture(unnamed, CHECK_AND_FIXTURE), only);

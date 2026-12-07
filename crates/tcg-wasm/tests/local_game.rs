@@ -503,7 +503,8 @@ fn play_violations(text: &str) -> Vec<String> {
 }
 
 /// The checks of `session/play_error.rs`: one `SessionError` literal, two `to_string()` (both of
-/// the client's `WireError`), no `format!`, and `ClientDocumentError` named three times: its
+/// the client's `WireError`), no `format!`, `write!`, `writeln!`, `format_args!` or `ToString`
+/// (the ways to format a value into a message), and `ClientDocumentError` named three times: its
 /// definition, the `Wire` variant and the one construction, inside `read_client_action`.
 fn play_error_violations(text: &str) -> Vec<String> {
     let code = without_comment_lines(text);
@@ -529,8 +530,13 @@ fn play_error_violations(text: &str) -> Vec<String> {
     {
         violations.push("a `to_string()` that is not of the `WireError`".to_owned());
     }
-    if code.contains("format!") {
-        violations.push("play_error.rs uses `format!`".to_owned());
+    for formatter in ["format!", "write!", "writeln!", "format_args!"] {
+        if code.contains(formatter) {
+            violations.push(format!("play_error.rs uses `{formatter}`"));
+        }
+    }
+    if count_word(&code, "ToString") != 0 {
+        violations.push("play_error.rs names `ToString`".to_owned());
     }
     if count_word(&code, "session_error") != 0 {
         violations.push("play_error.rs names `session_error`".to_owned());
@@ -913,6 +919,13 @@ fn play_error_rs_that_formats_a_message_or_names_the_text_builder_is_named() {
         play_error_violations(&format),
         violations(&["play_error.rs uses `format!`"])
     );
+    // `ToString::to_string(&x)` is no `to_string()` call.
+    let path_call =
+        format!("{GOOD_PLAY_ERROR}\nfn f() {{ let m = ToString::to_string(&state); }}\n");
+    assert_eq!(
+        play_error_violations(&path_call),
+        violations(&["play_error.rs names `ToString`"])
+    );
     // `session_error`, creation's builder that takes a message text.
     let creation_builder =
         format!("{GOOD_PLAY_ERROR}\nfn f() {{ session_error(kind, path, m); }}\n");
@@ -920,6 +933,24 @@ fn play_error_rs_that_formats_a_message_or_names_the_text_builder_is_named() {
         play_error_violations(&creation_builder),
         violations(&["play_error.rs names `session_error`"])
     );
+}
+
+#[test]
+fn play_error_rs_that_writes_into_a_message_is_named() {
+    // Found by the fixture check of guardrail #159 (ADR-0065): the check forbade `format!` and
+    // `to_string()` but not the other macros that write a value into a message.
+    for formatter in ["write!", "writeln!", "format_args!"] {
+        let text =
+            format!("{GOOD_PLAY_ERROR}\nfn f() {{ {formatter}(message, \"{{:?}}\", state); }}\n");
+        assert_eq!(
+            play_error_violations(&text),
+            violations(&[&format!("play_error.rs uses `{formatter}`")]),
+            "{formatter}"
+        );
+    }
+    // The macros named in a comment are not code.
+    let commented = format!("// write!, writeln!, format_args!, ToString\n{GOOD_PLAY_ERROR}");
+    assert_eq!(play_error_violations(&commented), violations(&[]));
 }
 
 #[test]
