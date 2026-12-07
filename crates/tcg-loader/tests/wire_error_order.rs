@@ -1107,9 +1107,19 @@ fn kinds_reached(documents: &[(String, String)]) -> BTreeSet<String> {
         .collect()
 }
 
-/// Whether a test function of that name is in the tests of `tcg-wire` or `tcg-loader`.
-fn is_a_test(name: &str) -> bool {
-    let declaration = format!("fn {name}()");
+/// The body of the function `name` in `text`: from its declaration to the first closing brace at
+/// the start of a line.
+fn body_of<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let declaration = format!("fn {name}(");
+    let (_, after) = text.split_once(&declaration)?;
+    after.split("\n}\n").next()
+}
+
+/// Whether a test function of that name is in the tests of `tcg-wire` or `tcg-loader` and names
+/// `kind` in its body or in the body of a function of the same file that it calls (a test over a
+/// table of shapes names its kinds in the table's function), so that a pinned kind cannot name a
+/// test that does not exercise it.
+fn is_a_test_naming(name: &str, kind: &str) -> bool {
     ["tcg-wire", "tcg-loader"].iter().any(|krate| {
         let directory = format!("{}/../{krate}/tests", env!("CARGO_MANIFEST_DIR"));
         std::fs::read_dir(directory)
@@ -1117,7 +1127,21 @@ fn is_a_test(name: &str) -> bool {
             .filter_map(Result::ok)
             .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "rs"))
             .any(|entry| {
-                std::fs::read_to_string(entry.path()).is_ok_and(|text| text.contains(&declaration))
+                std::fs::read_to_string(entry.path()).is_ok_and(|text| {
+                    let Some(body) = body_of(&text, name) else {
+                        return false;
+                    };
+                    body.contains(kind)
+                        || text.lines().any(|line| {
+                            line.strip_prefix("fn ")
+                                .and_then(|rest| rest.split_once('('))
+                                .is_some_and(|(callee, _)| {
+                                    body.contains(&format!("{callee}("))
+                                        && body_of(&text, callee)
+                                            .is_some_and(|callee| callee.contains(kind))
+                                })
+                        })
+                })
             })
     })
 }
@@ -1144,8 +1168,8 @@ fn assert_kinds_covered(what: &str, listed: &[&str], reached: &BTreeSet<String>)
             (true, Some((_, test))) => wrong.push(format!(
                 "{what}: `{kind}` is reached by a generated row, so `{test}` is no longer needed for it: remove the entry"
             )),
-            (false, Some((_, test))) if !is_a_test(test) => wrong.push(format!(
-                "{what}: `{kind}` is pinned by `{test}`, which is no test of tcg-wire or tcg-loader"
+            (false, Some((_, test))) if !is_a_test_naming(test, kind) => wrong.push(format!(
+                "{what}: `{kind}` is pinned by `{test}`, which is no test of tcg-wire or tcg-loader whose body names `{kind}`"
             )),
             _ => {}
         }
