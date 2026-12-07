@@ -27,7 +27,7 @@ use tcg_loader::{
     LoadError,
 };
 use tcg_wire::{
-    read_observed_action, read_seed, write_game_record, write_observed_step, SessionError,
+    read_observed_action, read_player_id, read_seed, write_game_record, write_observed_step, SessionError,
     SessionErrorKind, WireError,
 };
 
@@ -100,10 +100,12 @@ fn wire_failure(error: &WireError) -> SessionError {
 
 impl LocalGame {
     /// Creates a Game from the ruleset, catalog and Deck List texts (`deck_yamls[i]` for seat `i`),
-    /// a Seed as decimal text and the Human Seat. The checks come in this order, the first failure
-    /// is the error: the Seed (`wire`, path `seed`), the ruleset (`load`, path `ruleset`, continued
-    /// with the definition's path), the catalog (`load`, `catalog`), each Deck List in order
-    /// (`deck`, `decks[i]`), the Game creation (`creation`), the Human Seat in the Player Order
+    /// a Seed as decimal text and the Human Seat as the decimal text of its Player id (the same
+    /// rules as the Seed, within a `u32`; a binding converts nothing, ADR-0061). The checks come in
+    /// this order, the first failure is the error: the Seed (`wire`, path `seed`), the Human Seat
+    /// text (`wire`, path `human_seat`), the ruleset (`load`, path `ruleset`, continued with the
+    /// definition's path), the catalog (`load`, `catalog`), each Deck List in order (`deck`,
+    /// `decks[i]`), the Game creation (`creation`), the Human Seat in the Player Order
     /// (`unknown_seat`, path `human_seat`). The Opening Position is the first step `next_step`
     /// hands over.
     pub fn new(
@@ -111,10 +113,14 @@ impl LocalGame {
         catalog_yaml: &str,
         deck_yamls: &[&str],
         seed: &str,
-        human_seat: PlayerId,
+        human_seat: &str,
     ) -> Result<LocalGame, SessionError> {
         let seed = read_seed(seed).map_err(|error| SessionError {
             path: Some("seed".to_owned()),
+            ..wire_failure(&error)
+        })?;
+        let human_seat = read_player_id(human_seat).map_err(|error| SessionError {
+            path: Some("human_seat".to_owned()),
             ..wire_failure(&error)
         })?;
         let definition = load_ruleset_definition(ruleset_yaml).map_err(|error| match &error {
