@@ -11,7 +11,7 @@
 
 use tcg_engine::declarative::DeclarativeRuleset;
 use tcg_loader::{load_card_catalog, load_ruleset_definition};
-use tcg_wasm::bindings::LocalGameBinding;
+use tcg_wasm::bindings::{format_version, LocalGameBinding};
 use tcg_wasm::session::LocalGame;
 use tcg_wire::{
     read_game_record, read_observed_step, read_session_error, write_observed_action,
@@ -146,10 +146,8 @@ fn a_local_game_played_from_javascript_reaches_its_terminal_outcome() {
     assert_eq!(error.message, "the Game has no Terminal Outcome yet");
 
     // The final record reads with the Wire Format's version and ends in a Terminal Outcome.
-    let parsed = js_sys::JSON::parse(&record).expect("the record is JSON");
-    let version = js_sys::Reflect::get(&parsed, &JsValue::from_str("format_version"))
-        .expect("a format_version field");
-    assert_eq!(version.as_f64(), Some(f64::from(FORMAT_VERSION)));
+    // `read_game_record` rejects any other Format Version.
+    assert_eq!(format_version(), FORMAT_VERSION.to_string());
     let ruleset = duel();
     let read = read_game_record(&record, &ruleset).expect("a Game Record document");
     let replay = ruleset.replay(&read).expect("the record replays");

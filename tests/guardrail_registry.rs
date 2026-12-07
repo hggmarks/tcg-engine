@@ -106,6 +106,11 @@ fn a_name_the_text_lacks_is_missing_whatever_it_is_a_prefix_of() {
         missing_names(&names, "`first_test`, `second_test_and_more`"),
         vec!["second_test".to_owned()]
     );
+    // Nor is a name satisfied by the end of a longer identifier.
+    assert_eq!(
+        missing_names(&names, "`first_test`, `not_second_test`"),
+        vec!["second_test".to_owned()]
+    );
     assert_eq!(
         missing_names(&names, "`first_test` and `second_test`"),
         Vec::<String>::new()
