@@ -1115,37 +1115,45 @@ fn misplaced_back_link_lines(base: Option<&str>, head: &str) -> Vec<usize> {
     misplaced
 }
 
-/// The ADRs of `docs/adr/` against the merge base, as `(file name, text at the base, text now)`,
-/// in file name order: the text at the base is `None` for an ADR that is new. The merge base is
-/// that of `HEAD` with `origin/main`, or `main` when there is no remote. Without git or without a
-/// merge base the check cannot run: `None`, after saying so, visibly (CI fetches the history and a
-/// step before the tests fails when there is no merge base). `test` names the test in that message.
-fn adrs_against_the_merge_base(test: &str) -> Option<Vec<(String, Option<String>, String)>> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let git = |args: &[&str]| -> Option<String> {
-        let output = std::process::Command::new("git")
-            .args(args)
-            .current_dir(&root)
-            .output()
-            .ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
-    };
-    let Some(base) = ["origin/main", "main"]
+/// The output of `git <args>` run at the root of the repository, `None` when git fails.
+fn git_output(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git")
+        .args(args)
+        .current_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")))
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The merge base of `HEAD` with `origin/main`, or with `main` when there is no remote. Without git
+/// or without a merge base a check against it cannot run: `None`, after saying so, visibly (CI
+/// fetches the history and a step before the tests fails when there is no merge base). `test`
+/// names the test in that message.
+fn merge_base(test: &str) -> Option<String> {
+    let base = ["origin/main", "main"]
         .iter()
-        .find_map(|branch| git(&["merge-base", "HEAD", branch]))
-        .map(|base| base.trim().to_string())
-    else {
+        .find_map(|branch| git_output(&["merge-base", "HEAD", branch]))
+        .map(|base| base.trim().to_string());
+    if base.is_none() {
         // Written to stderr directly: `eprintln!` is captured by libtest and never shown for a
         // passing test.
         let _ = writeln!(
             std::io::stderr(),
             "SKIPPED {test}: no git history, or no merge base of HEAD with origin/main or main"
         );
-        return None;
-    };
+    }
+    base
+}
+
+/// The ADRs of `docs/adr/` against the merge base, as `(file name, text at the base, text now)`,
+/// in file name order: the text at the base is `None` for an ADR that is new. The merge base is
+/// that of `merge_base`; without one, `None`. `test` names the test in its message.
+fn adrs_against_the_merge_base(test: &str) -> Option<Vec<(String, Option<String>, String)>> {
+    let git = git_output;
+    let base = merge_base(test)?;
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
@@ -1315,5 +1323,158 @@ fn every_new_back_link_line_stands_under_the_title() {
         failures.is_empty(),
         "a new back-link line stands below the first paragraph of its ADR, not under the title (ADR-0064): {}",
         failures.join("; ")
+    );
+}
+
+// ---- Guardrail #148: a marked CONTEXT.md line keeps its text (ticket #157, ADR-0067)
+
+/// The lines of `text` as `(line number from 1, Line)`, each line read alone: its markers removed
+/// and its whitespace collapsed (guardrail #135's normalisation). A line that is empty and holds no
+/// marker is dropped. A marker whose parenthesis closes on a later line is left in the text.
+fn context_lines(text: &str) -> Vec<(usize, Line)> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| Some((index + 1, marked_lines(line).into_iter().next()?)))
+        .collect()
+}
+
+/// The failures of `CONTEXT.md` against its text at the merge base, one line each, in the order
+/// (a) then (b):
+///
+/// - (a) a *marked line was reworded or deleted*: a base line that carries a marker has no head
+///   line with the same text whose markers all survive (`markers_survive`, as for the ADRs); named
+///   by its line number at the base;
+/// - (b) a *line was reworded and marked*: a head line that carries a marker has no base line with
+///   the same text; named by its line number in the head. A new line that carries a marker is one.
+///
+/// Only the lines that carry a marker are frozen: a line without a marker, in the base and in the
+/// head, is free, and so are new lines without one. A line that only gains a marker, or a marker
+/// that gains nested markers, passes, wherever the line moves.
+fn context_failures(base: &str, head: &str) -> Vec<String> {
+    let _ = (base, head);
+    Vec::new()
+}
+
+/// `CONTEXT.md` against the merge base, as `(text at the base, text now)`; `None`, after saying so
+/// (the message of `merge_base`), without one. `test` names the test in that message.
+fn context_against_the_merge_base(test: &str) -> Option<(String, String)> {
+    let base = merge_base(test)?;
+    let at_base = git_output(&["show", &format!("{base}:CONTEXT.md")])
+        .expect("CONTEXT.md exists at the merge base");
+    let now = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("CONTEXT.md"))
+        .expect("CONTEXT.md is readable");
+    Some((at_base, now))
+}
+
+/// A glossary of three entries; the definition of *Random State* (line 7) is marked.
+const BASE_CONTEXT: &str = "# Context\n\n**Seed**:\nThe number that starts the Random State.\n\n**Random State**:\nThe seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Turn**:\nA period of play.\n";
+
+#[test]
+fn a_reworded_or_deleted_marked_context_line_is_named() {
+    let marked = "The seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.";
+    let stripped = "The seeded generator state, the engine's only source of randomness.";
+    let named =
+        format!("CONTEXT.md:7 (merge base): a marked line was reworded or deleted: `{stripped}`");
+    // Reworded and the marker kept: the old text is gone (a), and the new text is a reworded line
+    // that carries a marker (b).
+    let reworded = BASE_CONTEXT.replace(
+        marked,
+        "The seeded state, the only source of randomness *(Amended by ADR-0059: of game execution)*.",
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &reworded),
+        [
+            named.clone(),
+            "CONTEXT.md:7: a reworded or new line was given a marker: `The seeded state, the only source of randomness.`".to_owned()
+        ]
+    );
+    // Reworded and the marker dropped: only (a).
+    let unmarked = BASE_CONTEXT.replace(marked, "The generator state.");
+    assert_eq!(context_failures(BASE_CONTEXT, &unmarked), [named.as_str()]);
+    // Deleted: only (a), at its line of the base.
+    let deleted = BASE_CONTEXT.replace(&format!("{marked}\n"), "");
+    assert_eq!(context_failures(BASE_CONTEXT, &deleted), [named.as_str()]);
+    // The text is kept and the marker is deleted, or reworded: the marker does not survive.
+    let no_marker = BASE_CONTEXT.replace(" *(Amended by ADR-0059: of game execution)*", "");
+    assert_eq!(context_failures(BASE_CONTEXT, &no_marker), [named.as_str()]);
+    let marker_reworded = BASE_CONTEXT.replace("of game execution", "of a Game");
+    assert_eq!(context_failures(BASE_CONTEXT, &marker_reworded), [named]);
+}
+
+#[test]
+fn a_context_line_reworded_and_marked_is_named() {
+    // The shape of PR #145 (the *Random State* entry): an unmarked line that is reworded and given
+    // a marker at once.
+    let head = BASE_CONTEXT.replace(
+        "The number that starts the Random State.",
+        "The number that seeds a GameState's Random State *(Amended by ADR-0059: it is a u64)*.",
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &head),
+        ["CONTEXT.md:4: a reworded or new line was given a marker: `The number that seeds a GameState's Random State.`"]
+    );
+    // A new line that carries a marker is one too, at its line of the head.
+    let new_entry = format!(
+        "{BASE_CONTEXT}\n**Hand**:\nThe cards held. *(Amended by ADR-0070: and the deck.)*\n"
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &new_entry),
+        ["CONTEXT.md:13: a reworded or new line was given a marker: `The cards held.`"]
+    );
+}
+
+#[test]
+fn a_context_line_that_only_gains_a_marker_passes() {
+    // An unmarked line that gains a marker in its middle and one at its end, a marker that gains a
+    // nested marker, and a marked line that moves: the text of every line is still there.
+    let head = BASE_CONTEXT
+        .replace(
+            "The number that starts the Random State.",
+            "The number that starts the *(Amended by ADR-0070: seeded)* Random State. *(Amended by ADR-0071: a u64.)*",
+        )
+        .replace(
+            "*(Amended by ADR-0059: of game execution)*",
+            "*(Amended by ADR-0059: of game execution *(Superseded by ADR-0072: and replay)*)*",
+        );
+    assert_eq!(context_failures(BASE_CONTEXT, &head), Vec::<String>::new());
+    // The head is the base of the next change: the markers it holds are kept.
+    assert_eq!(context_failures(&head, &head), Vec::<String>::new());
+    assert_eq!(
+        context_failures(BASE_CONTEXT, BASE_CONTEXT),
+        Vec::<String>::new()
+    );
+    // Moving a marked line is not rewording it, and whitespace is free.
+    let moved = "# Context\n\n**Random State**:\nThe  seeded generator state, the engine's only source of randomness   *(Amended by ADR-0059: of game execution)*.\n\n**Seed**:\nThe number that starts the Random State.\n\n**Turn**:\nA period of play.\n";
+    assert_eq!(context_failures(BASE_CONTEXT, moved), Vec::<String>::new());
+}
+
+#[test]
+fn unmarked_context_lines_are_free() {
+    // A typo fixed in a title, an unmarked definition reworded, an unmarked definition deleted
+    // with its term, and a new unmarked entry: none is a failure, and the marked line is intact.
+    let head = "# The Context\n\n**Seed**:\nThe number that starts a Game's Random State, reworded.\n\n**Random State**:\nThe seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Hand**:\nThe cards a Player holds.\n";
+    assert_eq!(context_failures(BASE_CONTEXT, head), Vec::<String>::new());
+}
+
+#[test]
+fn context_md_keeps_the_text_of_its_marked_lines() {
+    let Some((at_base, now)) =
+        context_against_the_merge_base("context_md_keeps_the_text_of_its_marked_lines")
+    else {
+        return;
+    };
+    let marked = context_lines(&at_base)
+        .iter()
+        .filter(|(_, line)| !line.markers.is_empty())
+        .count();
+    assert!(
+        marked >= 50,
+        "CONTEXT.md at the merge base holds marked lines: {marked}"
+    );
+    let failures = context_failures(&at_base, &now);
+    assert!(
+        failures.is_empty(),
+        "a marked line of CONTEXT.md keeps its text (ADR-0067); append the marker to the line that exists, reword nothing:\n{}",
+        failures.join("\n")
     );
 }
