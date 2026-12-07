@@ -65,6 +65,30 @@ fn every_session_error_kind_round_trips() {
 }
 
 #[test]
+fn a_path_and_a_message_with_characters_that_need_escaping_round_trip() {
+    let awkward = "quote \" backslash \\ newline \n tab \t control \u{1} unit \u{1f} del \u{7f} é ü 日本 😀 \u{2028}";
+    for kind in SessionErrorKind::ALL {
+        for path in [None, Some(awkward)] {
+            let error = SessionError {
+                kind,
+                path: path.map(str::to_owned),
+                message: awkward.to_owned(),
+            };
+            let text = write_session_error(&error);
+            assert!(text.contains("\\u0001"), "the control character is escaped");
+            let read = read_session_error(&text).expect("a Session Error");
+            assert_eq!(read, error, "{}: the value", kind.as_str());
+            assert_eq!(
+                write_session_error(&read),
+                text,
+                "{}: the bytes",
+                kind.as_str()
+            );
+        }
+    }
+}
+
+#[test]
 fn a_session_error_is_written_in_the_declared_order_in_the_canonical_layout() {
     let error = SessionError {
         kind: SessionErrorKind::NotYourDecision,

@@ -271,12 +271,27 @@ fn act_with_a_step_pending_is_not_your_decision() {
 
 #[test]
 fn act_while_the_policy_seat_decides_is_not_your_decision() {
-    // Seat 0 starts the Duel: the Human Seat 1 is not deciding once the Opening Position is taken.
-    let mut local = new_game(0, 1);
-    let opening = local.next_step().expect("next_step");
-    assert!(opening.is_some());
+    // The Human Seat is the seat that is not deciding at the Opening Position.
+    let opening = new_game(0, 0)
+        .next_step()
+        .expect("next_step")
+        .expect("the Opening Position");
+    let deciding = read_observed_step(&opening)
+        .expect("an Observed Step document")
+        .state
+        .deciding_player();
+    let human = if deciding == PlayerId(0) { 1 } else { 0 };
+    let mut local = new_game(0, human);
+    let opening = local
+        .next_step()
+        .expect("next_step")
+        .expect("the Opening Position");
+    let state = read_observed_step(&opening)
+        .expect("an Observed Step document")
+        .state;
+    assert_ne!(state.deciding_player(), PlayerId(human));
     let pass = write_observed_action(&ObservedAction::Pass {
-        player: PlayerId(1),
+        player: PlayerId(human),
     });
     assert_act_fails_unchanged(&mut local, &pass, SessionErrorKind::NotYourDecision);
 }
