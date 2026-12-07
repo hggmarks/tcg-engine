@@ -8,7 +8,8 @@
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, DeclarativeRuleset, ObservedAction, ObservedArgument, ObservedCard, Viewer,
+    Action, DeclarativeRuleset, ObservedAction, ObservedAnswer, ObservedArgument, ObservedCard,
+    TakenArgument, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::policy::UniformRandomPolicy;
@@ -100,7 +101,7 @@ fn assert_act_fails_unchanged(local: &mut LocalGame, document: &str, kind: Sessi
     let before = local.clone();
     let error = local.act(document).expect_err("a Session Error");
     assert_eq!(error.kind, kind, "{}", error.message);
-    assert_eq!(*local, before, "the session is unchanged");
+    assert!(*local == before, "the session is unchanged");
     let mut untouched = before;
     assert_eq!(local.next_step(), untouched.next_step());
 }
@@ -123,13 +124,15 @@ struct Played {
 /// self-play (its own GameState, its own policy, its own Observer of the Human Seat) draws at each
 /// decision with the rule self-play uses; when the Human Seat decides, the session is drained and
 /// is given the Observed Legal Action that translates to the pick (not "the same index": the
-/// Observed Listing Order puts Concealed Cards last, ADR-0048).
+/// Observed Listing Order puts Concealed Cards last, ADR-0048). At each decision of the Human Seat,
+/// before its Action, `at_decision` is given the session and the Observed Steps drained since the
+/// last decision.
 fn play_as_policy(
     ruleset: &DeclarativeRuleset,
     decks: &[DeckList],
     seed: u64,
     human: PlayerId,
-    rejected_acts_between: bool,
+    at_decision: &mut dyn FnMut(&mut LocalGame, &[String]),
 ) -> Played {
     let mut local = new_game(seed, human.0);
     let creation = ruleset
@@ -160,7 +163,9 @@ fn play_as_policy(
         );
         let pick: Action = policy.choose(&legal).cloned().expect("a Legal Action");
         if state.deciding_player() == human {
-            steps.extend(drain(&mut local));
+            let drained = drain(&mut local);
+            at_decision(&mut local, &drained);
+            steps.extend(drained);
             let observed = ruleset
                 .observed_legal_actions(&observer, &state)
                 .expect("the Observed Legal Actions")
@@ -169,13 +174,6 @@ fn play_as_policy(
                     ruleset.translate_action(&observer, candidate).ok().as_ref() == Some(&pick)
                 })
                 .expect("the pick is among the Observed Legal Actions");
-            if rejected_acts_between {
-                // A rejected `act` draws nothing from the policy: the Game does not change.
-                assert_eq!(
-                    kind_of(local.act(&unknown_action(human))),
-                    SessionErrorKind::Rejected
-                );
-            }
             local
                 .act(&write_observed_action(&observed))
                 .expect("the policy's pick is accepted");
@@ -208,7 +206,7 @@ fn a_local_game_played_by_the_uniform_random_policy_is_the_self_play_game() {
         let record = write_game_record(&game.record);
 
         for human in 0..2_u32 {
-            let played = play_as_policy(&ruleset, &decks, seed, PlayerId(human), false);
+            let played = play_as_policy(&ruleset, &decks, seed, PlayerId(human), &mut |_, _| {});
             let local_record = played.local.record().expect("the Game has ended");
             assert_eq!(
                 local_record, record,
@@ -243,12 +241,12 @@ fn record_before_the_terminal_outcome_is_record_unavailable() {
     let mut local = new_game(0, 0);
     let at_creation = local.clone();
     assert_eq!(kind_of(local.record()), SessionErrorKind::RecordUnavailable);
-    assert_eq!(local, at_creation);
+    assert!(local == at_creation);
 
     take_first_actions(&mut local, 3);
     let mid_game = local.clone();
     assert_eq!(kind_of(local.record()), SessionErrorKind::RecordUnavailable);
-    assert_eq!(local, mid_game);
+    assert!(local == mid_game);
 }
 
 // ---- act
@@ -340,6 +338,78 @@ fn act_naming_an_unknown_card_is_unseen_card() {
 }
 
 #[test]
+fn act_naming_a_hidden_card_in_an_answer_is_unseen_card() {
+    let mut local = new_game(0, 0);
+    decision_of(&mut local);
+    let hidden = write_observed_action(&ObservedAction::Answer {
+        player: PlayerId(0),
+        answer: ObservedAnswer::Card(TakenArgument::HiddenCard),
+    });
+    assert_act_fails_unchanged(&mut local, &hidden, SessionErrorKind::UnseenCard);
+}
+
+// A retired handle (a card that left the Human Seat's sight) has no test here: no card of the Duel
+// Ruleset leaves a Viewer's sight (a card goes from a hidden zone into sight, never back), so no
+// Observed Event `CardMovedOutOfSight` occurs in Seeds `0..100` for Human Seat 0 (measured). The
+// handle that was never issued, above, takes the same `UnknownObservedCard` path of
+// `translate_action`, which is the one `unseen_card` maps.
+
+#[test]
+fn a_rejected_act_names_no_hidden_card() {
+    // The message of a `rejected` Session Error is a fixed text: the same whichever Concealed Card
+    // of the opponent the Action names (an engine Rejection would name its Card Instance Id, which
+    // the Deck Lists turn into a Card Definition).
+    let (ruleset, decks) = duel();
+    let mut errors: Vec<(ObservedCard, SessionError)> = Vec::new();
+    for seed in 0..3_u64 {
+        play_as_policy(&ruleset, &decks, seed, PlayerId(0), &mut |local, steps| {
+            let Some(last) = steps.last() else { return };
+            let state = read_observed_step(last).expect("a step").state;
+            for concealed in state.concealed_cards() {
+                let document = write_observed_action(&ObservedAction::Declared {
+                    player: PlayerId(0),
+                    action: ActionId::parse("normal_summon").expect("an action id"),
+                    arguments: vec![ObservedArgument::Card(concealed.card())],
+                });
+                let error = local.act(&document).expect_err("a Session Error");
+                errors.push((concealed.card(), error));
+            }
+        });
+    }
+    let handles: std::collections::BTreeSet<ObservedCard> =
+        errors.iter().map(|(card, _)| *card).collect();
+    assert!(
+        handles.len() >= 2,
+        "two different Concealed Cards are named"
+    );
+    let fixed = SessionError {
+        kind: SessionErrorKind::Rejected,
+        path: None,
+        message: "the transition rejected this Action".to_owned(),
+    };
+    for (card, error) in &errors {
+        assert_eq!(error, &fixed, "naming {card:?}");
+    }
+}
+
+#[test]
+fn a_local_game_does_not_implement_debug() {
+    // A derived `Debug` would print the GameState, the Seed and every seat's Observer.
+    use std::fmt::Debug;
+    use std::marker::PhantomData;
+    trait NotDebug {
+        const IMPLEMENTED: bool = false;
+    }
+    impl<T> NotDebug for T {}
+    struct Probe<T>(PhantomData<T>);
+    impl<T: Debug> Probe<T> {
+        const IMPLEMENTED: bool = true;
+    }
+    const { assert!(!<Probe<LocalGame>>::IMPLEMENTED) };
+    const { assert!(<Probe<String>>::IMPLEMENTED, "the probe sees a Debug type") };
+}
+
+#[test]
 fn act_for_another_seat_is_other_seat() {
     let mut local = new_game(0, 0);
     decision_of(&mut local);
@@ -366,17 +436,22 @@ fn a_rejected_act_draws_nothing_from_the_policy() {
     // Observed Steps, exactly what they are without it.
     let (ruleset, decks) = duel();
     for seed in 0..3_u64 {
-        let plain = play_as_policy(&ruleset, &decks, seed, PlayerId(0), false);
-        let noisy = play_as_policy(&ruleset, &decks, seed, PlayerId(0), true);
+        let plain = play_as_policy(&ruleset, &decks, seed, PlayerId(0), &mut |_, _| {});
+        let noisy = play_as_policy(&ruleset, &decks, seed, PlayerId(0), &mut |local, _| {
+            assert_eq!(
+                kind_of(local.act(&unknown_action(PlayerId(0)))),
+                SessionErrorKind::Rejected
+            );
+        });
         assert_eq!(noisy.steps, plain.steps, "seed {seed}: the Observed Steps");
-        assert_eq!(noisy.local, plain.local, "seed {seed}: the sessions");
+        assert!(noisy.local == plain.local, "seed {seed}: the sessions");
     }
 }
 
 #[test]
 fn act_after_the_terminal_outcome_is_game_over() {
     let (ruleset, decks) = duel();
-    let mut played = play_as_policy(&ruleset, &decks, 0, PlayerId(0), false);
+    let mut played = play_as_policy(&ruleset, &decks, 0, PlayerId(0), &mut |_, _| {});
     let pass = write_observed_action(&ObservedAction::Pass {
         player: PlayerId(0),
     });
@@ -395,7 +470,9 @@ fn creation_error(
     seed: &str,
     human: u32,
 ) -> SessionError {
-    LocalGame::new(ruleset, catalog, decks, seed, PlayerId(human)).expect_err("a Session Error")
+    LocalGame::new(ruleset, catalog, decks, seed, PlayerId(human))
+        .err()
+        .expect("a Session Error")
 }
 
 #[test]
@@ -547,6 +624,6 @@ fn two_local_games_from_the_same_inputs_give_the_same_steps() {
         }
         assert_eq!(first_steps, second_steps, "seed {seed}: the Observed Steps");
         assert_eq!(first.record(), second.record(), "seed {seed}: the record");
-        assert_eq!(first, second, "seed {seed}: the sessions");
+        assert!(first == second, "seed {seed}: the sessions");
     }
 }

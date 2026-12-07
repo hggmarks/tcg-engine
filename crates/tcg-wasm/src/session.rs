@@ -15,8 +15,6 @@
 //! Observers, then committed in one infallible step: on an error the session equals its value
 //! before the call.
 
-use std::fmt::Display;
-
 use tcg_engine::declarative::{
     Action, DeclarativeRuleset, Event, GameRecord, GameState, ObservationError, Observer, Viewer,
 };
@@ -34,7 +32,11 @@ use tcg_wire::{
 };
 
 /// A Game in which one person, the Human Seat, plays against the Uniform Random Policy.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It has no `Debug`: the text of a derived one would print the GameState, the Seed and every
+/// seat's Observer. `Clone` and `PartialEq` exist for tests and in-process callers; a binding does
+/// not export them (a copy of a session is an undo and a lookahead against the policy, ADR-0060).
+#[derive(Clone, PartialEq, Eq)]
 pub struct LocalGame {
     ruleset: DeclarativeRuleset,
     state: GameState,
@@ -62,9 +64,11 @@ fn session_error(kind: SessionErrorKind, path: Option<String>, message: String) 
     }
 }
 
-/// The engine failed where it must not.
-fn fault(message: impl Display) -> SessionError {
-    session_error(SessionErrorKind::EngineFault, None, message.to_string())
+/// The engine failed where it must not. The message is a fixed text of the fault site: after the
+/// Game is created, no Session Error message holds an engine value, which could name a hidden card
+/// (a Card Instance Id leads to a Card Definition through the Deck Lists, ADR-0028, ADR-0060).
+fn fault(message: &'static str) -> SessionError {
+    session_error(SessionErrorKind::EngineFault, None, message.to_owned())
 }
 
 /// `path` below `base`, as text such as `decks[1].inputs[0]`.
@@ -159,21 +163,23 @@ impl LocalGame {
             let viewer = Viewer::Player(player);
             let mut observer = ruleset
                 .observer(viewer, &creation.empty, &[])
-                .map_err(fault)?;
+                .map_err(|_| fault("an Observer could not be built"))?;
             let events = ruleset
                 .follow_events(
                     &mut observer,
                     &creation.empty,
                     creation.opening.trace.events(),
                 )
-                .map_err(fault)?;
+                .map_err(|_| fault("an Observer could not follow the creation trace"))?;
             if player == human_seat {
                 let next = ruleset
                     .observe(&observer, &creation.opening.state)
-                    .map_err(fault)?;
+                    .map_err(|_| fault("the Opening Position could not be observed"))?;
                 let step = ruleset
                     .observed_step(&observer, &creation.opening.state, events, None, next)
-                    .map_err(fault)?;
+                    .map_err(|_| {
+                        fault("the Opening Position's Observed Step could not be built")
+                    })?;
                 pending = Some(write_observed_step(&step));
             }
             observers.push(observer);
@@ -205,11 +211,11 @@ impl LocalGame {
         let action = policy
             .choose(&legal)
             .cloned()
-            .ok_or_else(|| fault("no Legal Action for the policy to choose"))?;
+            .ok_or_else(|| fault("the policy found no Legal Action"))?;
         let transition = self
             .ruleset
             .transition(&self.state, &action)
-            .map_err(|rejection| fault(format!("a listed Action was rejected: {rejection}")))?;
+            .map_err(|_| fault("the transition rejected an Action the listing offered"))?;
         let followed = self.follow(&action, &transition)?;
         self.policy = policy;
         let step = followed.step.clone();
@@ -244,24 +250,30 @@ impl LocalGame {
             .iter()
             .find(|observer| observer.viewer() == human)
             .ok_or_else(|| fault("the Human Seat has no Observer"))?;
-        let action = self
-            .ruleset
-            .translate_action(observer, &observed)
-            .map_err(|error| {
-                let kind = match error {
-                    ObservationError::ActionOfAnotherPlayer { .. } => SessionErrorKind::OtherSeat,
+        let action =
+            self.ruleset
+                .translate_action(observer, &observed)
+                .map_err(|error| match error {
+                    ObservationError::ActionOfAnotherPlayer { .. } => session_error(
+                        SessionErrorKind::OtherSeat,
+                        None,
+                        "the Observed Action is of another seat than the Human Seat".to_owned(),
+                    ),
                     ObservationError::UnknownObservedCard { .. }
-                    | ObservationError::AnswerNamesHiddenCard => SessionErrorKind::UnseenCard,
-                    _ => SessionErrorKind::EngineFault,
-                };
-                session_error(kind, None, error.to_string())
-            })?;
-        let transition = self
-            .ruleset
-            .transition(&self.state, &action)
-            .map_err(|rejection| {
-                session_error(SessionErrorKind::Rejected, None, rejection.to_string())
-            })?;
+                    | ObservationError::AnswerNamesHiddenCard => session_error(
+                        SessionErrorKind::UnseenCard,
+                        None,
+                        "the Observed Action names a card the Human Seat cannot see".to_owned(),
+                    ),
+                    _ => fault("an Observed Action could not be translated"),
+                })?;
+        let transition = self.ruleset.transition(&self.state, &action).map_err(|_| {
+            session_error(
+                SessionErrorKind::Rejected,
+                None,
+                "the transition rejected this Action".to_owned(),
+            )
+        })?;
         // The decision draws once, as every decision of self-play does; the Human Seat's pick is
         // its own, so the draw is discarded.
         let mut policy = self.policy.clone();
@@ -301,7 +313,7 @@ impl LocalGame {
             let followed = self
                 .ruleset
                 .follow_transition(observer, &self.state, action, transition)
-                .map_err(fault)?;
+                .map_err(|_| fault("an Observer could not follow the transition"))?;
             if observer.viewer() == human {
                 let observed = self
                     .ruleset
@@ -312,11 +324,11 @@ impl LocalGame {
                         Some(followed.action),
                         followed.state,
                     )
-                    .map_err(fault)?;
+                    .map_err(|_| fault("the Human Seat's Observed Step could not be built"))?;
                 step = Some(write_observed_step(&observed));
             }
         }
-        let step = step.ok_or_else(|| fault("the Human Seat has no Observer"))?;
+        let step = step.ok_or_else(|| fault("no Observed Step was built for the Human Seat"))?;
         Ok(Followed { observers, step })
     }
 
