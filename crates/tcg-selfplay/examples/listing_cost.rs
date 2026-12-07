@@ -13,15 +13,15 @@
 //! Every figure is integer arithmetic on nanoseconds: nothing here is floating point.
 
 use std::hint::black_box;
-use std::num::NonZeroU64;
 use std::time::Instant;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::DeclarativeRuleset;
-use tcg_engine::random::{RandomState, Seed};
+use tcg_engine::policy::UniformRandomPolicy;
+use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
-use tcg_selfplay::{self_play, Checks, POLICY_STREAM};
+use tcg_selfplay::{self_play, Checks};
 
 const SMALL_RULESET: &str = include_str!("../../../rulesets/small-ruleset/small-ruleset.yaml");
 const SMALL_CATALOG: &str = include_str!("../../../rulesets/small-ruleset/small-catalog.yaml");
@@ -124,7 +124,7 @@ fn profile(ruleset: &DeclarativeRuleset, decks: &[DeckList], expected_actions: u
         let created = ruleset
             .create_game(decks, Seed(seed))
             .expect("the Game is created");
-        let mut policy = RandomState::from_seed(Seed(seed ^ POLICY_STREAM));
+        let mut policy = UniformRandomPolicy::for_seed(Seed(seed));
         let mut state = created.opening.state;
         while state.outcome().is_none() {
             assert!(
@@ -132,10 +132,9 @@ fn profile(ruleset: &DeclarativeRuleset, decks: &[DeckList], expected_actions: u
                 "the Step Cap"
             );
             let (legal, listing) = timed(|| black_box(ruleset.legal_actions(black_box(&state))));
-            let bound = NonZeroU64::new(u64::try_from(legal.len()).expect("a small listing"))
+            let chosen = policy
+                .choose(&legal)
                 .expect("an unfinished Game has a Legal Action");
-            let index = usize::try_from(policy.next_below(bound)).expect("a small index");
-            let chosen = legal.get(index).expect("the index is below the length");
 
             let (transition, execution) =
                 timed(|| ruleset.transition(black_box(&state), black_box(chosen)));

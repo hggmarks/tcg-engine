@@ -25,6 +25,7 @@
     clippy::dbg_macro
 )]
 
+pub mod policy;
 pub mod random;
 
 pub mod card_catalog;

@@ -3,11 +3,12 @@
 use std::num::NonZeroU64;
 
 use tcg_engine::declarative::{DeclarativeRuleset, GameRecord, Rejection, ReplayError};
+use tcg_engine::policy::POLICY_STREAM;
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_selfplay::{
     self_play, verify_record, Checks, FailureKind, SelfPlayFailure, TriggerCapRejections,
-    FAILURE_RECORD_HEADING, POLICY_STREAM,
+    FAILURE_RECORD_HEADING,
 };
 use tcg_wire::{read_game_record, write_game_record};
 
