@@ -5,15 +5,23 @@
 //!    names every `*_KINDS` constant of that file. A new table test or kind list that the registry
 //!    and the ADR do not name fails, naming what is missing.
 //! 2. Guardrail #159 (ADR-0065): a registry row that names a *source-text check* (a test that
-//!    reads a `.rs` or `.md` text) names at least one *fixture* of it, a test that calls the
-//!    check's pure function on a literal text. The rule is `tests_without_fixture`. Whether a
-//!    fixture fails for every rule of the check stays in review (`docs/guardrails.md`, *Still in
-//!    review only*).
+//!    reads a `.rs` or `.md` text) names at least one *check function* of it (a pure function of
+//!    the test file that holds the rule, neither a test nor a reader) and, for each check function
+//!    it names, a *fixture*: another test of the row that calls it on a literal text and reads no
+//!    file. The rule is `fixture_failures`; `every_source_text_check_names_a_fixture` applies it
+//!    to every row of the registry, asserts that the checks it detects are exactly
+//!    `KNOWN_SOURCE_TEXT_CHECKS`, and that the `#[test]` lines of each cited file are as many as
+//!    the test fns the scan found. That a named check function holds the rule and is no shared
+//!    helper, and that the fixtures cover each rule and fail, stay in review
+//!    (`docs/guardrails.md`, *Still in review only*).
 //!
 //! The functions are pure over texts, each tested on fixed texts; the real-file tests apply them to
-//! the real files. Part 2 reads rustfmt-formatted sources by their shape: a fn starts at a line
-//! that begins with `fn ` or `pub fn ` and its body ends at the next line that is exactly `}`. The
-//! threat model is an honest mistake, not code written to defeat the check.
+//! the real files. Part 2 reads rustfmt-formatted sources by their shape, on their `masked` text
+//! (strings, chars and comments blanked, newlines kept): `top_level_items` finds the fns and the
+//! consts, each starting at a line that begins `fn `, `pub fn `, `const ` or `pub const `; a fn
+//! ends at the next line that is exactly `}`, a const at the first line that ends in `;`. A
+//! closure follows whole-word references to other items. The threat model is an honest mistake,
+//! not code written to defeat the check.
 
 use std::fs;
 use std::path::Path;
@@ -426,8 +434,8 @@ fn source_text_checks(row: &str, source: &str) -> Vec<String> {
 /// one message per fault, in source order. For each check T the row must name
 ///
 /// - at least one *check function* of T: a fn of the file that is neither a test nor a reader,
-///   that T's closure holds, backticked as a whole identifier (the pure function that holds the
-///   rule, not a helper that anything uses); and
+///   that T's closure holds, backticked as a whole identifier (meant to be the pure function that
+///   holds the rule; that it is, and no helper that every test reaches, is for the reviewer); and
 /// - for each check function it names that T's closure holds, a *fixture* of it: a test the row
 ///   names, other than T, whose closure holds no reader and holds that function.
 fn fixture_failures(row: &str, source: &str) -> Vec<String> {
