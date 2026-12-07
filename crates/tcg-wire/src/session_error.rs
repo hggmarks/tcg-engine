@@ -1,4 +1,4 @@
-//! The Session Error document and the Seed as bare text (ADR-0060).
+//! The Session Error document, and the Seed and the Player id as bare text (ADR-0060, ADR-0061).
 //!
 //! A Session Error is what a session (the Local Game of `tcg-wasm`) reports when a call fails. It is
 //! a tagged object with the same fields for every kind: `format_version`, `kind`, `path` (a string
@@ -6,9 +6,10 @@
 //! rule of ADR-0055; the `kind` is read first.
 
 use tcg_engine::definition_path::DefinitionPath;
+use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 
-use crate::error::WireError;
+use crate::error::{WireError, WireErrorKind};
 use crate::fields::{decimal_64, kind, object, present, string, take, unknown_kind};
 use crate::node::Node;
 use crate::read::open;
@@ -137,4 +138,14 @@ pub(crate) fn read_session_error(text: &str) -> Result<SessionError, WireError> 
 /// is at the root.
 pub(crate) fn read_seed(text: &str) -> Result<Seed, WireError> {
     decimal_64(&Node::String(text.to_owned()), &DefinitionPath::root()).map(Seed)
+}
+
+/// A Player id as bare decimal text, the Wire Format's decimal rule within the range of a `u32`.
+/// The error is at the root.
+pub(crate) fn read_player_id(text: &str) -> Result<PlayerId, WireError> {
+    let root = DefinitionPath::root();
+    let value = decimal_64(&Node::String(text.to_owned()), &root)?;
+    u32::try_from(value)
+        .map(PlayerId)
+        .map_err(|_| WireError::new(root, WireErrorKind::OutOfRange))
 }
