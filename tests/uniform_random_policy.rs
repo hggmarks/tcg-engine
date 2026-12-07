@@ -176,7 +176,7 @@ fn the_uniform_random_policy_never_advances_the_game_states_random_state() {
 
         // The Game's own stream and the policy's stream give different indices here, so the
         // policy cannot be reading the GameState's Random State.
-        let mut game_stream = RandomState::from_seed(seed);
+        let mut game_stream = state.random_state().clone();
         let mut policy_stream = manual_stream(seed);
         let game_indices: Vec<usize> = (0..16)
             .map(|_| below(&mut game_stream, legal.len()))
