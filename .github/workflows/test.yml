@@ -11,11 +11,31 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      # The whole history: tests/adr_back_links.rs compares each ADR with its version at the merge
+      # base with origin/main (guardrail #135, ADR-0058).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: Swatinem/rust-cache@v2
+      # The ADR text test skips, visibly, when there is no merge base. CI must not skip it.
+      - name: Require a merge base with origin/main
+        run: git merge-base HEAD origin/main
       - name: Run the workspace tests
         run: cargo test --workspace
       - name: Build the engine for wasm32-unknown-unknown
         run: cargo build -p tcg-engine --target wasm32-unknown-unknown
       - name: Build the Wire Format for wasm32-unknown-unknown
         run: cargo build -p tcg-wire --target wasm32-unknown-unknown
+
+  # The test-time budget (guardrail #138, ADR-0058): a separate job, so it adds no wall time to
+  # `test`. It fails when the `selfplay` test binary takes longer than the budget committed in
+  # crates/tcg-selfplay/tests/selfplay-time-budget.txt.
+  selfplay-time-budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the selfplay test binary
+        run: cargo test -p tcg-selfplay --test selfplay --no-run
+      - name: Run the selfplay test binary within its budget
+        run: bash .github/scripts/selfplay-time-budget.sh
