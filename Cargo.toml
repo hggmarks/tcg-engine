@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/tcg-loader", "crates/tcg-selfplay", "crates/tcg-wire"]
+members = ["crates/tcg-loader", "crates/tcg-selfplay", "crates/tcg-wasm", "crates/tcg-wire"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -44,6 +44,12 @@ opt-level = 2
 opt-level = 2
 
 [profile.test.package.tcg-wire]
+opt-level = 2
+
+[profile.test.package.tcg-wasm]
+opt-level = 2
+
+[profile.test.package.tcg-loader]
 opt-level = 2
 
 [profile.test.package.serde_json]

@@ -314,6 +314,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tcg-wasm"
+version = "0.1.0"
+dependencies = [
+ "tcg-engine",
+ "tcg-loader",
+ "tcg-selfplay",
+ "tcg-wire",
+]
+
+[[package]]
 name = "tcg-wire"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,18 @@
+[package]
+name = "tcg-wasm"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+tcg-engine = { path = "../.." }
+tcg-loader = { path = "../tcg-loader" }
+tcg-wire = { path = "../tcg-wire" }
+
+[dev-dependencies]
+tcg-selfplay = { path = "../tcg-selfplay" }
