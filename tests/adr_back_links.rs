@@ -42,6 +42,12 @@
 //! stripped) that is new against the same merge base stands in the top block, the blank lines and
 //! back-link lines right after the title, and not after the first other line. An old trailing
 //! line is never checked, so no allowlist is needed.
+//!
+//! The fifth part is guardrail #148 (ADR-0067): *a marked `CONTEXT.md` line keeps its text*. A line
+//! of `CONTEXT.md` that carries a marker (a standard one, or `Amended by ADR-` / `Superseded by
+//! ADR-` followed by a digit in any form) is still there against the merge base, with the same text
+//! and its markers surviving, and may only gain a standard marker; a reworded or new line may not
+//! be given one. Lines without a marker are free: `context_failures`.
 
 use std::fs;
 use std::io::Write;

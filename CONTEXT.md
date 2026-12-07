@@ -837,3 +837,9 @@ A `#[test]` that reads a Rust or Markdown text (a source, an ADR, a doc) and fai
 
 **Fixture**:
 Of a Source-Text Check, another test the same registry row names that calls one of the check's named check functions (the pure functions that hold its rule) on a literal text and reads no file; it asserts the exact violations of a text the check must reject (or accept) (ADR-0065). `tests/guardrail_registry.rs` checks that a Fixture is named, not that it covers every rule, nor that a named check function holds the rule rather than a shared helper.
+
+**Owned Test File**:
+A test file that registry rows own outright, listed in `OWNED_TEST_FILES` of `tests/guardrail_registry.rs`: every `#[test]` of it is named, in backticks, in a row that cites the file (guardrail #157, ADR-0066). A test file a row cites for a few of its tests, such as `crates/tcg-wasm/tests/local_game.rs`, is not owned.
+
+**Marked Context Line**:
+A line of `CONTEXT.md` that carries a Marker, in the standard form of the Marker entry or in any other form that names `Amended by ADR-` or `Superseded by ADR-` followed by a digit. It keeps its text: it must still be in the file, and may only gain a standard Marker; a reworded or new line may not be given one. Lines without a Marker are free (guardrail #148, ADR-0067; `context_failures`, `tests/adr_back_links.rs`).

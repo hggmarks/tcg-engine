@@ -15,8 +15,17 @@
 //!    helper, and that the fixtures cover each rule and fail, stay in review
 //!    (`docs/guardrails.md`, *Still in review only*).
 //!
+//! 3. Guardrail #157 (ADR-0066): the registry names what exists. `unnamed_fns`: every test a row
+//!    names (a backticked lowercase snake_case name) is a fn of a `.rs` file the row cites;
+//!    `unnamed_tests`: every `#[test]` of a file of `OWNED_TEST_FILES` is named in a row that cites
+//!    it; `unregistered_checks`: every source-text check of the files under `tests/` and
+//!    `crates/*/tests/` is named in some row. Their real tests are
+//!    `every_test_a_registry_row_names_exists`,
+//!    `every_test_of_an_owned_file_is_named_in_a_registry_row` and
+//!    `every_source_text_check_is_in_the_registry`.
+//!
 //! The functions are pure over texts, each tested on fixed texts; the real-file tests apply them to
-//! the real files. Part 2 reads rustfmt-formatted sources by their shape, on their `masked` text
+//! the real files. Parts 2 and 3 read rustfmt-formatted sources by their shape, on their `masked` text
 //! (strings, chars and comments blanked, newlines kept): `top_level_items` finds the fns and the
 //! consts, each starting at a line that begins `fn `, `pub fn `, `const ` or `pub const `; a fn
 //! ends at the next line that is exactly `}`, a const at the first line that ends in `;`. A
@@ -540,23 +549,48 @@ fn declares_fn(code: &str, name: &str) -> bool {
 /// `masked`, a fn found at any indentation (a unit test in `mod tests` counts). A row that cites
 /// no `.rs` file is not checked.
 fn unnamed_fns(row: &str, sources: &[(String, String)]) -> Vec<String> {
-    let _ = (row, sources, declares_fn);
-    Vec::new()
+    let cited = cited_rust_files(row);
+    let codes: Vec<String> = sources
+        .iter()
+        .filter(|(path, _)| cited.contains(path))
+        .map(|(_, text)| masked(text))
+        .collect();
+    if cited.is_empty() {
+        return Vec::new();
+    }
+    named_identifiers(row)
+        .into_iter()
+        .filter(|name| !codes.iter().any(|code| declares_fn(code, name)))
+        .collect()
 }
 
 /// The `#[test]`s of `source`, the file `file`, that no row of `rows` names: a row names a test
 /// when it cites `file` and holds the test's name as a backticked whole identifier. Only the
 /// tests found in the masked text count (a `#[test]` in a fixture text is none).
 fn unnamed_tests(file: &str, source: &str, rows: &[(usize, String)]) -> Vec<String> {
-    let _ = (file, source, rows);
-    Vec::new()
+    let named: Vec<String> = rows
+        .iter()
+        .filter(|(_, row)| cited_test_files(row).iter().any(|cited| cited == file))
+        .flat_map(|(_, row)| backticked(row).into_iter().map(str::to_owned))
+        .collect();
+    top_level_items(source)
+        .into_iter()
+        .filter(|item| item.is_test && !named.contains(&item.name))
+        .map(|item| item.name)
+        .collect()
 }
 
 /// The source-text checks of `source` (`is_source_text_check`, per test) that no row of `rows`
 /// names as a backticked whole identifier, in source order.
 fn unregistered_checks(source: &str, rows: &[(usize, String)]) -> Vec<String> {
-    let _ = (source, rows);
-    Vec::new()
+    let named: Vec<&str> = rows.iter().flat_map(|(_, row)| backticked(row)).collect();
+    let items = top_level_items(source);
+    items
+        .iter()
+        .filter(|item| item.is_test && is_source_text_check(&items, &item.name))
+        .filter(|item| !named.contains(&item.name.as_str()))
+        .map(|item| item.name.clone())
+        .collect()
 }
 
 // ---- fixtures
@@ -1479,7 +1513,7 @@ fn every_test_a_registry_row_names_exists() {
     }
     // The floors: the check cannot pass for reading no row.
     assert!(
-        rows_checked >= 10 && names_checked >= 150,
+        rows_checked >= 15 && names_checked >= 170,
         "the registry rows were not found: {rows_checked} rows, {names_checked} names"
     );
     assert!(
