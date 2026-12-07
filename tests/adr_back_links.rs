@@ -1070,11 +1070,12 @@ fn a_reworded_marker_is_named() {
     assert!(changed_lines(base, lowercase).is_empty());
 }
 
-#[test]
-fn every_existing_adr_keeps_the_text_of_its_lines() {
-    // The merge base with `origin/main`, or `main` when there is no remote. Without git or without
-    // a merge base the check cannot run: say so, visibly (CI fetches the history and a step before
-    // the tests fails when there is no merge base).
+/// The ADRs of `docs/adr/` against the merge base, as `(file name, text at the base, text now)`,
+/// in file name order: the text at the base is `None` for an ADR that is new. The merge base is
+/// that of `HEAD` with `origin/main`, or `main` when there is no remote. Without git or without a
+/// merge base the check cannot run: `None`, after saying so, visibly (CI fetches the history and a
+/// step before the tests fails when there is no merge base). `test` names the test in that message.
+fn adrs_against_the_merge_base(test: &str) -> Option<Vec<(String, Option<String>, String)>> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let git = |args: &[&str]| -> Option<String> {
         let output = std::process::Command::new("git")
@@ -1096,11 +1097,10 @@ fn every_existing_adr_keeps_the_text_of_its_lines() {
         // passing test.
         let _ = writeln!(
             std::io::stderr(),
-            "SKIPPED every_existing_adr_keeps_the_text_of_its_lines: no git history, or no merge base of HEAD with origin/main or main"
+            "SKIPPED {test}: no git history, or no merge base of HEAD with origin/main or main"
         );
-        return;
+        return None;
     };
-    let mut compared = Vec::new();
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
@@ -1111,28 +1111,164 @@ fn every_existing_adr_keeps_the_text_of_its_lines() {
         })
         .collect();
     paths.sort();
+    let mut adrs = Vec::new();
     for path in paths {
         let name = path
             .file_name()
             .and_then(|name| name.to_str())
             .expect("a file name")
             .to_string();
-        // An ADR absent at the base is new, and new ADRs are free.
-        let Some(at_base) = git(&["show", &format!("{base}:docs/adr/{name}")]) else {
-            continue;
-        };
+        let at_base = git(&["show", &format!("{base}:docs/adr/{name}")]);
         let now = fs::read_to_string(&path).expect("an ADR is readable");
-        compared.push((name, at_base, now));
+        adrs.push((name, at_base, now));
     }
-    // A base exists, so ADRs were compared: a broken `git show` path must not pass silently.
+    // A base exists, so some ADR existed at it: a broken `git show` path must not pass silently.
     assert!(
-        !compared.is_empty(),
+        adrs.iter().any(|(_, at_base, _)| at_base.is_some()),
         "no ADR of docs/adr was found at the merge base {base}"
     );
+    Some(adrs)
+}
+
+#[test]
+fn every_existing_adr_keeps_the_text_of_its_lines() {
+    let Some(adrs) = adrs_against_the_merge_base("every_existing_adr_keeps_the_text_of_its_lines")
+    else {
+        return;
+    };
+    // An ADR absent at the base is new, and new ADRs are free.
+    let compared: Vec<(String, String, String)> = adrs
+        .into_iter()
+        .filter_map(|(name, at_base, now)| Some((name, at_base?, now)))
+        .collect();
     let failures = text_failures(&compared);
     assert!(
         failures.is_empty(),
         "an existing ADR line was reworded or deleted (it may only gain a marker or new lines): {}",
+        failures.join("; ")
+    );
+}
+
+// ---- Guardrail #156: a back-link line stands under the title (ticket #156, ADR-0064)
+
+#[test]
+fn a_new_back_link_line_below_the_body_is_named() {
+    let base = "# T\n\nAmended by ADR-0010: a.\n\nThe body.\n\n**Status**: accepted\n";
+    let head = format!("{base}\nAmended by ADR-0020: b.\n");
+    // Line 9 is the new one: 1 title, 2 blank, 3 top line, 4 blank, 5 body, 6 blank, 7 status,
+    // 8 blank, 9 the new line.
+    assert_eq!(misplaced_back_link_lines(Some(base), &head), vec![9]);
+    // Right below the first paragraph of the body is below the body too, and each new line is named.
+    let two =
+        "# T\n\nThe body.\n\nAmended by ADR-0020: b.\n\nMore body.\nAmended by ADR-0021: c.\n";
+    assert_eq!(
+        misplaced_back_link_lines(Some("# T\n\nThe body.\n\nMore body.\n"), two),
+        vec![5, 8]
+    );
+}
+
+#[test]
+fn a_new_back_link_line_under_the_title_is_not_misplaced() {
+    let base = "# T\n\nAmended by ADR-0010: a.\n\nAmended by ADR-0011: b.\n\nThe body.\n";
+    // A third line at the end of the top block, in its middle, right after the title, and in a
+    // block with no blank line.
+    let at_end = "# T\n\nAmended by ADR-0010: a.\n\nAmended by ADR-0011: b.\n\nAmended by ADR-0020: c.\n\nThe body.\n";
+    let in_middle = "# T\n\nAmended by ADR-0010: a.\n\nAmended by ADR-0020: c.\n\nAmended by ADR-0011: b.\n\nThe body.\n";
+    let at_start = "# T\n\nAmended by ADR-0020: c.\n\nAmended by ADR-0010: a.\n\nAmended by ADR-0011: b.\n\nThe body.\n";
+    let tight = "# T\nAmended by ADR-0010: a.\nAmended by ADR-0011: b.\nAmended by ADR-0020: c.\n\nThe body.\n";
+    for head in [at_end, in_middle, at_start, tight] {
+        assert_eq!(
+            misplaced_back_link_lines(Some(base), head),
+            Vec::<usize>::new(),
+            "{head}"
+        );
+    }
+    // The top block ends at the first line that is neither blank nor a back-link line: a new line
+    // after an `Amends` sentence is below it.
+    let amends_base = "# T\n\nAmended by ADR-0010: a.\n\nAmends ADR-0005 (a clause).\n";
+    let after_amends = format!("{amends_base}\nAmended by ADR-0020: c.\n");
+    assert_eq!(
+        misplaced_back_link_lines(Some(amends_base), &after_amends),
+        vec![7]
+    );
+}
+
+#[test]
+fn an_existing_back_link_line_below_the_body_is_not_new() {
+    // Old ADRs keep their trailing lines (ADR-0004, ADR-0016): only a new line is checked.
+    let base = "# T\n\nThe body.\n\n**Status**: accepted\n\nAmended by ADR-0010: a.\n";
+    assert_eq!(
+        misplaced_back_link_lines(Some(base), base),
+        Vec::<usize>::new()
+    );
+    // An old trailing line that gains a nested marker is the same line (ADR-0058).
+    let gains = "# T\n\nThe body.\n\n**Status**: accepted\n\nAmended by ADR-0010: a. *(Amended by ADR-0020: a clause.)*\n";
+    assert_eq!(
+        misplaced_back_link_lines(Some(base), gains),
+        Vec::<usize>::new()
+    );
+    // A new line below it is still named.
+    let more = format!("{base}\nAmended by ADR-0020: b.\n");
+    assert_eq!(misplaced_back_link_lines(Some(base), &more), vec![9]);
+}
+
+#[test]
+fn a_new_adr_with_a_back_link_below_its_body_is_named() {
+    let head = "# T\n\nThe body.\n\nAmended by ADR-0010: a.\n";
+    assert_eq!(misplaced_back_link_lines(None, head), vec![5]);
+    let good = "# T\n\nAmended by ADR-0010: a.\n\nThe body.\n";
+    assert_eq!(misplaced_back_link_lines(None, good), Vec::<usize>::new());
+}
+
+#[test]
+fn a_superseded_or_emphasised_back_link_line_is_a_top_line() {
+    let head = [
+        "# T",
+        "",
+        "The body.",
+        "",
+        "**Amended by ADR-0033:** bold.",
+        "*Amended by ADR-0034: italic.*",
+        "Superseded by ADR-0035: plain.",
+        "*Superseded by ADR-0036: italic.*",
+        "",
+        "*(Amended by ADR-0037: an inline marker is not a top line.)*",
+        "A clause that says in prose it was Amended by ADR-0038: not a top line.",
+        "  Amended by ADR-0039: an indented line is not a top line either.",
+        "",
+    ]
+    .join("\n");
+    assert_eq!(
+        misplaced_back_link_lines(Some("# T\n\nThe body.\n"), &head),
+        vec![5, 6, 7, 8]
+    );
+    // The same forms under the title are fine.
+    let top =
+        "# T\n\n**Amended by ADR-0033:** bold.\n*Superseded by ADR-0036: italic.*\n\nThe body.\n";
+    assert_eq!(
+        misplaced_back_link_lines(Some("# T\n\nThe body.\n"), top),
+        Vec::<usize>::new()
+    );
+}
+
+#[test]
+fn every_new_back_link_line_stands_under_the_title() {
+    let Some(adrs) = adrs_against_the_merge_base("every_new_back_link_line_stands_under_the_title")
+    else {
+        return;
+    };
+    assert!(adrs.len() >= 63, "docs/adr holds the ADRs: {}", adrs.len());
+    let failures: Vec<String> = adrs
+        .iter()
+        .flat_map(|(name, at_base, now)| {
+            misplaced_back_link_lines(at_base.as_deref(), now)
+                .into_iter()
+                .map(move |line| format!("{name}:{line}"))
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "a new back-link line stands below the first paragraph of its ADR, not under the title (ADR-0064): {}",
         failures.join("; ")
     );
 }
