@@ -1,5 +1,7 @@
 # Continuous Card Effects as derived reads
 
+Amended by ADR-0025: the open item "set scopes are not decided here" is decided there (marked where it stands in *Out of scope, by design*; found by the open-item registry, ADR-0058).
+
 **The decision.** A Continuous Card Effect (`while`, `modify: { field, amount }`) is a **derived read**: nothing is written to the GameState and no Event is emitted for a Field Modifier. Every read of an int field of a card through a ref resolves to the field's base value plus the amounts of the modifiers that are active at the moment of the read (CLAUDE.md: derived values are calculated, not duplicated). A replay of Events therefore reproduces the state exactly, and the modifier can never disagree with the state it comes from.
 
 **Where it lives.** `expression::read` is the one place a ref is resolved. Every read path of the ruleset goes through it: `where`, `if` and the combat `gte`/`lte` through `evaluate`, and a cost's `tap.count` directly. It becomes the derived read: for an int field it returns the base value `checked_add` the sum of `declarative::modifiers::modifier_sum`; a non-int field and an instance state (`CardValue::State`) are read as before, because instance states are not modifiable in this phase. No call site changes.
@@ -14,7 +16,7 @@
 
 **Partial lift of ADR-0022.** The rejection of a continuous Card Effect is lifted: `card_catalog::validate::unsupported` returns `None` for it, `CardDefinition::effects()` holds it, and the error `UnsupportedContinuousCardEffect` is deleted (ADR-0022's `UnsupportedEffect` is the precedent). The triggered rejection is unchanged. There is no set-scoped syntax yet, so nothing representable needs a new rejection here; ticket [19] introduces its own surface (the grammar and the rejection of what it does not support). The checks of the envelope (shape, `while` as a bool in the scope of `self`, `modify` of an int field) are unchanged.
 
-**Out of scope, by design.** Non-additive modifiers (set-to-X, granting abilities) and layering, modifying instance states, and set scopes are not decided here. Conflict with an older ADR: none beyond the lift above; ADR-0002, ADR-0010 and ADR-0015/0016 are untouched (no Event, no new state, the same refs).
+**Out of scope, by design.** Non-additive modifiers (set-to-X, granting abilities) and layering, modifying instance states, and set scopes are not decided here. *(Amended by ADR-0025: set scopes are decided there, in the Modifier Scope of a Continuous Card Effect.)* Conflict with an older ADR: none beyond the lift above; ADR-0002, ADR-0010 and ADR-0015/0016 are untouched (no Event, no new state, the same refs).
 
 **Amended by ADR-0032:** the overflow exception marked under *Checked arithmetic*.
 

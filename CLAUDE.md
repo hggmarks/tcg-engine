@@ -88,7 +88,7 @@ A ticket is done when all of this holds:
 - Every acceptance criterion is covered by a test named in `CONTEXT.md` vocabulary.
 - New or changed domain terms are in `CONTEXT.md`.
 - Decisions are recorded as short ADRs in `docs/adr/`, and any conflict with an existing ADR is flagged.
-- When a new ADR changes a statement of an older ADR, the same PR edits the older ADR's body with an `Amended by ADR-NNNN:` line and marks each affected clause where it stands (flagging the conflict alone is not enough).
+- When a new ADR changes a statement of an older ADR, the same PR edits the older ADR's body with an `Amended by ADR-NNNN:` line and marks each affected clause where it stands (flagging the conflict alone is not enough); the old text is kept, which `tests/adr_back_links.rs` checks against the merge base (ADR-0058), and an open item an ADR decides is amended too (`docs/adr/open-items.md`, `tests/adr_open_items.rs`, ADR-0058).
 - Rule decisions are mirrored in `rulesets/duel-ruleset/duel-ruleset.md` and `.yaml`. The Small Ruleset (`rulesets/small-ruleset/`) is frozen since Phase C, the Effects Ruleset (`rulesets/effects-ruleset/`) since Phase F and the Response Ruleset (`rulesets/response-ruleset/`) since Phase G: none changes (ADR-0022, ADR-0037, ADR-0041).
 - Nothing under the ticket's *Out of scope* is introduced.
 

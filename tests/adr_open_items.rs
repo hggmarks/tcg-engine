@@ -50,16 +50,115 @@ enum OpenItemFailure {
     },
 }
 
+/// The text between the quotes and the decision of a bullet.
+const DECIDED_BY: &str = "\" \u{2014} decided by ";
+
+/// The ADR number of the four digits that follow `ADR-` at the start of `text`, and the rest.
+fn adr_number(text: &str) -> Option<(u32, &str)> {
+    let rest = text.strip_prefix("ADR-")?;
+    let digits = rest.get(..4)?;
+    if !digits.chars().all(|digit| digit.is_ascii_digit()) {
+        return None;
+    }
+    Some((digits.parse().ok()?, rest.get(4..)?))
+}
+
+/// The entry of a bullet line, or `None` when the line is not of the form of the registry.
+fn parse_entry(line: &str) -> Option<OpenItem> {
+    let (adr, rest) = adr_number(line.strip_prefix("- ")?)?;
+    let rest = rest.strip_prefix(": \"")?;
+    let (quote, decided_by) = match rest.rfind(DECIDED_BY) {
+        Some(at) => {
+            let (number, after) = adr_number(rest.get(at + DECIDED_BY.len()..)?)?;
+            // Anything after `ADR-NNNN` makes the line malformed.
+            if !after.is_empty() {
+                return None;
+            }
+            (rest.get(..at)?, Some(number))
+        }
+        None => (rest.strip_suffix('"')?, None),
+    };
+    (!quote.is_empty()).then(|| OpenItem {
+        adr,
+        quote: quote.to_string(),
+        decided_by,
+    })
+}
+
 /// The entries of the registry `text`, and the bullets that are not entries.
 fn parse_registry(text: &str) -> (Vec<OpenItem>, Vec<OpenItemFailure>) {
-    todo!("ADR-0058: {text}")
+    let mut items = Vec::new();
+    let mut malformed = Vec::new();
+    for line in text.lines().map(str::trim_end) {
+        if line.starts_with("- ") {
+            match parse_entry(line) {
+                Some(item) => items.push(item),
+                None => malformed.push(OpenItemFailure::Malformed {
+                    line: line.to_string(),
+                }),
+            }
+        }
+    }
+    (items, malformed)
+}
+
+/// Whether `text`, the text of an ADR, holds the back-link `Amended by ADR-NNNN` of ADR `decider`.
+fn has_amended_by(text: &str, decider: u32) -> bool {
+    text.contains(&format!("Amended by ADR-{decider:04}"))
+        || text.contains(&format!("amended by ADR-{decider:04}"))
 }
 
 /// The failures of the registry `registry` against the ADRs `adrs` (number and text, any order):
 /// the malformed bullets, then for each entry in order the unknown ADRs, the quote not found, and
 /// the missing `Amended by` line.
 fn open_item_failures(registry: &str, adrs: &[(u32, String)]) -> Vec<OpenItemFailure> {
-    todo!("ADR-0058: {registry} {adrs:?}")
+    let (items, mut failures) = parse_registry(registry);
+    let text_of = |number: u32| {
+        adrs.iter()
+            .find(|(held, _)| *held == number)
+            .map(|(_, text)| text)
+    };
+    for item in items {
+        let holder = text_of(item.adr);
+        let decider = item.decided_by.map(|number| (number, text_of(number)));
+        if holder.is_none() {
+            failures.push(OpenItemFailure::UnknownAdr {
+                adr: item.adr,
+                missing: item.adr,
+            });
+        }
+        if let Some((number, None)) = decider {
+            failures.push(OpenItemFailure::UnknownAdr {
+                adr: item.adr,
+                missing: number,
+            });
+        }
+        let Some(holder) = holder else { continue };
+        if !holder.contains(&item.quote) {
+            failures.push(OpenItemFailure::QuoteNotFound {
+                adr: item.adr,
+                quote: item.quote.clone(),
+            });
+        }
+        if let Some((number, Some(_))) = decider {
+            if !has_amended_by(holder, number) {
+                failures.push(OpenItemFailure::NotAmended {
+                    adr: item.adr,
+                    decided_by: number,
+                    quote: item.quote,
+                });
+            }
+        }
+    }
+    failures
+}
+
+/// Whether a file name of `docs/adr/` is an ADR: four digits, a `-` and the `.md` extension. The
+/// registry itself, `open-items.md`, is not.
+fn is_adr_file_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let digits = chars.by_ref().take(4).filter(char::is_ascii_digit).count();
+    digits == 4 && chars.next() == Some('-') && name.ends_with(".md")
 }
 
 const REGISTRY_HEADER: &str = "# Open items\n\nEach bullet is one open item.\n\n";
@@ -96,12 +195,16 @@ fn an_open_item_decided_by_an_adr_without_its_amended_by_line_is_named() {
     // An open item that is not decided needs no back-link.
     let undecided = format!("{REGISTRY_HEADER}- ADR-0004: \"identified by version or hash\"\n");
     assert!(open_item_failures(&undecided, &fixture_adrs()).is_empty());
-    // A `Amended by` line for another ADR is not the one.
+    // An `Amended by` line for another ADR is not the one.
     let mut adrs = fixture_adrs();
     adrs[0].1.push_str("Amended by ADR-0055: something else.\n");
     assert_eq!(
-        open_item_failures(&fixture_registry(), &adrs).len(),
-        1,
+        open_item_failures(&fixture_registry(), &adrs),
+        vec![OpenItemFailure::NotAmended {
+            adr: 4,
+            decided_by: 54,
+            quote: "identified by version or hash".to_string(),
+        }],
         "only an `Amended by ADR-0054` line is the back-link"
     );
 }
@@ -185,6 +288,13 @@ fn a_malformed_or_unknown_registry_entry_is_named() {
     );
 }
 
+#[test]
+fn the_registry_is_not_an_adr() {
+    assert!(is_adr_file_name("0054-content-hash.md"));
+    assert!(!is_adr_file_name("open-items.md"));
+    assert!(!is_adr_file_name("0054.md"));
+}
+
 fn adr_directory() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/adr")
 }
@@ -196,7 +306,11 @@ fn every_decided_open_item_is_amended_in_its_adr() {
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_adr_file_name)
+        })
         .collect();
     paths.sort();
     let adrs: Vec<(u32, String)> = paths
@@ -210,9 +324,19 @@ fn every_decided_open_item_is_amended_in_its_adr() {
             ))
         })
         .collect();
-    // The registry is not empty: a test that finds no entry would pass for nothing.
-    let (items, _) = parse_registry(&registry);
-    assert!(!items.is_empty(), "docs/adr/open-items.md lists open items");
+    // The registry holds exactly the entries it was seeded with (ADR-0058), so deleting one is a
+    // visible change of this number, and no bullet is malformed.
+    let (items, malformed) = parse_registry(&registry);
+    assert!(malformed.is_empty(), "malformed bullets: {malformed:?}");
+    assert_eq!(items.len(), 22, "the open items of docs/adr/open-items.md");
+    assert_eq!(
+        items
+            .iter()
+            .filter(|item| item.decided_by.is_some())
+            .count(),
+        13,
+        "the open items of docs/adr/open-items.md that are decided"
+    );
     let failures = open_item_failures(&registry, &adrs);
     assert!(failures.is_empty(), "docs/adr/open-items.md: {failures:?}");
 }
