@@ -199,7 +199,9 @@ fn a_local_game_played_by_the_uniform_random_policy_is_the_self_play_game() {
     for seed in 0..100_u64 {
         let mut viewed: Vec<Vec<String>> = vec![Vec::new(), Vec::new()];
         let game = self_play_observed(&ruleset, &decks, Seed(seed), MAX_STEPS, &mut |step| {
-            let Viewer::Player(PlayerId(seat)) = step.viewer;
+            let Viewer::Player(PlayerId(seat)) = step.viewer else {
+                panic!("a Player Viewer")
+            };
             viewed[seat as usize].push(write_observed_step(step));
         })
         .unwrap_or_else(|failure| panic!("{failure}"));
