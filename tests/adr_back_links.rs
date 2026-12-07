@@ -271,6 +271,24 @@ fn an_amended_adr_that_does_not_exist_is_named() {
     assert_eq!(missing_back_links(&adrs), vec![(20, 10)]);
 }
 
+/// Whether a file name of `docs/adr/` is an ADR: four digits, a `-` and the `.md` extension. The
+/// registry `open-items.md` and any other document of the directory are not ADRs (ticket #140).
+fn is_adr_file_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let digits = chars.by_ref().take(4).filter(char::is_ascii_digit).count();
+    digits == 4 && chars.next() == Some('-') && name.ends_with(".md")
+}
+
+#[test]
+fn only_a_file_named_with_four_digits_and_a_dash_is_an_adr() {
+    assert!(is_adr_file_name("0058-known-gaps.md"));
+    assert!(!is_adr_file_name("open-items.md"));
+    assert!(!is_adr_file_name("README.md"));
+    assert!(!is_adr_file_name("0058.md"));
+    assert!(!is_adr_file_name("0058-known-gaps.txt"));
+    assert!(!is_adr_file_name("058-known-gaps.md"));
+}
+
 fn adr_directory() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/adr")
 }
@@ -281,7 +299,11 @@ fn read_adrs() -> Vec<(u32, String)> {
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_adr_file_name)
+        })
         .collect();
     paths.sort();
     paths
@@ -323,14 +345,90 @@ fn every_amended_adr_carries_its_back_link() {
 
 // ---- Guardrail #135: an amended clause keeps its text (ticket #140, ADR-0058)
 
+/// The openings of a marker parenthesis.
+const MARKER_OPENINGS: [&str; 4] = [
+    "(Amended by ADR-",
+    "(amended by ADR-",
+    "(Superseded by ADR-",
+    "(superseded by ADR-",
+];
+
+/// The index of the `)` that closes the `(` at `open`, counting every parenthesis in between.
+fn balanced_close(chars: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (at, c) in chars.iter().enumerate().skip(open) {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `text` without its marker parentheses: every `(` immediately followed by `Amended by ADR-`,
+/// `amended by ADR-`, `Superseded by ADR-` or `superseded by ADR-`, up to its balanced `)`
+/// (markers nest), together with the `*` emphasis around it (when both sides have one) and one
+/// preceding space. A marker whose parenthesis never closes is left as it is.
+fn without_markers(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut kept: Vec<char> = Vec::new();
+    let mut at = 0;
+    while at < chars.len() {
+        let opens_marker = chars.get(at) == Some(&'(')
+            && MARKER_OPENINGS
+                .iter()
+                .any(|opening| starts_with_at(&chars, at, opening));
+        if let Some(close) = opens_marker.then(|| balanced_close(&chars, at)).flatten() {
+            at = close + 1;
+            if kept.last() == Some(&'*') && chars.get(at) == Some(&'*') {
+                kept.pop();
+                at += 1;
+            }
+            if kept.last() == Some(&' ') {
+                kept.pop();
+            }
+        } else {
+            kept.extend(chars.get(at));
+            at += 1;
+        }
+    }
+    kept.into_iter().collect()
+}
+
+/// `text` without its markers, as lines, each trimmed and with its whitespace collapsed to single
+/// spaces; the empty lines are dropped.
+fn normalised_lines(text: &str) -> Vec<String> {
+    without_markers(text)
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
 /// The lines of `base` that `head` no longer holds. Each line is normalised: every marker
 /// parenthesis is removed (a `(` immediately followed by `Amended by ADR-`, `amended by ADR-`,
 /// `Superseded by ADR-` or `superseded by ADR-`, up to its balanced `)`, markers nest), together with
 /// the `*` emphasis around it and one preceding space, then the line is trimmed and its whitespace
-/// collapsed. A non-empty line of `base` must match, in order, a line of `head` with the same normalisation, new lines of `head`
-/// being free anywhere. The answer is those base lines, normalised, in order.
+/// collapsed. A non-empty line of `base` must match, in order, a line of `head` with the same
+/// normalisation, new lines of `head` being free anywhere. The answer is those base lines,
+/// normalised, in order.
 fn changed_lines(base: &str, head: &str) -> Vec<String> {
-    todo!("ADR-0058: {base} {head}")
+    let head = normalised_lines(head);
+    let mut cursor = 0;
+    let mut changed = Vec::new();
+    for line in normalised_lines(base) {
+        match head.iter().skip(cursor).position(|held| *held == line) {
+            Some(found) => cursor += found + 1,
+            None => changed.push(line),
+        }
+    }
+    changed
 }
 
 /// The failures of `(file name, text at the base, text now)` triples, one line each, naming the ADR
@@ -464,7 +562,11 @@ fn every_existing_adr_keeps_the_text_of_its_lines() {
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_adr_file_name)
+        })
         .collect();
     paths.sort();
     for path in paths {
@@ -480,6 +582,11 @@ fn every_existing_adr_keeps_the_text_of_its_lines() {
         let now = fs::read_to_string(&path).expect("an ADR is readable");
         compared.push((name, at_base, now));
     }
+    // A base exists, so ADRs were compared: a broken `git show` path must not pass silently.
+    assert!(
+        !compared.is_empty(),
+        "no ADR of docs/adr was found at the merge base {base}"
+    );
     let failures = text_failures(&compared);
     assert!(
         failures.is_empty(),
