@@ -328,13 +328,13 @@ fn every_decided_open_item_is_amended_in_its_adr() {
     // visible change of this number, and no bullet is malformed.
     let (items, malformed) = parse_registry(&registry);
     assert!(malformed.is_empty(), "malformed bullets: {malformed:?}");
-    assert_eq!(items.len(), 22, "the open items of docs/adr/open-items.md");
+    assert_eq!(items.len(), 27, "the open items of docs/adr/open-items.md");
     assert_eq!(
         items
             .iter()
             .filter(|item| item.decided_by.is_some())
             .count(),
-        13,
+        14,
         "the open items of docs/adr/open-items.md that are decided"
     );
     let failures = open_item_failures(&registry, &adrs);

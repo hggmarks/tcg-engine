@@ -7,7 +7,7 @@ The registry of guardrail #132 (ADR-0058). Each bullet is one open item an ADR n
 
 When an ADR decides an open item, the entry gains ` — decided by ADR-MMMM` and ADR-NNNN is amended in the same PR: it gets an `Amended by ADR-MMMM` line and the clause is marked where it stands. `tests/adr_open_items.rs` fails when the quote is not in ADR-NNNN, when an ADR does not exist, when a bullet is malformed, or when a decided item's ADR has no `Amended by ADR-MMMM`. Lines that are not bullets are not entries. This file is not an ADR (its name has no number), so the ADR tests ignore it.
 
-A new ADR that adds an open item adds its bullet here.
+A new ADR that adds an open item adds its bullet here, and an entry that is added, removed or marked decided changes the two counts pinned in `every_decided_open_item_is_amended_in_its_adr` (the entries, and the decided ones): change them in the same PR.
 
 - ADR-0004: "Validate item 6 with a second ruleset that has a different number of players."
 - ADR-0004: "Effect resolution model and hidden information are not yet decided" — decided by ADR-0023
@@ -24,10 +24,15 @@ A new ADR that adds an open item adds its bullet here.
 - ADR-0031: "an incremental Relabelled Game is a later ticket if a measurement asks for it"
 - ADR-0031: "so the leak check does not cover a leak of the Random State"
 - ADR-0033: "the Card Choice is a later ticket's" — decided by ADR-0034
+- ADR-0034: "a peek (look, reveal), which the Card Choice does not do and a later ticket would decide"
 - ADR-0037: "Out of scope**, for later tickets: activated abilities" — decided by ADR-0038
 - ADR-0037: "the Response Golden Game and a Response self-play pin" — decided by ADR-0039
 - ADR-0037: "replacement effects, layering, durations"
+- ADR-0038: "Out of scope**, for later tickets: abilities in the Action phase"
+- ADR-0038: "coverage counts, the Response Golden Game and pins ([36])" — decided by ADR-0039
+- ADR-0046: "splitting the Small test is the next step and is for a later ticket"
 - ADR-0047: "what a face-down card does or does not do is not decided here" — decided by ADR-0051
 - ADR-0048: "Known limit: the instance state of a Concealed Card is public"
+- ADR-0048: "a listing that is not repeated are the options, for a later ticket"
 - ADR-0051: "The param a `from_item_below` names is not checked at load time" — decided by ADR-0053
 - ADR-0057: "Options for [56], none taken here" — decided by ADR-0058

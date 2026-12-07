@@ -84,5 +84,3 @@ Amended by ADR-0053: the Duel Seed Ranges are played under `Checks::EngineOnly`,
 Amended by ADR-0055: the Duel Golden Game script moved (marked where it stands).
 
 Amended by ADR-0057: the Seed Ranges round-trip every record over the wire and the test profile is measured again (marked where they stand).
-
-Amended by ADR-0058: the test profile and the `selfplay` time (marked where they stand).
