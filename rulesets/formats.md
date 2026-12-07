@@ -257,9 +257,9 @@ What a Local Game reports when a call fails (ADR-0060), written and read by `tcg
 - `format_version`: `1`.
 - `kind`: one of the twelve snake_case names below; any other string is `UnknownKind` at `kind`.
 - `path`: a string, or `null`. It is a definition or wire path such as `decks[1].inputs[0]`, `ruleset.meta.id` or `action.player`, or the name of an input of `LocalGame::new` (`seed`, `human_seat`), which is neither. Any string is read.
-- `message`: a string, for people. Nothing compares it.
+- `message`: a string, for people. Its text is not part of the contract, except that after the Game is created it is a fixed text (below).
 
-The kinds: `wire` (a Seed or an Observed Action that does not read: path `seed`, or the wire path of the error, `null` at the root), `load` (the ruleset, path `ruleset...`, or the catalog, `catalog...`), `deck` (`decks[i]...`), `creation` (the Game cannot be created from what loaded), `unknown_seat` (path `human_seat`), `not_your_decision`, `other_seat`, `unseen_card`, `rejected`, `game_over`, `record_unavailable` and `engine_fault`. The path of `creation` and of the last seven kinds is `null`. After the Game is created, the `message` is a fixed text for its kind or fault site and holds nothing beyond the Human Seat's view (ADR-0060).
+The kinds: `wire` (a Seed or an Observed Action that does not read: path `seed`, or the wire path of the error, `null` at the root), `load` (the ruleset, path `ruleset...`, or the catalog, `catalog...`), `deck` (`decks[i]...`), `creation` (the Game cannot be created from what loaded), `unknown_seat` (path `human_seat`), `not_your_decision`, `other_seat`, `unseen_card`, `rejected`, `game_over`, `record_unavailable` and `engine_fault`. The path of `creation` and of the last seven kinds is `null`. After the Game is created, the `message` is a fixed text for its kind or fault site and holds nothing beyond the Human Seat's view (ADR-0060); the one exception is `wire` from `act`, whose message quotes only the client's own document.
 
 A Seed is also read as bare decimal text, without JSON quotes (`read_seed`): digits only, no sign, no exponent, no leading zero (`InvalidDecimal`), at most `18446744073709551615` (`OutOfRange`); the error is at the root.
 

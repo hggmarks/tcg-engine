@@ -2,7 +2,7 @@
 //!
 //! A Session Error is what a session (the Local Game of `tcg-wasm`) reports when a call fails. It is
 //! a tagged object with the same fields for every kind: `format_version`, `kind`, `path` (a string
-//! or `null`) and `message` (for people: nothing compares it). It is written and read with every
+//! or `null`) and `message` (for people: its text is not part of the contract, except that a session's messages after creation are fixed texts, ADR-0060). It is written and read with every
 //! rule of ADR-0055; the `kind` is read first.
 
 use tcg_engine::definition_path::DefinitionPath;
