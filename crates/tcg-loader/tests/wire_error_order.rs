@@ -1115,10 +1115,20 @@ fn body_of<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     after.split("\n}\n").next()
 }
 
-/// Whether a test function of that name is in the tests of `tcg-wire` or `tcg-loader` and names
-/// `kind` in its body or in the body of a function of the same file that it calls (a test over a
-/// table of shapes names its kinds in the table's function), so that a pinned kind cannot name a
-/// test that does not exercise it.
+/// Whether `body` names `kind` in code: as the quoted string `"kind"` on a line that is not a
+/// comment (so `unseen_zone_shuffled` or a `// zone_shuffled` does not name `zone_shuffled`).
+fn names_in_code(body: &str, kind: &str) -> bool {
+    let quoted = format!("\"{kind}\"");
+    body.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .any(|line| line.contains(&quoted))
+}
+
+/// Whether a test function of that name is in the tests of `tcg-wire` or `tcg-loader` and *names*
+/// `kind` in code in its body or in the body of a function of the same file that it calls (a test
+/// over a table of shapes names its kinds in the table's function). This is all it proves: that the
+/// entry names a test that mentions the kind, so a typo or a deleted test fails here; that the test
+/// pins the field order of the kind is for review.
 fn is_a_test_naming(name: &str, kind: &str) -> bool {
     ["tcg-wire", "tcg-loader"].iter().any(|krate| {
         let directory = format!("{}/../{krate}/tests", env!("CARGO_MANIFEST_DIR"));
@@ -1131,14 +1141,14 @@ fn is_a_test_naming(name: &str, kind: &str) -> bool {
                     let Some(body) = body_of(&text, name) else {
                         return false;
                     };
-                    body.contains(kind)
+                    names_in_code(body, kind)
                         || text.lines().any(|line| {
                             line.strip_prefix("fn ")
                                 .and_then(|rest| rest.split_once('('))
                                 .is_some_and(|(callee, _)| {
                                     body.contains(&format!("{callee}("))
                                         && body_of(&text, callee)
-                                            .is_some_and(|callee| callee.contains(kind))
+                                            .is_some_and(|callee| names_in_code(callee, kind))
                                 })
                         })
                 })
