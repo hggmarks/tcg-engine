@@ -1,6 +1,6 @@
 //! The Wire Format of the engine's values: a Game Record and an Action as canonical JSON
 //! (ADR-0055), and what a client receives and sends, an Observed Step and an Observed Action
-//! (ADR-0056).
+//! (ADR-0056), and what a session reports when a call fails, a Session Error (ADR-0060).
 //!
 //! A document is a JSON object whose first field is `format_version`; only Format Version 1
 //! exists. The text is canonical: fields in a fixed declared order, no maps, one fixed pretty
@@ -47,13 +47,16 @@ mod node;
 mod observed_read;
 mod observed_write;
 mod read;
+mod session_error;
 mod write;
 
 use tcg_engine::declarative::{
     Action, DeclarativeRuleset, GameRecord, ObservedAction, ObservedStep,
 };
+use tcg_engine::random::Seed;
 
 pub use error::{WireError, WireErrorKind, WireType};
+pub use session_error::{SessionError, SessionErrorKind};
 
 /// The only Format Version there is.
 pub const FORMAT_VERSION: u32 = 1;
@@ -100,4 +103,21 @@ pub fn write_observed_action(action: &ObservedAction) -> String {
 /// `DeclarativeRuleset::translate_action`, which checks the handles against the Observer.
 pub fn read_observed_action(text: &str) -> Result<ObservedAction, WireError> {
     observed_read::read_observed_action(text)
+}
+
+/// Writes a Session Error as a canonical JSON document (ADR-0060).
+pub fn write_session_error(error: &SessionError) -> String {
+    session_error::write_session_error(error)
+}
+
+/// Reads a Session Error document, with every rule of ADR-0055: the `kind` is read first.
+pub fn read_session_error(text: &str) -> Result<SessionError, WireError> {
+    session_error::read_session_error(text)
+}
+
+/// Reads a Seed as bare text, the decimal of a Game Record's `seed` without its JSON quotes:
+/// digits only, no sign, no exponent, no leading zero, at most `u64::MAX`. The error is at the
+/// root (ADR-0060).
+pub fn read_seed(text: &str) -> Result<Seed, WireError> {
+    session_error::read_seed(text)
 }
