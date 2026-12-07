@@ -3,8 +3,10 @@ name = "tcg-wasm"
 version = "0.1.0"
 edition = "2021"
 
+# `cdylib` is what `wasm-bindgen` reads; `rlib` is what the tests and in-process callers link.
 [lib]
 path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
 
 [lints]
 workspace = true
@@ -13,6 +15,14 @@ workspace = true
 tcg-engine = { path = "../.." }
 tcg-loader = { path = "../tcg-loader" }
 tcg-wire = { path = "../tcg-wire" }
+# Pinned with `=` (ADR-0061): the `wasm-bindgen` CLI of the page build and of the smoke test must be
+# this exact version, and a minor release of the crate changes the glue it generates.
+wasm-bindgen = "=0.2.130"
 
 [dev-dependencies]
 tcg-selfplay = { path = "../tcg-selfplay" }
+
+# The Node smoke test (`tests/node_smoke.rs`) runs only on wasm32.
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "=0.3.80"
+js-sys = "=0.3.107"

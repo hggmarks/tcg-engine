@@ -4,10 +4,11 @@
 //! missing field and the values in declared order.
 
 use tcg_engine::definition_path::DefinitionPath;
+use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_wire::{
-    read_seed, read_session_error, write_session_error, SessionError, SessionErrorKind, WireError,
-    WireErrorKind, WireType,
+    read_player_id, read_seed, read_session_error, write_session_error, SessionError,
+    SessionErrorKind, WireError, WireErrorKind, WireType,
 };
 
 const NAMES: [&str; 12] = [
@@ -247,4 +248,40 @@ fn a_seed_is_read_as_bare_decimal_text() {
         read_seed("18446744073709551616"),
         Err(wire_error(root(), WireErrorKind::OutOfRange))
     );
+}
+
+#[test]
+fn a_player_id_is_read_as_bare_decimal_text() {
+    assert_eq!(read_player_id("0"), Ok(PlayerId(0)));
+    assert_eq!(read_player_id("1"), Ok(PlayerId(1)));
+    assert_eq!(read_player_id("42"), Ok(PlayerId(42)));
+    assert_eq!(read_player_id("4294967295"), Ok(PlayerId(u32::MAX)));
+}
+
+#[test]
+fn a_player_id_that_is_not_a_decimal_is_invalid_at_the_root() {
+    for bad in ["01", "-1", "+1", "", "1e3", " 1", "1 ", "0x1", "\u{ff11}"] {
+        assert_eq!(
+            read_player_id(bad),
+            Err(wire_error(
+                root(),
+                WireErrorKind::InvalidDecimal {
+                    text: bad.to_owned()
+                }
+            )),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn a_player_id_past_u32_is_out_of_range_at_the_root() {
+    // The least value past the range of a `u32`, one that is a `u64` and one that is not.
+    for bad in ["4294967296", "18446744073709551615", "18446744073709551616"] {
+        assert_eq!(
+            read_player_id(bad),
+            Err(wire_error(root(), WireErrorKind::OutOfRange)),
+            "{bad:?}"
+        );
+    }
 }
