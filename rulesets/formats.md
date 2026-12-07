@@ -241,6 +241,28 @@ A card is named by its **Observed Card**, a `u32` number: no document holds a Ca
 
 The Observed Steps of the `duel-flip-ambush` Golden Game are committed for each Player, `crates/tcg-loader/tests/golden/duel-flip-ambush.observed-steps/player-<p>/<nn>.json` (`00` the Opening Position, `01` to `25` one per Action), written by the ignored test `regenerate_golden_observed_steps`.
 
+## Session Error (Format Version 1)
+
+What a Local Game reports when a call fails (ADR-0060), written and read by `tcg-wire` (`write_session_error`, `read_session_error`). Everything of the first section holds: canonical JSON, `format_version` first and checked before anything else, any whitespace and field order read, the first error wins (the `kind` first, then a duplicate, an unknown and a missing field, then the values in declared order), no panic. It is a tagged object whose fields are the same for every kind, in this order:
+
+```json
+{
+  "format_version": 1,
+  "kind": "rejected",
+  "path": null,
+  "message": "the Action is not legal here"
+}
+```
+
+- `format_version`: `1`.
+- `kind`: one of the twelve snake_case names below; any other string is `UnknownKind` at `kind`.
+- `path`: a string, a definition or wire path such as `decks[1].inputs[0]`, `ruleset.meta.id` or `action.player`, or `null`. Any string is read.
+- `message`: a string, for people. Nothing compares it.
+
+The kinds: `wire` (a Seed or an Observed Action that does not read: path `seed`, or the wire path of the error, `null` at the root), `load` (the ruleset, path `ruleset...`, or the catalog, `catalog...`), `deck` (`decks[i]...`), `creation` (the Game cannot be created from what loaded), `unknown_seat` (path `human_seat`), `not_your_decision`, `other_seat`, `unseen_card`, `rejected`, `game_over`, `record_unavailable` and `engine_fault`.
+
+A Seed is also read as bare decimal text, without JSON quotes (`read_seed`): digits only, no sign, no exponent, no leading zero (`InvalidDecimal`), at most `18446744073709551615` (`OutOfRange`); the error is at the root.
+
 ## Starter data for the Small Ruleset
 
 - `small-ruleset/small-catalog.yaml`: 3 Leaders, 16 creatures and the mana card.
