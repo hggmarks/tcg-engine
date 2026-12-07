@@ -2,6 +2,8 @@
 
 Amended by ADR-0060: `tcg-wasm` and `tcg-loader` join the test profile's `opt-level = 2` (marked where it stands).
 
+Amended by ADR-0061: the binding of [60] exists (marked where the clause stands).
+
 Amends ADR-0045 and ADR-0052 (*The test profile*: what it is and how long it takes), ADR-0053 (*The self-play cost*, the slowest-test paragraph and the back-link test paragraph, which guardrail #135 extends) and ADR-0057 (the round trips of Observed Steps, where the replay from the wire runs, *The test profile, measured* and the options for [56], which are now taken). Ticket [57] (#140) of the Phase J roadmap #139, and guardrails #132, #135 and #138. No ruleset, catalog, deck, pin, Golden Snapshot, digest, Golden Record or golden Observed Step file changes, no engine code changes, and no Invariant or `Checks` variant is added.
 
 **Decision.** Test time goes back under a budget that CI enforces, and two ADR rules that were only prose become tests.
@@ -36,6 +38,6 @@ Amends ADR-0045 and ADR-0052 (*The test profile*: what it is and how long it tak
 
 **Conflicts, amended in place.** ADR-0045 (*The test profile*; *For [44]*), ADR-0052 (*The test profile*) and ADR-0053 (*The self-play cost*; the slowest-test paragraph; the back-link test paragraph, which #135 extends) carry an `Amended by ADR-0058:` line and are marked where they stand. ADR-0057 is marked in its first decision (the Observed Step round trip is one write and one read), its second (the replay from the wire runs in the Seed Ranges of the Response and Duel Rulesets), *The test profile, measured* and the options for [56] (which were taken). ADR-0004 and ADR-0024 are marked as the first seeding findings. `CONTEXT.md` (*Wire Format*, *Observation Subset*, new *Test-Time Budget*, *Open-Item Registry* and *Marker*), `docs/guardrails.md` (registry rows of #132, #135, #138; the *Still in review only* row for marked clauses now says that keeping the old text is checked) and `CLAUDE.md` (the Definition of Done bullet on amending points at the checks) are updated.
 
-**Out of scope, by design.** New Invariants, an engine optimisation (the incremental Relabelled Game), what the round trips assert beyond (b), a per-test budget, and anything of [58] to [60] (the policy move, the `tcg-loader` wasm32 gate, `tcg-wasm`) *(Amended by ADR-0060: `tcg-wasm`, the session and the Session Error are ticket [59]'s and exist; only the binding is [60]'s)*.
+**Out of scope, by design.** New Invariants, an engine optimisation (the incremental Relabelled Game), what the round trips assert beyond (b), a per-test budget, and anything of [58] to [60] (the policy move, the `tcg-loader` wasm32 gate, `tcg-wasm`) *(Amended by ADR-0060: `tcg-wasm`, the session and the Session Error are ticket [59]'s and exist; only the binding is [60]'s *(Amended by ADR-0061: the binding exists, ticket [60]'s `bindings` module of `tcg-wasm`)*)*.
 
 **Status**: accepted

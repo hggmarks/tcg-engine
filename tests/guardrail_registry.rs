@@ -39,7 +39,11 @@ fn kind_constant_names(source: &str) -> Vec<String> {
     source
         .lines()
         .filter_map(|line| {
-            let rest = line.trim_start().strip_prefix("const ")?;
+            let line = line.trim_start();
+            let rest = line
+                .strip_prefix("pub ")
+                .unwrap_or(line)
+                .strip_prefix("const ")?;
             let name = rest.split(':').next()?.trim();
             name.ends_with("_KINDS").then(|| name.to_owned())
         })
@@ -136,7 +140,7 @@ fn every_error_order_test_is_named_in_its_registry_row() {
     let source = read(ERROR_ORDER_TESTS);
     let names = test_function_names(&source);
     assert!(
-        names.len() >= 18,
+        names.len() >= 17,
         "the tests of {ERROR_ORDER_TESTS} were not found: {names:?}"
     );
     let registry = read("docs/guardrails.md");

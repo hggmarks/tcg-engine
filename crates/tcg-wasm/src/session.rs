@@ -27,8 +27,8 @@ use tcg_loader::{
     LoadError,
 };
 use tcg_wire::{
-    read_observed_action, read_player_id, read_seed, write_game_record, write_observed_step, SessionError,
-    SessionErrorKind, WireError,
+    read_observed_action, read_player_id, read_seed, write_game_record, write_observed_step,
+    SessionError, SessionErrorKind, WireError,
 };
 
 /// A Game in which one person, the Human Seat, plays against the Uniform Random Policy.

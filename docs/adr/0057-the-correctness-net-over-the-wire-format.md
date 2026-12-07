@@ -2,6 +2,8 @@
 
 Amended by ADR-0060: the Session Error adds a fourth list of kinds and a fourth coverage test, and its reader joins the error-order tables (marked where the clause stands).
 
+Amended by ADR-0061: the WASM bindings are out of scope no more (marked where the clause stands).
+
 Amends ADR-0020 (a Self-Play Failure is reported with its record as Wire Format JSON; the throughput), ADR-0045 and ADR-0052 (the Seed Ranges also assert the wire; the throughput and the test profile), ADR-0053 (what the self-play tests assert; the test times; "anything of [55]") and the out-of-scope sentences of ADR-0055 and ADR-0056, which defer the 1,000-Seed round trip, the failure report and the mutant tests to this ticket. Ticket [55] (#127) of the Phase I roadmap #122, and guardrail #131. No ruleset, catalog, deck, pin, Golden Snapshot, digest, Golden Record or golden Observed Step file changes, and no Invariant or `Checks` variant is added.
 
 **Decision.** The Wire Format (ADR-0055, ADR-0056) gets a correctness net of four kinds, all tests, none in the engine:
@@ -49,7 +51,7 @@ ADR-0053 measured 73.6 s for the `selfplay` binary and 67 s for the workspace, o
 
 **Conflicts, amended in place.** ADR-0020 (the failure's report; the throughput paragraph), ADR-0045 (*The test profile*, *For [44]*), ADR-0052 (*Throughput, measured*, *The test profile*), ADR-0053 (*The self-play cost*, the slowest-test paragraph, the out-of-scope "[55]") and the out-of-scope sentences of ADR-0055 and ADR-0056 carry an `Amended by ADR-0057:` line and are marked where they stand. `CONTEXT.md` (*Self-Play*, *Self-Play Failure*, *Wire Format*, new *Failure Report*) and `docs/guardrails.md` (the registry row of #131; the *Still in review only* row for mutation testing) are updated.
 
-**Out of scope, by design.** New Invariants and `Checks` variants, other policies, any optimisation (the `selfplay` binary included), a binary format, migration between Format Versions, a container document for several steps, transport and WASM bindings, and any ruleset, catalog or deck change.
+**Out of scope, by design.** New Invariants and `Checks` variants, other policies, any optimisation (the `selfplay` binary included), a binary format, migration between Format Versions, a container document for several steps, transport and WASM bindings *(Amended by ADR-0061: they exist, as the `bindings` module of `tcg-wasm`)*, and any ruleset, catalog or deck change.
 
 **Status**: accepted
 
