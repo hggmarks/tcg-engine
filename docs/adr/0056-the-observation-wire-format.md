@@ -1,5 +1,7 @@
 # The Observation Wire Format
 
+Amended by ADR-0060: sessions are no longer out of scope: the Local Game of `tcg-wasm` is one (marked where the clause stands).
+
 Amends ADR-0028 (an Observed GameState can be built from its parts; the Viewer kinds; an unseen zone's count is a `u32`), ADR-0029 (the Observed Events, the Taken Action and the Observed Answer have a Wire Format), ADR-0030 (the Observed Action has a Wire Format; "serde" out of scope), ADR-0031 and ADR-0048 (the Observed Step and the function that builds it live in the engine), and ADR-0055 (its Wire Format gains the observation documents; "an enum is an object" gains the fieldless enums; the 64-bit rule gains signed values; its out-of-scope "[54]"). Ticket [54] (#126) of the Phase I roadmap #122. No ruleset, catalog, deck, pin, Golden Snapshot, digest or Golden Record file changes.
 
 **Decision.** What a client receives and sends has a Wire Format, in Format Version 1 and `tcg-wire`, with every rule of ADR-0055 (canonical JSON, fixed field order, no maps, one pretty layout, any whitespace and field order read, two stages, the first error wins in the same order, no panic): an **Observed Step document** (`format_version`, `viewer`, `events`, `taken`, `state`, `derived_reads`, `legal_actions`; one per Transition per Viewer, and one for the Opening Position) and an **Observed Action document** (`format_version`, `action`). `write_observed_step`, `read_observed_step`, `write_observed_action` and `read_observed_action` are the four functions. The shape of every value is in `rulesets/formats.md`; a card is its Observed Card, a `u32` number, and no document holds a Card Instance Id (a test lists the object keys of every committed and self-played document against a fixed vocabulary).
@@ -18,7 +20,7 @@ Amends ADR-0028 (an Observed GameState can be built from its parts; the Viewer k
 
 **Conflicts, amended in place.** ADR-0028 (the Observed GameState "built by an Observer"; Viewer kinds; the zone count), ADR-0029 (the Observed Events, the Taken Action), ADR-0030 (§5 translating back; "serde" out of scope), ADR-0031 and ADR-0048 (where the Observed Step is defined and built) and ADR-0055 (the "object with a `kind`" rule, the 64-bit rule, the out-of-scope "[54]", the crate's `Other` node) are each marked where they stand.
 
-**Out of scope.** Deltas between Observed Steps, transport, sessions and an authority model, the 1,000-Seed round trip, mutant tests and failure reports ([55]) *(Amended by ADR-0057: they are done)*, any change to what a Viewer observes, WASM bindings, and a container document for several steps.
+**Out of scope.** Deltas between Observed Steps, transport, sessions *(Amended by ADR-0060: the Local Game of `tcg-wasm` is a session, one Human Seat against the Uniform Random Policy)* and an authority model, the 1,000-Seed round trip, mutant tests and failure reports ([55]) *(Amended by ADR-0057: they are done)*, any change to what a Viewer observes, WASM bindings, and a container document for several steps.
 
 **Status**: accepted
 

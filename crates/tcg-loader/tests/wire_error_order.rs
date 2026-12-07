@@ -23,6 +23,9 @@
 //! - The chain inside one object (generated, one row set per shape of object): a `kind` that is
 //!   wrong, then a duplicate field, then an unknown field, then a missing field, then the first
 //!   value, each adjacent pair both failing.
+//! - The Session Error (ticket #142, ADR-0060): one document per kind, once with a `path` and once
+//!   with a `null` one, through the same two generated tables. Its reader has one object and no
+//!   stage 2.
 //! - Stage 2 of the Game Record and of the Observed Step, pair by pair, and stage 1 before stage 2.
 //! - Replay's identity checks (ADR-0054), in `crates/tcg-selfplay/tests/selfplay/record_and_replay.rs`,
 //!   and the catalog's `from_item_below` pass (ADR-0053), in `tests/card_catalog.rs`
@@ -39,8 +42,9 @@ use tcg_engine::random::Seed;
 use tcg_loader::load_deck_list;
 use tcg_selfplay::self_play_observed;
 use tcg_wire::{
-    read_action, read_game_record, read_observed_action, read_observed_step, write_action,
-    write_observed_action, write_observed_step, WireError, WireErrorKind,
+    read_action, read_game_record, read_observed_action, read_observed_step, read_session_error,
+    write_action, write_observed_action, write_observed_step, write_session_error, SessionError,
+    SessionErrorKind, WireError, WireErrorKind,
 };
 use wire_goldens::{golden_records, GOLDEN_DIR};
 
@@ -699,6 +703,34 @@ fn read_an_observed_action(text: &str) -> Result<(), WireError> {
     read_observed_action(text).map(|_| ())
 }
 
+fn read_a_session_error(text: &str) -> Result<(), WireError> {
+    read_session_error(text).map(|_| ())
+}
+
+/// One Session Error document for each kind, with a `path` or with a `null` one. The tables
+/// deduplicate by the shape of a container, which includes its `kind`, so the two variants are
+/// played separately.
+fn session_error_documents(with_path: bool) -> Vec<(String, String)> {
+    SessionErrorKind::ALL
+        .iter()
+        .map(|kind| {
+            let error = SessionError {
+                kind: *kind,
+                path: with_path.then(|| "decks[1].inputs[0]".to_owned()),
+                message: "a message".to_owned(),
+            };
+            (
+                format!(
+                    "session error {} with {} path",
+                    kind.as_str(),
+                    if with_path { "a" } else { "a null" }
+                ),
+                write_session_error(&error),
+            )
+        })
+        .collect()
+}
+
 // ---- stage 1, pair by pair
 
 /// The row counts are pinned: a golden that gains a shape, or a reader that gains a field, changes
@@ -742,6 +774,23 @@ fn stage_1_of_an_observed_action_reports_the_earlier_of_each_adjacent_pair_of_ch
         "the Observed Action rows"
     );
     assert_no_failure(failures(&rows, &read_an_observed_action));
+}
+
+/// Per variant of the `path` (a string, `null`): one row for each of the three adjacent pairs of the
+/// four members, for each of the twelve kinds.
+const SESSION_ERROR_STAGE_1_ROWS: usize = 36;
+
+#[test]
+fn stage_1_of_a_session_error_reports_the_earlier_of_each_adjacent_pair_of_children() {
+    for with_path in [true, false] {
+        let rows = stage_1_rows(&session_error_documents(with_path));
+        assert_eq!(
+            rows.len(),
+            SESSION_ERROR_STAGE_1_ROWS,
+            "the Session Error rows, path {with_path}"
+        );
+        assert_no_failure(failures(&rows, &read_a_session_error));
+    }
 }
 
 // ---- the chain inside one object
@@ -791,6 +840,25 @@ fn an_object_of_an_observed_action_reports_kind_then_duplicate_then_unknown_then
         "the Observed Action chain rows"
     );
     assert_no_failure(failures(&rows, &read_an_observed_action));
+}
+
+/// Per variant of the `path`: for each of the twelve kinds, the four rows of the chain (a wrong
+/// `kind` and a duplicate field, a duplicate and an unknown field, an unknown and a missing field, a
+/// missing field and the first value).
+const SESSION_ERROR_CHAIN_ROWS: usize = 48;
+
+#[test]
+fn an_object_of_a_session_error_reports_kind_then_duplicate_then_unknown_then_missing_then_values()
+{
+    for with_path in [true, false] {
+        let rows = chain_rows(&session_error_documents(with_path));
+        assert_eq!(
+            rows.len(),
+            SESSION_ERROR_CHAIN_ROWS,
+            "the Session Error chain rows, path {with_path}"
+        );
+        assert_no_failure(failures(&rows, &read_a_session_error));
+    }
 }
 
 // ---- stage 2, and stage 1 before stage 2
@@ -1067,6 +1135,23 @@ const OBSERVED_STEP_KINDS: &[&str] = &[
     "unseen",
 ];
 
+/// Every `kind` the writer can emit in a Session Error document (`rulesets/formats.md`,
+/// `session_error.rs`): the twelve Session Error kinds.
+const SESSION_ERROR_KINDS: &[&str] = &[
+    "wire",
+    "load",
+    "deck",
+    "creation",
+    "unknown_seat",
+    "not_your_decision",
+    "other_seat",
+    "unseen_card",
+    "rejected",
+    "game_over",
+    "record_unavailable",
+    "engine_fault",
+];
+
 /// The kinds that no generated row reaches, and the test that pins the order of their fields
 /// instead (a test of `tcg-wire` or of this crate, found by name). A kind is listed only if no
 /// row reaches it: when one does, the entry is stale and the test says so.
@@ -1189,6 +1274,7 @@ fn assert_kinds_covered(what: &str, listed: &[&str], reached: &BTreeSet<String>)
             .iter()
             .chain(OBSERVED_ACTION_KINDS)
             .chain(OBSERVED_STEP_KINDS)
+            .chain(SESSION_ERROR_KINDS)
             .any(|listed| listed == kind);
         if !known {
             wrong.push(format!(
@@ -1225,5 +1311,16 @@ fn every_kind_of_an_observed_action_is_reached_by_a_generated_row_or_pinned_else
         "Observed Action",
         OBSERVED_ACTION_KINDS,
         &kinds_reached(&observed_action_documents()),
+    );
+}
+
+#[test]
+fn every_kind_of_a_session_error_is_reached_by_a_generated_row_or_pinned_elsewhere() {
+    let mut documents = session_error_documents(true);
+    documents.extend(session_error_documents(false));
+    assert_kinds_covered(
+        "Session Error",
+        SESSION_ERROR_KINDS,
+        &kinds_reached(&documents),
     );
 }

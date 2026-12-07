@@ -1,6 +1,6 @@
 # File formats
 
-The formats of the ruleset, card catalog and deck list files, and (at the end) of the Game Record, Action, Observed Step and Observed Action documents. The first three are YAML in the restricted subset of ADR-0004: no anchors, aliases, tags, merge keys, duplicate keys or multiple documents, and no implicit typing (`yes` is not a bool, `~` is not a text). The YAML is version 1.2, read by `serde-saphyr`: the key `on` of a triggered Card Effect is written unquoted, which a YAML 1.1 reader would read as `true` (ADR-0046). Numbers and bools in the keys of the format (`version`, `players`, `size`, `max_copies`, `count`, `ordered`, `effects` and so on) must be unquoted YAML scalars: a quoted `"3"` or `"true"` is a text and is rejected, as is `yes`. Unknown keys are rejected. Anything where order matters is a list. The decisions are in ADR-0008 and ADR-0009.
+The formats of the ruleset, card catalog and deck list files, and of the Wire Format documents (Format Version 1): the Game Record, Action, Observed Step, Observed Action and Session Error. The first three are YAML in the restricted subset of ADR-0004: no anchors, aliases, tags, merge keys, duplicate keys or multiple documents, and no implicit typing (`yes` is not a bool, `~` is not a text). The YAML is version 1.2, read by `serde-saphyr`: the key `on` of a triggered Card Effect is written unquoted, which a YAML 1.1 reader would read as `true` (ADR-0046). Numbers and bools in the keys of the format (`version`, `players`, `size`, `max_copies`, `count`, `ordered`, `effects` and so on) must be unquoted YAML scalars: a quoted `"3"` or `"true"` is a text and is rejected, as is `yes`. Unknown keys are rejected. Anything where order matters is a list. The decisions are in ADR-0008 and ADR-0009.
 
 To write your own files step by step, see [authoring-guide.md](authoring-guide.md).
 
@@ -240,6 +240,28 @@ A card is named by its **Observed Card**, a `u32` number: no document holds a Ca
 (The real text is laid out one field per line, and the example is abridged: folded, with an empty Observed GameState.)
 
 The Observed Steps of the `duel-flip-ambush` Golden Game are committed for each Player, `crates/tcg-loader/tests/golden/duel-flip-ambush.observed-steps/player-<p>/<nn>.json` (`00` the Opening Position, `01` to `25` one per Action), written by the ignored test `regenerate_golden_observed_steps`.
+
+## Session Error (Format Version 1)
+
+What a Local Game reports when a call fails (ADR-0060), written and read by `tcg-wire` (`write_session_error`, `read_session_error`). Everything of the section "Game Record and Action (Format Version 1)" holds: canonical JSON, `format_version` first and checked before anything else, any whitespace and field order read, the first error wins (the `kind` first, then a duplicate, an unknown and a missing field, then the values in declared order), no panic. It is a tagged object whose fields are the same for every kind, in this order:
+
+```json
+{
+  "format_version": 1,
+  "kind": "rejected",
+  "path": null,
+  "message": "the transition rejected this Action"
+}
+```
+
+- `format_version`: `1`.
+- `kind`: one of the twelve snake_case names below; any other string is `UnknownKind` at `kind`.
+- `path`: a string, or `null`. It is a definition or wire path such as `decks[1].inputs[0]`, `ruleset.meta.id` or `action.player`, or the name of an input of `LocalGame::new` (`seed`, `human_seat`), which is neither. Any string is read.
+- `message`: a string, for people. Its text is not part of the contract, except that after the Game is created it is a fixed text (below).
+
+The kinds: `wire` (a Seed or an Observed Action that does not read: path `seed`, or the wire path of the error, `null` at the root), `load` (the ruleset, path `ruleset...`, or the catalog, `catalog...`), `deck` (`decks[i]...`), `creation` (the Game cannot be created from what loaded), `unknown_seat` (path `human_seat`), `not_your_decision`, `other_seat`, `unseen_card`, `rejected`, `game_over`, `record_unavailable` and `engine_fault`. The path of `creation` and of the last seven kinds is `null`. After the Game is created, the `message` is a fixed text for its kind or fault site and holds nothing beyond the Human Seat's view (ADR-0060); the one exception is `wire` from `act`, whose message quotes only the client's own document.
+
+A Seed is also read as bare decimal text, without JSON quotes (`read_seed`): digits only, no sign, no exponent, no leading zero (`InvalidDecimal`), at most `18446744073709551615` (`OutOfRange`); the error is at the root.
 
 ## Starter data for the Small Ruleset
 
