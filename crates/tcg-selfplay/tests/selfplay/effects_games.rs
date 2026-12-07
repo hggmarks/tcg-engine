@@ -25,9 +25,9 @@ use tcg_selfplay::{
 
 use crate::common::{
     assert_same_game_but_for_cap_rejections, declared, digest_line, effects, effects_deck,
-    effects_decks, effects_with_ruleset, fnv1a, pin_difference, steps, DECK_A, DECK_B,
-    EFFECTS_CATALOG, EFFECTS_DECK_A, EFFECTS_DECK_B, EFFECTS_RULESET, FNV_START, MAX_STEPS,
-    SMALL_CATALOG, SMALL_RULESET,
+    effects_decks, effects_with_ruleset, fnv1a, pin_difference, record_round_trip_failure, steps,
+    DECK_A, DECK_B, EFFECTS_CATALOG, EFFECTS_DECK_A, EFFECTS_DECK_B, EFFECTS_RULESET, FNV_START,
+    MAX_STEPS, SMALL_CATALOG, SMALL_RULESET,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -545,9 +545,12 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<EffectsCoverage
     let mut longest = 0;
     let mut digests = Vec::new();
     let mut used = EffectsCoverage::default();
+    let mut round_trips = 0;
     for seed in seeds {
         match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
             Ok(game) => {
+                round_trips += 1;
+                failures.extend(record_round_trip_failure(&ruleset, &game.record));
                 used.add_game(&ruleset, &game);
                 if game.state.outcome().is_none() {
                     failures.push(format!("seed {seed}: the Game has no Terminal Outcome"));
@@ -561,10 +564,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<EffectsCoverage
                 longest = longest.max(game.record.actions().len());
                 digests.push(digest_line(seed, &game));
             }
-            Err(failure) => failures.push(format!(
-                "seed {}: failed after Action index {:?}: {:?}",
-                failure.seed.0, failure.action_index, failure.kind
-            )),
+            Err(failure) => failures.push(failure.to_string()),
         }
     }
     SeedRangePlay {
@@ -572,6 +572,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<EffectsCoverage
         longest,
         digests,
         used,
+        round_trips,
     }
 }
 
@@ -644,6 +645,13 @@ fn effects_self_play_covers_every_effect_use_and_matches_the_pin_over_1000_seeds
         );
     }
     let longest = plays.iter().map(|play| play.longest).max().unwrap_or(0);
+    // Every Game Record of the 1,000 Seeds was written and read back (the part tests list any
+    // failure), so a range that skipped its round trips fails here.
+    assert_eq!(
+        plays.iter().map(|play| play.round_trips).sum::<usize>(),
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "the Game Records round-tripped over the Wire Format"
+    );
     let mut used = EffectsCoverage::default();
     let mut digests = Vec::new();
     for play in &plays {

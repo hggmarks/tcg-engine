@@ -1,6 +1,7 @@
 //! Seeded self-play and invariant checks for the declarative engine (ADR-0020).
 //!
-//! This crate uses only the public API of `tcg-engine`. It plays whole Games with the Uniform
+//! This crate uses only the public API of `tcg-engine`, and `tcg-wire` to write a Game Record as
+//! Wire Format JSON in a Failure Report (ADR-0057). It plays whole Games with the Uniform
 //! Random Policy, checks the engine's invariants after every transition, and verifies Game
 //! Records. The engine core has no knowledge of it.
 
@@ -9,8 +10,8 @@ mod invariants;
 mod observations;
 
 pub use harness::{
-    self_play, verify_record, Checks, FailureKind, SelfPlayFailure, SelfPlayGame,
-    TriggerCapRejections, POLICY_STREAM,
+    self_play, self_play_observed, verify_record, Checks, FailureKind, SelfPlayFailure,
+    SelfPlayGame, TriggerCapRejections, FAILURE_RECORD_HEADING, POLICY_STREAM,
 };
 pub use invariants::{
     check_opening, check_recomputation, check_rejection, check_transition, Invariant,

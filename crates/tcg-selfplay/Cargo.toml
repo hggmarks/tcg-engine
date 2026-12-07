@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 tcg-engine = { path = "../.." }
+tcg-wire = { path = "../tcg-wire" }
 
 [dev-dependencies]
 tcg-loader = { path = "../tcg-loader" }
-tcg-wire = { path = "../tcg-wire" }

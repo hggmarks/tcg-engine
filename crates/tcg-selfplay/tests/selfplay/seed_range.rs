@@ -34,6 +34,9 @@ pub struct SeedRangePlay<U> {
     pub digests: Vec<String>,
     /// The coverage counts of the range's Games, summed.
     pub used: U,
+    /// The Game Records round-tripped over the Wire Format (`record_round_trip_failure`): one per
+    /// Game that ended, whatever the answer; a round trip that fails is also a line of `failures`.
+    pub round_trips: usize,
 }
 
 /// A write-once cache of the `PARTS` Seed Ranges of one ruleset's `total` pinned Seeds.

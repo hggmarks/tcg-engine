@@ -9,7 +9,7 @@
 
 use tcg_engine::declarative::{
     Action, DeclarativeRuleset, Event, GameCreation, GameState, ObservationError, ObservedEvent,
-    ObservedGameState, Observer, TakenAction, Viewer,
+    ObservedGameState, ObservedStep, Observer, TakenAction, Viewer,
 };
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset::{Observations, Transition};
@@ -62,12 +62,14 @@ fn failed_to_observe(viewer: Viewer, error: &ObservationError) -> InvariantViola
 
 impl Observing {
     /// The Viewers at the Opening Position, and the violations found there. `None` when the
-    /// checker runs no check over Observations.
+    /// checker runs no check over Observations. Each Observed Step it builds is handed to
+    /// `each_step`.
     pub(super) fn open(
         checker: &Checker<'_>,
         ruleset: &DeclarativeRuleset,
         seed: Seed,
         creation: &GameCreation,
+        each_step: &mut dyn FnMut(&ObservedStep),
     ) -> (Option<Observing>, Vec<InvariantViolation>) {
         if checker.consistency.is_none()
             && checker.hidden_cards.is_none()
@@ -100,12 +102,20 @@ impl Observing {
             observing.viewers.push(followed);
             outcomes.push(outcome);
         }
-        let violations = observing.check(checker, ruleset, outcomes, &creation.opening.state, None);
+        let violations = observing.check(
+            checker,
+            ruleset,
+            outcomes,
+            &creation.opening.state,
+            None,
+            each_step,
+        );
         (Some(observing), violations)
     }
 
     /// One accepted transition: every Viewer follows it, then the checks run, consistency for the
-    /// Viewers in seat order and then the leak check for the Viewers in seat order.
+    /// Viewers in seat order and then the leak check for the Viewers in seat order. Each Observed
+    /// Step it builds is handed to `each_step`.
     pub(super) fn step(
         &mut self,
         checker: &Checker<'_>,
@@ -113,6 +123,7 @@ impl Observing {
         prior: &GameState,
         action: &Action,
         transition: &Transition<GameState, Event>,
+        each_step: &mut dyn FnMut(&ObservedStep),
     ) -> Vec<InvariantViolation> {
         self.events.traces.push(transition.trace.events().to_vec());
         let outcomes: Vec<Outcome> = self
@@ -136,7 +147,14 @@ impl Observing {
                 )
             })
             .collect();
-        self.check(checker, ruleset, outcomes, &transition.state, Some(action))
+        self.check(
+            checker,
+            ruleset,
+            outcomes,
+            &transition.state,
+            Some(action),
+            each_step,
+        )
     }
 
     /// The round-trip check of every Viewer that is still followed, in seat order, on `state` and
@@ -165,6 +183,7 @@ impl Observing {
         outcomes: Vec<Outcome>,
         state: &GameState,
         action: Option<&Action>,
+        each_step: &mut dyn FnMut(&ObservedStep),
     ) -> Vec<InvariantViolation> {
         let mut violations = Vec::new();
 
@@ -216,6 +235,8 @@ impl Observing {
             return violations;
         };
         for (viewer, step) in followed_now {
+            // The step is what the Viewer observes, handed over before the leak check reads it.
+            each_step(&step);
             let hidden = hidden_cards(ruleset, viewer, &self.events);
             let relabelled = relabel(
                 ruleset,

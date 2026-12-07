@@ -130,6 +130,25 @@ pub struct SelfPlayFailure {
     pub kind: FailureKind,
 }
 
+/// The line of a failure's report after which the failure's Game Record follows, as Wire Format
+/// JSON (ADR-0057).
+pub const FAILURE_RECORD_HEADING: &str = "Game Record (Wire Format):";
+
+/// The Failure Report: the failure on one line, the heading [`FAILURE_RECORD_HEADING`] on the next,
+/// and then the Game Record as Wire Format JSON (ADR-0055), which already ends in a newline. Read
+/// back with `tcg_wire::read_game_record`, the record replays the Game on any machine (ADR-0057).
+impl std::fmt::Display for SelfPlayFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(
+            formatter,
+            "seed {}: failed after Action index {:?}: {:?}",
+            self.seed.0, self.action_index, self.kind
+        )?;
+        writeln!(formatter, "{FAILURE_RECORD_HEADING}")?;
+        formatter.write_str(&tcg_wire::write_game_record(&self.record))
+    }
+}
+
 fn failure(record: GameRecord, kind: FailureKind) -> Box<SelfPlayFailure> {
     Box::new(SelfPlayFailure {
         seed: record.seed(),
@@ -161,6 +180,31 @@ pub fn self_play(
     };
     play(ruleset, decks, seed, max_steps, checker)
 }
+
+/// Plays like `self_play(.., Checks::On)` and hands `each_step` every Observed Step the hidden
+/// cards check built: per step (the Opening Position, then each accepted Action), each live Viewer
+/// in seat order. A Viewer whose observation failed hands no more. The result is equal to
+/// `self_play(.., Checks::On)`'s: the harness builds these Observed Steps for the check anyway,
+/// and nothing is rebuilt or cloned for the caller (ADR-0057).
+pub fn self_play_observed(
+    ruleset: &DeclarativeRuleset,
+    decks: &[DeckList],
+    seed: Seed,
+    max_steps: usize,
+    each_step: &mut dyn FnMut(&ObservedStep),
+) -> Result<SelfPlayGame, Box<SelfPlayFailure>> {
+    play_observed(
+        ruleset,
+        decks,
+        seed,
+        max_steps,
+        Some(&REAL_CHECKS),
+        each_step,
+    )
+}
+
+/// The sink of the callers that want no Observed Step.
+fn no_step(_: &ObservedStep) {}
 
 /// The invariant checks that self-play and verification run. The public functions pass
 /// [`REAL_CHECKS`]; the unit tests of this module pass checks that report a violation they choose,
@@ -248,6 +292,7 @@ fn open(
     decks: &[DeckList],
     creation: &GameCreation,
     seed: Seed,
+    each_step: &mut dyn FnMut(&ObservedStep),
 ) -> (GameState, Option<Observing>, Vec<InvariantViolation>) {
     let mut violations = (checker.opening)(ruleset, decks, creation);
     let recomputed = match fold(&creation.empty, creation.opening.trace.events()) {
@@ -263,9 +308,20 @@ fn open(
             creation.empty.clone()
         }
     };
-    let (observing, observed) = Observing::open(checker, ruleset, seed, creation);
+    let (observing, observed) = Observing::open(checker, ruleset, seed, creation, each_step);
     violations.extend(observed);
     (recomputed, observing, violations)
+}
+
+/// The Viewers of a Game and the sink that is handed the Observed Steps they build.
+type Watching<'a> = (&'a mut Observing, &'a mut dyn FnMut(&ObservedStep));
+
+/// The Viewers and the sink together, when there are Viewers.
+fn watching<'a>(
+    observing: Option<&'a mut Observing>,
+    each_step: &'a mut dyn FnMut(&ObservedStep),
+) -> Option<Watching<'a>> {
+    observing.map(|observing| (observing, each_step))
 }
 
 /// The violations of one accepted transition, and the Recomputed GameState after it: the
@@ -278,7 +334,7 @@ fn step_checks(
     action: &Action,
     transition: &Transition<GameState, Event>,
     recomputed: &GameState,
-    observing: Option<&mut Observing>,
+    observing: Option<Watching<'_>>,
 ) -> (GameState, Vec<InvariantViolation>) {
     let (trace, next) = (&transition.trace, &transition.state);
     let mut violations = (checker.transition)(ruleset, prior, trace, next);
@@ -292,8 +348,8 @@ fn step_checks(
             recomputed.clone()
         }
     };
-    if let Some(observing) = observing {
-        violations.extend(observing.step(checker, ruleset, prior, action, transition));
+    if let Some((observing, each_step)) = observing {
+        violations.extend(observing.step(checker, ruleset, prior, action, transition, each_step));
     }
     (folded, violations)
 }
@@ -341,6 +397,18 @@ fn play(
     max_steps: usize,
     checker: Option<&Checker<'_>>,
 ) -> Result<SelfPlayGame, Box<SelfPlayFailure>> {
+    play_observed(ruleset, decks, seed, max_steps, checker, &mut no_step)
+}
+
+/// [`play`], handing each Observed Step the checks build to `each_step`.
+fn play_observed(
+    ruleset: &DeclarativeRuleset,
+    decks: &[DeckList],
+    seed: Seed,
+    max_steps: usize,
+    checker: Option<&Checker<'_>>,
+    each_step: &mut dyn FnMut(&ObservedStep),
+) -> Result<SelfPlayGame, Box<SelfPlayFailure>> {
     let mut record = GameRecord::new(ruleset, decks, seed);
     let creation = match ruleset.create_game(decks, seed) {
         Ok(creation) => creation,
@@ -349,7 +417,8 @@ fn play(
     let mut recomputed = None;
     let mut observing = None;
     if let Some(checker) = checker {
-        let (folded, viewers, violations) = open(checker, ruleset, decks, &creation, seed);
+        let (folded, viewers, violations) =
+            open(checker, ruleset, decks, &creation, seed, each_step);
         if !violations.is_empty() {
             return Err(failure(record, FailureKind::InvariantViolated(violations)));
         }
@@ -410,7 +479,7 @@ fn play(
                 &action,
                 &transition,
                 folded,
-                observing.as_mut(),
+                watching(observing.as_mut(), &mut *each_step),
             );
             if !violations.is_empty() {
                 return Err(failure(record, FailureKind::InvariantViolated(violations)));
@@ -478,8 +547,14 @@ fn verify(
         .create_game(record.decks(), record.seed())
         .map_err(|error| replay_failure(0, ReplayError::Creation(error)))?;
 
-    let (mut recomputed, mut observing, violations) =
-        open(checker, ruleset, record.decks(), &creation, record.seed());
+    let (mut recomputed, mut observing, violations) = open(
+        checker,
+        ruleset,
+        record.decks(),
+        &creation,
+        record.seed(),
+        &mut no_step,
+    );
     if !violations.is_empty() {
         return Err(cut(ruleset, record, 0, violations));
     }
@@ -499,7 +574,7 @@ fn verify(
             action,
             &transition,
             &recomputed,
-            observing.as_mut(),
+            watching(observing.as_mut(), &mut no_step),
         );
         if !violations.is_empty() {
             return Err(cut(ruleset, record, index.saturating_add(1), violations));

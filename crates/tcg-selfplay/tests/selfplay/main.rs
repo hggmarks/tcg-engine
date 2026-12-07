@@ -14,3 +14,4 @@ mod record_and_replay;
 mod response_games;
 mod seed_range;
 mod self_play_games;
+mod wire_replay;

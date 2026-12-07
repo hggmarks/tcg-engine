@@ -18,6 +18,8 @@ Amends ADR-0028 (an Observed GameState can be built from its parts; the Viewer k
 
 **Conflicts, amended in place.** ADR-0028 (the Observed GameState "built by an Observer"; Viewer kinds; the zone count), ADR-0029 (the Observed Events, the Taken Action), ADR-0030 (§5 translating back; "serde" out of scope), ADR-0031 and ADR-0048 (where the Observed Step is defined and built) and ADR-0055 (the "object with a `kind`" rule, the 64-bit rule, the out-of-scope "[54]", the crate's `Other` node) are each marked where they stand.
 
-**Out of scope.** Deltas between Observed Steps, transport, sessions and an authority model, the 1,000-Seed round trip, mutant tests and failure reports ([55]), any change to what a Viewer observes, WASM bindings, and a container document for several steps.
+**Out of scope.** Deltas between Observed Steps, transport, sessions and an authority model, the 1,000-Seed round trip, mutant tests and failure reports ([55]) *(Amended by ADR-0057: they are done)*, any change to what a Viewer observes, WASM bindings, and a container document for several steps.
 
 **Status**: accepted
+
+Amended by ADR-0057: the round trip of every self-played Observed Step, the mutant tests and the failure report exist (marked where they stand).

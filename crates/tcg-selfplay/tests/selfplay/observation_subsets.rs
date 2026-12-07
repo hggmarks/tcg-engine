@@ -10,17 +10,25 @@
 //! `transition` each recorded Action and observe per Viewer as needed. It never replays a prefix
 //! for each step, so it does not grow with the square of a Game's length.
 //!
+//! Every Observed Step each Viewer is handed and every Observed Legal Action in it is also written
+//! and read back over the Wire Format (ticket #127, ADR-0057): the same Observed Steps the hidden
+//! cards check built, handed over by `self_play_observed`, so no Game is played twice for it.
+//!
 //! Everything runs on the real rulesets, catalogs and sample decks.
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, DecisionKind, DeclarativeRuleset, Event, GameState, ObservedEvent, Viewer,
+    Action, Answer, DecisionKind, DeclarativeRuleset, Event, GameState, ObservedEvent,
+    ObservedStep, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::Face;
-use tcg_selfplay::{self_play, Checks, SelfPlayGame};
+use tcg_selfplay::{self_play_observed, SelfPlayGame};
+use tcg_wire::{
+    read_observed_action, read_observed_step, write_observed_action, write_observed_step,
+};
 
 use crate::common::{
     decks, duel, duel_decks, effects, effects_decks, response, response_decks, small, MAX_STEPS,
@@ -110,26 +118,111 @@ fn walk_observed(
     }
 }
 
-/// Plays Seeds `0..seeds` under `Checks::On` and sums `count` over the Games. A Game that fails a
-/// check is a failure line, never a panic, so the test reports every Seed.
+/// What the Wire Format round trips of a subset covered (ticket #127).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct WireRoundTrips {
+    /// The Observed Steps written and read back: one per Viewer, per step of each Game.
+    steps: usize,
+    /// The Observed Legal Actions written and read back, in the Observed Steps.
+    actions: usize,
+    /// What `steps` must be: for each Game that ended, one Observed Step per Viewer (two) for the
+    /// Opening Position and for each accepted Action.
+    expected_steps: usize,
+}
+
+/// The line of the first thing wrong with the round trip of an Observed Step, or `None`: it is
+/// written, read back as an equal value, and written again as the same bytes.
+fn observed_step_round_trip_failure(step: &ObservedStep) -> Option<String> {
+    let text = write_observed_step(step);
+    match read_observed_step(&text) {
+        Err(error) => Some(format!(
+            "an Observed Step of {:?} does not read back: {error}",
+            step.viewer
+        )),
+        Ok(read) if read != *step => Some(format!(
+            "an Observed Step of {:?} reads back as another value",
+            step.viewer
+        )),
+        Ok(read) => (write_observed_step(&read) != text).then(|| {
+            format!(
+                "an Observed Step of {:?} reads back and writes other bytes",
+                step.viewer
+            )
+        }),
+    }
+}
+
+/// The same for each Observed Legal Action of the step, with the number of them.
+fn observed_actions_round_trip_failures(step: &ObservedStep) -> (usize, Vec<String>) {
+    let mut failures = Vec::new();
+    for (index, action) in step.legal_actions.iter().enumerate() {
+        let text = write_observed_action(action);
+        let failure = match read_observed_action(&text) {
+            Err(error) => Some(format!("does not read back: {error}")),
+            Ok(read) if read != *action => Some("reads back as another value".to_owned()),
+            Ok(read) => (write_observed_action(&read) != text)
+                .then(|| "reads back and writes other bytes".to_owned()),
+        };
+        failures.extend(failure.map(|failure| {
+            format!(
+                "an Observed Legal Action {index} of {:?} {failure}",
+                step.viewer
+            )
+        }));
+    }
+    (step.legal_actions.len(), failures)
+}
+
+/// Plays Seeds `0..seeds` under `Checks::On` and sums `count` over the Games. Each Observed Step
+/// the Game hands over, and each Observed Legal Action in it, is written and read back over the
+/// Wire Format. A Game that fails a check is a failure line, never a panic, so the test reports
+/// every Seed; so is a round trip that fails.
 fn play_observed_subset<U: Default>(
     ruleset: &DeclarativeRuleset,
     decks: &[DeckList],
     seeds: u64,
     mut count: impl FnMut(&DeclarativeRuleset, &SelfPlayGame, &mut U),
-) -> (Vec<String>, U) {
+) -> (Vec<String>, U, WireRoundTrips) {
     let mut failures = Vec::new();
     let mut used = U::default();
+    let mut wire = WireRoundTrips::default();
     for seed in 0..seeds {
-        match self_play(ruleset, decks, Seed(seed), MAX_STEPS, Checks::On) {
-            Ok(game) => count(ruleset, &game, &mut used),
-            Err(failure) => failures.push(format!(
-                "seed {}: failed after Action index {:?}: {:?}",
-                failure.seed.0, failure.action_index, failure.kind
-            )),
+        let mut each_step = |step: &ObservedStep| {
+            wire.steps += 1;
+            failures.extend(
+                observed_step_round_trip_failure(step)
+                    .map(|failure| format!("seed {seed}: {failure}")),
+            );
+            let (actions, action_failures) = observed_actions_round_trip_failures(step);
+            wire.actions += actions;
+            failures.extend(
+                action_failures
+                    .into_iter()
+                    .map(|failure| format!("seed {seed}: {failure}")),
+            );
+        };
+        match self_play_observed(ruleset, decks, Seed(seed), MAX_STEPS, &mut each_step) {
+            Ok(game) => {
+                wire.expected_steps += 2 * (game.record.actions().len() + 1);
+                count(ruleset, &game, &mut used);
+            }
+            Err(failure) => failures.push(failure.to_string()),
         }
     }
-    (failures, used)
+    (failures, used, wire)
+}
+
+/// Asserts that every Viewer's every step went over the wire, and that there was something to say:
+/// the Observed Legal Actions were not all empty lists.
+fn assert_round_tripped_every_step(ruleset: &str, wire: WireRoundTrips) {
+    assert_eq!(
+        wire.steps, wire.expected_steps,
+        "the {ruleset} Observed Steps handed over are two for the Opening Position and for each accepted Action of each Game"
+    );
+    assert!(
+        wire.actions > 0,
+        "no Observed Legal Action of the {ruleset} subset went over the wire"
+    );
 }
 
 /// Fails, naming the field, for each count that is 0.
@@ -178,9 +271,10 @@ fn small_coverage(
 fn small_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
     let ruleset = small();
     let decks = decks(&ruleset);
-    let (failures, used): (_, SmallObservationCoverage) =
+    let (failures, used, wire): (_, SmallObservationCoverage, _) =
         play_observed_subset(&ruleset, &decks, SMALL_OBSERVED_SEEDS, small_coverage);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_round_tripped_every_step("Small", wire);
     assert_each_at_least_one(
         "Small",
         SMALL_OBSERVED_SEEDS,
@@ -236,9 +330,10 @@ fn effects_coverage(
 fn effects_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
     let ruleset = effects();
     let decks = effects_decks(&ruleset);
-    let (failures, used): (_, EffectsObservationCoverage) =
+    let (failures, used, wire): (_, EffectsObservationCoverage, _) =
         play_observed_subset(&ruleset, &decks, EFFECTS_OBSERVED_SEEDS, effects_coverage);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_round_tripped_every_step("Effects", wire);
     assert_each_at_least_one(
         "Effects",
         EFFECTS_OBSERVED_SEEDS,
@@ -288,9 +383,10 @@ fn response_coverage(
 fn response_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
     let ruleset = response();
     let decks = response_decks(&ruleset);
-    let (failures, used): (_, ResponseObservationCoverage) =
+    let (failures, used, wire): (_, ResponseObservationCoverage, _) =
         play_observed_subset(&ruleset, &decks, RESPONSE_OBSERVED_SEEDS, response_coverage);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_round_tripped_every_step("Response", wire);
     assert_each_at_least_one(
         "Response",
         RESPONSE_OBSERVED_SEEDS,
@@ -376,9 +472,10 @@ fn duel_coverage(
 fn duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
     let ruleset = duel();
     let decks = duel_decks(&ruleset);
-    let (failures, used): (_, DuelObservationCoverage) =
+    let (failures, used, wire): (_, DuelObservationCoverage, _) =
         play_observed_subset(&ruleset, &decks, DUEL_OBSERVED_SEEDS, duel_coverage);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_round_tripped_every_step("Duel", wire);
     assert_each_at_least_one(
         "Duel",
         DUEL_OBSERVED_SEEDS,
