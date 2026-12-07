@@ -23,6 +23,11 @@
 //!
 //! The functions below are pure over `&str`, each tested on fixed texts; the last test applies them
 //! to the real `docs/adr/`.
+//!
+//! The second half is guardrail #135 (ticket #140, ADR-0058): *an amended clause keeps its text*.
+//! Each ADR of `docs/adr/` is compared with its version at the merge base with `origin/main`: a
+//! line that existed may only gain a marker (`*(Amended by ADR-NNNN: ...)*`, nested ones included)
+//! or text inside a marker; a reworded or deleted line fails, naming the ADR and the line.
 
 use std::fs;
 use std::path::PathBuf;
@@ -313,5 +318,172 @@ fn every_amended_adr_carries_its_back_link() {
             ))
             .collect::<Vec<_>>()
             .join("; ")
+    );
+}
+
+// ---- Guardrail #135: an amended clause keeps its text (ticket #140, ADR-0058)
+
+/// The lines of `base` that `head` no longer holds. Each line is normalised: every marker
+/// parenthesis is removed (a `(` immediately followed by `Amended by ADR-`, `amended by ADR-`,
+/// `Superseded by ADR-` or `superseded by ADR-`, up to its balanced `)`, markers nest), together with
+/// the `*` emphasis around it and one preceding space, then the line is trimmed and its whitespace
+/// collapsed. A non-empty line of `base` must match, in order, a line of `head` with the same normalisation, new lines of `head`
+/// being free anywhere. The answer is those base lines, normalised, in order.
+fn changed_lines(base: &str, head: &str) -> Vec<String> {
+    todo!("ADR-0058: {base} {head}")
+}
+
+/// The failures of `(file name, text at the base, text now)` triples, one line each, naming the ADR
+/// file and the line.
+fn text_failures(adrs: &[(String, String, String)]) -> Vec<String> {
+    adrs.iter()
+        .flat_map(|(name, base, head)| {
+            changed_lines(base, head)
+                .into_iter()
+                .map(move |line| format!("{name}: `{line}` was reworded or deleted"))
+        })
+        .collect()
+}
+
+const BASE_ADR: &str = "# The Events\n\nA first clause that stays.\nA second clause that is exact.\n\n**Status**: accepted\n";
+
+#[test]
+fn a_reworded_line_of_an_existing_adr_is_named() {
+    let head = BASE_ADR.replace("that is exact", "that is now vague");
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec!["A second clause that is exact.".to_string()]
+    );
+    // The failure line names the ADR file and the base line.
+    assert_eq!(
+        text_failures(&[("0010-the-events.md".to_string(), BASE_ADR.to_string(), head)]),
+        vec![
+            "0010-the-events.md: `A second clause that is exact.` was reworded or deleted"
+                .to_string()
+        ]
+    );
+    // A change of the heading is a reworded line too, and the order of the answer follows the base.
+    let head = BASE_ADR
+        .replace("The Events", "The Event Log")
+        .replace("accepted", "rejected");
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec![
+            "# The Events".to_string(),
+            "**Status**: accepted".to_string()
+        ]
+    );
+}
+
+#[test]
+fn a_deleted_line_of_an_existing_adr_is_named() {
+    let head = BASE_ADR.replace("A first clause that stays.\n", "");
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec!["A first clause that stays.".to_string()]
+    );
+    // Moving a line before another is a reorder, not an unchanged text: the monotone match fails.
+    let head = BASE_ADR.replace(
+        "A first clause that stays.\nA second clause that is exact.",
+        "A second clause that is exact.\nA first clause that stays.",
+    );
+    assert_eq!(
+        changed_lines(BASE_ADR, &head),
+        vec!["A second clause that is exact.".to_string()]
+    );
+}
+
+#[test]
+fn a_clause_that_gains_an_amended_by_marker_keeps_its_text() {
+    // An inline marker after the clause, one in the middle of a line, a nested one, and a new
+    // `Amended by` line on top: the text of every base line is still there.
+    let head = "Amended by ADR-0099: the first clause is marked where it stands.\n\
+        # The Events\n\n\
+        A first clause that stays. *(Amended by ADR-0099: it is `v2` now (see ADR-0098). *(Superseded by ADR-0100: v3.)*)*\n\
+        A second *(amended by ADR-0099: the word.)* clause that is exact.\n\n\
+        **Status**: accepted\n";
+    assert!(changed_lines(BASE_ADR, head).is_empty());
+    // A marker whose first `)` is inside a sub-parenthesis is removed up to its balanced one.
+    let nested = "# The Events\nA first clause that stays. *(Amended by ADR-0099: a (b) c)* tail\n";
+    assert_eq!(
+        changed_lines("# The Events\nA first clause that stays. tail\n", nested),
+        Vec::<String>::new()
+    );
+    // The same markers in the base are ignored too, so a line keeps matching once it is marked.
+    assert!(changed_lines(head, head).is_empty());
+    // An unbalanced marker is not removed, so the line it sits in no longer matches.
+    let unbalanced = "# The Events\nA first clause that stays. *(Amended by ADR-0099: open\n";
+    assert_eq!(
+        changed_lines("# The Events\nA first clause that stays.\n", unbalanced),
+        vec!["A first clause that stays.".to_string()]
+    );
+}
+
+#[test]
+fn added_lines_and_text_inside_a_marker_are_free() {
+    // New lines anywhere: first, between, after.
+    let head = "A new first line\n# The Events\n\nA new paragraph.\n\nA first clause that stays.\nOne more line\nA second clause that is exact.\n\n**Status**: accepted\nAmended by ADR-0099: x\n";
+    assert!(changed_lines(BASE_ADR, head).is_empty());
+    // Text inside an existing marker parenthesis may change.
+    let base = "# T\nA clause. *(Amended by ADR-0098: old words.)*\n";
+    let head = "# T\nA clause. *(Amended by ADR-0098: new words, and more (nested).)*\n";
+    assert!(changed_lines(base, head).is_empty());
+    // Whitespace around the markers and between words does not count.
+    let head = "# T\nA   clause.   *(Amended by ADR-0099: x)*   \n";
+    assert!(changed_lines("# T\nA clause.\n", head).is_empty());
+}
+
+#[test]
+fn every_existing_adr_keeps_the_text_of_its_lines() {
+    // The merge base with `origin/main`, or `main` when there is no remote. Without git or without
+    // a merge base the check cannot run: say so, visibly (CI fetches the history and a step before
+    // the tests fails when there is no merge base).
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let git = |args: &[&str]| -> Option<String> {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&root)
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    let Some(base) = ["origin/main", "main"]
+        .iter()
+        .find_map(|branch| git(&["merge-base", "HEAD", branch]))
+        .map(|base| base.trim().to_string())
+    else {
+        eprintln!(
+            "SKIPPED every_existing_adr_keeps_the_text_of_its_lines: no git history, or no merge base of HEAD with origin/main or main"
+        );
+        return;
+    };
+    let mut compared = Vec::new();
+    let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
+        .expect("docs/adr is readable")
+        .map(|entry| entry.expect("a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .collect();
+    paths.sort();
+    for path in paths {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a file name")
+            .to_string();
+        // An ADR absent at the base is new, and new ADRs are free.
+        let Some(at_base) = git(&["show", &format!("{base}:docs/adr/{name}")]) else {
+            continue;
+        };
+        let now = fs::read_to_string(&path).expect("an ADR is readable");
+        compared.push((name, at_base, now));
+    }
+    let failures = text_failures(&compared);
+    assert!(
+        failures.is_empty(),
+        "an existing ADR line was reworded or deleted (it may only gain a marker or new lines): {}",
+        failures.join("; ")
     );
 }
