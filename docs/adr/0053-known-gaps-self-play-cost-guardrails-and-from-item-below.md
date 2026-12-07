@@ -2,6 +2,8 @@
 
 Amended by ADR-0060: the panic and print lints are also denied at the crate root of `tcg-wasm` (marked where the clause stands).
 
+Amended by ADR-0062: the back-link test also checks the reverse direction (marked where the clause stands).
+
 Amends ADR-0020 and ADR-0031 (where the observation checks run), ADR-0026, ADR-0035, ADR-0039, ADR-0040, ADR-0045, ADR-0046 and ADR-0052 (the 1,000-Seed tests ran under `Checks::On`), ADR-0046 (its "No shared helper" clause) and ADR-0051 (its `from_item_below` known limit). Ticket [51] (#123), the first of Phase I's roadmap #122. Tests, lints, one catalog validation and docs: nothing in the engine's behaviour or transitions, the harness API, `Checks`, `FailureKind`, the Uniform Random Policy, `MAX_STEPS`, any pin, Golden Game, snapshot, ruleset `.yaml`, catalog or deck changes.
 
 **The self-play cost.** *(Amended by ADR-0058: the Wire Format round trips are cheaper (an Observed Step is written and read once), the replay from the wire of the Response and Duel Rulesets runs inside their Seed Ranges, and the test profile optimises `tcg-wire` and `serde_json`: the `selfplay` binary alone is about 73 to 83 s, measured in ADR-0058.)* *(Amended by ADR-0057: the per-Game assertions of the four 1,000-Seed tests also include the Wire Format round trip of the Game Record, and the observation subsets also round-trip every Observed Step and Observed Legal Action, so what the self-play tests assert grows and the test times below are no longer current.)* The four 1,000-Seed tests (Small, Effects, Response, Duel) run `Checks::EngineOnly`: the nine engine Invariants, with the per-Game assertions, the four Self-Play Pins and every coverage count unchanged in value (pins and counts are byte-identical; the Seed Ranges stay where they were: four for Effects, Response and Duel). The three observation Invariants run under `Checks::On` over an **Observation Subset**, the Seeds `0..N` of each ruleset, one test each: `small_`, `effects_`, `response_` and `duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_100` (`observation_subsets.rs`). The tests that said "every invariant" now say "every engine invariant" (`..._with_every_engine_invariant_holding`).
@@ -56,5 +58,3 @@ Amended by ADR-0055: the panic and print lints are also denied at the crate root
 Amended by ADR-0057: what the self-play tests assert (the wire round trips) and the test times (marked where they stand).
 
 Amended by ADR-0058: the self-play cost and the back-link test (marked where they stand).
-
-Amended by ADR-0062: the back-link test also checks the reverse direction (marked where the clause stands).
