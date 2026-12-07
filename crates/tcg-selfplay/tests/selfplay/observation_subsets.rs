@@ -11,8 +11,9 @@
 //! for each step, so it does not grow with the square of a Game's length.
 //!
 //! Every Observed Step each Viewer is handed and every Observed Legal Action in it is also written
-//! and read back over the Wire Format (ticket #127, ADR-0057): the same Observed Steps the hidden
-//! cards check built, handed over by `self_play_observed`, so no Game is played twice for it.
+//! and read back as an equal value over the Wire Format (ticket #127, ADR-0057; one write and one
+//! read, ticket #140, ADR-0058): the same Observed Steps the hidden cards check built, handed over
+//! by `self_play_observed`, so no Game is played twice for it.
 //!
 //! Everything runs on the real rulesets, catalogs and sample decks.
 
@@ -131,21 +132,17 @@ struct WireRoundTrips {
 }
 
 /// The line of the first thing wrong with the round trip of an Observed Step, or `None`: it is
-/// written, read back as an equal value, and written again as the same bytes.
+/// written and read back as an equal value (one write, one read, a value comparison). The bytes
+/// are pinned on the golden Observed Steps (ADR-0056), not on every step of a Game (ADR-0058).
 fn observed_step_round_trip_failure(step: &ObservedStep) -> Option<String> {
-    let text = write_observed_step(step);
-    match read_observed_step(&text) {
+    match read_observed_step(&write_observed_step(step)) {
         Err(error) => Some(format!(
             "an Observed Step of {:?} does not read back: {error}",
             step.viewer
         )),
-        Ok(read) if read != *step => Some(format!(
-            "an Observed Step of {:?} reads back as another value",
-            step.viewer
-        )),
-        Ok(read) => (write_observed_step(&read) != text).then(|| {
+        Ok(read) => (read != *step).then(|| {
             format!(
-                "an Observed Step of {:?} reads back and writes other bytes",
+                "an Observed Step of {:?} reads back as another value",
                 step.viewer
             )
         }),
@@ -156,12 +153,9 @@ fn observed_step_round_trip_failure(step: &ObservedStep) -> Option<String> {
 fn observed_actions_round_trip_failures(step: &ObservedStep) -> (usize, Vec<String>) {
     let mut failures = Vec::new();
     for (index, action) in step.legal_actions.iter().enumerate() {
-        let text = write_observed_action(action);
-        let failure = match read_observed_action(&text) {
+        let failure = match read_observed_action(&write_observed_action(action)) {
             Err(error) => Some(format!("does not read back: {error}")),
-            Ok(read) if read != *action => Some("reads back as another value".to_owned()),
-            Ok(read) => (write_observed_action(&read) != text)
-                .then(|| "reads back and writes other bytes".to_owned()),
+            Ok(read) => (read != *action).then(|| "reads back as another value".to_owned()),
         };
         failures.extend(failure.map(|failure| {
             format!(
