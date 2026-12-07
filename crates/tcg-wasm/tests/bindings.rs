@@ -160,6 +160,46 @@ fn public_signatures(source: &str) -> Vec<(String, Vec<String>, String)> {
     signatures
 }
 
+/// What `code` exports to JavaScript besides a `pub fn`, whose signature `public_signatures` checks:
+/// a `pub` struct field (a field of an exported class is a property), a `pub async fn` (it returns
+/// a promise) and an accessor attribute (`getter`, `setter`).
+fn public_surface_violations(code: &str) -> Vec<String> {
+    let mut violations = Vec::new();
+    for line in code.lines().map(str::trim) {
+        if line.contains("pub async fn") {
+            violations.push(format!("a `pub async fn`: {line}"));
+        }
+        if line.starts_with("#[wasm_bindgen(")
+            && (line.contains("getter") || line.contains("setter"))
+        {
+            violations.push(format!("an accessor: {line}"));
+        }
+        if let Some(rest) = line.strip_prefix("pub ") {
+            let identifier: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            let after = rest.get(identifier.len()..).unwrap_or("").trim_start();
+            if !identifier.is_empty() && after.starts_with(':') {
+                violations.push(format!("a `pub` field: {line}"));
+            }
+        }
+    }
+    violations
+}
+
+#[test]
+fn the_public_surface_scan_names_a_field_an_async_fn_and_an_accessor() {
+    let clean = "pub struct A {\n    game: B,\n}\npub fn f(&self) -> String {}\n";
+    assert_eq!(public_surface_violations(clean), Vec::<String>::new());
+    let field = "pub struct A {\n    pub game: B,\n}\n";
+    assert_eq!(public_surface_violations(field).len(), 1);
+    let async_fn = "impl A {\n    pub async fn act(&mut self) {}\n}\n";
+    assert_eq!(public_surface_violations(async_fn).len(), 1);
+    let accessor = "#[wasm_bindgen(getter)]\npub fn game(&self) -> String {}\n#[wasm_bindgen(js_name = x, setter)]\n";
+    assert_eq!(public_surface_violations(accessor).len(), 2);
+}
+
 #[test]
 fn the_bindings_name_no_javascript_value_beyond_strings() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/bindings.rs");
@@ -173,6 +213,12 @@ fn the_bindings_name_no_javascript_value_beyond_strings() {
     for word in FORBIDDEN {
         assert!(!code.contains(word), "src/bindings.rs names `{word}`");
     }
+
+    let violations = public_surface_violations(&code);
+    assert!(
+        violations.is_empty(),
+        "src/bindings.rs exports more than its `pub fn`s: {violations:?}"
+    );
 
     let signatures = public_signatures(&code);
     let names: Vec<&str> = signatures
