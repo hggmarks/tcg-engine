@@ -30,7 +30,8 @@ const STEP_CAP: u32 = 5_000;
 
 #[wasm_bindgen(inline_js = r#"
 export function play(game, cap) {
-  const isTextOrNull = (value) => value === null || typeof value === 'string';
+  // wasm-bindgen writes an absent `Option<String>` as `undefined`, not `null`.
+  const isTextOrAbsent = (value) => value === undefined || typeof value === 'string';
   const text = (value, what) => {
     if (typeof value !== 'string') {
       throw new Error(what + ' is not a string: ' + typeof value);
@@ -54,10 +55,10 @@ export function play(game, cap) {
   for (;;) {
     for (;;) {
       const step = game.nextStep();
-      if (!isTextOrNull(step)) {
+      if (!isTextOrAbsent(step)) {
         throw new Error('nextStep() returned a ' + typeof step);
       }
-      if (step === null) {
+      if (step === undefined) {
         break;
       }
       last = step;

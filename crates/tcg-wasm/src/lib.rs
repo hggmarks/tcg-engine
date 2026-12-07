@@ -21,4 +21,5 @@
     clippy::dbg_macro
 )]
 
+pub mod bindings;
 pub mod session;
