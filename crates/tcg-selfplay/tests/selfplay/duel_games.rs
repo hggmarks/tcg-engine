@@ -20,11 +20,11 @@ use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
     ActionId, Face, FieldName, FieldValue, PhaseId, StateName, ZoneId,
 };
-use tcg_selfplay::{self_play, verify_record, Checks, SelfPlayGame, TriggerCapRejections};
+use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
     declared, digest_line, duel, duel_decks, edit, pin_difference, record_round_trip_failure,
-    DUEL_DECK_A, DUEL_DECK_B, MAX_STEPS,
+    replay_from_wire_failure, DUEL_DECK_A, DUEL_DECK_B, MAX_STEPS,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -456,12 +456,8 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<DuelRangeUse> {
                     ));
                 }
                 if seed < VERIFIED_SEEDS {
-                    if let Err(failure) = verify_record(&ruleset, &game.record) {
-                        play.failures.push(format!(
-                            "seed {seed}: the record does not verify: {:?}",
-                            failure.kind
-                        ));
-                    }
+                    play.failures
+                        .extend(replay_from_wire_failure(&ruleset, &game));
                 }
                 play.longest = play.longest.max(game.record.actions().len());
                 play.digests.push(digest_line(seed, &game));

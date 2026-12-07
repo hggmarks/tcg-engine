@@ -1,0 +1,7 @@
+# The test-time budget (guardrail #138, ADR-0058): the most seconds the `selfplay` test binary
+# (`cargo test -p tcg-selfplay --test selfplay`, already built) may take on the CI runner. The job
+# `selfplay-time-budget` of .github/workflows/test.yml runs .github/scripts/selfplay-time-budget.sh
+# and fails when the binary passes it.
+# Raising this number needs an ADR that gives the reason. See ADR-0058 for how it was measured.
+# The first line that is not a comment is the budget, an integer number of seconds:
+1200
