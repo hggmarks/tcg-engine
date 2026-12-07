@@ -4,4 +4,4 @@
 # and fails when the binary passes it.
 # Raising this number needs an ADR that gives the reason. See ADR-0058 for how it was measured.
 # The first line that is not a comment is the budget, an integer number of seconds:
-1200
+125
