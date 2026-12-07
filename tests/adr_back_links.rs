@@ -1338,21 +1338,85 @@ fn context_lines(text: &str) -> Vec<(usize, Line)> {
         .collect()
 }
 
+/// Whether `text` names an amendment in any form: `Amended by ADR-` or `Superseded by ADR-` (the
+/// first letter in either case) followed by a digit. The digit keeps a mention of the vocabulary
+/// (the backticked `Amended by ADR-` of an entry, `ADR-NNNN`) free.
+fn names_an_amendment(text: &str) -> bool {
+    [
+        "Amended by ADR-",
+        "amended by ADR-",
+        "Superseded by ADR-",
+        "superseded by ADR-",
+    ]
+    .iter()
+    .any(|phrase| {
+        text.match_indices(phrase).any(|(at, _)| {
+            text.get(at + phrase.len()..)
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(|c| c.is_ascii_digit())
+        })
+    })
+}
+
+/// Whether a line of `CONTEXT.md` *carries a marker*: it holds a standard marker (`*(Amended by
+/// ADR-NNNN: ...)*`, removed from its text), or its text still names an amendment in another form
+/// (`*Amended by ADR-NNNN: ...*` inside another parenthesis). For the second kind the marker is
+/// part of the text, so such a line is frozen as written: it may only gain a standard marker.
+fn carries_a_marker(line: &Line) -> bool {
+    !line.markers.is_empty() || names_an_amendment(&line.text)
+}
+
+/// How a failure shows a line: its text, or, for a line that holds only markers, its markers.
+fn context_line_text(line: &Line) -> String {
+    if line.text.is_empty() {
+        line.markers
+            .iter()
+            .map(|marker| format!("({} by ADR-{}{})", marker.kind, marker.adr, marker.text))
+            .collect::<Vec<_>>()
+            .join(" ")
+    } else {
+        line.text.clone()
+    }
+}
+
 /// The failures of `CONTEXT.md` against its text at the merge base, one line each, in the order
-/// (a) then (b):
+/// (a) then (b). A line *carries a marker* by `carries_a_marker`:
 ///
 /// - (a) a *marked line was reworded or deleted*: a base line that carries a marker has no head
-///   line with the same text whose markers all survive (`markers_survive`, as for the ADRs); named
-///   by its line number at the base;
+///   line with the same text whose standard markers all survive (`markers_survive`, as for the
+///   ADRs); named by its line number at the base;
 /// - (b) a *line was reworded and marked*: a head line that carries a marker has no base line with
 ///   the same text; named by its line number in the head. A new line that carries a marker is one.
 ///
 /// Only the lines that carry a marker are frozen: a line without a marker, in the base and in the
-/// head, is free, and so are new lines without one. A line that only gains a marker, or a marker
-/// that gains nested markers, passes, wherever the line moves.
+/// head, is free, and so are new lines without one. A line that only gains a standard marker, or a
+/// marker that gains nested markers, passes, wherever the line moves. The threat model is an honest
+/// mistake: each line is read alone, so a marker whose parenthesis closes on a later line is left
+/// in the text, and a marker written in a form that names no `Amended by ADR-<digit>` is not one.
 fn context_failures(base: &str, head: &str) -> Vec<String> {
-    let _ = (base, head);
-    Vec::new()
+    let base = context_lines(base);
+    let head = context_lines(head);
+    let mut failures = Vec::new();
+    for (number, line) in base.iter().filter(|(_, line)| carries_a_marker(line)) {
+        let kept = head.iter().any(|(_, held)| {
+            held.text == line.text && markers_survive(&line.markers, &held.markers)
+        });
+        if !kept {
+            failures.push(format!(
+                "CONTEXT.md:{number} (merge base): a marked line was reworded or deleted: `{}`",
+                context_line_text(line)
+            ));
+        }
+    }
+    for (number, line) in head.iter().filter(|(_, line)| carries_a_marker(line)) {
+        if !base.iter().any(|(_, old)| old.text == line.text) {
+            failures.push(format!(
+                "CONTEXT.md:{number}: a reworded or new line was given a marker: `{}`",
+                context_line_text(line)
+            ));
+        }
+    }
+    failures
 }
 
 /// `CONTEXT.md` against the merge base, as `(text at the base, text now)`; `None`, after saying so
@@ -1399,7 +1463,30 @@ fn a_reworded_or_deleted_marked_context_line_is_named() {
     assert_eq!(context_failures(BASE_CONTEXT, &no_marker), [named.as_str()]);
     let marker_reworded = BASE_CONTEXT.replace("of game execution", "of a Game");
     assert_eq!(context_failures(BASE_CONTEXT, &marker_reworded), [named]);
+    // A marker in another form, `*Amended by ADR-NNNN: ...*` inside a parenthesis, is part of the
+    // text of its line, so the line is frozen as written: reworded (and still carrying it, which is
+    // (b) too) or deleted.
+    let phase = "A period of play (ADR-0012; *Amended by ADR-0042: one or more Action Phases*).";
+    let named_phase =
+        format!("CONTEXT.md:7 (merge base): a marked line was reworded or deleted: `{phase}`");
+    let phase_reworded = NONSTANDARD_CONTEXT.replace("A period of play", "A span of play");
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &phase_reworded),
+        [
+            named_phase.as_str(),
+            "CONTEXT.md:7: a reworded or new line was given a marker: `A span of play (ADR-0012; *Amended by ADR-0042: one or more Action Phases*).`"
+        ]
+    );
+    let phase_deleted = NONSTANDARD_CONTEXT.replace(&format!("{phase}\n"), "");
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &phase_deleted),
+        [named_phase.as_str()]
+    );
 }
+
+/// A glossary of three entries: the definition of *Marker* (line 4) only mentions the vocabulary,
+/// and the definition of *Turn* (line 7) carries a marker in another form than the standard one.
+const NONSTANDARD_CONTEXT: &str = "# Context\n\n**Marker**:\nA parenthesis that begins `Amended by ADR-` and names an ADR, such as ADR-NNNN.\n\n**Turn**:\nA period of play (ADR-0012; *Amended by ADR-0042: one or more Action Phases*).\n";
 
 #[test]
 fn a_context_line_reworded_and_marked_is_named() {
@@ -1420,6 +1507,25 @@ fn a_context_line_reworded_and_marked_is_named() {
     assert_eq!(
         context_failures(BASE_CONTEXT, &new_entry),
         ["CONTEXT.md:13: a reworded or new line was given a marker: `The cards held.`"]
+    );
+    // A marker in another form (`*Amended by ADR-NNNN: ...*` inside a parenthesis) is one too: added
+    // to a reworded line, to a line that is not reworded (it changes the text, so the standard form
+    // is the way), and on a new line.
+    let reworded = NONSTANDARD_CONTEXT.replace(
+        "such as ADR-NNNN.",
+        "such as ADR-0001 (*Amended by ADR-0099: it is `Amended by ADR-NNNN:`*).",
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &reworded),
+        ["CONTEXT.md:4: a reworded or new line was given a marker: `A parenthesis that begins `Amended by ADR-` and names an ADR, such as ADR-0001 (*Amended by ADR-0099: it is `Amended by ADR-NNNN:`*).`"]
+    );
+    let appended = BASE_CONTEXT.replace(
+        "A period of play.",
+        "A period of play. (*Superseded by ADR-0042: more.*)",
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &appended),
+        ["CONTEXT.md:10: a reworded or new line was given a marker: `A period of play. (*Superseded by ADR-0042: more.*)`"]
     );
 }
 
@@ -1444,8 +1550,21 @@ fn a_context_line_that_only_gains_a_marker_passes() {
         Vec::<String>::new()
     );
     // Moving a marked line is not rewording it, and whitespace is free.
-    let moved = "# Context\n\n**Random State**:\nThe  seeded generator state, the engine's only source of randomness   *(Amended by ADR-0059: of game execution)*.\n\n**Seed**:\nThe number that starts the Random State.\n\n**Turn**:\nA period of play.\n";
+    let moved = "# Context\n\n**Random State**:\nThe  seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Seed**:\nThe number that starts the Random State.\n\n**Turn**:\nA period of play.\n";
     assert_eq!(context_failures(BASE_CONTEXT, moved), Vec::<String>::new());
+    // A line frozen in another marker form may gain a standard marker, and keeps its text.
+    let phase_head = NONSTANDARD_CONTEXT.replace(
+        "Action Phases*).",
+        "Action Phases*). *(Amended by ADR-0099: and a cycle.)*",
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &phase_head),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, NONSTANDARD_CONTEXT),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -1454,6 +1573,21 @@ fn unmarked_context_lines_are_free() {
     // with its term, and a new unmarked entry: none is a failure, and the marked line is intact.
     let head = "# The Context\n\n**Seed**:\nThe number that starts a Game's Random State, reworded.\n\n**Random State**:\nThe seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Hand**:\nThe cards a Player holds.\n";
     assert_eq!(context_failures(BASE_CONTEXT, head), Vec::<String>::new());
+    // A mention of the vocabulary names no ADR (`Amended by ADR-` before a backtick, `ADR-NNNN`),
+    // so the line is not marked and may be reworded, or deleted, freely.
+    let reworded = NONSTANDARD_CONTEXT.replace("A parenthesis that begins", "What opens");
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &reworded),
+        Vec::<String>::new()
+    );
+    let deleted = NONSTANDARD_CONTEXT.replace(
+        "A parenthesis that begins `Amended by ADR-` and names an ADR, such as ADR-NNNN.\n",
+        "",
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &deleted),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -1465,7 +1599,7 @@ fn context_md_keeps_the_text_of_its_marked_lines() {
     };
     let marked = context_lines(&at_base)
         .iter()
-        .filter(|(_, line)| !line.markers.is_empty())
+        .filter(|(_, line)| carries_a_marker(line))
         .count();
     assert!(
         marked >= 50,
