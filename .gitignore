@@ -37,3 +37,6 @@ Thumbs.db
 # Added by cargo
 
 /target
+
+# The generated output of wasm-bindgen for the check page (crates/tcg-wasm/README.md)
+crates/tcg-wasm/www/pkg/
