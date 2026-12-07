@@ -27,8 +27,8 @@
 //! The second half is guardrail #135 (ticket #140, ADR-0058): *an amended clause keeps its text*.
 //! Each ADR of `docs/adr/` is compared with its version at the merge base with `origin/main`: a
 //! line that existed may only gain a marker (`*(Amended by ADR-NNNN: ...)*`) or nested markers
-//! inside a marker; a reworded or deleted line, and a deleted or reworded marker, fail, naming the
-//! ADR and the line.
+//! inside a marker, at every depth; a reworded or deleted line, and a deleted or reworded marker at any
+//! depth, fail, naming the ADR and the line.
 
 use std::fs;
 use std::io::Write;
@@ -373,14 +373,15 @@ fn balanced_close(chars: &[char], open: usize) -> Option<usize> {
     None
 }
 
-/// A marker: its kind (`amended` or `superseded`, lowercase), the ADR number it names (four digits
-/// as written) and the text after the number, with the markers nested inside it removed and its
-/// whitespace collapsed.
+/// A marker, as a tree: its kind (`amended` or `superseded`, lowercase), the ADR number it names
+/// (four digits as written), its own text after the number (with the markers nested inside it
+/// removed and its whitespace collapsed) and the markers nested inside it, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Marker {
     kind: String,
     adr: String,
     text: String,
+    nested: Vec<Marker>,
 }
 
 /// `text` with its whitespace collapsed to single spaces and trimmed.
@@ -402,10 +403,12 @@ fn marker_of(inner: &[char]) -> Marker {
         .unwrap_or_default();
     let adr: String = after.chars().take_while(char::is_ascii_digit).collect();
     let rest = after.get(adr.len()..).unwrap_or_default();
+    let (own_text, nested) = strip_markers(rest);
     Marker {
         kind,
         adr,
-        text: collapsed(&without_markers(rest)),
+        text: collapsed(&own_text),
+        nested: nested.into_iter().map(|(_, marker)| marker).collect(),
     }
 }
 
@@ -449,11 +452,6 @@ fn strip_markers(text: &str) -> (String, Vec<(usize, Marker)>) {
     (kept.into_iter().collect(), markers)
 }
 
-/// `text` without its marker parentheses (see [`strip_markers`]).
-fn without_markers(text: &str) -> String {
-    strip_markers(text).0
-}
-
 /// A line of an ADR with its markers removed: its text, trimmed and with its whitespace collapsed,
 /// and the markers that stood in it, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -481,14 +479,35 @@ fn marked_lines(text: &str) -> Vec<Line> {
         .collect()
 }
 
-/// Whether every marker of `base` is among `head` (each head marker used once): a marker survives
-/// as a head marker of the same kind and ADR number whose text, nested markers removed, is equal.
+/// Whether the marker `base` survives as `head`: the same kind, ADR number and own text, and every
+/// marker nested in `base` survives, in order, among those nested in `head` (at every depth).
+fn marker_survives(base: &Marker, head: &Marker) -> bool {
+    base.kind == head.kind
+        && base.adr == head.adr
+        && base.text == head.text
+        && nested_survive(&base.nested, &head.nested)
+}
+
+/// Whether every marker of `base` survives, in order, among `head` (so `head` may hold more).
+fn nested_survive(base: &[Marker], head: &[Marker]) -> bool {
+    let mut cursor = 0;
+    base.iter().all(|marker| {
+        let found = head
+            .iter()
+            .skip(cursor)
+            .position(|held| marker_survives(marker, held));
+        found.map(|found| cursor += found + 1).is_some()
+    })
+}
+
+/// Whether every marker of `base` survives among `head`, each head marker used once (a marker of
+/// the line may gain markers at any depth and is never deleted or reworded).
 fn markers_survive(base: &[Marker], head: &[Marker]) -> bool {
     let mut remaining: Vec<&Marker> = head.iter().collect();
     base.iter().all(|marker| {
         remaining
             .iter()
-            .position(|held| *held == marker)
+            .position(|held| marker_survives(marker, held))
             .map(|found| remaining.remove(found))
             .is_some()
     })
@@ -499,7 +518,7 @@ fn markers_survive(base: &[Marker], head: &[Marker]) -> bool {
 /// `Amended by ADR-`, `amended by ADR-`, `Superseded by ADR-` or `superseded by ADR-`, up to its
 /// balanced `)`, markers nest; with the `*` emphasis around it and one preceding space; then the
 /// line is trimmed and its whitespace collapsed) and (ii) every marker of the base line survives in
-/// the head line (a marker may gain nested markers, but is neither deleted nor reworded). Every
+/// the head line, at every depth (a marker may gain nested markers, but none is deleted or reworded). Every
 /// non-empty base line must match, in order, a line of `head`, new lines of `head` being free
 /// anywhere. The answer is those base lines, normalised, in order (a line that holds only markers
 /// is named by its markers).
@@ -623,8 +642,13 @@ fn added_lines_whitespace_and_nested_markers_are_free() {
     let head = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now. *(Superseded by ADR-0099: 80 s.)*)*\n";
     assert!(changed_lines(base, head).is_empty());
     assert!(changed_lines(head, head).is_empty());
-    // A marker that holds nested markers is compared without them: the nested ones may go.
-    assert!(changed_lines(head, base).is_empty());
+    // A nested marker may gain a nested marker in turn (depth 2), and keeps matching.
+    let deeper = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now. *(Superseded by ADR-0099: 80 s. *(Amended by ADR-0100: and 60 s.)*)*)*\n";
+    assert!(changed_lines(head, deeper).is_empty());
+    assert!(changed_lines(deeper, deeper).is_empty());
+    // A new nested marker next to an old one, before or after it.
+    let two = "# T\nA clause. *(Amended by ADR-0098: it is 531 s now. *(Amended by ADR-0101: new.)* *(Superseded by ADR-0099: 80 s.)* *(Amended by ADR-0102: newer.)*)*\n";
+    assert!(changed_lines(head, two).is_empty());
     // Two markers on a line, both kept, with another added between them.
     let base = "# T\nA clause. *(Amended by ADR-0098: one.)* *(Amended by ADR-0097: two.)*\n";
     let head = "# T\nA clause. *(Amended by ADR-0098: one.)* *(Amended by ADR-0099: new.)* *(Amended by ADR-0097: two.)*\n";
@@ -649,6 +673,56 @@ fn a_deleted_marker_of_an_existing_line_is_named() {
         changed_lines(alone, "# T\nA clause.\n"),
         vec!["(amended by ADR-0098: kept.)".to_string()]
     );
+}
+
+#[test]
+fn a_deleted_nested_marker_is_named() {
+    let base = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two.)*)*\n";
+    // The outer marker stays, the nested one is gone (and so is the outer one's own change).
+    assert_eq!(
+        changed_lines(base, "# T\nA clause. *(Amended by ADR-0098: one.)*\n"),
+        vec!["A clause.".to_string()]
+    );
+    // The nested marker was removed from the outer marker of the base that held it.
+    let nested = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two. *(Superseded by ADR-0100: three.)*)*)*\n";
+    let without_deepest =
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two.)*)*\n";
+    assert_eq!(
+        changed_lines(nested, without_deepest),
+        vec!["A clause.".to_string()]
+    );
+    // One of two nested markers is gone.
+    let two = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: a.)* *(Amended by ADR-0100: b.)*)*\n";
+    let one = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0100: b.)*)*\n";
+    assert_eq!(changed_lines(two, one), vec!["A clause.".to_string()]);
+    // Two nested markers swapped are not kept in order.
+    let swapped = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0100: b.)* *(Amended by ADR-0099: a.)*)*\n";
+    assert_eq!(changed_lines(two, swapped), vec!["A clause.".to_string()]);
+}
+
+#[test]
+fn a_reworded_nested_marker_is_named() {
+    let base = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two.)*)*\n";
+    for head in [
+        // The text of the nested marker changed.
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: three.)*)*\n",
+        // Its ADR number changed.
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0100: two.)*)*\n",
+        // Its kind changed.
+        "# T\nA clause. *(Amended by ADR-0098: one. *(Superseded by ADR-0099: two.)*)*\n",
+        // The own text of the outer marker changed, around an unchanged nested one.
+        "# T\nA clause. *(Amended by ADR-0098: uno. *(Amended by ADR-0099: two.)*)*\n",
+    ] {
+        assert_eq!(
+            changed_lines(base, head),
+            vec!["A clause.".to_string()],
+            "{head}"
+        );
+    }
+    // A marker nested two deep is protected too.
+    let deep = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two. *(Amended by ADR-0100: three.)*)*)*\n";
+    let reworded = "# T\nA clause. *(Amended by ADR-0098: one. *(Amended by ADR-0099: two. *(Amended by ADR-0100: four.)*)*)*\n";
+    assert_eq!(changed_lines(deep, reworded), vec!["A clause.".to_string()]);
 }
 
 #[test]
