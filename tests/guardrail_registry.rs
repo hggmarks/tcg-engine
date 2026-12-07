@@ -5,7 +5,7 @@
 //!    names every `*_KINDS` constant of that file. A new table test or kind list that the registry
 //!    and the ADR do not name fails, naming what is missing.
 //! 2. Guardrail #159 (ADR-0065): a registry row that names a *source-text check* (a test that
-//!    reads a `.rs` or `.md` text) names at least one *check function* of it (a pure function of
+//!    reads a `.rs` or `.md` text, Amended by ADR-0066: other than a `.md` under `rulesets/`) names at least one *check function* of it (a pure function of
 //!    the test file that holds the rule, neither a test nor a reader) and, for each check function
 //!    it names, a *fixture*: another test of the row that calls it on a literal text and reads no
 //!    file. The rule is `fixture_failures`; `every_source_text_check_names_a_fixture` applies it
@@ -391,7 +391,7 @@ fn closure_of(items: &[Item], name: &str) -> Vec<String> {
 const READER_MARKERS: [&str; 4] = ["read_to_string", "read_dir", "include_str!", "fs::read"];
 
 /// What makes a text name *source text*: a string literal that ends a `.rs` or `.md` name, or is
-/// the extension itself. A `#[path = "..."]` line names a module file, not a text that is read.
+/// the extension itself (Amended by ADR-0066: a `.md` literal that holds `rulesets/` is game data, not source text). A `#[path = "..."]` line names a module file, not a text that is read.
 const SOURCE_TEXT_MARKERS: [&str; 4] = [".rs\"", ".md\"", "\"rs\"", "\"md\""];
 
 fn is_reader(item: &Item) -> bool {
@@ -400,14 +400,27 @@ fn is_reader(item: &Item) -> bool {
         .any(|marker| item.code.contains(marker))
 }
 
-/// Whether a Rust text names a `.rs` or `.md` file (or extension) in a string literal.
+/// Whether the marker of `SOURCE_TEXT_MARKERS` found at byte `at` of `line` ends a `.md` literal
+/// whose text holds `rulesets/`: a ruleset spec or the authoring guide, read for its bytes (a
+/// digest pin) or its examples. That is game data, not source text (ADR-0066).
+fn ends_a_ruleset_literal(line: &str, at: usize, marker: &str) -> bool {
+    marker == ".md\""
+        && line
+            .get(..at)
+            .and_then(|head| head.rsplit('"').next())
+            .is_some_and(|literal| literal.contains("rulesets/"))
+}
+
+/// Whether a Rust text names a `.rs` or `.md` file (or extension) in a string literal, other than
+/// a `.md` under `rulesets/`.
 fn reads_source_text(text: &str) -> bool {
     text.lines()
         .filter(|line| !line.trim_start().starts_with("#[path"))
         .any(|line| {
-            SOURCE_TEXT_MARKERS
-                .iter()
-                .any(|marker| line.contains(marker))
+            SOURCE_TEXT_MARKERS.iter().any(|marker| {
+                line.match_indices(marker)
+                    .any(|(at, _)| !ends_a_ruleset_literal(line, at, marker))
+            })
         })
 }
 
@@ -421,7 +434,7 @@ fn named_tests<'a>(row: &str, items: &'a [Item]) -> Vec<&'a Item> {
 }
 
 /// Whether the test `name` is a *source-text check*: its closure holds a reader, and the text of
-/// the closure names a `.rs` or `.md` file. Decided per test, not per file: a test that reads a
+/// the closure names a `.rs` or `.md` file (Amended by ADR-0066: not a `.md` under `rulesets/`). Decided per test, not per file: a test that reads a
 /// YAML ruleset in a file that elsewhere names `.rs` files is not one.
 fn is_source_text_check(items: &[Item], name: &str) -> bool {
     let closure = closure_items(items, name);
@@ -970,6 +983,29 @@ fn a_file_reads_source_text_when_a_literal_names_a_rs_or_md_file() {
         "const A: &str = \"rulesets/duel.yaml\";\n"
     ));
     assert!(!reads_source_text("let words = \"rsvp\";\n"));
+    // A `.md` under `rulesets/` (a spec read for its bytes, the authoring guide read for its
+    // examples) is game data, whether it is `include_str!`ed or named by a path.
+    assert!(!reads_source_text(
+        "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\n"
+    ));
+    assert!(!reads_source_text("let p = \"rulesets/x/x.md\";\n"));
+    assert!(!reads_source_text(
+        "include_str!(\n    \"../../../rulesets/authoring-guide.md\"\n)\n"
+    ));
+    // Any other `.md` still is source text, and so is a `.rs` literal beside a ruleset one.
+    assert!(reads_source_text(
+        "const A: &str = include_str!(\"../docs/adr/0001-x.md\");\n"
+    ));
+    assert!(reads_source_text(
+        "let p = \"rulesets/x/x.md\";\nlet q = \"docs/rulesets-notes.md\";\n"
+    ));
+    assert!(reads_source_text(
+        "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\nlet p = \"src/lib.rs\";\n"
+    ));
+    // A `rulesets/` earlier on the line, in another literal, does not exempt a later `.md`.
+    assert!(reads_source_text(
+        "let two = [\"rulesets/x/x.md\", \"docs/y.md\"];\n"
+    ));
 }
 
 #[test]
@@ -1432,6 +1468,9 @@ fn a_source_text_check_no_row_names_is_named() {
         unregistered_checks(CHECKS_FILE, &both),
         Vec::<String>::new()
     );
+    // A test that `include_str!`s a ruleset `.md` for its bytes is no check, so no row need name it.
+    let pin = "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\n\n#[test]\nfn the_pin() {\n    assert!(!SPEC.is_empty());\n}\n";
+    assert_eq!(unregistered_checks(pin, &[]), Vec::<String>::new());
 }
 
 /// The `.rs` files under `directory` (a path relative to the root of the repository), as paths
