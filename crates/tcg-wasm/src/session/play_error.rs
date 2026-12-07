@@ -6,25 +6,39 @@
 //! leads to a Card Definition through the Deck Lists the client passed (ADR-0028, ADR-0060), and an
 //! engine `Rejection` or `ObservationError` names one.
 //!
-//! **The one variant that carries data is `Wire`.** It holds the `WireError` of the client's own
-//! Observed Action document, and its message is that error's text: a path, a kind and a text from
-//! the document. `read_observed_action` reads that document alone, never a ruleset or a GameState,
-//! so nothing hidden is in it. No other variant has a field of an engine type.
+//! **The one variant that carries data is `Wire`.** It holds a `ClientDocumentError`, whose field is
+//! private and whose only constructor is `read_client_action` below: the `WireError` of the
+//! client's own Observed Action document, and its message is that error's text (a path, a kind and
+//! a text from the document). `read_observed_action` reads that document alone, never a ruleset or
+//! a GameState, so nothing hidden is in it, and no other code can put a value into a `Wire`. No
+//! other variant has a field of an engine type.
 
-use tcg_wire::{SessionError, SessionErrorKind, WireError};
+use tcg_engine::declarative::ObservedAction;
+use tcg_wire::{read_observed_action, SessionError, SessionErrorKind, WireError};
 
 /// Why a method of the Local Game fails.
 pub(super) enum PlayError {
     GameOver,
     NotYourDecision,
     /// The client's own Observed Action document does not read.
-    Wire(WireError),
+    Wire(ClientDocumentError),
     OtherSeat,
     UnseenCard,
     Rejected,
     RecordUnavailable,
     /// The engine failed where it must not (`engine_fault`).
     Fault(Fault),
+}
+
+/// The error of reading the client's own Observed Action document. Its field is private and
+/// `read_client_action` is the only place that builds one, so a `Wire` holds nothing but what that
+/// reader says about that document.
+pub(super) struct ClientDocumentError(WireError);
+
+/// Reads the client's Observed Action document; a document that does not read is `PlayError::Wire`.
+pub(super) fn read_client_action(observed_action_json: &str) -> Result<ObservedAction, PlayError> {
+    read_observed_action(observed_action_json)
+        .map_err(|error| PlayError::Wire(ClientDocumentError(error)))
 }
 
 /// Each site where the engine fails where it must not. The text is fixed for the site: it holds no
@@ -80,8 +94,8 @@ impl PlayError {
             ),
             PlayError::Wire(error) => (
                 SessionErrorKind::Wire,
-                (!error.path.segments().is_empty()).then(|| error.path.to_string()),
-                error.to_string(),
+                (!error.0.path.segments().is_empty()).then(|| error.0.path.to_string()),
+                error.0.to_string(),
             ),
             PlayError::OtherSeat => fixed(
                 SessionErrorKind::OtherSeat,

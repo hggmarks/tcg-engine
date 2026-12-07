@@ -10,7 +10,9 @@ use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, CatalogLoadError, DeckLoadError,
     LoadError,
 };
-use tcg_wire::{read_player_id, read_seed, write_observed_step, SessionError, SessionErrorKind};
+use tcg_wire::{
+    read_player_id, read_seed, write_observed_step, SessionError, SessionErrorKind, WireError,
+};
 
 use super::play_error::{Fault, PlayError};
 use super::LocalGame;
@@ -52,6 +54,15 @@ fn load_failure(document: &str, path: Option<&DefinitionPath>, message: String) 
     session_error(SessionErrorKind::Load, Some(path), message)
 }
 
+/// A text of creation that does not read, named by the input it came from (`seed`, `human_seat`).
+fn wire_failure(input: &str, error: &WireError) -> SessionError {
+    session_error(
+        SessionErrorKind::Wire,
+        Some(input.to_owned()),
+        error.to_string(),
+    )
+}
+
 impl LocalGame {
     /// Creates a Game from the ruleset, catalog and Deck List texts (`deck_yamls[i]` for seat `i`),
     /// a Seed as decimal text and the Human Seat as the decimal text of its Player id (the same
@@ -69,14 +80,9 @@ impl LocalGame {
         seed: &str,
         human_seat: &str,
     ) -> Result<LocalGame, SessionError> {
-        let seed = read_seed(seed).map_err(|error| SessionError {
-            path: Some("seed".to_owned()),
-            ..PlayError::Wire(error).into_session_error()
-        })?;
-        let human_seat = read_player_id(human_seat).map_err(|error| SessionError {
-            path: Some("human_seat".to_owned()),
-            ..PlayError::Wire(error).into_session_error()
-        })?;
+        let seed = read_seed(seed).map_err(|error| wire_failure("seed", &error))?;
+        let human_seat =
+            read_player_id(human_seat).map_err(|error| wire_failure("human_seat", &error))?;
         let definition = load_ruleset_definition(ruleset_yaml).map_err(|error| match &error {
             LoadError::Yaml(_) => load_failure("ruleset", None, error.to_string()),
             LoadError::Definition(inner) => {

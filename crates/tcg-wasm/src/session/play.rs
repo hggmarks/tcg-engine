@@ -2,15 +2,15 @@
 //! (ADR-0063, guardrail #152).
 //!
 //! This file never names `SessionError` or `into_session_error`: it cannot build one, and the
-//! public methods of `mod.rs` map a `PlayError` to its fixed-text Session Error. The `Wire`
-//! variant occurs once, for the client's own Observed Action document. The test
-//! `the_play_code_builds_session_errors_only_through_play_error` checks both.
+//! public methods of `mod.rs` map a `PlayError` to its fixed-text Session Error. The client's own
+//! Observed Action document is read by `read_client_action`, the one way to a `PlayError::Wire`. The
+//! test `the_play_code_builds_session_errors_only_through_play_error` checks the first.
 
 use tcg_engine::declarative::{Action, Event, GameState, ObservationError, Observer, Viewer};
 use tcg_engine::ruleset::{LegalActions, Ruleset, Transition};
-use tcg_wire::{read_observed_action, write_game_record, write_observed_step};
+use tcg_wire::{write_game_record, write_observed_step};
 
-use super::play_error::{Fault, PlayError};
+use super::play_error::{read_client_action, Fault, PlayError};
 use super::LocalGame;
 
 /// What one accepted transition does to the session, built before anything is changed.
@@ -61,7 +61,7 @@ impl LocalGame {
         if self.pending.is_some() || self.state.deciding_player() != self.human {
             return Err(PlayError::NotYourDecision);
         }
-        let observed = read_observed_action(observed_action_json).map_err(PlayError::Wire)?;
+        let observed = read_client_action(observed_action_json)?;
         let human = Viewer::Player(self.human);
         let observer = self
             .observers
