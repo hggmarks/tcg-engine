@@ -1,5 +1,7 @@
 # The Game Record Wire Format
 
+Amended by ADR-0059: `tcg-loader` joins `tcg-wire` and `tcg-engine` in the gate's wasm32 builds (marked where it stands).
+
 Amended by ADR-0056: the Wire Format also covers the Observed Step and the Observed Action; an enum without fields is a string, an absent value is `null`, a signed 64-bit value is a decimal string with an optional `-`, and `WireType` and `WireErrorKind` gain `Boolean`, `InvalidPlayerOrder` and `InvalidTerminalOutcome` (marked where they stand).
 
 Amends ADR-0004 (its "a wire format is still not decided"), ADR-0008 (the loader is not the only crate that reads text), ADR-0017 (a Golden Game gains a committed Golden Record), ADR-0019 (the record is no longer only in memory and gains `from_parts`), ADR-0035, ADR-0039, ADR-0045 and ADR-0052 (where the Golden Game scripts and helpers live), ADR-0053 (the panic lints at the crate roots) and ADR-0054 (its "in memory, before any file format exists"). Ticket [53] (#125) of the Phase I roadmap #122. No ruleset, catalog, deck, pin, Golden Snapshot or digest file changes.
@@ -16,7 +18,7 @@ Amends ADR-0004 (its "a wire format is still not decided"), ADR-0008 (the loader
 
 **Golden Records.** Each of the eight Golden Games (`small-deck-out`, `small-leader-kill`, `effects-leader-kill`, `effects-pausing`, `effects-aura-combat`, `response-fizzle`, `duel-direct-kill`, `duel-flip-ambush`: the `.trace` files no Player observed) has a committed `crates/tcg-loader/tests/golden/<name>.record.json` beside its Golden Snapshot. A test reads each, writes it back byte for byte, checks it is the record of its script, and renders the Replay of what was read against the Golden Snapshot. One ignored test, `regenerate_golden_records`, writes the eight. Their scripts moved to `crates/tcg-loader/tests/common/scripts/`, defined once and included by `#[path]` only by the binaries that use them (no dead code); the tests that play them against their snapshots are unchanged. `.gitattributes` fixes the line endings of the records.
 
-**The gate.** `cargo build -p tcg-wire --target wasm32-unknown-unknown` joins the gate in `CLAUDE.md` and in CI, and `tcg-wire` joins the crate roots of the panic and print lints.
+**The gate.** `cargo build -p tcg-wire --target wasm32-unknown-unknown` joins the gate in `CLAUDE.md` and in CI *(Amended by ADR-0059: so does `cargo build -p tcg-loader --target wasm32-unknown-unknown`)*, and `tcg-wire` joins the crate roots of the panic and print lints.
 
 **Conflicts, amended in place.** ADR-0004 (a wire format "still not decided"), ADR-0008 (the loader as the only parser; a third crate), ADR-0017 (snapshots as the only committed form of a Golden Game; where the helpers live), ADR-0035, ADR-0039, ADR-0045 and ADR-0052 (the files that hold a Golden Game script and its helpers), ADR-0019 ("no serialization"), ADR-0053 (the panic lints at the crate roots of the engine and the loader) and ADR-0054 ("before any file format exists"; its out-of-scope forward reference) are each marked where they stand. ADR-0026's "serialization and record files" out of scope is the history of that ticket and is left as it was.
 

@@ -100,6 +100,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build -p tcg-engine --target wasm32-unknown-unknown
 cargo build -p tcg-wire --target wasm32-unknown-unknown
+cargo build -p tcg-loader --target wasm32-unknown-unknown
 ```
 
 ## Determinism rules
@@ -113,7 +114,7 @@ cargo build -p tcg-wire --target wasm32-unknown-unknown
 | Overflow checks on in every profile, release included | `overflow-checks = true` in each `[profile.*]` |
 | No I/O in the engine core | `tests/architecture.rs` (`the_engine_source_names_no_std_io`, `the_engine_has_no_dependency`) and the `print_stdout`, `print_stderr` and `dbg_macro` lints denied at the crate roots (ADR-0053, ADR-0055) |
 | No panics on any input: checked arithmetic, typed errors | `#![deny(clippy::unwrap_used, ..)]` at the crate roots of `tcg-engine`, `tcg-loader` and `tcg-wire` (ADR-0053, ADR-0055) |
-| The only randomness is the seeded RNG stored in the GameState | documented, enforced in review |
+| The only randomness of game execution is the seeded RNG stored in the GameState; the Uniform Random Policy (`tcg_engine::policy`) is a caller with its own seeded stream that no transition reads (ADR-0059) | documented, enforced in review |
 | Anything where order matters is a list (ADR-0004) | documented, enforced in review |
 
 - New crates must set `[lints] workspace = true` and must not add their own `clippy.toml` (it would shadow the root one).
