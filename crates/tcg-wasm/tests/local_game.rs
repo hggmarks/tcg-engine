@@ -1077,32 +1077,56 @@ fn mod_rs_with_a_mod_or_use_item_beyond_its_pinned_lists_is_named() {
         mod_problems(&missing_mod),
         violations(&[&mods("[\"creation\", \"play_error\"]")])
     );
+    // The message of the `use` list: the pinned items with `changed` instead of one of them (or
+    // with `extra` besides), sorted, as the check prints them.
+    let uses = |replaced: Option<(&str, &str)>, extra: Option<&str>| {
+        let mut items: Vec<String> = SESSION_USES
+            .iter()
+            .map(|item| match replaced {
+                Some((from, to)) if *item == from => to.to_owned(),
+                _ => (*item).to_owned(),
+            })
+            .chain(extra.map(str::to_owned))
+            .collect();
+        items.sort();
+        format!("the `use` items of mod.rs are {items:?}")
+    };
     // A changed `use`, and a `use` with `as`.
     let extra_use = GOOD_MOD.replace(
         "use tcg_wire::SessionError;",
         "use tcg_wire::{SessionError, WireError};",
     );
-    let changed = mod_problems(&extra_use);
-    assert_eq!(changed.len(), 1, "{changed:?}");
-    assert!(changed[0].starts_with("the `use` items of mod.rs are "));
+    assert_eq!(
+        mod_problems(&extra_use),
+        violations(&[&uses(
+            Some((
+                "use tcg_wire::SessionError;",
+                "use tcg_wire::{SessionError, WireError};"
+            )),
+            None
+        )])
+    );
     let use_as = GOOD_MOD.replace(
         "use tcg_wire::SessionError;",
         "use tcg_wire::SessionError;\nuse std::string::ToString as T;",
     );
-    let aliased = mod_problems(&use_as);
-    assert_eq!(aliased.len(), 2, "{aliased:?}");
-    assert_eq!(aliased[0], "mod.rs names `as`");
-    assert!(aliased[1].starts_with("the `use` items of mod.rs are "));
+    assert_eq!(
+        mod_problems(&use_as),
+        violations(&[
+            "mod.rs names `as`",
+            &uses(None, Some("use std::string::ToString as T;"))
+        ])
+    );
     // `mod leak; use leak::Leak as PlayError;`: a module defining its own `PlayError`.
     let leak = format!("mod leak;\nuse leak::Leak as PlayError;\n{GOOD_MOD}");
-    let leaked = mod_problems(&leak);
-    assert_eq!(leaked.len(), 3, "{leaked:?}");
-    assert_eq!(leaked[0], "mod.rs names `as`");
     assert_eq!(
-        leaked[1],
-        mods("[\"creation\", \"leak\", \"play\", \"play_error\"]")
+        mod_problems(&leak),
+        violations(&[
+            "mod.rs names `as`",
+            &mods("[\"creation\", \"leak\", \"play\", \"play_error\"]"),
+            &uses(None, Some("use leak::Leak as PlayError;"))
+        ])
     );
-    assert!(leaked[2].starts_with("the `use` items of mod.rs are "));
 }
 
 #[test]
