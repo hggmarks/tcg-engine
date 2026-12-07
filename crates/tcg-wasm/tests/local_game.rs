@@ -503,7 +503,8 @@ fn play_violations(text: &str) -> Vec<String> {
 }
 
 /// The checks of `session/play_error.rs`: one `SessionError` literal, two `to_string()` (both of
-/// the client's `WireError`), no `format!`, and `ClientDocumentError` named three times: its
+/// the client's `WireError`), no `format!`, `write!`, `writeln!`, `format_args!` or `ToString`
+/// (the ways to format a value into a message), and `ClientDocumentError` named three times: its
 /// definition, the `Wire` variant and the one construction, inside `read_client_action`.
 fn play_error_violations(text: &str) -> Vec<String> {
     let code = without_comment_lines(text);
@@ -529,8 +530,13 @@ fn play_error_violations(text: &str) -> Vec<String> {
     {
         violations.push("a `to_string()` that is not of the `WireError`".to_owned());
     }
-    if code.contains("format!") {
-        violations.push("play_error.rs uses `format!`".to_owned());
+    for formatter in ["format!", "write!", "writeln!", "format_args!"] {
+        if code.contains(formatter) {
+            violations.push(format!("play_error.rs uses `{formatter}`"));
+        }
+    }
+    if count_word(&code, "ToString") != 0 {
+        violations.push("play_error.rs names `ToString`".to_owned());
     }
     if count_word(&code, "session_error") != 0 {
         violations.push("play_error.rs names `session_error`".to_owned());
@@ -780,6 +786,364 @@ fn mod_problems(mod_text: &str) -> Vec<String> {
     mod_violations(mod_text, GOOD_PLAY, GOOD_CREATION)
 }
 
+// The fixtures of the check below (ADR-0065): each is a pure call of one of its functions on a
+// literal text, never a file, and asserts the exact violations. The texts the check must accept
+// come first, so that each failing fixture fails for its own reason.
+
+/// The exact violations a fixture expects.
+fn violations(expected: &[&str]) -> Vec<String> {
+    expected.iter().map(|line| (*line).to_owned()).collect()
+}
+
+#[test]
+fn the_good_texts_of_the_session_files_have_no_violation() {
+    assert_eq!(mod_problems(GOOD_MOD), violations(&[]));
+    assert_eq!(play_violations(GOOD_PLAY), violations(&[]));
+    assert_eq!(play_error_violations(GOOD_PLAY_ERROR), violations(&[]));
+    assert_eq!(
+        client_document_violations(&[GOOD_PLAY_ERROR]),
+        violations(&[])
+    );
+    // A comment is not code: a comment naming what the code may not name is free.
+    let commented = format!("// SessionError, Wire, as, cfg, into_session_error\n{GOOD_PLAY}");
+    assert_eq!(play_violations(&commented), violations(&[]));
+}
+
+#[test]
+fn play_rs_that_names_a_session_error_or_its_builder_is_named() {
+    // A literal `SessionError {` in `play.rs`.
+    let literal = format!(
+        "{GOOD_PLAY}\nfn f() -> SessionError {{ SessionError {{ kind, path, message }} }}\n"
+    );
+    assert_eq!(
+        play_violations(&literal),
+        violations(&["play.rs names `SessionError`"])
+    );
+    // The function that builds one, called without naming the type.
+    let builder = GOOD_PLAY.replace(
+        "Err(PlayError::Rejected)",
+        "Err(PlayError::Rejected.into_session_error().message = String::new())",
+    );
+    assert_eq!(
+        play_violations(&builder),
+        violations(&["play.rs names `into_session_error`"])
+    );
+}
+
+#[test]
+fn play_rs_that_forges_a_wire_or_renames_play_error_is_named() {
+    // A `Wire` forged in `play.rs`, with the old call: the `Wire` is named and the one
+    // `read_client_action` site is gone.
+    let forged = GOOD_PLAY.replace(
+        "read_client_action(observed_action_json)?",
+        "read_observed_action(observed_action_json).map_err(PlayError::Wire)?",
+    );
+    assert_eq!(
+        play_violations(&forged),
+        violations(&[
+            "play.rs names `Wire`",
+            "play.rs has no single `read_client_action(observed_action_json)?`"
+        ])
+    );
+    // An alias of `PlayError`, which hides what a name stands for.
+    let alias = GOOD_PLAY.replace(
+        "use super::play_error::{read_client_action, PlayError};",
+        "use super::play_error::{read_client_action, PlayError as P};",
+    );
+    assert_eq!(play_violations(&alias), violations(&["play.rs names `as`"]));
+}
+
+#[test]
+fn play_rs_with_a_cfg_anywhere_is_named() {
+    // The old cut point: a `#[cfg(test)]` before the code, and one after it.
+    let early = format!("#[cfg(test)]\nmod tests {{}}\n{GOOD_PLAY}");
+    assert_eq!(
+        play_violations(&early),
+        violations(&["play.rs names `cfg`"])
+    );
+    let late = format!("{GOOD_PLAY}\n#[cfg(test)]\nmod tests {{}}\n");
+    assert_eq!(play_violations(&late), violations(&["play.rs names `cfg`"]));
+}
+
+#[test]
+fn play_rs_without_exactly_one_read_client_action_site_is_named() {
+    let site = "play.rs has no single `read_client_action(observed_action_json)?`";
+    let none = GOOD_PLAY.replace("read_client_action(observed_action_json)?", "todo");
+    assert_eq!(play_violations(&none), violations(&[site]));
+    let two = format!(
+        "{GOOD_PLAY}\nfn again() {{ let again = read_client_action(observed_action_json)?; }}\n"
+    );
+    assert_eq!(play_violations(&two), violations(&[site]));
+}
+
+#[test]
+fn play_error_rs_with_a_second_session_error_literal_or_none_is_named() {
+    let two = format!("{GOOD_PLAY_ERROR}\nlet extra = SessionError {{ kind, path, message }};\n");
+    assert_eq!(
+        play_error_violations(&two),
+        violations(&["2 SessionError literals"])
+    );
+    let none = GOOD_PLAY_ERROR.replace("SessionError {", "Other {");
+    assert_eq!(
+        play_error_violations(&none),
+        violations(&["0 SessionError literals"])
+    );
+    // A second builder, or none.
+    let second = format!("{GOOD_PLAY_ERROR}\nfn into_session_error() {{}}\n");
+    assert_eq!(
+        play_error_violations(&second),
+        violations(&["not one `into_session_error`"])
+    );
+}
+
+#[test]
+fn play_error_rs_that_formats_a_message_or_names_the_text_builder_is_named() {
+    // A `to_string()` that is not of the client's `WireError`.
+    let foreign = GOOD_PLAY_ERROR.replace(
+        "let path = error.0.path.to_string();",
+        "let path = state.to_string();",
+    );
+    assert_eq!(
+        play_error_violations(&foreign),
+        violations(&["a `to_string()` that is not of the `WireError`"])
+    );
+    // A third `to_string()`, even of the `WireError`.
+    let third = format!("{GOOD_PLAY_ERROR}\nfn f() {{ let again = error.0.to_string(); }}\n");
+    assert_eq!(
+        play_error_violations(&third),
+        violations(&["a `to_string()` that is not of the `WireError`"])
+    );
+    // `format!` builds a message from any value.
+    let format = format!("{GOOD_PLAY_ERROR}\nfn f() {{ let m = format!(\"{{:?}}\", state); }}\n");
+    assert_eq!(
+        play_error_violations(&format),
+        violations(&["play_error.rs uses `format!`"])
+    );
+    // `ToString::to_string(&x)` is no `to_string()` call.
+    let path_call =
+        format!("{GOOD_PLAY_ERROR}\nfn f() {{ let m = ToString::to_string(&state); }}\n");
+    assert_eq!(
+        play_error_violations(&path_call),
+        violations(&["play_error.rs names `ToString`"])
+    );
+    // `session_error`, creation's builder that takes a message text.
+    let creation_builder =
+        format!("{GOOD_PLAY_ERROR}\nfn f() {{ session_error(kind, path, m); }}\n");
+    assert_eq!(
+        play_error_violations(&creation_builder),
+        violations(&["play_error.rs names `session_error`"])
+    );
+}
+
+#[test]
+fn play_error_rs_that_writes_into_a_message_is_named() {
+    // Found by the fixture check of guardrail #159 (ADR-0065): the check forbade `format!` and
+    // `to_string()` but not the other macros that write a value into a message.
+    for formatter in ["write!", "writeln!", "format_args!"] {
+        let text =
+            format!("{GOOD_PLAY_ERROR}\nfn f() {{ {formatter}(message, \"{{:?}}\", state); }}\n");
+        assert_eq!(
+            play_error_violations(&text),
+            violations(&[&format!("play_error.rs uses `{formatter}`")]),
+            "{formatter}"
+        );
+    }
+    // The macros named in a comment are not code.
+    let commented = format!("// write!, writeln!, format_args!, ToString\n{GOOD_PLAY_ERROR}");
+    assert_eq!(play_error_violations(&commented), violations(&[]));
+}
+
+#[test]
+fn a_client_document_error_built_or_named_outside_its_one_place_is_named() {
+    let not_three = "`ClientDocumentError` is not named exactly three times";
+    // A second construction of the `ClientDocumentError`, in `play_error.rs` or anywhere.
+    let second = format!(
+        "{GOOD_PLAY_ERROR}\nfn forge(e: WireError) -> ClientDocumentError {{ ClientDocumentError(e) }}\n"
+    );
+    assert_eq!(play_error_violations(&second), violations(&[not_three]));
+    let elsewhere = format!("{GOOD_PLAY_ERROR}\nfn f() {{ let x = ClientDocumentError; }}\n");
+    assert_eq!(play_error_violations(&elsewhere), violations(&[not_three]));
+    let outside = [
+        GOOD_PLAY_ERROR,
+        "fn forge(e: WireError) { ClientDocumentError(e); }",
+    ]
+    .join("\n");
+    assert_eq!(
+        client_document_violations(&[&outside]),
+        violations(&[not_three])
+    );
+    // The struct, the `Wire` field and the construction each must be where they are.
+    let no_definition = GOOD_PLAY_ERROR.replace("struct ClientDocumentError(", "struct Other(");
+    assert_eq!(
+        client_document_violations(&[&no_definition]),
+        violations(&[not_three, "`ClientDocumentError` has not one definition"])
+    );
+    let no_field = GOOD_PLAY_ERROR.replace("Wire(ClientDocumentError)", "Wire(WireError)");
+    assert_eq!(
+        client_document_violations(&[&no_field]),
+        violations(&[
+            not_three,
+            "`ClientDocumentError` is not the field of the `Wire` variant"
+        ])
+    );
+    // Built outside `read_client_action`, three names but not the right ones.
+    let moved = GOOD_PLAY_ERROR.replace(
+        "pub(super) fn read_client_action(json: &str) -> Result<ObservedAction, PlayError> {\n    read_observed_action(json).map_err(|error| PlayError::Wire(ClientDocumentError(error)))\n}",
+        "pub(super) fn read_client_action(json: &str) -> Result<ObservedAction, PlayError> {\n    read_observed_action(json).map_err(PlayError::Wire)\n}\nfn forge(error: WireError) -> PlayError {\n    PlayError::Wire(ClientDocumentError(error))\n}",
+    );
+    assert_eq!(
+        client_document_violations(&[&moved]),
+        violations(&["`read_client_action` does not build it exactly once"])
+    );
+}
+
+#[test]
+fn mod_rs_with_a_forward_that_formats_a_message_is_named() {
+    let not_a_forward =
+        "a method of mod.rs is not a forward: `pub fn next_step(&mut self) -> Result<Option<Str`";
+    // A message written with `write!`.
+    let write = mod_with_body(
+        "{ let mut e = self.next_step_play().map_err(PlayError::into_session_error).unwrap_err(); write!(e.message, \"{}\", 1); }",
+    );
+    assert_eq!(mod_problems(&write), violations(&[not_a_forward]));
+    // `ToString::to_string` of an engine value.
+    let to_string = mod_with_body("{ let m = ToString::to_string(&self.state); }");
+    assert_eq!(mod_problems(&to_string), violations(&[not_a_forward]));
+    // A field assignment on the public fields of `SessionError`.
+    let field = mod_with_body(
+        "let mut e = self.next_step_play().map_err(PlayError::into_session_error); e.message = String::new(); e",
+    );
+    assert_eq!(mod_problems(&field), violations(&[not_a_forward]));
+}
+
+#[test]
+fn mod_rs_with_an_item_beyond_its_struct_and_forwards_is_named() {
+    // An extra `fn` in `mod.rs`, at the top and in the impl.
+    let top_fn = format!(
+        "{GOOD_MOD}\nfn helper() -> SessionError {{ SessionError {{ kind, path, message }} }}\n"
+    );
+    assert_eq!(
+        mod_problems(&top_fn),
+        violations(&[
+            "an item of mod.rs is not allowed: `fn helper() -> SessionError { SessionError { kin`"
+        ])
+    );
+    let impl_fn = GOOD_MOD.replace(
+        "    /// The next step.",
+        "    fn helper(&self) -> u32 { 1 }\n    /// The next step.",
+    );
+    assert_eq!(
+        mod_problems(&impl_fn),
+        violations(&["a method of mod.rs is not a forward: `fn helper(&self) -> u32 { 1 }`"])
+    );
+    // Other items of `mod.rs`.
+    for (item, shown) in [
+        ("const X: u32 = 1;", "const X: u32 = 1;"),
+        ("static Y: u32 = 1;", "static Y: u32 = 1;"),
+        ("trait T {}", "trait T {}"),
+        (
+            "macro_rules! m { () => {}; }",
+            "macro_rules! m { () => {}; }",
+        ),
+    ] {
+        let other = format!("{GOOD_MOD}\n{item}\n");
+        assert_eq!(
+            mod_problems(&other),
+            violations(&[&format!("an item of mod.rs is not allowed: `{shown}`")]),
+            "{item}"
+        );
+    }
+    // A `#[cfg(test)]` before the code (the old cut point).
+    let cfg_mod = format!("#[cfg(test)]\nmod tests {{ fn f() {{}} }}\n{GOOD_MOD}");
+    assert_eq!(
+        mod_problems(&cfg_mod),
+        violations(&["an item of mod.rs is not allowed: `#[cfg(test)] mod tests { fn f() {} }`"])
+    );
+}
+
+#[test]
+fn mod_rs_with_a_mod_or_use_item_beyond_its_pinned_lists_is_named() {
+    let mods = |list: &str| format!("the `mod` items of mod.rs are {list}");
+    // An extra `mod`, a missing `mod`.
+    let extra_mod = GOOD_MOD.replace("mod play_error;", "mod play_error;\nmod helper;");
+    assert_eq!(
+        mod_problems(&extra_mod),
+        violations(&[&mods(
+            "[\"creation\", \"helper\", \"play\", \"play_error\"]"
+        )])
+    );
+    let missing_mod = GOOD_MOD.replace("mod play;\n", "");
+    assert_eq!(
+        mod_problems(&missing_mod),
+        violations(&[&mods("[\"creation\", \"play_error\"]")])
+    );
+    // The message of the `use` list: the pinned items with `changed` instead of one of them (or
+    // with `extra` besides), sorted, as the check prints them.
+    let uses = |replaced: Option<(&str, &str)>, extra: Option<&str>| {
+        let mut items: Vec<String> = SESSION_USES
+            .iter()
+            .map(|item| match replaced {
+                Some((from, to)) if *item == from => to.to_owned(),
+                _ => (*item).to_owned(),
+            })
+            .chain(extra.map(str::to_owned))
+            .collect();
+        items.sort();
+        format!("the `use` items of mod.rs are {items:?}")
+    };
+    // A changed `use`, and a `use` with `as`.
+    let extra_use = GOOD_MOD.replace(
+        "use tcg_wire::SessionError;",
+        "use tcg_wire::{SessionError, WireError};",
+    );
+    assert_eq!(
+        mod_problems(&extra_use),
+        violations(&[&uses(
+            Some((
+                "use tcg_wire::SessionError;",
+                "use tcg_wire::{SessionError, WireError};"
+            )),
+            None
+        )])
+    );
+    let use_as = GOOD_MOD.replace(
+        "use tcg_wire::SessionError;",
+        "use tcg_wire::SessionError;\nuse std::string::ToString as T;",
+    );
+    assert_eq!(
+        mod_problems(&use_as),
+        violations(&[
+            "mod.rs names `as`",
+            &uses(None, Some("use std::string::ToString as T;"))
+        ])
+    );
+    // `mod leak; use leak::Leak as PlayError;`: a module defining its own `PlayError`.
+    let leak = format!("mod leak;\nuse leak::Leak as PlayError;\n{GOOD_MOD}");
+    assert_eq!(
+        mod_problems(&leak),
+        violations(&[
+            "mod.rs names `as`",
+            &mods("[\"creation\", \"leak\", \"play\", \"play_error\"]"),
+            &uses(None, Some("use leak::Leak as PlayError;"))
+        ])
+    );
+}
+
+#[test]
+fn mod_rs_forwarding_to_a_method_of_another_file_is_named() {
+    // A forward to a method that `creation.rs` defines, or that `play.rs` does not define.
+    let not_in_play = "`next_step_play` is not defined in play.rs alone";
+    let creation_with = format!("{GOOD_CREATION}\nfn next_step_play() {{}}\n");
+    assert_eq!(
+        mod_violations(GOOD_MOD, GOOD_PLAY, &creation_with),
+        violations(&[not_in_play])
+    );
+    assert_eq!(
+        mod_violations(GOOD_MOD, GOOD_CREATION, GOOD_CREATION),
+        violations(&[not_in_play, "`act_play` is not defined in play.rs alone"])
+    );
+}
+
 #[test]
 fn the_play_code_builds_session_errors_only_through_play_error() {
     // The real files pass, read whole.
@@ -810,138 +1174,6 @@ fn the_play_code_builds_session_errors_only_through_play_error() {
     for text in [&mod_rs, &play] {
         assert_eq!(count_word(&without_comment_lines(text), "session_error"), 0);
     }
-
-    // The fixtures that must pass, so that each fixture below fails for its own reason.
-    assert_eq!(mod_problems(GOOD_MOD), none);
-    assert_eq!(play_violations(GOOD_PLAY), none);
-    assert_eq!(play_error_violations(GOOD_PLAY_ERROR), none);
-
-    // A message written with `write!`.
-    let write = mod_with_body(
-        "{ let mut e = self.next_step_play().map_err(PlayError::into_session_error).unwrap_err(); write!(e.message, \"{}\", 1); }",
-    );
-    assert!(!mod_problems(&write).is_empty(), "write! into a message");
-    // `ToString::to_string` of an engine value.
-    let to_string = mod_with_body("{ let m = ToString::to_string(&self.state); }");
-    assert!(!mod_problems(&to_string).is_empty(), "ToString::to_string");
-    // A field assignment on the public fields of `SessionError`.
-    let field = mod_with_body(
-        "let mut e = self.next_step_play().map_err(PlayError::into_session_error); e.message = String::new(); e",
-    );
-    assert!(!mod_problems(&field).is_empty(), "`.message =`");
-    // A literal `SessionError {` in `play.rs`.
-    let literal = format!(
-        "{GOOD_PLAY}\nfn f() -> SessionError {{ SessionError {{ kind, path, message }} }}\n"
-    );
-    assert!(
-        !play_violations(&literal).is_empty(),
-        "a SessionError literal in play.rs"
-    );
-    // The function that builds one, called without naming the type.
-    let builder = GOOD_PLAY.replace(
-        "Err(PlayError::Rejected)",
-        "Err(PlayError::Rejected.into_session_error().message = String::new())",
-    );
-    assert!(
-        !play_violations(&builder).is_empty(),
-        "into_session_error in play.rs"
-    );
-    // A `Wire` forged in `play.rs`, with the old call, with a path, and through an alias.
-    let forged = GOOD_PLAY.replace(
-        "read_client_action(observed_action_json)?",
-        "read_observed_action(observed_action_json).map_err(PlayError::Wire)?",
-    );
-    assert!(
-        !play_violations(&forged).is_empty(),
-        "a Wire site in play.rs"
-    );
-    let alias = GOOD_PLAY.replace(
-        "use super::play_error::{read_client_action, PlayError};",
-        "use super::play_error::{read_client_action, PlayError as P};",
-    );
-    assert!(!play_violations(&alias).is_empty(), "an alias of PlayError");
-    // A second construction of the `ClientDocumentError`, in `play_error.rs` or anywhere.
-    let second = format!(
-        "{GOOD_PLAY_ERROR}\nfn forge(e: WireError) -> ClientDocumentError {{ ClientDocumentError(e) }}\n"
-    );
-    assert!(
-        !play_error_violations(&second).is_empty(),
-        "a second ClientDocumentError("
-    );
-    let elsewhere = format!("{GOOD_PLAY_ERROR}\nfn f() {{ let x = ClientDocumentError; }}\n");
-    assert!(
-        !play_error_violations(&elsewhere).is_empty(),
-        "ClientDocumentError named elsewhere"
-    );
-    let outside = [
-        GOOD_PLAY_ERROR,
-        "fn forge(e: WireError) { ClientDocumentError(e); }",
-    ]
-    .join("\n");
-    assert!(!client_document_violations(&[&outside]).is_empty());
-    // An extra `fn` in `mod.rs`, at the top and in the impl.
-    let top_fn = format!(
-        "{GOOD_MOD}\nfn helper() -> SessionError {{ SessionError {{ kind, path, message }} }}\n"
-    );
-    assert!(!mod_problems(&top_fn).is_empty(), "an extra fn in mod.rs");
-    let impl_fn = GOOD_MOD.replace(
-        "    /// The next step.",
-        "    fn helper(&self) -> u32 { 1 }\n    /// The next step.",
-    );
-    assert!(
-        !mod_problems(&impl_fn).is_empty(),
-        "an extra fn in the impl"
-    );
-    // A `#[cfg(test)]` before the code (the old cut point), in either file.
-    let cfg_mod = format!("#[cfg(test)]\nmod tests {{ fn f() {{}} }}\n{GOOD_MOD}");
-    assert!(!mod_problems(&cfg_mod).is_empty(), "#[cfg(test)] in mod.rs");
-    let cfg_play = format!("#[cfg(test)]\nmod tests {{}}\n{GOOD_PLAY}");
-    assert!(
-        !play_violations(&cfg_play).is_empty(),
-        "#[cfg(test)] in play.rs"
-    );
-    // Other items of `mod.rs`.
-    for item in [
-        "const X: u32 = 1;",
-        "static Y: u32 = 1;",
-        "trait T {}",
-        "macro_rules! m { () => {}; }",
-    ] {
-        let other = format!("{GOOD_MOD}\n{item}\n");
-        assert!(!mod_problems(&other).is_empty(), "{item} in mod.rs");
-    }
-    // The `mod` and `use` items are pinned: an extra `mod`, a missing `mod`, an extra `use`, a
-    // `use` with `as`.
-    let extra_mod = GOOD_MOD.replace("mod play_error;", "mod play_error;\nmod helper;");
-    assert!(!mod_problems(&extra_mod).is_empty(), "an extra mod");
-    let missing_mod = GOOD_MOD.replace("mod play;\n", "");
-    assert!(!mod_problems(&missing_mod).is_empty(), "a missing mod");
-    let extra_use = GOOD_MOD.replace(
-        "use tcg_wire::SessionError;",
-        "use tcg_wire::{SessionError, WireError};",
-    );
-    assert!(!mod_problems(&extra_use).is_empty(), "a changed use");
-    let use_as = GOOD_MOD.replace(
-        "use tcg_wire::SessionError;",
-        "use tcg_wire::SessionError;\nuse std::string::ToString as T;",
-    );
-    assert!(!mod_problems(&use_as).is_empty(), "a use ... as");
-    // A forward to a method that `creation.rs` defines, or that `play.rs` does not define.
-    let creation_with = format!("{GOOD_CREATION}\nfn next_step_play() {{}}\n");
-    assert!(
-        !mod_violations(GOOD_MOD, GOOD_PLAY, &creation_with).is_empty(),
-        "a forward to a method creation.rs defines"
-    );
-    assert!(
-        !mod_violations(GOOD_MOD, GOOD_CREATION, GOOD_CREATION).is_empty(),
-        "a forward to a method play.rs does not define"
-    );
-    // A second `SessionError` literal in `play_error.rs`.
-    let two = format!("{GOOD_PLAY_ERROR}\nlet extra = SessionError {{ kind, path, message }};\n");
-    assert!(
-        !play_error_violations(&two).is_empty(),
-        "a second literal in play_error.rs"
-    );
 }
 
 #[test]

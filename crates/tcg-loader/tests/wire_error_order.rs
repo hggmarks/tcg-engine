@@ -1209,6 +1209,44 @@ fn names_in_code(body: &str, kind: &str) -> bool {
         .any(|line| line.contains(&quoted))
 }
 
+#[test]
+fn the_body_of_a_function_runs_to_the_first_closing_brace_at_the_start_of_a_line() {
+    // The fixture of `body_of` (guardrail #159, ADR-0065): a literal text, exact results.
+    let text =
+        "fn one() {\n    \"a\"\n}\n\nfn two(x: u32) {\n    if x == 0 {\n        \"b\"\n    }\n}\n";
+    assert_eq!(body_of(text, "one"), Some(") {\n    \"a\""));
+    // The body of `two` holds the indented block and stops at the unindented brace.
+    assert_eq!(
+        body_of(text, "two"),
+        Some("x: u32) {\n    if x == 0 {\n        \"b\"\n    }")
+    );
+    assert_eq!(body_of(text, "three"), None);
+    // `fn one(` is not found inside `fn not_one(`.
+    assert_eq!(body_of("fn not_one() {\n    \"a\"\n}\n", "one"), None);
+}
+
+#[test]
+fn a_kind_is_named_in_code_only_as_the_quoted_string_on_a_line_that_is_not_a_comment() {
+    // The fixture of `names_in_code` (guardrail #159, ADR-0065).
+    assert!(names_in_code(
+        "let kinds = [\"zone_shuffled\"];",
+        "zone_shuffled"
+    ));
+    assert!(names_in_code(
+        "// a comment\n    row(\"zone_shuffled\", 1);",
+        "zone_shuffled"
+    ));
+    // A comment, a longer identifier, an unquoted word and another kind do not name it.
+    assert!(!names_in_code("    // \"zone_shuffled\"", "zone_shuffled"));
+    assert!(!names_in_code("    /// \"zone_shuffled\"", "zone_shuffled"));
+    assert!(!names_in_code(
+        "[\"unseen_zone_shuffled\"]",
+        "zone_shuffled"
+    ));
+    assert!(!names_in_code("let zone_shuffled = 1;", "zone_shuffled"));
+    assert!(!names_in_code("[\"zone_shuffled_twice\"]", "zone_shuffled"));
+}
+
 /// Whether a test function of that name is in the tests of `tcg-wire` or `tcg-loader` and *names*
 /// `kind` in code in its body or in the body of a function of the same file that it calls (a test
 /// over a table of shapes names its kinds in the table's function). This is all it proves: that the
