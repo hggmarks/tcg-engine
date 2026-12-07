@@ -24,6 +24,7 @@ The three real tests are Source-Text Checks themselves: their row names them, th
 **Amended phrases.**
 - ADR-0065: "reads a Rust or Markdown text"
 - ADR-0065: "names a `.rs` or `.md` file in a string literal"
+- ADR-0065: "reads a `.rs` or `.md` text"
 
 **Conflicts, amended in place.** ADR-0065 (the detection of a source-text check: a `.md` literal under `rulesets/` does not count) carries a marker where the clause stands, and ADR-0064 and ADR-0065 (*Out of scope, by design*: "checking that every test a registry row names exists" and "that every test of a file is named (#157)") carry an `Amended by ADR-0066:` line under their title and a marker where the clause stands. ADR-0061 (`tests/guardrail_registry.rs` names every test of the `(#131)` row's file and every kind list) stays true. `docs/guardrails.md` gets the rows named above and the *Still in review only* row.
 
