@@ -42,6 +42,12 @@
 //! stripped) that is new against the same merge base stands in the top block, the blank lines and
 //! back-link lines right after the title, and not after the first other line. An old trailing
 //! line is never checked, so no allowlist is needed.
+//!
+//! The fifth part is guardrail #148 (ADR-0067): *a marked `CONTEXT.md` line keeps its text*. A line
+//! of `CONTEXT.md` that carries a marker (a standard one, or `Amended by ADR-` / `Superseded by
+//! ADR-` followed by a digit in any form) is still there against the merge base, with the same text
+//! and its markers surviving, and may only gain a standard marker; a reworded or new line may not
+//! be given one. Lines without a marker are free: `context_failures`.
 
 use std::fs;
 use std::io::Write;
@@ -1115,37 +1121,45 @@ fn misplaced_back_link_lines(base: Option<&str>, head: &str) -> Vec<usize> {
     misplaced
 }
 
-/// The ADRs of `docs/adr/` against the merge base, as `(file name, text at the base, text now)`,
-/// in file name order: the text at the base is `None` for an ADR that is new. The merge base is
-/// that of `HEAD` with `origin/main`, or `main` when there is no remote. Without git or without a
-/// merge base the check cannot run: `None`, after saying so, visibly (CI fetches the history and a
-/// step before the tests fails when there is no merge base). `test` names the test in that message.
-fn adrs_against_the_merge_base(test: &str) -> Option<Vec<(String, Option<String>, String)>> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let git = |args: &[&str]| -> Option<String> {
-        let output = std::process::Command::new("git")
-            .args(args)
-            .current_dir(&root)
-            .output()
-            .ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
-    };
-    let Some(base) = ["origin/main", "main"]
+/// The output of `git <args>` run at the root of the repository, `None` when git fails.
+fn git_output(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git")
+        .args(args)
+        .current_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")))
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The merge base of `HEAD` with `origin/main`, or with `main` when there is no remote. Without git
+/// or without a merge base a check against it cannot run: `None`, after saying so, visibly (CI
+/// fetches the history and a step before the tests fails when there is no merge base). `test`
+/// names the test in that message.
+fn merge_base(test: &str) -> Option<String> {
+    let base = ["origin/main", "main"]
         .iter()
-        .find_map(|branch| git(&["merge-base", "HEAD", branch]))
-        .map(|base| base.trim().to_string())
-    else {
+        .find_map(|branch| git_output(&["merge-base", "HEAD", branch]))
+        .map(|base| base.trim().to_string());
+    if base.is_none() {
         // Written to stderr directly: `eprintln!` is captured by libtest and never shown for a
         // passing test.
         let _ = writeln!(
             std::io::stderr(),
             "SKIPPED {test}: no git history, or no merge base of HEAD with origin/main or main"
         );
-        return None;
-    };
+    }
+    base
+}
+
+/// The ADRs of `docs/adr/` against the merge base, as `(file name, text at the base, text now)`,
+/// in file name order: the text at the base is `None` for an ADR that is new. The merge base is
+/// that of `merge_base`; without one, `None`. `test` names the test in its message.
+fn adrs_against_the_merge_base(test: &str) -> Option<Vec<(String, Option<String>, String)>> {
+    let git = git_output;
+    let base = merge_base(test)?;
     let mut paths: Vec<PathBuf> = fs::read_dir(adr_directory())
         .expect("docs/adr is readable")
         .map(|entry| entry.expect("a directory entry").path())
@@ -1315,5 +1329,322 @@ fn every_new_back_link_line_stands_under_the_title() {
         failures.is_empty(),
         "a new back-link line stands below the first paragraph of its ADR, not under the title (ADR-0064): {}",
         failures.join("; ")
+    );
+}
+
+// ---- Guardrail #148: a marked CONTEXT.md line keeps its text (guardrail #148, ADR-0067)
+
+/// The lines of `text` as `(line number from 1, Line)`, each line read alone: its markers removed
+/// and its whitespace collapsed (guardrail #135's normalisation). A line that is empty and holds no
+/// marker is dropped. A marker whose parenthesis closes on a later line is left in the text.
+fn context_lines(text: &str) -> Vec<(usize, Line)> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| Some((index + 1, marked_lines(line).into_iter().next()?)))
+        .collect()
+}
+
+/// Whether `text` names an amendment in any form: `Amended by ADR-` or `Superseded by ADR-` (the
+/// first letter in either case) followed by a digit. The digit keeps a mention of the vocabulary
+/// (the backticked `Amended by ADR-` of an entry, `ADR-NNNN`) free.
+fn names_an_amendment(text: &str) -> bool {
+    [
+        "Amended by ADR-",
+        "amended by ADR-",
+        "Superseded by ADR-",
+        "superseded by ADR-",
+    ]
+    .iter()
+    .any(|phrase| {
+        text.match_indices(phrase).any(|(at, _)| {
+            text.get(at + phrase.len()..)
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(|c| c.is_ascii_digit())
+        })
+    })
+}
+
+/// Whether a line of `CONTEXT.md` *carries a marker*: it holds a standard marker that names an ADR
+/// (a number of digits: the `ADR-NNNN` of a line that describes the form names none), or its text
+/// still names an amendment in another form (`*Amended by ADR-0041: ...*` inside another
+/// parenthesis). For the second kind the marker is part of the text, so such a line is frozen as
+/// written: it may only gain a standard marker.
+fn carries_a_marker(line: &Line) -> bool {
+    line.markers.iter().any(|marker| !marker.adr.is_empty()) || names_an_amendment(&line.text)
+}
+
+/// How a failure shows a line: its text, or, for a line that holds only markers, its markers.
+fn context_line_text(line: &Line) -> String {
+    if line.text.is_empty() {
+        line.markers
+            .iter()
+            .map(|marker| format!("({} by ADR-{}{})", marker.kind, marker.adr, marker.text))
+            .collect::<Vec<_>>()
+            .join(" ")
+    } else {
+        line.text.clone()
+    }
+}
+
+/// The failures of `CONTEXT.md` against its text at the merge base, one line each, in the order
+/// (a) then (b). A line *carries a marker* by `carries_a_marker`:
+///
+/// - (a) a *marked line was reworded or deleted*: a base line that carries a marker has no head
+///   line with the same text whose standard markers all survive (`markers_survive`, as for the
+///   ADRs); named by its line number at the base;
+/// - (b) a *line was reworded and marked*: a head line that carries a marker has no base line with
+///   the same text; named by its line number in the head. A new line that carries a marker is one.
+///
+/// Only the lines that carry a marker are frozen: a line without a marker, in the base and in the
+/// head, is free, and so are new lines without one. A line that only gains a standard marker, or a
+/// marker that gains nested markers, passes, wherever the line moves. The threat model is an honest
+/// mistake: each line is read alone, so a marker whose parenthesis closes on a later line is left
+/// in the text, and a marker written in a form that names no `Amended by ADR-<digit>` is not one.
+fn context_failures(base: &str, head: &str) -> Vec<String> {
+    let base = context_lines(base);
+    let head = context_lines(head);
+    let mut failures = Vec::new();
+    for (number, line) in base.iter().filter(|(_, line)| carries_a_marker(line)) {
+        let kept = head.iter().any(|(_, held)| {
+            held.text == line.text && markers_survive(&line.markers, &held.markers)
+        });
+        if !kept {
+            failures.push(format!(
+                "CONTEXT.md:{number} (merge base): a marked line was reworded or deleted: `{}`",
+                context_line_text(line)
+            ));
+        }
+    }
+    for (number, line) in head.iter().filter(|(_, line)| carries_a_marker(line)) {
+        if !base.iter().any(|(_, old)| old.text == line.text) {
+            failures.push(format!(
+                "CONTEXT.md:{number}: a reworded or new line was given a marker: `{}`",
+                context_line_text(line)
+            ));
+        }
+    }
+    failures
+}
+
+/// `CONTEXT.md` against the merge base, as `(text at the base, text now)`; `None`, after saying so
+/// (the message of `merge_base`), without one. `test` names the test in that message.
+fn context_against_the_merge_base(test: &str) -> Option<(String, String)> {
+    let base = merge_base(test)?;
+    let at_base = git_output(&["show", &format!("{base}:CONTEXT.md")])
+        .expect("CONTEXT.md exists at the merge base");
+    let now = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("CONTEXT.md"))
+        .expect("CONTEXT.md is readable");
+    Some((at_base, now))
+}
+
+/// A glossary of three entries; the definition of *Random State* (line 7) is marked.
+const BASE_CONTEXT: &str = "# Context\n\n**Seed**:\nThe number that starts the Random State.\n\n**Random State**:\nThe seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Turn**:\nA period of play.\n";
+
+#[test]
+fn a_reworded_or_deleted_marked_context_line_is_named() {
+    let marked = "The seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.";
+    let stripped = "The seeded generator state, the engine's only source of randomness.";
+    let named =
+        format!("CONTEXT.md:7 (merge base): a marked line was reworded or deleted: `{stripped}`");
+    // Reworded and the marker kept: the old text is gone (a), and the new text is a reworded line
+    // that carries a marker (b).
+    let reworded = BASE_CONTEXT.replace(
+        marked,
+        "The seeded state, the only source of randomness *(Amended by ADR-0059: of game execution)*.",
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &reworded),
+        [
+            named.clone(),
+            "CONTEXT.md:7: a reworded or new line was given a marker: `The seeded state, the only source of randomness.`".to_owned()
+        ]
+    );
+    // Reworded and the marker dropped: only (a).
+    let unmarked = BASE_CONTEXT.replace(marked, "The generator state.");
+    assert_eq!(context_failures(BASE_CONTEXT, &unmarked), [named.as_str()]);
+    // Deleted: only (a), at its line of the base.
+    let deleted = BASE_CONTEXT.replace(&format!("{marked}\n"), "");
+    assert_eq!(context_failures(BASE_CONTEXT, &deleted), [named.as_str()]);
+    // The text is kept and the marker is deleted, or reworded: the marker does not survive.
+    let no_marker = BASE_CONTEXT.replace(" *(Amended by ADR-0059: of game execution)*", "");
+    assert_eq!(context_failures(BASE_CONTEXT, &no_marker), [named.as_str()]);
+    let marker_reworded = BASE_CONTEXT.replace("of game execution", "of a Game");
+    assert_eq!(context_failures(BASE_CONTEXT, &marker_reworded), [named]);
+    // A marker in another form, `*Amended by ADR-NNNN: ...*` inside a parenthesis, is part of the
+    // text of its line, so the line is frozen as written: reworded (and still carrying it, which is
+    // (b) too) or deleted.
+    let phase = "A period of play (ADR-0012; *Amended by ADR-0042: one or more Action Phases*).";
+    let named_phase =
+        format!("CONTEXT.md:7 (merge base): a marked line was reworded or deleted: `{phase}`");
+    let phase_reworded = NONSTANDARD_CONTEXT.replace("A period of play", "A span of play");
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &phase_reworded),
+        [
+            named_phase.as_str(),
+            "CONTEXT.md:7: a reworded or new line was given a marker: `A span of play (ADR-0012; *Amended by ADR-0042: one or more Action Phases*).`"
+        ]
+    );
+    let phase_deleted = NONSTANDARD_CONTEXT.replace(&format!("{phase}\n"), "");
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &phase_deleted),
+        [named_phase.as_str()]
+    );
+}
+
+/// A glossary of three entries: the definition of *Marker* (line 4) only mentions the vocabulary,
+/// and the definition of *Turn* (line 7) carries a marker in another form than the standard one.
+const NONSTANDARD_CONTEXT: &str = "# Context\n\n**Marker**:\nA parenthesis that begins `Amended by ADR-` and names an ADR, such as ADR-NNNN.\n\n**Turn**:\nA period of play (ADR-0012; *Amended by ADR-0042: one or more Action Phases*).\n";
+
+#[test]
+fn a_context_line_reworded_and_marked_is_named() {
+    // The shape of PR #145 (the *Random State* entry): an unmarked line that is reworded and given
+    // a marker at once.
+    let head = BASE_CONTEXT.replace(
+        "The number that starts the Random State.",
+        "The number that seeds a GameState's Random State *(Amended by ADR-0059: it is a u64)*.",
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &head),
+        ["CONTEXT.md:4: a reworded or new line was given a marker: `The number that seeds a GameState's Random State.`"]
+    );
+    // A new line that carries a marker is one too, at its line of the head.
+    let new_entry = format!(
+        "{BASE_CONTEXT}\n**Hand**:\nThe cards held. *(Amended by ADR-0070: and the deck.)*\n"
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &new_entry),
+        ["CONTEXT.md:13: a reworded or new line was given a marker: `The cards held.`"]
+    );
+    // A marker in another form (`*Amended by ADR-NNNN: ...*` inside a parenthesis) is one too: added
+    // to a reworded line, to a line that is not reworded (it changes the text, so the standard form
+    // is the way), and on a new line.
+    let reworded = NONSTANDARD_CONTEXT.replace(
+        "such as ADR-NNNN.",
+        "such as ADR-0001 (*Amended by ADR-0099: it is `Amended by ADR-NNNN:`*).",
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &reworded),
+        ["CONTEXT.md:4: a reworded or new line was given a marker: `A parenthesis that begins `Amended by ADR-` and names an ADR, such as ADR-0001 (*Amended by ADR-0099: it is `Amended by ADR-NNNN:`*).`"]
+    );
+    let appended = BASE_CONTEXT.replace(
+        "A period of play.",
+        "A period of play. (*Superseded by ADR-0042: more.*)",
+    );
+    assert_eq!(
+        context_failures(BASE_CONTEXT, &appended),
+        ["CONTEXT.md:10: a reworded or new line was given a marker: `A period of play. (*Superseded by ADR-0042: more.*)`"]
+    );
+}
+
+#[test]
+fn a_context_line_that_only_gains_a_marker_passes() {
+    // An unmarked line that gains a marker in its middle and one at its end, a marker that gains a
+    // nested marker, and a marked line that moves: the text of every line is still there.
+    let head = BASE_CONTEXT
+        .replace(
+            "The number that starts the Random State.",
+            "The number that starts the *(Amended by ADR-0070: seeded)* Random State. *(Amended by ADR-0071: a u64.)*",
+        )
+        .replace(
+            "*(Amended by ADR-0059: of game execution)*",
+            "*(Amended by ADR-0059: of game execution *(Superseded by ADR-0072: and replay)*)*",
+        );
+    assert_eq!(context_failures(BASE_CONTEXT, &head), Vec::<String>::new());
+    // The head is the base of the next change: the markers it holds are kept.
+    assert_eq!(context_failures(&head, &head), Vec::<String>::new());
+    assert_eq!(
+        context_failures(BASE_CONTEXT, BASE_CONTEXT),
+        Vec::<String>::new()
+    );
+    // Moving a marked line is not rewording it, and whitespace is free.
+    let moved = "# Context\n\n**Random State**:\nThe  seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Seed**:\nThe number that starts the Random State.\n\n**Turn**:\nA period of play.\n";
+    assert_eq!(context_failures(BASE_CONTEXT, moved), Vec::<String>::new());
+    // A line frozen in another marker form may gain a standard marker, and keeps its text.
+    let phase_head = NONSTANDARD_CONTEXT.replace(
+        "Action Phases*).",
+        "Action Phases*). *(Amended by ADR-0099: and a cycle.)*",
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &phase_head),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, NONSTANDARD_CONTEXT),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn unmarked_context_lines_are_free() {
+    // A typo fixed in a title, an unmarked definition reworded, an unmarked definition deleted
+    // with its term, and a new unmarked entry: none is a failure, and the marked line is intact.
+    let head = "# The Context\n\n**Seed**:\nThe number that starts a Game's Random State, reworded.\n\n**Random State**:\nThe seeded generator state, the engine's only source of randomness *(Amended by ADR-0059: of game execution)*.\n\n**Hand**:\nThe cards a Player holds.\n";
+    assert_eq!(context_failures(BASE_CONTEXT, head), Vec::<String>::new());
+    // A mention of the vocabulary names no ADR (`Amended by ADR-` before a backtick, `ADR-NNNN`),
+    // so the line is not marked and may be reworded, or deleted, freely.
+    let reworded = NONSTANDARD_CONTEXT.replace("A parenthesis that begins", "What opens");
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &reworded),
+        Vec::<String>::new()
+    );
+    let deleted = NONSTANDARD_CONTEXT.replace(
+        "A parenthesis that begins `Amended by ADR-` and names an ADR, such as ADR-NNNN.\n",
+        "",
+    );
+    assert_eq!(
+        context_failures(NONSTANDARD_CONTEXT, &deleted),
+        Vec::<String>::new()
+    );
+    // A line that describes the standard form, `*(Amended by ADR-NNNN: ...)*`, holds a marker with
+    // no ADR number: it names no amendment, so it is a mention too (the *Marker* entry of the real
+    // file): reworded, deleted, and added as a new line, none is a failure.
+    let marker_entry = "# Context\n\n**Marker**:\nThe parenthesis an amendment adds, `*(Amended by ADR-NNNN: ...)*` where it stands.\n";
+    let reworded = marker_entry.replace(
+        "The parenthesis an amendment adds",
+        "What an amendment adds",
+    );
+    assert_eq!(
+        context_failures(marker_entry, &reworded),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        context_failures(marker_entry, "# Context\n"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        context_failures("# Context\n", marker_entry),
+        Vec::<String>::new()
+    );
+    // With a number it is a marker, and the line is frozen.
+    let numbered = marker_entry.replace("ADR-NNNN", "ADR-0001");
+    assert_eq!(
+        context_failures(&numbered, &numbered.replace("The parenthesis", "What")),
+        [
+            "CONTEXT.md:4 (merge base): a marked line was reworded or deleted: `The parenthesis an amendment adds, `` where it stands.`",
+            "CONTEXT.md:4: a reworded or new line was given a marker: `What an amendment adds, `` where it stands.`"
+        ]
+    );
+}
+
+#[test]
+fn context_md_keeps_the_text_of_its_marked_lines() {
+    let Some((at_base, now)) =
+        context_against_the_merge_base("context_md_keeps_the_text_of_its_marked_lines")
+    else {
+        return;
+    };
+    let marked = context_lines(&at_base)
+        .iter()
+        .filter(|(_, line)| carries_a_marker(line))
+        .count();
+    assert!(
+        marked >= 50,
+        "CONTEXT.md at the merge base holds marked lines: {marked}"
+    );
+    let failures = context_failures(&at_base, &now);
+    assert!(
+        failures.is_empty(),
+        "a marked line of CONTEXT.md keeps its text (ADR-0067); append the marker to the line that exists, reword nothing:\n{}",
+        failures.join("\n")
     );
 }

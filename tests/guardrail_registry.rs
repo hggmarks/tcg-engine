@@ -5,7 +5,7 @@
 //!    names every `*_KINDS` constant of that file. A new table test or kind list that the registry
 //!    and the ADR do not name fails, naming what is missing.
 //! 2. Guardrail #159 (ADR-0065): a registry row that names a *source-text check* (a test that
-//!    reads a `.rs` or `.md` text) names at least one *check function* of it (a pure function of
+//!    reads a `.rs` or `.md` text, Amended by ADR-0066: other than a `.md` under `rulesets/`) names at least one *check function* of it (a pure function of
 //!    the test file that holds the rule, neither a test nor a reader) and, for each check function
 //!    it names, a *fixture*: another test of the row that calls it on a literal text and reads no
 //!    file. The rule is `fixture_failures`; `every_source_text_check_names_a_fixture` applies it
@@ -15,8 +15,17 @@
 //!    helper, and that the fixtures cover each rule and fail, stay in review
 //!    (`docs/guardrails.md`, *Still in review only*).
 //!
+//! 3. Guardrail #157 (ADR-0066): the registry names what exists. `unnamed_fns`: every test a row
+//!    names (a backticked lowercase snake_case name) is a fn of a `.rs` file the row cites;
+//!    `unnamed_tests`: every `#[test]` of a file of `OWNED_TEST_FILES` is named in a row that cites
+//!    it; `unregistered_checks`: every source-text check of the files under `tests/` and
+//!    `crates/*/tests/` is named in some row. Their real tests are
+//!    `every_test_a_registry_row_names_exists`,
+//!    `every_test_of_an_owned_file_is_named_in_a_registry_row` and
+//!    `every_source_text_check_is_in_the_registry`.
+//!
 //! The functions are pure over texts, each tested on fixed texts; the real-file tests apply them to
-//! the real files. Part 2 reads rustfmt-formatted sources by their shape, on their `masked` text
+//! the real files. Parts 2 and 3 read rustfmt-formatted sources by their shape, on their `masked` text
 //! (strings, chars and comments blanked, newlines kept): `top_level_items` finds the fns and the
 //! consts, each starting at a line that begins `fn `, `pub fn `, `const ` or `pub const `; a fn
 //! ends at the next line that is exactly `}`, a const at the first line that ends in `;`. A
@@ -334,7 +343,7 @@ fn top_level_items(source: &str) -> Vec<Item> {
             continue;
         }
         let trimmed = line.trim();
-        if trimmed == "#[test]" {
+        if is_test_attribute(trimmed) {
             is_test = true;
         } else if !trimmed.starts_with("#[") && !trimmed.is_empty() {
             is_test = false;
@@ -342,6 +351,12 @@ fn top_level_items(source: &str) -> Vec<Item> {
         at += 1;
     }
     items
+}
+
+/// Whether a masked, trimmed line is a test attribute: `#[test]` or `#[wasm_bindgen_test]` (a test
+/// of the wasm32 target, as in `crates/tcg-wasm/tests/node_smoke.rs`).
+fn is_test_attribute(line: &str) -> bool {
+    line == "#[test]" || line == "#[wasm_bindgen_test]"
 }
 
 /// The words of masked code: its maximal runs of identifier characters.
@@ -382,7 +397,7 @@ fn closure_of(items: &[Item], name: &str) -> Vec<String> {
 const READER_MARKERS: [&str; 4] = ["read_to_string", "read_dir", "include_str!", "fs::read"];
 
 /// What makes a text name *source text*: a string literal that ends a `.rs` or `.md` name, or is
-/// the extension itself. A `#[path = "..."]` line names a module file, not a text that is read.
+/// the extension itself (Amended by ADR-0066: a `.md` literal that holds `rulesets/` is game data, not source text). A `#[path = "..."]` line names a module file, not a text that is read.
 const SOURCE_TEXT_MARKERS: [&str; 4] = [".rs\"", ".md\"", "\"rs\"", "\"md\""];
 
 fn is_reader(item: &Item) -> bool {
@@ -391,14 +406,27 @@ fn is_reader(item: &Item) -> bool {
         .any(|marker| item.code.contains(marker))
 }
 
-/// Whether a Rust text names a `.rs` or `.md` file (or extension) in a string literal.
+/// Whether the marker of `SOURCE_TEXT_MARKERS` found at byte `at` of `line` ends a `.md` literal
+/// whose text holds `rulesets/`: a ruleset spec or the authoring guide, read for its bytes (a
+/// digest pin) or its examples. That is game data, not source text (ADR-0066).
+fn ends_a_ruleset_literal(line: &str, at: usize, marker: &str) -> bool {
+    marker == ".md\""
+        && line
+            .get(..at)
+            .and_then(|head| head.rsplit('"').next())
+            .is_some_and(|literal| literal.contains("rulesets/"))
+}
+
+/// Whether a Rust text names a `.rs` or `.md` file (or extension) in a string literal, other than
+/// a `.md` under `rulesets/`.
 fn reads_source_text(text: &str) -> bool {
     text.lines()
         .filter(|line| !line.trim_start().starts_with("#[path"))
         .any(|line| {
-            SOURCE_TEXT_MARKERS
-                .iter()
-                .any(|marker| line.contains(marker))
+            SOURCE_TEXT_MARKERS.iter().any(|marker| {
+                line.match_indices(marker)
+                    .any(|(at, _)| !ends_a_ruleset_literal(line, at, marker))
+            })
         })
 }
 
@@ -412,7 +440,7 @@ fn named_tests<'a>(row: &str, items: &'a [Item]) -> Vec<&'a Item> {
 }
 
 /// Whether the test `name` is a *source-text check*: its closure holds a reader, and the text of
-/// the closure names a `.rs` or `.md` file. Decided per test, not per file: a test that reads a
+/// the closure names a `.rs` or `.md` file (Amended by ADR-0066: not a `.md` under `rulesets/`). Decided per test, not per file: a test that reads a
 /// YAML ruleset in a file that elsewhere names `.rs` files is not one.
 fn is_source_text_check(items: &[Item], name: &str) -> bool {
     let closure = closure_items(items, name);
@@ -489,6 +517,99 @@ fn fixture_failures(row: &str, source: &str) -> Vec<String> {
         }
     }
     failures
+}
+
+// ---- Guardrail #157: the registry names what exists (ADR-0066)
+
+/// The `.rs` files a row cites, in order and once each: every backticked path (it holds a `/`, so
+/// the extension `.rs` alone is none) that ends in `.rs`: a test file, a source of a crate.
+fn cited_rust_files(row: &str) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for span in backticked(row) {
+        if span.ends_with(".rs") && span.contains('/') && !files.iter().any(|file| file == span) {
+            files.push(span.to_owned());
+        }
+    }
+    files
+}
+
+/// The backticked spans of a row that are a *test name*: a lowercase snake_case identifier that
+/// holds a `_` (so a type, a constant, a path, a crate lint and a one-word fn are none), in order
+/// and once each.
+fn named_identifiers(row: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for span in backticked(row) {
+        let mut chars = span.chars();
+        let lowercase_start = chars.next().is_some_and(|c| c.is_ascii_lowercase());
+        let snake = chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        if lowercase_start && snake && span.contains('_') && !names.iter().any(|name| name == span)
+        {
+            names.push(span.to_owned());
+        }
+    }
+    names
+}
+
+/// Whether the masked text of a source declares `fn <name>`, at any indentation, with `name` a
+/// whole identifier (`fn foo_bar` does not declare `foo`).
+fn declares_fn(code: &str, name: &str) -> bool {
+    let needle = format!("fn {name}");
+    code.match_indices(&needle).any(|(at, _)| {
+        let before = code.get(..at).and_then(|head| head.chars().next_back());
+        let after = code
+            .get(at + needle.len()..)
+            .and_then(|tail| tail.chars().next());
+        !before.is_some_and(is_word_char) && !after.is_some_and(is_word_char)
+    })
+}
+
+/// The test names of `row` (`named_identifiers`) that are no fn of the files it cites: of the
+/// `(path, text)` pairs of `sources`, the ones whose path the row cites, each text read
+/// `masked`, a fn found at any indentation (a unit test in `mod tests` counts). A row that cites
+/// no `.rs` file is not checked.
+fn unnamed_fns(row: &str, sources: &[(String, String)]) -> Vec<String> {
+    let cited = cited_rust_files(row);
+    let codes: Vec<String> = sources
+        .iter()
+        .filter(|(path, _)| cited.contains(path))
+        .map(|(_, text)| masked(text))
+        .collect();
+    if cited.is_empty() {
+        return Vec::new();
+    }
+    named_identifiers(row)
+        .into_iter()
+        .filter(|name| !codes.iter().any(|code| declares_fn(code, name)))
+        .collect()
+}
+
+/// The `#[test]`s of `source`, the file `file`, that no row of `rows` names: a row names a test
+/// when it cites `file` and holds the test's name as a backticked whole identifier. Only the
+/// tests found in the masked text count (a `#[test]` in a fixture text is none).
+fn unnamed_tests(file: &str, source: &str, rows: &[(usize, String)]) -> Vec<String> {
+    let named: Vec<String> = rows
+        .iter()
+        .filter(|(_, row)| cited_test_files(row).iter().any(|cited| cited == file))
+        .flat_map(|(_, row)| backticked(row).into_iter().map(str::to_owned))
+        .collect();
+    top_level_items(source)
+        .into_iter()
+        .filter(|item| item.is_test && !named.contains(&item.name))
+        .map(|item| item.name)
+        .collect()
+}
+
+/// The source-text checks of `source` (`is_source_text_check`, per test) that no row of `rows`
+/// names as a backticked whole identifier, in source order.
+fn unregistered_checks(source: &str, rows: &[(usize, String)]) -> Vec<String> {
+    let named: Vec<&str> = rows.iter().flat_map(|(_, row)| backticked(row)).collect();
+    let items = top_level_items(source);
+    items
+        .iter()
+        .filter(|item| item.is_test && is_source_text_check(&items, &item.name))
+        .filter(|item| !named.contains(&item.name.as_str()))
+        .map(|item| item.name.clone())
+        .collect()
 }
 
 // ---- fixtures
@@ -803,7 +924,7 @@ fn the_fns_of_a_source_and_their_calls_are_found() {
     let hidden = "fn a() {\n    let s = \"count(1)\"; // count()\n}\n\nfn count() {\n}\n";
     assert_eq!(closure_of(&top_level_items(hidden), "a"), ["a"]);
     // One-line fns, `pub fn`, attributes between `#[test]` and the fn, and a multi-line const.
-    let short = "#[test]\n#[allow(dead_code)]\npub fn first() {}\n\nfn second() {}\n\n#[test]\nfn third() {\n}\n\nconst LAST: u32 = 1;\npub const TWO: [&str; 2] = [\n    \"a\",\n    \"b\",\n];\n";
+    let short = "#[test]\n#[allow(dead_code)]\npub fn first() {}\n\nfn second() {}\n\n#[test]\nfn third() {\n}\n\n#[wasm_bindgen_test]\nfn fourth() {}\n\nconst LAST: u32 = 1;\npub const TWO: [&str; 2] = [\n    \"a\",\n    \"b\",\n];\n";
     let short_items = top_level_items(short);
     let summary: Vec<(&str, ItemKind, bool)> = short_items
         .iter()
@@ -815,6 +936,7 @@ fn the_fns_of_a_source_and_their_calls_are_found() {
             ("first", ItemKind::Fn, true),
             ("second", ItemKind::Fn, false),
             ("third", ItemKind::Fn, true),
+            ("fourth", ItemKind::Fn, true),
             ("LAST", ItemKind::Const, false),
             ("TWO", ItemKind::Const, false),
         ]
@@ -868,6 +990,29 @@ fn a_file_reads_source_text_when_a_literal_names_a_rs_or_md_file() {
         "const A: &str = \"rulesets/duel.yaml\";\n"
     ));
     assert!(!reads_source_text("let words = \"rsvp\";\n"));
+    // A `.md` under `rulesets/` (a spec read for its bytes, the authoring guide read for its
+    // examples) is game data, whether it is `include_str!`ed or named by a path.
+    assert!(!reads_source_text(
+        "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\n"
+    ));
+    assert!(!reads_source_text("let p = \"rulesets/x/x.md\";\n"));
+    assert!(!reads_source_text(
+        "include_str!(\n    \"../../../rulesets/authoring-guide.md\"\n)\n"
+    ));
+    // Any other `.md` still is source text, and so is a `.rs` literal beside a ruleset one.
+    assert!(reads_source_text(
+        "const A: &str = include_str!(\"../docs/adr/0001-x.md\");\n"
+    ));
+    assert!(reads_source_text(
+        "let p = \"rulesets/x/x.md\";\nlet q = \"docs/rulesets-notes.md\";\n"
+    ));
+    assert!(reads_source_text(
+        "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\nlet p = \"src/lib.rs\";\n"
+    ));
+    // A `rulesets/` earlier on the line, in another literal, does not exempt a later `.md`.
+    assert!(reads_source_text(
+        "let two = [\"rulesets/x/x.md\", \"docs/y.md\"];\n"
+    ));
 }
 
 #[test]
@@ -1056,7 +1201,7 @@ fn a_registry_row_names_the_test_files_it_cites() {
 /// the registry names that read a source or doc text. The check below asserts that the checks it
 /// detects are these and no others, so it cannot pass for finding nothing (the lesson of PR #155)
 /// and a new check is added here on purpose.
-const KNOWN_SOURCE_TEXT_CHECKS: [&str; 15] = [
+const KNOWN_SOURCE_TEXT_CHECKS: [&str; 20] = [
     "every_amended_adr_carries_its_back_link",
     "every_back_link_is_named_in_its_amenders_amends_sentence",
     "every_existing_adr_keeps_the_text_of_its_lines",
@@ -1072,6 +1217,11 @@ const KNOWN_SOURCE_TEXT_CHECKS: [&str; 15] = [
     "every_kind_of_an_observed_step_is_reached_by_a_generated_row_or_pinned_elsewhere",
     "every_kind_of_an_observed_action_is_reached_by_a_generated_row_or_pinned_elsewhere",
     "every_kind_of_a_session_error_is_reached_by_a_generated_row_or_pinned_elsewhere",
+    "every_test_a_registry_row_names_exists",
+    "every_test_of_an_owned_file_is_named_in_a_registry_row",
+    "every_source_text_check_is_in_the_registry",
+    "context_md_keeps_the_text_of_its_marked_lines",
+    "the_bindings_name_no_javascript_value_beyond_strings",
 ];
 
 #[test]
@@ -1088,7 +1238,7 @@ fn every_source_text_check_names_a_fixture() {
                 // are the `is_test` items, so a test hidden from the scan is found here.
                 let attributes = masked(&source)
                     .lines()
-                    .filter(|line| line.trim() == "#[test]")
+                    .filter(|line| is_test_attribute(line.trim()))
                     .count();
                 let tests = top_level_items(&source)
                     .iter()
@@ -1120,6 +1270,381 @@ fn every_source_text_check_names_a_fixture() {
     assert!(
         failures.is_empty(),
         "a source-text check needs a fixture of a check function named in its row (ADR-0065):\n{}",
+        failures.join("\n")
+    );
+}
+
+// ---- Guardrail #157: the registry names what exists (ticket #157, ADR-0066)
+
+/// A test file of a crate: fns at any indentation, a longer name that holds a shorter one, and
+/// fns that only a string or a comment says.
+const NAMED_FILE: &str = r##"
+fn helper_one() {}
+
+#[test]
+fn the_first_test() {}
+
+fn the_first_test_and_more() {}
+
+fn pre_missing_test() {}
+
+mod tests {
+    #[test]
+    fn an_indented_test() {}
+}
+
+const TEXT: &str = "fn only_in_a_string() {}";
+// fn only_in_a_comment() {}
+"##;
+
+#[test]
+fn a_named_test_that_no_cited_file_defines_is_named() {
+    let sources = vec![
+        ("tests/x.rs".to_owned(), NAMED_FILE.to_owned()),
+        (
+            "tests/y.rs".to_owned(),
+            "#[test]\nfn only_in_the_second_file() {}\n".to_owned(),
+        ),
+        (
+            "tests/z.rs".to_owned(),
+            "fn in_a_file_the_row_does_not_cite() {}\n".to_owned(),
+        ),
+    ];
+    // Found: a fn, a fn in `mod tests`, a helper, a fn of the second cited file. Not found: a name
+    // no file has, a prefix of a longer fn, a suffix of one, a fn that a string or a comment says,
+    // and a fn of a file the row does not cite. A type, a constant, a one-word name and a path are
+    // no test name, and a name is reported once.
+    let row = "| a | 3 | `tests/x.rs`, `tests/y.rs` (`the_first_test`, `an_indented_test`, `helper_one`, `only_in_the_second_file`, `missing_test`, `the_first`, `missing_test`, `only_in_a_string`, `only_in_a_comment`, `in_a_file_the_row_does_not_cite`, `FIRST_TEST`, `PlayError`, `helper`, `crates/x/tests/a_b.rs`) | origin |";
+    assert_eq!(
+        unnamed_fns(row, &sources),
+        [
+            "missing_test",
+            "the_first",
+            "only_in_a_string",
+            "only_in_a_comment",
+            "in_a_file_the_row_does_not_cite"
+        ]
+    );
+    // A row that names only what exists is clean.
+    let clean = "| a | 3 | `tests/x.rs` (`the_first_test`, `the_first_test_and_more`, `pre_missing_test`) | origin |";
+    assert_eq!(unnamed_fns(clean, &sources), Vec::<String>::new());
+    // The cited path names the file: a fn of `tests/x.rs` is not one of `tests/y.rs`.
+    let other = "| a | 3 | `tests/y.rs` (`the_first_test`) | origin |";
+    assert_eq!(unnamed_fns(other, &sources), ["the_first_test"]);
+}
+
+#[test]
+fn a_row_citing_no_rust_file_is_not_checked() {
+    let sources = vec![("tests/x.rs".to_owned(), NAMED_FILE.to_owned())];
+    // Lint names, YAML keys and scripts are not fns, and a row without a `.rs` path is not read.
+    let row = "| a | 2 | `clippy::unwrap_used`, `unsafe_code`, `overflow_checks`, `missing_test` in `.github/workflows/test.yml` | origin |";
+    assert_eq!(unnamed_fns(row, &sources), Vec::<String>::new());
+    assert_eq!(unnamed_fns(row, &[]), Vec::<String>::new());
+    // The extension `.rs`, named in a row, is not a file it cites.
+    let extension = "| a | 3 | a test that reads a `.rs` or `.md` text (`missing_test`) | origin |";
+    assert_eq!(unnamed_fns(extension, &sources), Vec::<String>::new());
+    // The same names in a row that cites a `.rs` file are checked.
+    let cited = "| a | 3 | `tests/x.rs` (`overflow_checks`, `missing_test`) | origin |";
+    assert_eq!(
+        unnamed_fns(cited, &sources),
+        ["overflow_checks", "missing_test"]
+    );
+    // A `.rs` path of a source is a cited file too (a unit test is named from its crate).
+    let unit = [(
+        "crates/x/src/lib.rs".to_owned(),
+        "#[cfg(test)]\nmod tests {\n    #[test]\n    fn a_unit_test() {}\n}\n".to_owned(),
+    )];
+    let unit_row = "| a | 1 | `crates/x/src/lib.rs` (`a_unit_test`, `not_a_unit_test`) | origin |";
+    assert_eq!(unnamed_fns(unit_row, &unit), ["not_a_unit_test"]);
+}
+
+/// A test file with three tests, and a fixture text that holds a fourth `#[test]`.
+const OWNED_FILE: &str = r###"
+const FIXTURE: &str = r#"
+#[test]
+fn phantom() {
+}
+"#;
+
+#[test]
+fn first_test() {}
+
+#[test]
+fn second_test() {}
+
+#[test]
+fn third_test() {}
+"###;
+
+#[test]
+fn a_test_of_an_owned_file_that_no_row_names_is_named() {
+    let row = |line: usize, text: &str| (line, text.to_owned());
+    let rows = vec![
+        row(10, "| a | 3 | `tests/owned.rs` (`first_test`) |"),
+        // Named only in a row that does not cite the file: still unnamed.
+        row(11, "| b | 3 | `tests/other.rs` (`second_test`) |"),
+        // A prefix of a longer name, and a name that is not backticked, name nothing.
+        row(
+            12,
+            "| c | 3 | `tests/owned.rs` (`first_test_and_more`, third_test) |",
+        ),
+    ];
+    assert_eq!(
+        unnamed_tests("tests/owned.rs", OWNED_FILE, &rows),
+        ["second_test", "third_test"]
+    );
+    // Naming it in a second row that cites the file is enough, whichever row holds each test.
+    let mut more = rows.clone();
+    more.push(row(
+        13,
+        "| d | 3 | `tests/owned.rs` (`third_test`, `phantom`) |",
+    ));
+    assert_eq!(
+        unnamed_tests("tests/owned.rs", OWNED_FILE, &more),
+        ["second_test"]
+    );
+    more.push(row(
+        14,
+        "| e | 3 | `tests/owned.rs`, `tests/other.rs` (`second_test`) |",
+    ));
+    assert_eq!(
+        unnamed_tests("tests/owned.rs", OWNED_FILE, &more),
+        Vec::<String>::new()
+    );
+    // No row at all: every test, and not the `#[test]` that a fixture text holds.
+    assert_eq!(
+        unnamed_tests("tests/owned.rs", OWNED_FILE, &[]),
+        ["first_test", "second_test", "third_test"]
+    );
+}
+
+/// A test file with two source-text checks (one reads through a helper, one through
+/// `include_str!`), a test that reads a data file, and a test that reads nothing.
+const CHECKS_FILE: &str = r##"
+const SOURCE: &str = "src/lib.rs";
+const README: &str = include_str!("../README.md");
+
+fn the_text(path: &str) -> String {
+    std::fs::read_to_string(path).unwrap_or_default()
+}
+
+#[test]
+fn the_check() {
+    assert!(the_text(SOURCE).is_empty());
+}
+
+#[test]
+fn another_check() {
+    assert!(README.is_empty());
+}
+
+#[test]
+fn reads_a_data_file() {
+    assert!(the_text("rulesets/duel.yaml").is_empty());
+}
+
+#[test]
+fn plain_test() {
+    assert_eq!(1 + 1, 2);
+}
+"##;
+
+#[test]
+fn a_source_text_check_no_row_names_is_named() {
+    let row = |line: usize, text: &str| (line, text.to_owned());
+    // Neither the data reader nor the test that reads nothing is a check; both checks are found.
+    assert_eq!(
+        unregistered_checks(CHECKS_FILE, &[]),
+        ["the_check", "another_check"]
+    );
+    // A row that names a check, as a whole identifier in backticks, registers it.
+    let rows = vec![
+        row(5, "| a | 3 | `tests/x.rs` (`the_check`) |"),
+        row(
+            6,
+            "| b | 3 | `tests/y.rs` (`another_check_and_more`, `plain_test`) |",
+        ),
+    ];
+    assert_eq!(unregistered_checks(CHECKS_FILE, &rows), ["another_check"]);
+    // Any row registers it, whatever file the row cites.
+    let both = vec![row(
+        5,
+        "| a | 3 | `tests/z.rs` (`the_check`, `another_check`) |",
+    )];
+    assert_eq!(
+        unregistered_checks(CHECKS_FILE, &both),
+        Vec::<String>::new()
+    );
+    // A test that `include_str!`s a ruleset `.md` for its bytes is no check, so no row need name it.
+    let pin = "const SPEC: &str = include_str!(\"../../rulesets/x/x.md\");\n\n#[test]\nfn the_pin() {\n    assert!(!SPEC.is_empty());\n}\n";
+    assert_eq!(unregistered_checks(pin, &[]), Vec::<String>::new());
+    // A `#[wasm_bindgen_test]` is a test too: a check of that kind is found and must be named.
+    let wasm = "fn the_text() -> String {\n    std::fs::read_to_string(\"src/lib.rs\").unwrap_or_default()\n}\n\n#[wasm_bindgen_test]\nfn the_wasm_check() {\n    assert!(the_text().is_empty());\n}\n";
+    assert_eq!(unregistered_checks(wasm, &[]), ["the_wasm_check"]);
+}
+
+/// The `.rs` files under `directory` (a path relative to the root of the repository), as paths
+/// relative to it, in path order.
+fn rust_files_under(directory: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut pending = vec![directory.to_owned()];
+    while let Some(next) = pending.pop() {
+        let Ok(entries) = fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join(&next)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let relative = format!("{next}/{name}");
+            if entry.path().is_dir() {
+                pending.push(relative);
+            } else if entry.path().extension().is_some_and(|ext| ext == "rs") {
+                found.push(relative);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The `.rs` files of the test directories of the repository: `tests/` and `crates/*/tests/`.
+fn test_directory_files() -> Vec<String> {
+    let mut files = rust_files_under("tests");
+    let mut crates: Vec<String> =
+        fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates"))
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+    crates.sort();
+    for name in crates {
+        files.extend(rust_files_under(&format!("crates/{name}/tests")));
+    }
+    files
+}
+
+/// The test files that rows of the registry own outright: every `#[test]` of each is named in a row
+/// that cites the file. The other test files of the repository are acceptance tests whose tests
+/// mostly belong to no guardrail (`crates/tcg-wasm/tests/local_game.rs`, `bindings.rs`), and a row
+/// that cites one names the two or three tests that it guards.
+const OWNED_TEST_FILES: [&str; 5] = [
+    "tests/adr_back_links.rs",
+    "tests/adr_open_items.rs",
+    "tests/adr_restatements.rs",
+    "tests/guardrail_registry.rs",
+    "crates/tcg-loader/tests/wire_error_order.rs",
+];
+
+#[test]
+fn every_test_a_registry_row_names_exists() {
+    let registry = read("docs/guardrails.md");
+    let mut rows_checked = 0;
+    let mut names_checked = 0;
+    let mut failures = Vec::new();
+    for (line, row) in registry_rows(&registry) {
+        let files = cited_rust_files(&row);
+        if files.is_empty() {
+            continue;
+        }
+        rows_checked += 1;
+        names_checked += named_identifiers(&row).len();
+        let sources: Vec<(String, String)> = files
+            .iter()
+            .map(|file| (file.clone(), read(file)))
+            .collect();
+        for name in unnamed_fns(&row, &sources) {
+            failures.push(format!(
+                "docs/guardrails.md:{line}: `{name}` is a fn of none of {files:?}"
+            ));
+        }
+    }
+    // The floors: the check cannot pass for reading no row.
+    assert!(
+        rows_checked >= 15 && names_checked >= 170,
+        "the registry rows were not found: {rows_checked} rows, {names_checked} names"
+    );
+    assert!(
+        failures.is_empty(),
+        "a registry row names a test that no file it cites defines (ADR-0066):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn every_test_of_an_owned_file_is_named_in_a_registry_row() {
+    let registry = read("docs/guardrails.md");
+    let rows = registry_rows(&registry);
+    let mut failures = Vec::new();
+    for file in OWNED_TEST_FILES {
+        let source = read(file);
+        let tests = top_level_items(&source)
+            .iter()
+            .filter(|item| item.is_test)
+            .count();
+        assert!(tests >= 3, "the tests of {file} were not found: {tests}");
+        assert!(
+            rows.iter()
+                .any(|(_, row)| cited_test_files(row).iter().any(|cited| cited == file)),
+            "no registry row cites {file}, an owned file"
+        );
+        for name in unnamed_tests(file, &source, &rows) {
+            failures.push(format!("{file}: `{name}`"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "a test of a file that registry rows own is named in no row that cites the file (ADR-0066): {}",
+        failures.join("; ")
+    );
+}
+
+#[test]
+fn every_source_text_check_is_in_the_registry() {
+    let registry = read("docs/guardrails.md");
+    let rows = registry_rows(&registry);
+    let mut found = std::collections::BTreeSet::new();
+    let mut failures = Vec::new();
+    for file in test_directory_files() {
+        let source = read(&file);
+        // The scan sees every test of the file, or a check could hide from it.
+        let attributes = masked(&source)
+            .lines()
+            .filter(|line| is_test_attribute(line.trim()))
+            .count();
+        let items = top_level_items(&source);
+        let tests = items.iter().filter(|item| item.is_test).count();
+        if attributes != tests {
+            failures.push(format!(
+                "{file}: {attributes} `#[test]` lines but {tests} top-level test fns found"
+            ));
+        }
+        for item in items.iter().filter(|item| item.is_test) {
+            if is_source_text_check(&items, &item.name) {
+                found.insert(item.name.clone());
+            }
+        }
+        for name in unregistered_checks(&source, &rows) {
+            failures.push(format!("{file}: `{name}` is named in no registry row"));
+        }
+    }
+    // The floor is exact: the checks of the test directories are `KNOWN_SOURCE_TEXT_CHECKS`. A new
+    // check, even one named only in a row that cites no `.rs` file, is added to the list, and so
+    // comes under the rows of #159 (a row that cites its file, a check function, a fixture).
+    let known: std::collections::BTreeSet<String> = KNOWN_SOURCE_TEXT_CHECKS
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect();
+    let missed: Vec<&String> = known.difference(&found).collect();
+    let unknown: Vec<&String> = found.difference(&known).collect();
+    assert!(
+        missed.is_empty() && unknown.is_empty(),
+        "the source-text checks of the test directories are not KNOWN_SOURCE_TEXT_CHECKS. Known but not found: {missed:?}. Found but not known (add them to the list and give their row a check function and a fixture): {unknown:?}"
+    );
+    assert!(
+        failures.is_empty(),
+        "a source-text check outside the registry, or a test hidden from the scan (ADR-0066):\n{}",
         failures.join("\n")
     );
 }
