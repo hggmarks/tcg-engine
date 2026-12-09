@@ -123,7 +123,7 @@ pub enum SetupStepDraft {
         player: String,
         from: String,
         to: String,
-        count: u32,
+        count: SetupCountDraft,
     },
     /// `set_state: { player, state, value }` with no `zone` (ADR-0041).
     SetPlayerState {
@@ -137,6 +137,15 @@ pub enum SetupStepDraft {
         state: String,
         amount: ExpressionDraft,
     },
+}
+
+/// An unvalidated Setup Count, the `count` of a setup `draw` (ADR-0070).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SetupCountDraft {
+    /// An unquoted integer.
+    Fixed(u32),
+    /// `{ ref: <card type>.<field> }`.
+    Field(RefDraft),
 }
 
 /// An unvalidated Response Window: the ids of the actions that open it and of the actions it lists.

@@ -13,8 +13,8 @@ use tcg_engine::ruleset_definition::{
     ExpressionDraft, FieldDraft, FieldName, FieldType, FieldTypeDraft, FieldValue, Initializer,
     InitializerDraft, InstanceStateDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft,
     ParamDraft, ParametersDraft, PhaseDraft, PhaseKind, PlayerSelector, Position, RefDraft,
-    ReferenceTarget, RulesetDefinition, RulesetDraft, SetupStep, SetupStepDraft, StateName,
-    TurnDraft, Visibility, ZoneDraft, ZoneId,
+    ReferenceTarget, RulesetDefinition, RulesetDraft, SetupCount, SetupCountDraft, SetupStep,
+    SetupStepDraft, StateName, TurnDraft, Visibility, ZoneDraft, ZoneId,
 };
 
 // ---- draft builders
@@ -1036,7 +1036,7 @@ fn draw(player: &str, from: &str, to: &str, count: u32) -> SetupStepDraft {
         player: player.to_string(),
         from: from.to_string(),
         to: to.to_string(),
-        count,
+        count: SetupCountDraft::Fixed(count),
     }
 }
 
@@ -1069,7 +1069,7 @@ fn valid_setup_is_kept_in_order() {
                 player: PlayerSelector::Each,
                 from: ZoneId::new("deck"),
                 to: ZoneId::new("hand"),
-                count: NonZeroU32::new(5).expect("5 is not zero"),
+                count: SetupCount::Fixed(NonZeroU32::new(5).expect("5 is not zero")),
             },
         ]
     );
@@ -1098,7 +1098,7 @@ fn setup_accepts_the_active_player_selector() {
                 player: PlayerSelector::Active,
                 from: ZoneId::new("deck"),
                 to: ZoneId::new("hand"),
-                count: NonZeroU32::new(5).expect("5 is not zero"),
+                count: SetupCount::Fixed(NonZeroU32::new(5).expect("5 is not zero")),
             },
         ]
     );

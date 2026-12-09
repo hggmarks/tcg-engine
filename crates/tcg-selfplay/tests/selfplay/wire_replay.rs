@@ -1,5 +1,5 @@
-//! Replay from the wire (ticket #127, ADR-0057): over Seeds 0..100 of the Small and Effects
-//! Rulesets, a Game Record written as Wire Format JSON and read back replays with `verify_record`
+//! Replay from the wire (ticket #127, ADR-0057): over Seeds 0..100 of the Small, Effects and (ticket [63],
+//! ADR-0069) Leader Rulesets, a Game Record written as Wire Format JSON and read back replays with `verify_record`
 //! to the same creation, the same Event Traces and the same final GameState as the Game that was
 //! played. The Games are played with `Checks::Off`, which is cheap; `verify_record` runs every
 //! Invariant on the replay. The Response and Duel Rulesets run the same assertions inside their
@@ -12,7 +12,7 @@ use tcg_engine::random::Seed;
 use tcg_selfplay::{self_play, verify_record, Checks};
 use tcg_wire::{read_game_record, write_game_record};
 
-use crate::common::{decks, effects, effects_decks, small, MAX_STEPS};
+use crate::common::{decks, effects, effects_decks, leader, leader_decks, small, MAX_STEPS};
 
 /// The Seeds replayed from the wire: `0..REPLAYED_SEEDS`.
 const REPLAYED_SEEDS: u64 = 100;
@@ -51,4 +51,10 @@ fn small_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() 
 fn effects_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() {
     let ruleset = effects();
     assert_replays_from_json("Effects", &ruleset, &effects_decks(&ruleset));
+}
+
+#[test]
+fn leader_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() {
+    let ruleset = leader();
+    assert_replays_from_json("Leader", &ruleset, &leader_decks(&ruleset));
 }

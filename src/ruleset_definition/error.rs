@@ -3,7 +3,7 @@
 use std::fmt;
 
 use super::draft::FieldTypeDraft;
-use super::model::FieldType;
+use super::model::{CardTypeId, FieldType};
 use crate::definition_path::DefinitionPath;
 
 /// The first error found in a draft, and where.
@@ -82,8 +82,8 @@ pub enum DefinitionErrorKind {
     /// A `count` of a draw or a move (it is 0), such as `setup[1].draw.count` or
     /// `turn.phases[start].automatic[3].move.count`.
     InvalidCount,
-    /// The `player` of a `draw` effect, such as `cards[goblin].effects[0].do[0].draw.player`: only
-    /// `controller` exists.
+    /// The `player` of a `draw` effect, such as `cards[goblin].effects[0].do[0].draw.player`: it
+    /// is `controller`, `active` or `opponent` (ADR-0071).
     UnknownEffectPlayer { player: String },
     /// The `player` of a `draw` effect in an action, such as
     /// `actions[study].effects[0].draw.player`: `controller` is the owner of `self`, which only a
@@ -292,6 +292,10 @@ pub enum DefinitionErrorKind {
     /// at the ref or the `player` key of the write: "the opponent" is defined for two Players only,
     /// and `players` is how many the ruleset has (ADR-0041).
     OpponentNeedsTwoPlayers { players: u64 },
+    /// The card type of a Setup Count, at `setup[<i>].draw.count`: it is not the only card type of
+    /// exactly one Deck Input of `size: 1`, so a Player may not hold exactly one such card
+    /// (ADR-0070).
+    SetupCountNotOneCard { card_type: CardTypeId },
 }
 
 impl fmt::Display for DefinitionErrorKind {
@@ -344,7 +348,7 @@ impl fmt::Display for DefinitionErrorKind {
             Self::InvalidCount => write!(f, "a draw or a move must take at least 1 card"),
             Self::UnknownEffectPlayer { player } => write!(
                 f,
-                "`{player}` is not a player of an effect; the only one is `controller`"
+                "`{player}` is not a player of an effect; they are `controller`, `active` and `opponent`"
             ),
             Self::ControllerOutsideCardEffect => write!(
                 f,
@@ -534,6 +538,11 @@ impl fmt::Display for DefinitionErrorKind {
             Self::OpponentNeedsTwoPlayers { players } => write!(
                 f,
                 "`opponent` needs exactly 2 players, the ruleset has {players}"
+            ),
+            Self::SetupCountNotOneCard { card_type } => write!(
+                f,
+                "the card type `{}` of a Setup Count must be the only card type of exactly one Deck Input of size 1",
+                card_type.as_str()
             ),
             Self::UnsupportedFieldType { field_type } => {
                 write!(f, "the field type {field_type:?} is not supported yet")

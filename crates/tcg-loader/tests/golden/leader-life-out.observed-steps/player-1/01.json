@@ -1,0 +1,589 @@
+{
+  "format_version": 1,
+  "viewer": {
+    "kind": "player",
+    "player": 1
+  },
+  "events": [
+    {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "first_turn_over",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "turn_began",
+      "player": 1,
+      "turn": 2
+    },
+    {
+      "kind": "phase_began",
+      "phase": "start"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 8,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "reed_heron",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 9,
+      "player": 1,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 10,
+      "player": 1,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
+    }
+  ],
+  "taken": {
+    "kind": "declared",
+    "player": 0,
+    "action": "pass_turn",
+    "arguments": []
+  },
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 1,
+    "turn_number": 2,
+    "phase": "main",
+    "outcome": null,
+    "pending": null,
+    "stack": [],
+    "player_state": [
+      {
+        "player": 0,
+        "states": [
+          {
+            "state": "first_turn_over",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "states": [
+          {
+            "state": "first_turn_over",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "player": 0,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 41
+          },
+          {
+            "kind": "unseen",
+            "zone": "hand",
+            "count": 5
+          },
+          {
+            "kind": "seen",
+            "zone": "field",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "trash",
+            "cards": []
+          },
+          {
+            "kind": "unseen",
+            "zone": "mana_deck",
+            "count": 9
+          },
+          {
+            "kind": "seen",
+            "zone": "mana_zone",
+            "cards": [
+              7
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "leader_zone",
+            "cards": [
+              0
+            ]
+          },
+          {
+            "kind": "unseen",
+            "zone": "life",
+            "count": 4
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 39
+          },
+          {
+            "kind": "seen",
+            "zone": "hand",
+            "cards": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              8
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "field",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "trash",
+            "cards": []
+          },
+          {
+            "kind": "unseen",
+            "zone": "mana_deck",
+            "count": 8
+          },
+          {
+            "kind": "seen",
+            "zone": "mana_zone",
+            "cards": [
+              9,
+              10
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "leader_zone",
+            "cards": [
+              1
+            ]
+          },
+          {
+            "kind": "unseen",
+            "zone": "life",
+            "count": 5
+          }
+        ]
+      }
+    ],
+    "cards": [
+      {
+        "card": 0,
+        "owner": 0,
+        "definition": "marshal_veyra",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 1,
+        "owner": 1,
+        "definition": "oracle_brisel",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 2,
+        "owner": 1,
+        "definition": "glacier_elk",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 3,
+        "owner": 1,
+        "definition": "lantern_newt",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 4,
+        "owner": 1,
+        "definition": "pebble_imp",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 5,
+        "owner": 1,
+        "definition": "cinder_wyrm",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
+        "owner": 1,
+        "definition": "lantern_newt",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 7,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 8,
+        "owner": 1,
+        "definition": "reed_heron",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 9,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 10,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      }
+    ],
+    "concealed": []
+  },
+  "derived_reads": [
+    {
+      "card": 0,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 0,
+      "field": "life",
+      "value": "4"
+    },
+    {
+      "card": 1,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 1,
+      "field": "life",
+      "value": "5"
+    },
+    {
+      "card": 2,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 2,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 3,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 3,
+      "field": "power",
+      "value": "4"
+    },
+    {
+      "card": 4,
+      "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 4,
+      "field": "power",
+      "value": "1"
+    },
+    {
+      "card": 5,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 5,
+      "field": "power",
+      "value": "6"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "4"
+    },
+    {
+      "card": 8,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 8,
+      "field": "power",
+      "value": "3"
+    }
+  ],
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Ending the Game
 
+Amended by ADR-0071: a draw in an action's or a Card Effect's effects can lose too, since it records `DrawFromEmptyZone` for the drawer (marked where the clause stands).
+
 A ruleset's `win_conditions` is a list of `{ id, when, loser }`. `when: { draw_from_empty: <zone> }` with `loser: owner` holds for Player P iff the transition's Event Trace has `DrawFromEmptyZone { player: P, zone }`; `loser` can only be `owner`. A `when` written as an expression (the Small Ruleset's `leader_dead`) is read by the loader but rejected by validation as `UnsupportedWinCondition { operator }`, at `win_conditions[leader_dead].when`, following the `UnsupportedFieldType` precedent; ticket [11] gives expressions meaning. Win conditions are validated last, after `turn`: per condition the id (grammar, duplicate), then `when` (a zone must exist), then `loser` (`UnknownLoser`). The Unsupported Section mechanism of the loader, which only noticed `win_conditions`, is removed.
 
 **Timing.** Win conditions are evaluated once at the end of every accepted transition and at the end of Game creation (setup and the first Turn's automatic phases), after everything the transition ran. `draw_from_empty` holds by that transition's Event Trace, and later conditions may read the resulting GameState instead. They are not evaluated after each Event or step, so everything a transition runs still runs (a PassTurn whose next Start phase decks out still emits `PhaseBegan(main)`), and a loss that happens together with another is not turned into a win for whoever lost second.
@@ -10,7 +12,7 @@ A ruleset's `win_conditions` is a list of `{ id, when, loser }`. `when: { draw_f
 
 **Game over.** `Rejection::GameOver` is checked first, before unknown Player: after the end every Action is rejected the same way, whoever takes it and whatever it is, and the GameState is unchanged.
 
-**Considered and kept.** A setup draw from an empty zone still fails Game creation with `SetupDrawFromEmptyZone` (ADR-0011): it is a deck or ruleset error, and turning it into a loss was considered and not done. Only Start-phase and later automatic draws can lose, and they are evaluated at the end of creation.
+**Considered and kept.** A setup draw from an empty zone still fails Game creation with `SetupDrawFromEmptyZone` (ADR-0011): it is a deck or ruleset error, and turning it into a loss was considered and not done. Only Start-phase and later automatic draws can lose *(Amended by ADR-0071: a `draw` in an action's effects or a Card Effect's can lose too, as the Leader Ruleset's winning attack on a Leader with an empty Life Zone does)*, and they are evaluated at the end of creation.
 
 Amends ADR-0010 (a new Event, the outcome in the GameState, nothing applies after the end) and ADR-0012 (a new first rejection, `GameOver`). No conflict with an accepted decision.
 

@@ -267,6 +267,25 @@ pub fn duel_decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
     vec![deck(ruleset, DUEL_DECK_A), deck(ruleset, DUEL_DECK_B)]
 }
 
+pub const LEADER_RULESET: &str =
+    include_str!("../../../../rulesets/leader-ruleset/leader-ruleset.yaml");
+pub const LEADER_CATALOG: &str =
+    include_str!("../../../../rulesets/leader-ruleset/leader-catalog.yaml");
+pub const LEADER_DECK_A: &str =
+    include_str!("../../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+pub const LEADER_DECK_B: &str =
+    include_str!("../../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+
+/// The real Leader Ruleset and the real Leader catalog (ticket [63], ADR-0069).
+pub fn leader() -> DeclarativeRuleset {
+    ruleset_from(LEADER_RULESET, LEADER_CATALOG)
+}
+
+/// The Leader sample Deck A for seat 0 and Deck B for seat 1.
+pub fn leader_decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
+    vec![deck(ruleset, LEADER_DECK_A), deck(ruleset, LEADER_DECK_B)]
+}
+
 /// Asserts that `one` and `other` are the same Game: the same record, creation, Event Traces and
 /// final GameState. Their Trigger Cap Rejections are the one field left out, because a Game run
 /// with `Checks::Off` does not measure them and one run with checks on does (ADR-0036); a test

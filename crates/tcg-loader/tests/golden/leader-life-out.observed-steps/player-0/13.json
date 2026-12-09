@@ -1,0 +1,1025 @@
+{
+  "format_version": 1,
+  "viewer": {
+    "kind": "player",
+    "player": 0
+  },
+  "events": [
+    {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "turn_began",
+      "player": 0,
+      "turn": 7
+    },
+    {
+      "kind": "phase_began",
+      "phase": "start"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 7,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 11,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 12,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 17,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 3,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 0,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 10,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 22,
+      "player": 0,
+      "from": "deck",
+      "to": "hand",
+      "definition": "pebble_imp",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 23,
+      "player": 0,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 24,
+      "player": 0,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
+    }
+  ],
+  "taken": {
+    "kind": "declared",
+    "player": 1,
+    "action": "pass_turn",
+    "arguments": []
+  },
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 0,
+    "turn_number": 7,
+    "phase": "main",
+    "outcome": null,
+    "pending": null,
+    "stack": [],
+    "player_state": [
+      {
+        "player": 0,
+        "states": [
+          {
+            "state": "first_turn_over",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "states": [
+          {
+            "state": "first_turn_over",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "player": 0,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 38
+          },
+          {
+            "kind": "seen",
+            "zone": "hand",
+            "cards": [
+              2,
+              4,
+              5,
+              6,
+              15,
+              16,
+              21,
+              22
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "field",
+            "cards": [
+              3,
+              10
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "trash",
+            "cards": []
+          },
+          {
+            "kind": "unseen",
+            "zone": "mana_deck",
+            "count": 3
+          },
+          {
+            "kind": "seen",
+            "zone": "mana_zone",
+            "cards": [
+              7,
+              11,
+              12,
+              17,
+              18,
+              23,
+              24
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "leader_zone",
+            "cards": [
+              0
+            ]
+          },
+          {
+            "kind": "unseen",
+            "zone": "life",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "player": 1,
+        "zones": [
+          {
+            "kind": "unseen",
+            "zone": "deck",
+            "count": 37
+          },
+          {
+            "kind": "unseen",
+            "zone": "hand",
+            "count": 11
+          },
+          {
+            "kind": "seen",
+            "zone": "field",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "trash",
+            "cards": []
+          },
+          {
+            "kind": "unseen",
+            "zone": "mana_deck",
+            "count": 4
+          },
+          {
+            "kind": "seen",
+            "zone": "mana_zone",
+            "cards": [
+              8,
+              9,
+              13,
+              14,
+              19,
+              20
+            ]
+          },
+          {
+            "kind": "seen",
+            "zone": "leader_zone",
+            "cards": [
+              1
+            ]
+          },
+          {
+            "kind": "unseen",
+            "zone": "life",
+            "count": 2
+          }
+        ]
+      }
+    ],
+    "cards": [
+      {
+        "card": 0,
+        "owner": 0,
+        "definition": "marshal_veyra",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 1,
+        "owner": 1,
+        "definition": "oracle_brisel",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 2,
+        "owner": 0,
+        "definition": "cinder_wyrm",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 3,
+        "owner": 0,
+        "definition": "mist_lynx",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 4,
+        "owner": 0,
+        "definition": "tide_warden",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 5,
+        "owner": 0,
+        "definition": "mist_lynx",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
+        "owner": 0,
+        "definition": "briar_stag",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 7,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 8,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 9,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 10,
+        "owner": 0,
+        "definition": "ridge_bear",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 11,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 12,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 13,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 14,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 15,
+        "owner": 0,
+        "definition": "dusk_moth",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 16,
+        "owner": 0,
+        "definition": "cinder_wyrm",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 17,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 18,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 19,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 20,
+        "owner": 1,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 21,
+        "owner": 0,
+        "definition": "mist_lynx",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 22,
+        "owner": 0,
+        "definition": "pebble_imp",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 23,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 24,
+        "owner": 0,
+        "definition": "mana",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      }
+    ],
+    "concealed": []
+  },
+  "derived_reads": [
+    {
+      "card": 0,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 0,
+      "field": "life",
+      "value": "4"
+    },
+    {
+      "card": 1,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 1,
+      "field": "life",
+      "value": "5"
+    },
+    {
+      "card": 2,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 2,
+      "field": "power",
+      "value": "6"
+    },
+    {
+      "card": 3,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 3,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 4,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 4,
+      "field": "power",
+      "value": "4"
+    },
+    {
+      "card": 5,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 5,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "4"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 10,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 15,
+      "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 15,
+      "field": "power",
+      "value": "3"
+    },
+    {
+      "card": 16,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 16,
+      "field": "power",
+      "value": "6"
+    },
+    {
+      "card": 21,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 21,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 22,
+      "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 22,
+      "field": "power",
+      "value": "1"
+    }
+  ],
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 22
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 15
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 21
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 16
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 10
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
+}

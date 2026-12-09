@@ -1,0 +1,147 @@
+# The Leader Ruleset v0 (ticket [63] of the Phase K roadmap, ADR-0069): the Small Ruleset's game
+# with a Leader that attacks, Life cards, a first Turn without attacks and a one-card first mana move,
+# under original names. Spec: leader-ruleset.md. Format: ../formats.md.
+meta: { id: leader, version: 0 }
+
+parameters:
+  players: 2
+  starting_player: 0
+
+zones:
+  - { id: deck,        visibility: hidden, ordered: true }
+  - { id: hand,        visibility: owner,  ordered: false }
+  - { id: field,       visibility: public, ordered: false }
+  - { id: trash,       visibility: public, ordered: true }   # the top is the last card
+  - { id: mana_deck,   visibility: hidden, ordered: true }
+  - { id: mana_zone,   visibility: public, ordered: false }
+  - { id: leader_zone, visibility: public, ordered: false }
+  # The Life Zone: face-down and unseen by both Players (a hidden zone, ADR-0069), in the order the
+  # cards were dealt; the top is the last card. Its count is the Leader's life: nothing else
+  # counts it.
+  - { id: life,        visibility: hidden, ordered: true }
+
+card_types:
+  - id: leader
+    fields:
+      - { name: name,  type: text }
+      - { name: power, type: int }
+      - { name: life,  type: int }
+    instance_state:
+      - { name: tapped, type: bool, init: false }
+    effects: false
+  - id: creature
+    fields:
+      - { name: name,  type: text }
+      - { name: cost,  type: int }
+      - { name: power, type: int }
+    instance_state:
+      - { name: tapped,          type: bool, init: false }
+      - { name: recently_played, type: bool, init: false }
+    effects: false
+  - id: mana
+    fields: []
+    instance_state:
+      - { name: tapped, type: bool, init: false }
+    effects: false
+
+# Whether the Player's own first Turn is over: no Player attacks before it is (Turn 1 for Player 0,
+# Turn 2 for Player 1). `first_turn` is the Game's Turn 1 only, so it cannot say this.
+player_state:
+  - { id: first_turn_over, type: bool, init: false }
+
+inputs:
+  - { id: leader,    card_types: [leader],   size: 1,  zone: leader_zone }
+  - { id: main_deck, card_types: [creature], size: 50, max_copies: 4, zone: deck }
+  - { id: mana_deck, card_types: [mana],     size: 10, zone: mana_deck }
+
+# Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
+# shuffled, then every Player draws 5 cards, then every Player has as many cards as their Leader has
+# `life` dealt from the top of the main deck to the Life Zone (a Setup Count, ADR-0070).
+setup:
+  - shuffle: { player: each, zone: deck }
+  - draw: { player: each, from: deck, to: hand, count: 5 }
+  - draw: { player: each, from: deck, to: life, count: { ref: leader.life } }
+
+turn:
+  phases:
+    - id: start
+      automatic:
+        - untap: { player: active, zones: [mana_zone, field, leader_zone] }
+        - set_state: { player: active, zone: field, state: recently_played, value: false }
+        # The starting Player moves 1 mana card on the Game's first Turn and does not draw; every
+        # other Turn draws 1 card, then moves 2 mana cards, as long as the mana deck has them.
+        - if: { first_turn: {} }
+          then:
+            - move: { player: active, from: mana_deck, to: mana_zone, count: 1, position: top }
+          else:
+            - draw: { player: active, from: deck, to: hand, count: 1 }
+            - move: { player: active, from: mana_deck, to: mana_zone, count: 2, position: top }
+    - id: main
+      actions: [play_creature, attack, pass_turn]
+    - id: end
+      automatic:
+        # The Player's own first Turn is over: they may attack from their next Turn on.
+        - set_state: { player: active, state: first_turn_over, value: true }
+
+actions:
+  - id: play_creature
+    params:
+      - { name: card, zone: hand, card_type: creature }
+    cost:
+      - tap: { zone: mana_zone, count: { ref: card.cost } }
+    effects:
+      - move: { card: { ref: card }, to: field }
+      - set_state: { card: { ref: card }, state: recently_played, value: true }
+
+  # The attacker is an untapped creature of the acting Player that was not played this Turn, or the
+  # acting Player's untapped Leader, and the Player's own first Turn is over. The target is a tapped
+  # creature of an opponent or an opponent's Leader. The attacker taps even when nothing else
+  # happens. A creature dies when the attacker's power is at least its own, and goes to the top of its
+  # owner's trash; a Leader hit that way sends the top card of its owner's Life Zone to its owner's
+  # Hand, and a hit on an empty Life Zone is a draw from an empty zone, which loses (`life_out`).
+  - id: attack
+    params:
+      - name: attacker
+        one_of:
+          - zone: field
+            card_type: creature
+            where:
+              and:
+                - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ ref: attacker.recently_played }, false] }
+                - { eq: [{ ref: player.first_turn_over, player: active }, true] }
+          - zone: leader_zone
+            card_type: leader
+            where:
+              and:
+                - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ ref: player.first_turn_over, player: active }, true] }
+      - name: target
+        one_of:
+          - { zone: field, card_type: creature, owner: opponent, where: { eq: [{ ref: target.tapped }, true] } }
+          - { zone: leader_zone, card_type: leader, owner: opponent }
+    effects:
+      - set_state: { card: { ref: attacker }, state: tapped, value: true }
+      - if:
+          is_card_type: [{ ref: target }, creature]
+        then:
+          - if: { gte: [{ ref: attacker.power }, { ref: target.power }] }
+            then: [ { move: { card: { ref: target }, to: trash } } ]
+        else:
+          - if: { gte: [{ ref: attacker.power }, { ref: target.power }] }
+            then: [ { draw: { player: opponent, from: life, to: hand, count: 1 } } ]
+
+  - id: pass_turn
+    effects: [ { end_turn: {} } ]
+
+# A Player loses by drawing from an empty Life Zone (a hit on a Leader whose Life Zone is empty) or
+# from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is
+# the Start phase of an `end_turn` transition, a Life Zone draw is an `attack`, so no transition
+# ends the Game as a draw.
+win_conditions:
+  - id: life_out
+    when: { draw_from_empty: life }
+    loser: owner
+  - id: deck_out
+    when: { draw_from_empty: deck }
+    loser: owner

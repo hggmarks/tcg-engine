@@ -20,8 +20,8 @@ use tcg_engine::ruleset::{Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
     ActionDraft, ActionId, AutomaticStepDraft, ConditionDraft, DefinitionError,
     DefinitionErrorKind, EffectDraft, FieldTypeDraft, FieldValue, InitializerDraft,
-    InstanceStateDraft, PhaseDraft, PhaseId, RulesetDefinition, RulesetDraft, SetupStepDraft,
-    StateName, TurnDraft, ZoneId,
+    InstanceStateDraft, PhaseDraft, PhaseId, RulesetDefinition, RulesetDraft, SetupCountDraft,
+    SetupStepDraft, StateName, TurnDraft, ZoneId,
 };
 use tcg_engine::runtime::Runtime;
 use tcg_engine::turn::TurnNumber;
@@ -481,7 +481,7 @@ fn a_ruleset_can_start_at_another_seat() {
             player: "active".to_string(),
             from: "deck".to_string(),
             to: "hand".to_string(),
-            count: 5,
+            count: SetupCountDraft::Fixed(5),
         },
     ];
     let ruleset = ruleset_of(draft);

@@ -1,11 +1,12 @@
 //! Acceptance tests for ticket #125 (ADR-0055): a committed Golden Record, `tests/golden/<name>.record.json`,
-//! for each of the eight Golden Games, next to its Golden Snapshot. Reading one and writing it
+//! for each of the nine Golden Games, next to its Golden Snapshot. Reading one and writing it
 //! gives the same bytes, and Replay of what was read reproduces the Golden Snapshot byte for byte.
 //! The records change only by the ignored test `regenerate_golden_records`, never by a normal run.
 //!
-//! The eight Golden Games are the eight `.trace` files of `tests/golden` that no Player observed:
+//! The nine Golden Games are the nine `.trace` files of `tests/golden` that no Player observed:
 //! `small-deck-out`, `small-leader-kill`, `effects-leader-kill`, `effects-pausing`,
-//! `effects-aura-combat`, `response-fizzle`, `duel-direct-kill` and `duel-flip-ambush`. Their
+//! `effects-aura-combat`, `response-fizzle`, `duel-direct-kill`, `duel-flip-ambush` and (ticket [63],
+//! ADR-0069) `leader-life-out`. Their
 //! scripts are defined once, in `tests/common/scripts`, and shared with the tests that play them
 //! against their snapshots.
 
@@ -15,6 +16,8 @@ mod aura_combat_script;
 mod duel_script;
 #[path = "common/scripts/effects.rs"]
 mod effects_script;
+#[path = "common/scripts/leader.rs"]
+mod leader_script;
 #[path = "common/played.rs"]
 mod played;
 #[path = "common/scripts/response_fizzle.rs"]
@@ -47,6 +50,10 @@ const RESPONSE_CATALOG: &str =
     include_str!("../../../rulesets/response-ruleset/response-catalog.yaml");
 const RESPONSE_DECK_A: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-a.yaml");
 const RESPONSE_DECK_B: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-b.yaml");
+const LEADER_RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
+const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
+const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-ruleset.yaml");
 const DUEL_CATALOG: &str = include_str!("../../../rulesets/duel-ruleset/duel-catalog.yaml");
 const DUEL_DECK_A: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-a.yaml");
@@ -56,13 +63,14 @@ const GOLDEN_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden");
 const REGENERATE_COMMAND: &str =
     "cargo test -p tcg-loader --test golden_records -- --ignored regenerate_golden_records";
 
-/// The eight Golden Games, by name.
-const GOLDEN_GAMES: [&str; 8] = [
+/// The nine Golden Games, by name.
+const GOLDEN_GAMES: [&str; 9] = [
     "duel-direct-kill",
     "duel-flip-ambush",
     "effects-aura-combat",
     "effects-leader-kill",
     "effects-pausing",
+    "leader-life-out",
     "response-fizzle",
     "small-deck-out",
     "small-leader-kill",
@@ -185,6 +193,13 @@ fn cases() -> Vec<Case> {
             effects_script::pausing_script(),
         ),
         case(
+            ruleset(LEADER_RULESET, LEADER_CATALOG),
+            [LEADER_DECK_A, LEADER_DECK_B],
+            leader_script::NAME,
+            leader_script::SEED,
+            leader_script::script(),
+        ),
+        case(
             ruleset(RESPONSE_RULESET, RESPONSE_CATALOG),
             [RESPONSE_DECK_A, RESPONSE_DECK_B],
             response_fizzle_script::NAME,
@@ -244,7 +259,7 @@ fn replayed_snapshot(case: &Case, record: &GameRecord) -> String {
 fn each_golden_record_reads_writes_back_byte_identical_and_replays_to_its_golden_trace() {
     let cases = cases();
 
-    // The eight Golden Games are the eight Golden Snapshots no Player observed.
+    // The nine Golden Games are the nine Golden Snapshots no Player observed.
     let names: Vec<&str> = cases.iter().map(|case| case.game.name).collect();
     assert_eq!(names, GOLDEN_GAMES);
     let mut snapshots: Vec<String> = std::fs::read_dir(GOLDEN_DIR)
@@ -282,7 +297,7 @@ fn each_golden_record_reads_writes_back_byte_identical_and_replays_to_its_golden
     }
 }
 
-/// Rewrites the eight Golden Records. Run it on purpose, and read the diff before committing it.
+/// Rewrites the nine Golden Records. Run it on purpose, and read the diff before committing it.
 /// It touches no `.trace` file.
 #[test]
 #[ignore = "deliberate update: rewrites the golden records"]

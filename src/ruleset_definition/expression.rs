@@ -8,9 +8,9 @@
 use super::draft::{ExpressionDraft, RefDraft};
 use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 use super::model::{
-    Amount, CardRef, CardType, CardTypeId, CardValue, Expression, FieldType, FieldValue,
-    ParamAlternative, ParamName, PlayerRef, PlayerRefSelector, PlayerStateSchema, PlayerTarget,
-    ValueRef, Zone, ZoneCount, ZoneId,
+    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, Expression, FieldName, FieldType,
+    FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector, PlayerStateSchema,
+    PlayerTarget, ValueRef, Zone, ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -291,6 +291,95 @@ fn resolve_name(
     }
 }
 
+/// A Setup Count `{ ref: <card type>.<field> }` (ADR-0070), at `at`: a declared card type, one of
+/// its int fields, and a card type that a Player holds exactly one card of, which is when it is the
+/// only card type of exactly one Deck Input of `size: 1`. The errors come in that order. The ref
+/// names a card type, not a param, so what is not a field is not read as an instance state: an
+/// instance state is an invalid reference.
+pub(super) fn check_setup_count(
+    reference: &RefDraft,
+    card_types: &[CardType],
+    inputs: &[DeckInput],
+    at: DefinitionPath,
+) -> Result<(CardTypeId, FieldName), DefinitionError> {
+    let parsed = parse_ref(reference, &at)?;
+    let invalid = || DefinitionError {
+        path: at.clone(),
+        kind: DefinitionErrorKind::InvalidReference {
+            reference: reference.0.clone(),
+        },
+    };
+    let Some(name) = parsed.name else {
+        return Err(invalid());
+    };
+    let Some(card_type) = card_types
+        .iter()
+        .find(|card_type| card_type.id.as_str() == parsed.param)
+    else {
+        return fail(
+            at,
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::CardType,
+                id: parsed.param.to_string(),
+            },
+        );
+    };
+    let field = card_type
+        .fields
+        .iter()
+        .find(|field| field.name.as_str() == name);
+    let state = card_type
+        .instance_state
+        .iter()
+        .any(|state| state.name.as_str() == name);
+    let field = match (field, state) {
+        (Some(_), true) => {
+            return fail(
+                at,
+                DefinitionErrorKind::AmbiguousReference {
+                    name: name.to_string(),
+                },
+            )
+        }
+        (None, true) => return Err(invalid()),
+        (None, false) => {
+            return fail(
+                at,
+                DefinitionErrorKind::DanglingReference {
+                    target: ReferenceTarget::FieldOrInstanceState,
+                    id: name.to_string(),
+                },
+            )
+        }
+        (Some(field), false) => field,
+    };
+    if field.field_type != FieldType::Int {
+        return fail(
+            at,
+            DefinitionErrorKind::ExpressionTypeMismatch {
+                expected: FieldType::Int,
+                found: field.field_type,
+            },
+        );
+    }
+    let mut taking = inputs
+        .iter()
+        .filter(|input| input.card_types.contains(&card_type.id));
+    let one_card = match (taking.next(), taking.next()) {
+        (Some(input), None) => input.size == 1 && input.card_types == [card_type.id.clone()],
+        _ => false,
+    };
+    if !one_card {
+        return fail(
+            at,
+            DefinitionErrorKind::SetupCountNotOneCard {
+                card_type: card_type.id.clone(),
+            },
+        );
+    }
+    Ok((card_type.id.clone(), field.name.clone()))
+}
+
 /// An expression that must be bool: a `where`, an `if` or a `when`.
 pub(super) fn check_condition(
     draft: &ExpressionDraft,
@@ -565,7 +654,7 @@ pub(super) fn find_player_state<'a>(
 }
 
 /// `opponent` is defined for exactly 2 Players.
-fn check_two_players(players: u32, at: DefinitionPath) -> Result<(), DefinitionError> {
+pub(super) fn check_two_players(players: u32, at: DefinitionPath) -> Result<(), DefinitionError> {
     if players == 2 {
         Ok(())
     } else {

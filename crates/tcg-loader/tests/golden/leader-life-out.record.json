@@ -1,0 +1,366 @@
+{
+  "format_version": 1,
+  "ruleset": {
+    "id": "leader",
+    "version": 0,
+    "content_hash": "c7b8aedf18fc68f549b38056ef96fa3052ef523a466f30a4ff3528bed913edaf"
+  },
+  "catalog": {
+    "ruleset": "leader",
+    "ruleset_version": 0,
+    "content_hash": "0f5d592877832d53aed0ec4940d9ff0a3170d32e5e2260416956c2fa0c8a47c6"
+  },
+  "decks": [
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "marshal_veyra",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "pebble_imp",
+              "count": 4
+            },
+            {
+              "card": "thistle_fox",
+              "count": 4
+            },
+            {
+              "card": "dusk_moth",
+              "count": 4
+            },
+            {
+              "card": "copper_beetle",
+              "count": 4
+            },
+            {
+              "card": "reed_heron",
+              "count": 4
+            },
+            {
+              "card": "lantern_newt",
+              "count": 3
+            },
+            {
+              "card": "briar_stag",
+              "count": 4
+            },
+            {
+              "card": "quartz_golem",
+              "count": 3
+            },
+            {
+              "card": "mist_lynx",
+              "count": 4
+            },
+            {
+              "card": "ridge_bear",
+              "count": 4
+            },
+            {
+              "card": "tide_warden",
+              "count": 4
+            },
+            {
+              "card": "cinder_wyrm",
+              "count": 3
+            },
+            {
+              "card": "glacier_elk",
+              "count": 3
+            },
+            {
+              "card": "thunder_roc",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "inputs": [
+        {
+          "input": "leader",
+          "cards": [
+            {
+              "card": "oracle_brisel",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "input": "main_deck",
+          "cards": [
+            {
+              "card": "pebble_imp",
+              "count": 3
+            },
+            {
+              "card": "thistle_fox",
+              "count": 4
+            },
+            {
+              "card": "dusk_moth",
+              "count": 3
+            },
+            {
+              "card": "copper_beetle",
+              "count": 4
+            },
+            {
+              "card": "reed_heron",
+              "count": 3
+            },
+            {
+              "card": "lantern_newt",
+              "count": 4
+            },
+            {
+              "card": "briar_stag",
+              "count": 3
+            },
+            {
+              "card": "quartz_golem",
+              "count": 4
+            },
+            {
+              "card": "mist_lynx",
+              "count": 3
+            },
+            {
+              "card": "ridge_bear",
+              "count": 3
+            },
+            {
+              "card": "ember_ox",
+              "count": 4
+            },
+            {
+              "card": "glacier_elk",
+              "count": 4
+            },
+            {
+              "card": "cinder_wyrm",
+              "count": 4
+            },
+            {
+              "card": "thunder_roc",
+              "count": 2
+            },
+            {
+              "card": "hollow_titan",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "input": "mana_deck",
+          "cards": [
+            {
+              "card": "mana",
+              "count": 10
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "seed": "197",
+  "actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 33
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 61
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 37
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 33
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 61
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 33
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 37
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    }
+  ]
+}

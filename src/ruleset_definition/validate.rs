@@ -7,13 +7,14 @@ use super::draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
     EffectDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft, InstanceStateDraft,
     ParamAlternativeDraft, ParamCardsDraft, ParamDraft, PhaseDraft, PlayerStateDraft, RulesetDraft,
-    SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft, WindowDraft,
+    SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft,
+    WindowDraft,
 };
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
-    check_amount, check_condition, check_literal_amount, fail, find_player_state, params_read,
-    reads_player_state, validate_card_ref, validate_target, validate_value_ref, Refs, Scope,
-    ScopedParam, PLAYER,
+    check_amount, check_condition, check_literal_amount, check_setup_count, check_two_players,
+    fail, find_player_state, params_read, reads_player_state, validate_card_ref, validate_target,
+    validate_value_ref, Refs, Scope, ScopedParam, PLAYER,
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardType, CardTypeId, Condition, Cost, Decider,
@@ -21,8 +22,8 @@ use super::model::{
     FieldType, FieldValue, Initializer, InstanceStateSchema, Loser, Meta, Param, ParamAlternative,
     ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition,
     PlayerSelector, PlayerStateId, PlayerStateSchema, Position, RulesetDefinition, RulesetId,
-    RulesetVersion, SetupStep, StateName, TurnStructure, Visibility, WinCondition, WinConditionId,
-    WinConditionWhen, Window, WindowId, Zone, ZoneId,
+    RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure, Visibility, WinCondition,
+    WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -232,6 +233,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         valid_setup.push(validate_step(
             step,
             &valid_zones,
+            &valid_card_types,
+            &valid_inputs,
             &valid_player_state,
             setup_path.clone().index(index),
         )?);
@@ -1309,6 +1312,11 @@ fn validate_effect(
             let at = at.key("draw");
             let player = match player.as_str() {
                 "controller" if refs.has_self => EffectPlayer::Controller,
+                "active" => EffectPlayer::Active,
+                "opponent" => {
+                    check_two_players(refs.players, at.clone().key("player"))?;
+                    EffectPlayer::Opponent
+                }
                 "controller" => {
                     return fail(
                         at.key("player"),
@@ -1974,6 +1982,8 @@ fn validate_zone_reference(
 fn validate_step(
     step: &SetupStepDraft,
     zones: &[Zone],
+    card_types: &[CardType],
+    inputs: &[DeckInput],
     player_state: &[PlayerStateSchema],
     at: DefinitionPath,
 ) -> Result<SetupStep, DefinitionError> {
@@ -2023,7 +2033,16 @@ fn validate_step(
             let player = validate_selector(player, at.clone().key("player"))?;
             let from = validate_ordered_zone(from, zones, at.clone().key("from"))?;
             let to = validate_zone_reference(to, zones, at.clone().key("to"))?;
-            let count = validate_count(*count, at.key("count"))?;
+            let count = match count {
+                SetupCountDraft::Fixed(count) => {
+                    SetupCount::Fixed(validate_count(*count, at.key("count"))?)
+                }
+                SetupCountDraft::Field(reference) => {
+                    let (card_type, field) =
+                        check_setup_count(reference, card_types, inputs, at.key("count"))?;
+                    SetupCount::Field { card_type, field }
+                }
+            };
             Ok(SetupStep::Draw {
                 player,
                 from,

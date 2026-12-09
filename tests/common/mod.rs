@@ -7,7 +7,7 @@ use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
     CardTypeDraft, DeckInputDraft, FieldDraft, FieldTypeDraft, FieldValue, InitializerDraft,
     InstanceStateDraft, MetaDraft, ParametersDraft, RulesetDefinition, RulesetDraft,
-    SetupStepDraft, Visibility, ZoneDraft,
+    SetupCountDraft, SetupStepDraft, Visibility, ZoneDraft,
 };
 
 pub fn path() -> DefinitionPath {
@@ -126,7 +126,7 @@ pub fn small_draft() -> RulesetDraft {
                 player: "each".to_string(),
                 from: "deck".to_string(),
                 to: "hand".to_string(),
-                count: 5,
+                count: SetupCountDraft::Fixed(5),
             },
         ],
         actions: vec![],
