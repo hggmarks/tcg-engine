@@ -579,10 +579,8 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            // To be measured when the Leader Ruleset plays (ticket [63]): ADR-0069's table gives
-            // the two counts below, as ADR-0053's gives the others.
-            life_cards_moved_to_a_hand_unseen: 0,
-            life_cards_moved_into_sight: 0,
+            life_cards_moved_to_a_hand_unseen: 701,
+            life_cards_moved_into_sight: 701,
         },
         "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0069's table"
     );

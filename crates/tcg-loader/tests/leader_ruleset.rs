@@ -20,7 +20,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, FieldName, FieldValue, ParamName, PlayerStateId, StateName, WinConditionId, ZoneId,
+    ActionId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, WinConditionId,
+    ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -746,4 +747,141 @@ fn the_first_turn_flag_is_a_public_player_state_set_when_a_players_first_turn_en
     assert_eq!(flag(&turn_2.state, 1), Some(FieldValue::Bool(false)));
     let turn_3 = take(&ruleset, &turn_2.state, &pass_turn(1));
     assert_eq!(flag(&turn_3.state, 1), Some(FieldValue::Bool(true)));
+}
+
+// ---- the two ways to lose, with a short main deck
+
+/// The Leader Ruleset with a main deck of `size` creatures in place of 50, and decks of that size
+/// whose Leaders are `leaders`. Both Players hold `pebble_imp` cards only.
+fn with_short_decks(size: u32, leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
+    let ruleset_text = edit(
+        RULESET,
+        "size: 50, max_copies: 4",
+        &format!("size: {size}, max_copies: {size}"),
+    );
+    let deck = |leader: &str| {
+        format!(
+            "inputs:
+  - input: leader
+    cards:
+      - {{ card: {leader}, count: 1 }}
+  - input: main_deck
+    cards:
+      - {{ card: pebble_imp, count: {size} }}
+  - input: mana_deck
+    cards:
+      - {{ card: mana, count: 10 }}
+"
+        )
+    };
+    let definition = load_ruleset_definition(&ruleset_text).expect("the short ruleset loads");
+    let catalog = format!("{CATALOG}{TEST_LEADERS}");
+    let catalog = load_card_catalog(&definition, &catalog).expect("the catalog loads");
+    let ruleset = DeclarativeRuleset::new(definition, catalog);
+    let decks = leaders
+        .iter()
+        .map(|leader| {
+            load_deck_list(ruleset.definition(), ruleset.catalog(), &deck(leader))
+                .expect("the short deck is legal")
+        })
+        .collect();
+    (ruleset, decks)
+}
+
+#[test]
+fn a_player_who_draws_from_an_empty_deck_loses_by_deck_out() {
+    // A main deck of 5 is the opening hand: with the Leaders of life 0 the Deck is empty after setup,
+    // nobody has lost, and seat 1 draws on Turn 2.
+    let (ruleset, decks) = with_short_decks(5, ["bare_leader", "bare_leader"]);
+    let creation = create(&ruleset, &decks, 1);
+    let opening = &creation.opening.state;
+    for seat in 0..2 {
+        assert!(cards_in(opening, seat, "deck").is_empty());
+        assert!(cards_in(opening, seat, "life").is_empty());
+    }
+    assert!(opening.outcome().is_none());
+
+    // Seat 1's Start phase draws from the empty Deck: one fact, one Loss, `deck_out`.
+    let turn_2 = take(&ruleset, opening, &pass_turn(0));
+    let events = turn_2.trace.events().to_vec();
+    let phase = |id: &str| Event::PhaseBegan {
+        phase: PhaseId::new(id),
+    };
+    let mana_moved = |card: u32| Event::CardMoved {
+        card: CardInstanceId(card),
+        player: p(1),
+        from: zone("mana_deck"),
+        to: zone("mana_zone"),
+    };
+    assert_eq!(
+        events,
+        vec![
+            phase("end"),
+            Event::PlayerStateChanged {
+                player: p(0),
+                state: PlayerStateId::new("first_turn_over"),
+                value: FieldValue::Bool(true),
+            },
+            Event::TurnBegan {
+                player: p(1),
+                turn: TurnNumber::new(2).expect("Turn 2"),
+            },
+            phase("start"),
+            Event::DrawFromEmptyZone {
+                player: p(1),
+                zone: zone("deck"),
+            },
+            mana_moved(31),
+            mana_moved(30),
+            phase("main"),
+            Event::GameEnded {
+                losses: vec![loss(1, "deck_out")],
+            },
+        ]
+    );
+    let outcome = turn_2.state.outcome().expect("the Game ended");
+    assert_eq!(outcome.losses(), [loss(1, "deck_out")]);
+    assert_eq!(outcome.winners(), [p(0)]);
+    assert!(!outcome.is_drawn_game());
+}
+
+#[test]
+fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
+    // A main deck of 6 and Leaders of life 0: seat 1's last Deck card is drawn on Turn 2, so on
+    // Turn 3 its Deck and its Life Zone are both empty. The winning hit of seat 0's Leader draws
+    // from the empty Life Zone: one Loss, for `life_out`; no Start phase runs in an `attack`, so no
+    // draw from the empty Deck is made, and the Game is not drawn.
+    let (ruleset, decks) = with_short_decks(6, ["bare_leader", "bare_leader"]);
+    let creation = create(&ruleset, &decks, 1);
+    let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
+    assert!(turn_3.outcome().is_none());
+    assert!(cards_in(&turn_3, 1, "deck").is_empty());
+    assert!(cards_in(&turn_3, 1, "life").is_empty());
+
+    let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
+    let hit = take(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    assert_eq!(
+        hit.trace.events().to_vec(),
+        vec![
+            tapped(leader_0),
+            Event::DrawFromEmptyZone {
+                player: p(1),
+                zone: zone("life"),
+            },
+            Event::GameEnded {
+                losses: vec![loss(1, "life_out")],
+            },
+        ]
+    );
+    let outcome = hit.state.outcome().expect("the Game ended");
+    assert_eq!(outcome.losses(), [loss(1, "life_out")]);
+    assert_eq!(outcome.winners(), [p(0)]);
+    assert!(!outcome.is_drawn_game());
+
+    // The next `pass_turn`, whose Start phase would draw for seat 1 from the empty Deck, is never
+    // reached.
+    assert_eq!(
+        ruleset.transition(&hit.state, &pass_turn(0)),
+        Err(Rejection::GameOver)
+    );
 }

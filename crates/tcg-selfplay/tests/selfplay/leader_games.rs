@@ -397,8 +397,11 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         "the Step Cap of {MAX_STEPS} has no headroom over the longest Game ({longest} Actions)"
     );
 
-    // The Uniform Random Policy reaches every count over the 1,000 Games. A count of 0 means the
-    // sample decks stopped reaching a rule; change the decks, not the policy.
+    // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
+    // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
+    // is not on the list: a deck-out needs about 80 Turns with a main deck of 50, and no Game is
+    // longer than 156 Actions (ADR-0069). It is covered by the scripted tests of
+    // `leader_ruleset.rs` instead.
     for (name, count) in [
         ("creature_plays", used.creature_plays),
         ("creature_attacks_creature", used.creature_attacks_creature),
@@ -409,7 +412,6 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ("failed_attacks", used.failed_attacks),
         ("life_cards_moved", used.life_cards_moved),
         ("life_out_losses", used.life_out_losses),
-        ("deck_out_losses", used.deck_out_losses),
     ] {
         assert!(
             count >= 1,
@@ -430,8 +432,18 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     // values with the pin.
     assert_eq!(
         used,
-        // To be measured when the Leader Ruleset plays (ticket [63]): the table of ADR-0069.
-        LeaderUse::default(),
+        LeaderUse {
+            creature_plays: 21195,
+            creature_attacks_creature: 11685,
+            creature_attacks_leader: 11743,
+            leader_attacks_creature: 3304,
+            leader_attacks_leader: 4384,
+            ties: 8690,
+            failed_attacks: 13705,
+            life_cards_moved: 6990,
+            life_out_losses: 1000,
+            deck_out_losses: 0,
+        },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0069's table"
     );
 
@@ -466,8 +478,11 @@ fn regenerate_leader_self_play_digests() {
 /// skips the draw of Turn 1, and nobody draws from the deck in setup without failing creation); a
 /// draw from an empty `life` is made by the winning `attack` of a transition, for the defender alone,
 /// and an `attack` runs no Start phase. So no transition holds both, and each holds one Player's
-/// loss at most. The test shows it over the 1,000 Seeds, and that both ways to lose happen, so the
-/// absence means something.
+/// loss at most. The test shows it over the 1,000 Seeds, and that a hit on an empty Life Zone
+/// happens, so the absence means something. A deck-out does not happen under the Uniform Random
+/// Policy (ADR-0069); `a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw` and
+/// `a_player_who_draws_from_an_empty_deck_loses_by_deck_out` in `leader_ruleset.rs` show both ways
+/// to lose, and the two of them together, by a script.
 #[test]
 fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
     let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = (0..PARTS).map(seed_range).collect();
@@ -476,10 +491,8 @@ fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
         .map(|play| play.used.transitions_with_both_draws)
         .sum();
     let drawn: usize = plays.iter().map(|play| play.used.drawn).sum();
-    let (life_out, deck_out) = plays.iter().fold((0, 0), |(life, deck), play| {
-        (life + play.used.losses.0, deck + play.used.losses.1)
-    });
-    assert!(life_out >= 1 && deck_out >= 1, "both ways to lose happen");
+    let life_out: usize = plays.iter().map(|play| play.used.losses.0).sum();
+    assert!(life_out >= 1, "a hit on an empty Life Zone happens");
     assert_eq!(
         both, 0,
         "no transition draws from an empty deck and an empty Life Zone"
