@@ -138,7 +138,7 @@ A creature of the acting Player's own Hand with a `counter` above 0, in the wind
 
 ### Pass Turn
 
-Ends the Turn: the Active Player's End phase runs, then the next Player in seat order begins their Turn, and their Start phase begins at once, in the same transition, so the Game always waits in the Active Player's Main until it ends, except in a Battle window, where the defender decides (Block, Counter or Pass).
+Ends the Turn: the Active Player's End phase runs, then the next Player in seat order begins their Turn, and their Start phase begins at once, in the same transition, so the Game always waits in the Active Player's Main until it ends, except in a Battle window, which is inside that Main and where the Player with Priority decides (the defender Blocks, Counters or Passes; after a response the attacker decides its Pass).
 
 ## Win Conditions
 
