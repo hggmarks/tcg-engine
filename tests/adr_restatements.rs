@@ -109,19 +109,24 @@ fn read_declarations(file: &str, declaring: u32, text: &str) -> (Vec<Declaration
     let mut declarations = Vec::new();
     let mut malformed = Vec::new();
     let mut inside = false;
+    let mut none = false;
     let mut after_blank = true;
     for (index, line) in text.lines().enumerate() {
         let number = index + 1;
         if line.trim().is_empty() {
             inside = false;
+            none = false;
             after_blank = true;
             continue;
         }
         if after_blank && line.starts_with("**Amended phrases.**") {
             inside = true;
-            if line != "**Amended phrases.**" {
+            none = line == "**Amended phrases.** none";
+            if line != "**Amended phrases.**" && !none {
                 malformed.push(number);
             }
+        } else if inside && none {
+            malformed.push(number);
         } else if inside {
             match parse_phrase_line(line) {
                 Some((amended, phrase)) => declarations.push(Declaration {
@@ -278,20 +283,46 @@ const FIRST_AMENDED_PHRASES_ADR: u32 = 68;
 /// or `This amends ADR-` once its leading whitespace and `*` are stripped, or a line that holds
 /// `. Amends ADR-`, `. This amends ADR-` or ` it amends ADR-`. It approximates the sentence rule
 /// of ADR-0053 toward requiring the paragraph.
-fn has_amends_sentence(_text: &str) -> bool {
-    false
+fn has_amends_sentence(text: &str) -> bool {
+    text.lines().any(|line| {
+        let body = line.trim_start_matches(|c: char| c.is_whitespace() || c == '*');
+        body.starts_with("Amends ADR-")
+            || body.starts_with("This amends ADR-")
+            || line.contains(". Amends ADR-")
+            || line.contains(". This amends ADR-")
+            || line.contains(" it amends ADR-")
+    })
 }
 
 /// Whether `text` has an `**Amended phrases.**` paragraph: a line that begins a paragraph with
 /// `**Amended phrases.**`, the list form or the `none` form.
-fn has_amended_phrases_paragraph(_text: &str) -> bool {
+fn has_amended_phrases_paragraph(text: &str) -> bool {
+    let mut after_blank = true;
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            after_blank = true;
+            continue;
+        }
+        if after_blank && line.starts_with("**Amended phrases.**") {
+            return true;
+        }
+        after_blank = false;
+    }
     false
 }
 
 /// The ADRs of `files` from `FIRST_AMENDED_PHRASES_ADR` on that have an `Amends` sentence and no
 /// `**Amended phrases.**` paragraph, in file order.
-fn adrs_without_amended_phrases(_files: &[(String, String)]) -> Vec<Failure> {
-    Vec::new()
+fn adrs_without_amended_phrases(files: &[(String, String)]) -> Vec<Failure> {
+    files
+        .iter()
+        .filter(|(path, text)| {
+            adr_file_number(path).is_some_and(|number| number >= FIRST_AMENDED_PHRASES_ADR)
+                && has_amends_sentence(text)
+                && !has_amended_phrases_paragraph(text)
+        })
+        .map(|(path, _)| Failure::NoAmendedPhrases { file: path.clone() })
+        .collect()
 }
 
 // ---- fixtures

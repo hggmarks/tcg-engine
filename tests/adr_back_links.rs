@@ -1659,30 +1659,150 @@ fn context_md_keeps_the_text_of_its_marked_lines() {
 
 // ---- Guardrail #162: an implemented guardrail's out-of-scope mentions are linked (ticket #165, ADR-0068)
 
+/// The paragraphs of `text`: the maximal runs of non-blank lines, each a list of its lines.
+fn paragraphs(text: &str) -> Vec<Vec<&str>> {
+    let mut found: Vec<Vec<&str>> = Vec::new();
+    let mut in_paragraph = false;
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            in_paragraph = false;
+            continue;
+        }
+        if !in_paragraph {
+            found.push(Vec::new());
+        }
+        in_paragraph = true;
+        if let Some(paragraph) = found.last_mut() {
+            paragraph.push(line);
+        }
+    }
+    found
+}
+
+/// The guardrail numbers N of the `#N` tokens in `text` (a `#` and its maximal run of digits, so
+/// `#1480` is 1480 and never 148), sorted, once each.
+fn numbers_after_hash(text: &str) -> Vec<u32> {
+    let mut found: Vec<u32> = text
+        .split('#')
+        .skip(1)
+        .filter_map(|after| {
+            let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().ok()
+        })
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
 /// The guardrails ADR with this text implements: those N of a `Guardrail #N` (capital G, a
 /// non-digit or the end after N's digits) outside parentheses and brackets, sorted, once each. A
 /// lowercase `guardrail #N`, and anything inside `( )` or `[ ]`, is a citation. The depth restarts
 /// at each paragraph, so an unbalanced `(` cannot hide the rest of the ADR.
-fn implemented_guardrails(_text: &str) -> Vec<u32> {
-    Vec::new()
+fn implemented_guardrails(text: &str) -> Vec<u32> {
+    let mut found = Vec::new();
+    for paragraph in paragraphs(text) {
+        let chars: Vec<char> = paragraph.join("\n").chars().collect();
+        let mut depth = 0usize;
+        for (at, c) in chars.iter().enumerate() {
+            match c {
+                '(' | '[' => depth += 1,
+                ')' | ']' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            if depth == 0 && starts_with_at(&chars, at, "Guardrail #") {
+                let digits: String = chars
+                    .iter()
+                    .skip(at + "Guardrail #".len())
+                    .take_while(|digit| digit.is_ascii_digit())
+                    .collect();
+                if let Ok(number) = digits.parse() {
+                    found.push(number);
+                }
+            }
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// The out-of-scope clauses of `text`: a paragraph whose first line, once its leading whitespace,
+/// `*` and `_` are stripped, begins `Out of scope` or `out of scope`; and a bullet (a line that
+/// begins `- ` or `* ` after its indentation, with its continuation lines up to the next bullet or
+/// blank line) that holds `out of scope` or `Out of scope`. Each clause is its lines joined.
+fn out_of_scope_clauses(text: &str) -> Vec<String> {
+    let mut clauses = Vec::new();
+    for paragraph in paragraphs(text) {
+        let first = paragraph.first().map_or("", |line| {
+            line.trim_start_matches(|c: char| c.is_whitespace() || c == '*' || c == '_')
+        });
+        if first.starts_with("Out of scope") || first.starts_with("out of scope") {
+            clauses.push(paragraph.join("\n"));
+        }
+        let mut bullets: Vec<Vec<&str>> = Vec::new();
+        for line in &paragraph {
+            let indented = line.trim_start();
+            if indented.starts_with("- ") || indented.starts_with("* ") {
+                bullets.push(Vec::new());
+            }
+            if let Some(bullet) = bullets.last_mut() {
+                bullet.push(line);
+            }
+        }
+        for bullet in bullets {
+            let joined = bullet.join("\n");
+            if joined.contains("out of scope") || joined.contains("Out of scope") {
+                clauses.push(joined);
+            }
+        }
+    }
+    clauses
 }
 
 /// The guardrails (`#N`) that the out-of-scope clauses of `text` name, sorted, once each.
-fn guardrails_left_out_of_scope(_text: &str) -> Vec<u32> {
-    Vec::new()
+fn guardrails_left_out_of_scope(text: &str) -> Vec<u32> {
+    let mut found: Vec<u32> = out_of_scope_clauses(text)
+        .iter()
+        .flat_map(|clause| numbers_after_hash(clause))
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// The `(older ADR, implementer, guardrail)` triples of `adrs` (number and text, any order) that
 /// the rule applies to: ADR `implementer` implements guardrail `N` and an older ADR names `N` in
 /// an out-of-scope clause. Only an ADR with a smaller number than the implementer is paired.
 /// Sorted, once each.
-fn guardrail_back_link_obligations(_adrs: &[(u32, String)]) -> Vec<(u32, u32, u32)> {
-    Vec::new()
+fn guardrail_back_link_obligations(adrs: &[(u32, String)]) -> Vec<(u32, u32, u32)> {
+    let mut obligations = Vec::new();
+    for (implementer, text) in adrs {
+        for guardrail in implemented_guardrails(text) {
+            for (older, older_text) in adrs {
+                if older < implementer
+                    && guardrails_left_out_of_scope(older_text).contains(&guardrail)
+                {
+                    obligations.push((*older, *implementer, guardrail));
+                }
+            }
+        }
+    }
+    obligations.sort_unstable();
+    obligations.dedup();
+    obligations
 }
 
 /// The obligations whose older ADR has no back-link to the implementer, sorted.
-fn missing_guardrail_back_links(_adrs: &[(u32, String)]) -> Vec<(u32, u32, u32)> {
-    Vec::new()
+fn missing_guardrail_back_links(adrs: &[(u32, String)]) -> Vec<(u32, u32, u32)> {
+    guardrail_back_link_obligations(adrs)
+        .into_iter()
+        .filter(|(older, implementer, _)| {
+            !adrs
+                .iter()
+                .any(|(number, text)| number == older && has_back_link(text, *implementer))
+        })
+        .collect()
 }
 
 /// A fixture ADR that implements guardrail #148 and says so outside parentheses.
