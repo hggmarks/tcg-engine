@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use tcg_engine::card_catalog::CardId;
-use tcg_engine::declarative::{CardInstanceId, DeclarativeRuleset, Event};
+use tcg_engine::declarative::{CardInstanceId, DeclarativeRuleset, Event, StackSource};
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset_definition::{FieldName, FieldValue};
 use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
@@ -137,6 +137,13 @@ struct LeaderUse {
     /// `CardMoved` Events from the Boost Zone to the Mana Zone in a `pass_turn`: a boosted card
     /// returned at its owner's Start.
     boosted_cards_returned_at_start: usize,
+    /// `block` Actions (ticket [65], ADR-0074).
+    blocks: usize,
+    /// `counter` Actions.
+    counters: usize,
+    /// Battles a counter decided: the attack resolved without a win, its attacker's boosted power
+    /// is at least its final target's base power and below that power plus the Battle Bonus.
+    counter_decided_battles: usize,
     /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
     life_out_losses: usize,
     /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
@@ -158,6 +165,9 @@ impl LeaderUse {
         self.boost_decided_attacks += other.boost_decided_attacks;
         self.boosted_hosts_defeated += other.boosted_hosts_defeated;
         self.boosted_cards_returned_at_start += other.boosted_cards_returned_at_start;
+        self.blocks += other.blocks;
+        self.counters += other.counters;
+        self.counter_decided_battles += other.counter_decided_battles;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
     }
@@ -199,6 +209,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     };
     // The `boosts` of every card, from the `CardStateChanged` Events seen so far: a card starts at 0.
     let mut boosts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    // The Battle Bonus of the attacking Player, from the `PlayerStateChanged` Events seen so far: it
+    // starts at 0 and the attack that resolves clears it (ADR-0074).
+    let mut bonus: i64 = 0;
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
         used.life_cards_moved += trace
             .events()
@@ -207,6 +220,57 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life"),
             )
             .count();
+        // An `attack` Action only pushes its item; the attack happens in the Pass of the defender
+        // that resolves it, whose trace begins with that item's `ItemResolved` (ADR-0051's method).
+        // The item is the final one: its `target` is the blocker if the attack was blocked.
+        if let Some(Event::ItemResolved { item }) = trace.events().first() {
+            if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") {
+                let bound_card = |param: &str| {
+                    item.bound
+                        .iter()
+                        .find(|bound| bound.param.as_str() == param)
+                        .map(|bound| bound.card)
+                        .unwrap_or_else(|| panic!("the attack item binds `{param}`"))
+                };
+                let (attacker, target) = (&bound_card("attacker"), &bound_card("target"));
+                let ((attacker_leader, attacker_power), (target_leader, target_power)) =
+                    (facts(attacker), facts(target));
+                match (attacker_leader, target_leader) {
+                    (false, false) => used.creature_attacks_creature += 1,
+                    (false, true) => used.creature_attacks_leader += 1,
+                    (true, false) => used.leader_attacks_creature += 1,
+                    (true, true) => used.leader_attacks_leader += 1,
+                }
+                // The comparison: the attacker's boosted power against the target's base power plus
+                // the Battle Bonus of the moment (ADR-0074).
+                let boosted_power = attacker_power + boosts.get(attacker).copied().unwrap_or(0);
+                let defending_power = target_power + bonus;
+                used.ties += usize::from(boosted_power == defending_power);
+                used.failed_attacks += usize::from(boosted_power < defending_power);
+                // A won attack shows in its Events: the target moved to the trash, a Life card
+                // moved, or a draw from the empty Life Zone (a hit that ends the Game).
+                let won = trace.events().iter().any(|event| match event {
+                    Event::CardMoved { card, from, to, .. } => {
+                        (card == target && to.as_str() == "trash") || from.as_str() == "life"
+                    }
+                    Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life",
+                    _ => false,
+                });
+                used.boost_decided_attacks += usize::from(
+                    attacker_power < defending_power && boosted_power >= defending_power && won,
+                );
+                used.counter_decided_battles += usize::from(
+                    boosted_power >= target_power && boosted_power < defending_power && !won,
+                );
+                let defeated = !target_leader
+                    && trace.events().iter().any(|event| {
+                        matches!(event, Event::CardMoved { card, to, .. }
+                            if card == target && to.as_str() == "trash")
+                    });
+                used.boosted_hosts_defeated +=
+                    usize::from(defeated && boosts.get(target).copied().unwrap_or(0) > 0);
+            }
+        }
         if let Some((_, id, arguments)) = declared(action) {
             match id.as_str() {
                 "play_creature" => used.creature_plays += 1,
@@ -220,44 +284,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                         used.boosts_onto_creature += 1;
                     }
                 }
-                "attack" => {
-                    let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
-                        arguments
-                    else {
-                        panic!("an `attack` names an attacker and a target: {arguments:?}");
-                    };
-                    let ((attacker_leader, attacker_power), (target_leader, target_power)) =
-                        (facts(attacker), facts(target));
-                    match (attacker_leader, target_leader) {
-                        (false, false) => used.creature_attacks_creature += 1,
-                        (false, true) => used.creature_attacks_leader += 1,
-                        (true, false) => used.leader_attacks_creature += 1,
-                        (true, true) => used.leader_attacks_leader += 1,
-                    }
-                    // The comparison reads the attacker's boosted power and the target's base.
-                    let boosted_power = attacker_power + boosts.get(attacker).copied().unwrap_or(0);
-                    used.ties += usize::from(boosted_power == target_power);
-                    used.failed_attacks += usize::from(boosted_power < target_power);
-                    // A won attack shows in its Events: the target moved to the trash, a Life card
-                    // moved, or a draw from the empty Life Zone (a hit that ends the Game).
-                    let won = trace.events().iter().any(|event| match event {
-                        Event::CardMoved { card, from, to, .. } => {
-                            (card == target && to.as_str() == "trash") || from.as_str() == "life"
-                        }
-                        Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life",
-                        _ => false,
-                    });
-                    used.boost_decided_attacks += usize::from(
-                        attacker_power < target_power && boosted_power >= target_power && won,
-                    );
-                    let defeated = !target_leader
-                        && trace.events().iter().any(|event| {
-                            matches!(event, Event::CardMoved { card, to, .. }
-                                if card == target && to.as_str() == "trash")
-                        });
-                    used.boosted_hosts_defeated +=
-                        usize::from(defeated && boosts.get(target).copied().unwrap_or(0) > 0);
-                }
+                "block" => used.blocks += 1,
+                "counter" => used.counters += 1,
                 "pass_turn" => {
                     used.boosted_cards_returned_at_start += trace
                         .events()
@@ -272,15 +300,20 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
             }
         }
         for event in trace.events() {
-            if let Event::CardStateChanged {
-                card,
-                state,
-                value: FieldValue::Int(value),
-            } = event
-            {
-                if state.as_str() == "boosts" {
+            match event {
+                Event::CardStateChanged {
+                    card,
+                    state,
+                    value: FieldValue::Int(value),
+                } if state.as_str() == "boosts" => {
                     boosts.insert(*card, *value);
                 }
+                Event::PlayerStateChanged {
+                    state,
+                    value: FieldValue::Int(value),
+                    ..
+                } if state.as_str() == "battle_bonus" => bonus = *value,
+                _ => {}
             }
         }
     }
@@ -319,6 +352,40 @@ fn boost_zone_failure(state: &tcg_engine::declarative::GameState) -> Option<Stri
         if held != Some(sum) {
             return Some(format!(
                 "Player {}: the Boost Zone holds {held:?} cards, their hosts' `boosts` add up to {sum}",
+                player.0
+            ));
+        }
+    }
+    None
+}
+
+/// The Invariant of the Battle (ADR-0074): a Game that has ended has no Battle going on. The attack
+/// item clears `attacking`, `blocked` and `battle_bonus` in its own last effects, and nothing ends a
+/// Game between a push and the resolution, so every Player's three Battle states are at their init
+/// values in the final GameState. `None` when it holds.
+fn battle_failure(state: &tcg_engine::declarative::GameState) -> Option<String> {
+    let read = |player, name: &str| {
+        state
+            .player_state_value(
+                player,
+                &tcg_engine::ruleset_definition::PlayerStateId::new(name),
+            )
+            .cloned()
+    };
+    for &player in state.player_order().players() {
+        let rest = (
+            read(player, "attacking"),
+            read(player, "blocked"),
+            read(player, "battle_bonus"),
+        );
+        let expected = (
+            Some(FieldValue::Bool(false)),
+            Some(FieldValue::Bool(false)),
+            Some(FieldValue::Int(0)),
+        );
+        if rest != expected {
+            return Some(format!(
+                "Player {}: the Battle states at the end of the Game are {rest:?}",
                 player.0
             ));
         }
@@ -371,6 +438,9 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.failures.extend(
                     boost_zone_failure(&game.state)
                         .map(|failure| format!("seed {seed}: {failure}")),
+                );
+                play.failures.extend(
+                    battle_failure(&game.state).map(|failure| format!("seed {seed}: {failure}")),
                 );
                 for events in std::iter::once(game.creation.opening.trace.events())
                     .chain(game.traces.iter().map(|trace| trace.events()))
@@ -527,6 +597,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             "boosted_cards_returned_at_start",
             used.boosted_cards_returned_at_start,
         ),
+        ("blocks", used.blocks),
+        ("counters", used.counters),
+        ("counter_decided_battles", used.counter_decided_battles),
         ("life_out_losses", used.life_out_losses),
     ] {
         assert!(
@@ -562,6 +635,11 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             boost_decided_attacks: 2216,
             boosted_hosts_defeated: 4078,
             boosted_cards_returned_at_start: 27379,
+            // The counts above are those of v1 (ADR-0073) and the three below are placeholders: all
+            // are re-measured over v2 and pinned here with ADR-0074's table when the net is re-taken.
+            blocks: 0,
+            counters: 0,
+            counter_decided_battles: 0,
             life_out_losses: 1000,
             deck_out_losses: 0,
         },

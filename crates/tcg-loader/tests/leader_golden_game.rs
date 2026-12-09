@@ -354,6 +354,49 @@ fn the_leader_life_out_golden_game_holds_a_deciding_boost_a_defeated_boosted_hos
     assert!(returned_at_start >= 1, "a Start returns boosted cards");
 }
 
+/// Blockers and counters (ticket [65], ADR-0074), asserted outside the snapshot: the script holds a
+/// `block`, whose resolution rebinds the attack's target, and a `counter`, whose resolution raises the
+/// Battle Bonus above 0, and every attack the script makes resolves in the Pass of its defender (an
+/// `ItemResolved` of the attack item that begins a trace).
+#[test]
+fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
+    let played = play_leader_life_out();
+    let (mut blocks, mut counters, mut rebound, mut raised, mut attacks_resolved) = (0, 0, 0, 0, 0);
+    for (action, events) in &played.steps {
+        if let Action::Declared { action: id, .. } = action {
+            match id.as_str() {
+                "block" => blocks += 1,
+                "counter" => counters += 1,
+                _ => {}
+            }
+        }
+        for event in events {
+            match event {
+                Event::OpeningItemRebound { param, .. } if param.as_str() == "target" => {
+                    rebound += 1;
+                }
+                Event::PlayerStateChanged {
+                    state,
+                    value: FieldValue::Int(bonus),
+                    ..
+                } if state.as_str() == "battle_bonus" && *bonus > 0 => raised += 1,
+                _ => {}
+            }
+        }
+        if let Some(Event::ItemResolved { item }) = events.first() {
+            attacks_resolved += usize::from(matches!(
+                &item.source,
+                tcg_engine::declarative::StackSource::Action(id) if id.as_str() == "attack"
+            ));
+        }
+    }
+    assert!(blocks >= 1, "the script blocks");
+    assert!(rebound >= blocks, "each block rebinds the attack's target");
+    assert!(counters >= 1, "the script counters");
+    assert!(raised >= 1, "a counter raises the Battle Bonus");
+    assert!(attacks_resolved >= 1, "an attack resolves in a Pass");
+}
+
 /// After every Action of the Game, each Player's Boost Zone holds as many cards as the `boosts` of
 /// their Leader and creatures on the Field add up to.
 #[test]
