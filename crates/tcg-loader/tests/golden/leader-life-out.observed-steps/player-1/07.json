@@ -163,7 +163,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 7
+            "count": 6
           },
           {
             "kind": "seen",
@@ -203,7 +203,12 @@
           {
             "kind": "unseen",
             "zone": "life",
-            "count": 3
+            "count": 4
+          },
+          {
+            "kind": "seen",
+            "zone": "boost_zone",
+            "cards": []
           }
         ]
       },
@@ -223,7 +228,6 @@
               3,
               4,
               5,
-              6,
               8,
               13,
               15
@@ -232,7 +236,9 @@
           {
             "kind": "seen",
             "zone": "field",
-            "cards": []
+            "cards": [
+              6
+            ]
           },
           {
             "kind": "seen",
@@ -265,6 +271,11 @@
             "kind": "unseen",
             "zone": "life",
             "count": 4
+          },
+          {
+            "kind": "seen",
+            "zone": "boost_zone",
+            "cards": []
           }
         ]
       }
@@ -281,6 +292,13 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
@@ -294,7 +312,14 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -318,6 +343,13 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
@@ -325,7 +357,7 @@
       {
         "card": 3,
         "owner": 1,
-        "definition": "lantern_newt",
+        "definition": "ridge_bear",
         "state": [
           {
             "state": "tapped",
@@ -339,6 +371,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -347,7 +386,7 @@
       {
         "card": 4,
         "owner": 1,
-        "definition": "pebble_imp",
+        "definition": "hollow_titan",
         "state": [
           {
             "state": "tapped",
@@ -361,6 +400,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -369,7 +415,7 @@
       {
         "card": 5,
         "owner": 1,
-        "definition": "cinder_wyrm",
+        "definition": "ridge_bear",
         "state": [
           {
             "state": "tapped",
@@ -383,6 +429,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -391,7 +444,7 @@
       {
         "card": 6,
         "owner": 1,
-        "definition": "lantern_newt",
+        "definition": "ember_ox",
         "state": [
           {
             "state": "tapped",
@@ -404,7 +457,14 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -428,7 +488,7 @@
       {
         "card": 8,
         "owner": 1,
-        "definition": "reed_heron",
+        "definition": "lantern_newt",
         "state": [
           {
             "state": "tapped",
@@ -443,6 +503,13 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
@@ -456,7 +523,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -471,7 +538,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -525,6 +592,13 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
@@ -547,6 +621,13 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
@@ -554,7 +635,7 @@
       {
         "card": 15,
         "owner": 1,
-        "definition": "cinder_wyrm",
+        "definition": "ember_ox",
         "state": [
           {
             "state": "tapped",
@@ -569,6 +650,13 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
@@ -582,7 +670,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -597,7 +685,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -670,52 +758,52 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "2"
+      "value": "4"
     },
     {
       "card": 3,
       "field": "power",
-      "value": "4"
+      "value": "5"
     },
     {
       "card": 4,
       "field": "cost",
-      "value": "1"
+      "value": "6"
     },
     {
       "card": 4,
       "field": "power",
-      "value": "1"
+      "value": "8"
     },
     {
       "card": 5,
       "field": "cost",
-      "value": "5"
+      "value": "4"
     },
     {
       "card": 5,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 6,
       "field": "power",
       "value": "6"
     },
     {
-      "card": 6,
+      "card": 8,
       "field": "cost",
       "value": "2"
     },
     {
-      "card": 6,
+      "card": 8,
       "field": "power",
       "value": "4"
-    },
-    {
-      "card": 8,
-      "field": "cost",
-      "value": "2"
-    },
-    {
-      "card": 8,
-      "field": "power",
-      "value": "3"
     },
     {
       "card": 13,
@@ -740,7 +828,7 @@
     {
       "card": 15,
       "field": "cost",
-      "value": "5"
+      "value": "4"
     },
     {
       "card": 15,

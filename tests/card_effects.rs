@@ -12,7 +12,6 @@ use common::{
     card, catalog_meta, creature_id, path, small_catalog, small_catalog_draft, small_definition,
     small_draft,
 };
-use std::num::NonZeroU32;
 
 use tcg_engine::card_catalog::{
     CardCatalog, CardCatalogDraft, CardDraft, CardEffect, CardEffectDraft, CardId, CatalogError,
@@ -683,12 +682,12 @@ fn card_effect_of_a_card_in_a_full_catalog_is_addressed_by_its_card_id() {
 
 // ---- ticket #50: triggered Card Effects are accepted, continuous ones still reject (ADR-0023)
 
-fn draw_for_controller(count: u32) -> EffectDraft {
+fn draw_for_controller(count: i64) -> EffectDraft {
     EffectDraft::Draw {
         player: "controller".to_string(),
         from: "deck".to_string(),
         to: "hand".to_string(),
-        count,
+        count: ExpressionDraft::Literal(FieldValue::Int(count)),
     }
 }
 
@@ -733,15 +732,18 @@ fn draw_effect_for_the_controller_validates_in_a_card_effect() {
     let CardEffect::Triggered(effect) = &goblin.effects()[0] else {
         panic!("expected a triggered Card Effect");
     };
-    assert_eq!(
-        effect.body(),
-        [Effect::Draw {
-            player: EffectPlayer::Controller,
-            from: ZoneId::new("deck"),
-            to: ZoneId::new("hand"),
-            count: NonZeroU32::new(2).expect("2 is not 0"),
-        }]
-    );
+    let [Effect::Draw {
+        player,
+        from,
+        to,
+        count,
+    }] = effect.body()
+    else {
+        panic!("expected one draw effect");
+    };
+    assert_eq!(*player, EffectPlayer::Controller);
+    assert_eq!((from, to), (&ZoneId::new("deck"), &ZoneId::new("hand")));
+    assert_eq!(count.expression(), &Expression::Literal(FieldValue::Int(2)));
 }
 
 #[test]
@@ -752,11 +754,11 @@ fn draw_effect_in_a_card_effect_checks_its_zones_count_and_player() {
         trigger.body = Some(vec![draw]);
         effects_error_of(vec![trigger])
     };
-    let draw_of = |player: &str, from: &str, count: u32| EffectDraft::Draw {
+    let draw_of = |player: &str, from: &str, count: i64| EffectDraft::Draw {
         player: player.to_string(),
         from: from.to_string(),
         to: "hand".to_string(),
-        count,
+        count: ExpressionDraft::Literal(FieldValue::Int(count)),
     };
 
     assert_eq!(
@@ -774,7 +776,7 @@ fn draw_effect_in_a_card_effect_checks_its_zones_count_and_player() {
             player: "controller".to_string(),
             from: "deck".to_string(),
             to: "nowhere".to_string(),
-            count: 1,
+            count: ExpressionDraft::Literal(FieldValue::Int(1)),
         }),
         invalid_card_effect(
             draw_path().key("to"),

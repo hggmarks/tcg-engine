@@ -766,7 +766,7 @@ pub(crate) enum EffectDto {
     Turn(TurnEffectDto),
     SetState(SetStateEffectDto),
     AddState(AddStateEffectDto),
-    Draw(DrawDto),
+    Draw(DrawEffectDto),
     If {
         condition: ExpressionDto,
         then: Vec<EffectDto>,
@@ -828,6 +828,17 @@ pub(crate) struct AddStateEffectDto {
     player: Option<String>,
     state: String,
     amount: ExpressionDto,
+}
+
+/// `draw: { player, from, to, count }` of an action's or a Card Effect's `effects`: its `count` is an
+/// int Expression (ADR-0072).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DrawEffectDto {
+    player: String,
+    from: String,
+    to: String,
+    count: ExpressionDto,
 }
 
 /// The keys an effect may have, for the error of an unknown one.
@@ -1405,7 +1416,7 @@ impl EffectDto {
                 player: step.player,
                 from: step.from,
                 to: step.to,
-                count: step.count,
+                count: step.count.into_draft(),
             },
             Self::If {
                 condition,

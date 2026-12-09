@@ -320,13 +320,13 @@ pub enum EffectDraft {
     MalformedStateTarget {
         primitive: &'static str,
     },
-    /// `draw: { player, from, to, count }`; `player` is `controller`, the only selector of an
-    /// effect.
+    /// `draw: { player, from, to, count }`; `player` is `controller`, `active` or `opponent`
+    /// (ADR-0071) and `count` is an int Expression (ADR-0072).
     Draw {
         player: String,
         from: String,
         to: String,
-        count: u32,
+        count: ExpressionDraft,
     },
     /// Runs `then` if the condition holds when the effect runs, `otherwise` (the `else` key) if
     /// not.

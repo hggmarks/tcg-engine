@@ -7,7 +7,7 @@
   "events": [
     {
       "kind": "card_state_changed",
-      "card": 10,
+      "card": 0,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -15,18 +15,27 @@
       }
     },
     {
-      "kind": "draw_from_empty_zone",
+      "kind": "card_moved",
+      "card": 8,
       "player": 1,
-      "zone": "life"
+      "from": "boost_zone",
+      "to": "mana_zone"
     },
     {
-      "kind": "game_ended",
-      "losses": [
-        {
-          "player": 1,
-          "reason": "life_out"
-        }
-      ]
+      "kind": "card_state_changed",
+      "card": 15,
+      "state": "boosts",
+      "value": {
+        "kind": "int",
+        "value": "0"
+      }
+    },
+    {
+      "kind": "card_moved",
+      "card": 15,
+      "player": 1,
+      "from": "field",
+      "to": "trash"
     }
   ],
   "taken": {
@@ -36,11 +45,11 @@
     "arguments": [
       {
         "kind": "card",
-        "card": 10
+        "card": 0
       },
       {
         "kind": "card",
-        "card": 1
+        "card": 15
       }
     ]
   },
@@ -52,14 +61,7 @@
     "active_player": 0,
     "turn_number": 7,
     "phase": "main",
-    "outcome": {
-      "losses": [
-        {
-          "player": 1,
-          "reason": "life_out"
-        }
-      ]
-    },
+    "outcome": null,
     "pending": null,
     "stack": [],
     "player_state": [
@@ -101,11 +103,10 @@
             "kind": "seen",
             "zone": "hand",
             "cards": [
-              2,
               4,
               5,
               6,
-              15,
+              10,
               16,
               21,
               22
@@ -115,8 +116,8 @@
             "kind": "seen",
             "zone": "field",
             "cards": [
-              3,
-              10
+              2,
+              3
             ]
           },
           {
@@ -133,7 +134,6 @@
             "kind": "seen",
             "zone": "mana_zone",
             "cards": [
-              7,
               11,
               12,
               17,
@@ -152,7 +152,14 @@
           {
             "kind": "unseen",
             "zone": "life",
-            "count": 2
+            "count": 3
+          },
+          {
+            "kind": "seen",
+            "zone": "boost_zone",
+            "cards": [
+              7
+            ]
           }
         ]
       },
@@ -167,7 +174,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 13
+            "count": 10
           },
           {
             "kind": "seen",
@@ -177,7 +184,9 @@
           {
             "kind": "seen",
             "zone": "trash",
-            "cards": []
+            "cards": [
+              15
+            ]
           },
           {
             "kind": "unseen",
@@ -188,12 +197,12 @@
             "kind": "seen",
             "zone": "mana_zone",
             "cards": [
-              8,
               9,
               13,
               14,
               19,
-              20
+              20,
+              8
             ]
           },
           {
@@ -206,7 +215,12 @@
           {
             "kind": "unseen",
             "zone": "life",
-            "count": 0
+            "count": 2
+          },
+          {
+            "kind": "seen",
+            "zone": "boost_zone",
+            "cards": []
           }
         ]
       }
@@ -223,6 +237,13 @@
               "kind": "bool",
               "value": true
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "1"
+            }
           }
         ],
         "face": "up"
@@ -236,7 +257,14 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -245,7 +273,7 @@
       {
         "card": 2,
         "owner": 0,
-        "definition": "cinder_wyrm",
+        "definition": "mist_lynx",
         "state": [
           {
             "state": "tapped",
@@ -259,6 +287,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -267,13 +302,13 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "ridge_bear",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -281,6 +316,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -289,7 +331,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "tide_warden",
+        "definition": "thistle_fox",
         "state": [
           {
             "state": "tapped",
@@ -304,12 +346,48 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ],
         "face": "up"
       },
       {
         "card": 5,
+        "owner": 0,
+        "definition": "reed_heron",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
         "owner": 0,
         "definition": "mist_lynx",
         "state": [
@@ -326,27 +404,12 @@
               "kind": "bool",
               "value": false
             }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 6,
-        "owner": 0,
-        "definition": "briar_stag",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
           },
           {
-            "state": "recently_played",
+            "state": "boosts",
             "value": {
-              "kind": "bool",
-              "value": false
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -361,7 +424,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -376,7 +439,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -406,7 +469,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -414,6 +477,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -481,14 +551,14 @@
       },
       {
         "card": 15,
-        "owner": 0,
-        "definition": "dusk_moth",
+        "owner": 1,
+        "definition": "ember_ox",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -496,6 +566,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -504,7 +581,7 @@
       {
         "card": 16,
         "owner": 0,
-        "definition": "cinder_wyrm",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -518,6 +595,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -586,7 +670,7 @@
       {
         "card": 21,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "ridge_bear",
         "state": [
           {
             "state": "tapped",
@@ -600,6 +684,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -622,6 +713,13 @@
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ],
@@ -684,17 +782,17 @@
     {
       "card": 2,
       "field": "cost",
-      "value": "5"
+      "value": "3"
     },
     {
       "card": 2,
       "field": "power",
-      "value": "6"
+      "value": "5"
     },
     {
       "card": 3,
       "field": "cost",
-      "value": "3"
+      "value": "4"
     },
     {
       "card": 3,
@@ -703,53 +801,53 @@
     },
     {
       "card": 4,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 4,
-      "field": "power",
-      "value": "4"
-    },
-    {
-      "card": 5,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 5,
-      "field": "power",
-      "value": "5"
-    },
-    {
-      "card": 6,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 6,
-      "field": "power",
-      "value": "4"
-    },
-    {
-      "card": 10,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 10,
-      "field": "power",
-      "value": "5"
-    },
-    {
-      "card": 15,
       "field": "cost",
       "value": "1"
     },
     {
-      "card": 15,
+      "card": 4,
+      "field": "power",
+      "value": "2"
+    },
+    {
+      "card": 5,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 5,
       "field": "power",
       "value": "3"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 10,
+      "field": "power",
+      "value": "5"
+    },
+    {
+      "card": 15,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 15,
+      "field": "power",
+      "value": "6"
     },
     {
       "card": 16,
@@ -759,12 +857,12 @@
     {
       "card": 16,
       "field": "power",
-      "value": "6"
+      "value": "5"
     },
     {
       "card": 21,
       "field": "cost",
-      "value": "3"
+      "value": "4"
     },
     {
       "card": 21,
@@ -782,5 +880,389 @@
       "value": "1"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 22
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 21
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 10
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 16
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 24
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 24
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 24
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 23
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 23
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 23
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 12
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 12
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 12
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 11
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 11
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 11
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
 }

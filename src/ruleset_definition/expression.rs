@@ -8,9 +8,9 @@
 use super::draft::{ExpressionDraft, RefDraft};
 use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 use super::model::{
-    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, Expression, FieldName, FieldType,
-    FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector, PlayerStateSchema,
-    PlayerTarget, ValueRef, Zone, ZoneCount, ZoneId,
+    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, Expression, FieldName,
+    FieldType, FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector,
+    PlayerStateSchema, PlayerTarget, ValueRef, Zone, ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -618,6 +618,22 @@ pub(super) fn check_amount(
         );
     }
     Ok(Amount(expression))
+}
+
+/// The `count` of a `draw` effect (ADR-0072): any Expression that is an int, as an `amount` is, except
+/// that an int literal below 1 is `InvalidCount`, as a literal 0 always was. `at` is its path.
+pub(super) fn check_draw_count(
+    draft: &ExpressionDraft,
+    refs: &Refs<'_>,
+    at: DefinitionPath,
+) -> Result<DrawCount, DefinitionError> {
+    if let ExpressionDraft::Literal(FieldValue::Int(value)) = draft {
+        if *value < 1 {
+            return fail(at, DefinitionErrorKind::InvalidCount);
+        }
+    }
+    let amount = check_amount(draft, refs, at)?;
+    Ok(DrawCount(amount.expression().clone()))
 }
 
 /// The amount of an `add_state` in a setup or an automatic step: an int literal, nothing binds a

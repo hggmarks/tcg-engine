@@ -16,7 +16,7 @@ use super::modifiers;
 use super::state::{ApplyError, CardInstanceId, GameState};
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    Amount, CardValue, Expression, FieldValue, ParamName, PlayerRef, PlayerRefSelector,
+    Amount, CardValue, DrawCount, Expression, FieldValue, ParamName, PlayerRef, PlayerRefSelector,
     PlayerTarget,
 };
 use crate::turn::TurnNumber;
@@ -241,6 +241,20 @@ pub(super) fn amount(
         amount.expression(),
         ReadMode::Derived,
     )? {
+        FieldValue::Int(value) => Ok(value),
+        FieldValue::Bool(_) | FieldValue::Text(_) => Err(Rejection::ExpressionTypeMismatch),
+    }
+}
+
+/// The int a `draw` effect's `count` evaluates to against the GameState as it stands (ADR-0072): an
+/// Expression read as an `amount` is.
+pub(super) fn draw_count(
+    ruleset: &DeclarativeRuleset,
+    state: &GameState,
+    bound: &BoundCards,
+    count: &DrawCount,
+) -> Result<i64, Rejection> {
+    match evaluate(ruleset, state, bound, count.expression(), ReadMode::Derived)? {
         FieldValue::Int(value) => Ok(value),
         FieldValue::Bool(_) | FieldValue::Text(_) => Err(Rejection::ExpressionTypeMismatch),
     }

@@ -1,7 +1,8 @@
-//! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069), defined once:
-//! `leader_golden_game.rs` plays it against its snapshots, `golden_records.rs` against its Golden
-//! Record (ADR-0055) and `golden_observed_steps.rs` against its Golden Observed Steps (ADR-0056).
-//! Every item is used by all three test binaries, so none compiles dead code.
+//! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; boosting added by
+//! ticket [64], ADR-0073), defined once: `leader_golden_game.rs` plays it against its snapshots,
+//! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
+//! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
+//! dead code.
 
 use tcg_engine::declarative::{Action, Argument, CardInstanceId};
 use tcg_engine::player::PlayerId;
@@ -12,16 +13,23 @@ use tcg_engine::ruleset_definition::ActionId;
 pub const NAME: &str = "leader-life-out";
 
 /// The Seed of the Golden Game, with the Leader sample decks: seat 0 Marshal Veyra (life 4), seat 1
-/// Oracle Brisel (life 5). With it seat 0 opens with `mist_lynx` (33, cost 3, power 5) and
-/// `ridge_bear` (37, cost 4, power 5) in its hand.
-pub const SEED: u64 = 197;
+/// Oracle Brisel (life 5). With it seat 0 holds `mist_lynx` (31, cost 3, power 5) and `ridge_bear`
+/// (37, cost 4, power 5) by Turns 3 and 5, and seat 1 holds an `ember_ox` (98, cost 4, power 6) by
+/// Turn 4.
+pub const SEED: u64 = 0;
 
 pub const LEADER_0: CardInstanceId = CardInstanceId(0);
 pub const LEADER_1: CardInstanceId = CardInstanceId(61);
 /// The `mist_lynx` of seat 0, which it plays on Turn 3 (3 mana): its power is that of a Leader.
-pub const CREATURE_A: CardInstanceId = CardInstanceId(33);
+pub const CREATURE_A: CardInstanceId = CardInstanceId(31);
 /// The `ridge_bear` of seat 0, which it plays on Turn 5 (5 mana).
 pub const CREATURE_B: CardInstanceId = CardInstanceId(37);
+/// The `ember_ox` of seat 1 (power 6), which it plays on Turn 4 (4 mana).
+pub const OX: CardInstanceId = CardInstanceId(98);
+/// The first mana card of seat 1's Mana Zone, which it boosts the `ember_ox` with on Turn 6.
+pub const MANA_1: CardInstanceId = CardInstanceId(121);
+/// The first mana card of seat 0's Mana Zone, which it boosts its Leader with on Turn 7.
+pub const MANA_0: CardInstanceId = CardInstanceId(60);
 
 fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     Action::Declared {
@@ -44,10 +52,15 @@ fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Acti
     action(player, "attack", &[attacker, target])
 }
 
+fn boost(player: u32, mana: CardInstanceId, host: CardInstanceId) -> Action {
+    action(player, "boost", &[mana, host])
+}
+
 /// The Actions of the Game, in order. Every one is accepted. Seat 0 takes the Leader of seat 1
 /// (life 5) down with five hits that each move a Life card to the hand and a sixth that finds the
-/// Life Zone empty; seat 1 hits the Leader of seat 0 twice meanwhile. The Seed and the script were
-/// found by a search over the real Leader Ruleset (not committed: the script is the Game).
+/// Life Zone empty; on the way the boosted `ember_ox` (power 6) of seat 1 is defeated by a boost that
+/// decides the comparison. The Seed and the script were found by a search over the real Leader
+/// Ruleset (not committed: the script is the Game).
 pub fn script() -> Vec<Action> {
     vec![
         // Turn 1, seat 0 (1 mana): nothing is played and no one attacks on a first Turn.
@@ -59,8 +72,8 @@ pub fn script() -> Vec<Action> {
         attack(0, LEADER_0, LEADER_1),
         play(0, CREATURE_A),
         pass(0),
-        // Turn 4, seat 1: its Leader hits the Leader of seat 0 (Life card 1 of 4).
-        attack(1, LEADER_1, LEADER_0),
+        // Turn 4, seat 1: the `ember_ox`, power 6.
+        play(1, OX),
         pass(1),
         // Turn 5, seat 0: a second creature, and the Leader and the first creature hit
         // (Life cards 2 and 3 of 5).
@@ -68,13 +81,24 @@ pub fn script() -> Vec<Action> {
         attack(0, LEADER_0, LEADER_1),
         attack(0, CREATURE_A, LEADER_1),
         pass(0),
-        // Turn 6, seat 1: its Leader hits again (Life card 2 of 4).
-        attack(1, LEADER_1, LEADER_0),
+        // Turn 6, seat 1: the `ember_ox` hits the Leader of seat 0, 6 against 5 (Life card 1 of 4),
+        // which taps it, and seat 1 boosts it with a mana card: boosts 1.
+        attack(1, OX, LEADER_0),
+        boost(1, MANA_1, OX),
         pass(1),
-        // Turn 7, seat 0: three hits; the first two take Life cards 4 and 5, the third finds the
-        // Life Zone of seat 1 empty and seat 1 loses by `life_out`.
+        // Turn 7, seat 0: the Leader is boosted with a mana card, 5 + 1 = 6, which decides: 5 alone
+        // would lose to the `ember_ox`'s 6. The tapped, boosted `ember_ox` is defeated and its
+        // boosted card returns to seat 1's Mana Zone, tapped. The two creatures hit the Leader of
+        // seat 1 (Life cards 4 and 5).
+        boost(0, MANA_0, LEADER_0),
+        attack(0, LEADER_0, OX),
         attack(0, CREATURE_A, LEADER_1),
-        attack(0, LEADER_0, LEADER_1),
         attack(0, CREATURE_B, LEADER_1),
+        pass(0),
+        // Turn 8, seat 1.
+        pass(1),
+        // Turn 9, seat 0: the Start returned the card that boosted the Leader. The Leader hits the
+        // Life Zone of seat 1, which is empty: seat 1 loses by `life_out`.
+        attack(0, LEADER_0, LEADER_1),
     ]
 }

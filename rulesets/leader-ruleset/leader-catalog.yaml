@@ -1,7 +1,7 @@
 # Starter card catalog for the Leader Ruleset (rulesets/leader-ruleset/leader-ruleset.yaml).
 # Format: rulesets/formats.md. The names are original.
 
-meta: { ruleset: leader, ruleset_version: 0 }
+meta: { ruleset: leader, ruleset_version: 1 }
 
 cards:
   # Leaders: one per Player, starts in the Leader Zone. The `life` of a Leader is the number of cards

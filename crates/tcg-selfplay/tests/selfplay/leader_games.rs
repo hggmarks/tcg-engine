@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (ticket [63], ADR-0069): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] and [64], ADR-0069, ADR-0073): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
@@ -497,7 +497,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
     // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
     // is not on the list: a deck-out needs about 80 Turns with a main deck of 50, and no Game is
-    // longer than 156 Actions (ADR-0069). It is covered by the scripted tests of
+    // longer than 239 Actions (ADR-0069, ADR-0073). It is covered by the scripted tests of
     // `leader_ruleset.rs` instead.
     for (name, count) in [
         ("creature_plays", used.creature_plays),
@@ -532,31 +532,29 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0069 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0073 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            creature_plays: 21195,
-            creature_attacks_creature: 11685,
-            creature_attacks_leader: 11743,
-            leader_attacks_creature: 3304,
-            leader_attacks_leader: 4384,
-            ties: 8690,
-            failed_attacks: 13705,
-            life_cards_moved: 6990,
-            // The five boost counts and every count above are re-measured over the Leader Ruleset
-            // v1's Games when the pin is re-taken (ADR-0073); these placeholders fail until then.
-            boosts_onto_leader: 0,
-            boosts_onto_creature: 0,
-            boost_decided_attacks: 0,
-            boosted_hosts_defeated: 0,
-            boosted_cards_returned_at_start: 0,
+            creature_plays: 14356,
+            creature_attacks_creature: 5405,
+            creature_attacks_leader: 8833,
+            leader_attacks_creature: 2447,
+            leader_attacks_leader: 4617,
+            ties: 4833,
+            failed_attacks: 6919,
+            life_cards_moved: 7355,
+            boosts_onto_leader: 13208,
+            boosts_onto_creature: 29869,
+            boost_decided_attacks: 2216,
+            boosted_hosts_defeated: 4078,
+            boosted_cards_returned_at_start: 27379,
             life_out_losses: 1000,
             deck_out_losses: 0,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0069's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0073's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
