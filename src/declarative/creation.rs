@@ -12,6 +12,7 @@ use std::fmt;
 use super::action::Rejection;
 use super::event::Event;
 use super::execution::{Execution, StepError};
+use super::expression;
 use super::game_end;
 use super::state::{ApplyError, CardInstanceId, GameState};
 use super::turn_cycle;
@@ -21,8 +22,8 @@ use crate::player::{PlayerId, PlayerOrder};
 use crate::random::{RandomState, Seed};
 use crate::ruleset::{EventTrace, Transition};
 use crate::ruleset_definition::{
-    FieldValue, Initializer, PlayerStateId, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupStep, StateName, ZoneId,
+    CardValue, FieldValue, Initializer, PlayerStateId, RulesetDefinition, RulesetId,
+    RulesetVersion, SetupCount, SetupStep, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -68,6 +69,19 @@ pub enum GameCreationError {
         player: PlayerId,
         zone: ZoneId,
     },
+    /// A Setup Count read a negative value (ADR-0070). `step` is the index in the ruleset's setup.
+    SetupCountNegative {
+        step: usize,
+        player: PlayerId,
+        value: i64,
+    },
+    /// Reading a Setup Count failed, as a derived read past an int does (ADR-0070). `step` is the
+    /// index in the ruleset's setup.
+    SetupCountRejected {
+        step: usize,
+        player: PlayerId,
+        rejection: Rejection,
+    },
     /// A setup step or a step of the first Turn's start added to the int Player state `state` of
     /// `player` past what an int can hold (ADR-0041).
     PlayerStateOverflow {
@@ -111,6 +125,24 @@ impl fmt::Display for GameCreationError {
                 f,
                 "setup step {step}: zone `{}` of Player {} is empty",
                 zone.as_str(),
+                player.0
+            ),
+            Self::SetupCountNegative {
+                step,
+                player,
+                value,
+            } => write!(
+                f,
+                "setup step {step}: the count of Player {} is {value}",
+                player.0
+            ),
+            Self::SetupCountRejected {
+                step,
+                player,
+                rejection,
+            } => write!(
+                f,
+                "setup step {step}: the count of Player {} could not be read: {rejection}",
                 player.0
             ),
             Self::PlayerStateOverflow { player, state } => write!(
@@ -303,6 +335,56 @@ impl DeclarativeRuleset {
         Ok(state)
     }
 
+    /// How many cards `player` draws in the setup step `step` (ADR-0070): a Fixed count, or the int
+    /// field of the Player's one card of the card type, read as a `ref` reads it, with the active
+    /// Field Modifiers. A negative value is an error; 0 is a draw of nothing.
+    fn setup_count(
+        &self,
+        state: &GameState,
+        step: usize,
+        player: PlayerId,
+        count: &SetupCount,
+    ) -> Result<i64, GameCreationError> {
+        let (card_type, field) = match count {
+            SetupCount::Fixed(count) => return Ok(i64::from(count.get())),
+            SetupCount::Field { card_type, field } => (card_type, field),
+        };
+        // Deck Lists are checked against the Deck Inputs, and a Setup Count names a card type
+        // that exactly one Deck Input of size 1 takes alone: the card is there.
+        let card = state
+            .cards()
+            .iter()
+            .find(|instance| {
+                instance.owner() == player
+                    && self
+                        .catalog
+                        .card(instance.definition())
+                        .is_some_and(|definition| definition.card_type() == card_type)
+            })
+            .map(|instance| instance.id())
+            .ok_or(GameCreationError::DeckListMismatch { player })?;
+        let value = expression::read(self, state, card, &CardValue::Field(field.clone())).map_err(
+            |rejection| GameCreationError::SetupCountRejected {
+                step,
+                player,
+                rejection,
+            },
+        )?;
+        match value {
+            FieldValue::Int(value) if value >= 0 => Ok(value),
+            FieldValue::Int(value) => Err(GameCreationError::SetupCountNegative {
+                step,
+                player,
+                value,
+            }),
+            _ => Err(GameCreationError::SetupCountRejected {
+                step,
+                player,
+                rejection: Rejection::ExpressionTypeMismatch,
+            }),
+        }
+    }
+
     /// Runs the Setup Steps in order; each step runs fully for one Player before the next.
     fn run_setup(&self, execution: &mut Execution) -> Result<(), GameCreationError> {
         let rejected = GameCreationError::EventRejected;
@@ -352,7 +434,9 @@ impl DeclarativeRuleset {
                     count,
                 } => {
                     for player in execution.select(*player) {
-                        for _ in 0..count.get() {
+                        let count =
+                            self.setup_count(&execution.state, step_index, player, count)?;
+                        for _ in 0..count {
                             let top = execution
                                 .cards_of(player, from)
                                 .map_err(rejected)?

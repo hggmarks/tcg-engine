@@ -15,8 +15,8 @@ use tcg_engine::ruleset_definition::{
     EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, FieldValue,
     InitializerDraft, InstanceStateDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft,
     ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft,
-    SetupStepDraft, TurnDraft, Visibility, WinConditionDraft, WinConditionWhenDraft, WindowDraft,
-    ZoneDraft,
+    SetupCountDraft, SetupStepDraft, TurnDraft, Visibility, WinConditionDraft,
+    WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 
 #[derive(Deserialize)]
@@ -417,7 +417,7 @@ impl ExpressionDto {
 #[serde(rename_all = "snake_case")]
 enum SetupStepDto {
     Shuffle(ShuffleDto),
-    Draw(DrawDto),
+    Draw(SetupDrawDto),
     SetState(SetPlayerStateDto),
     AddState(AddPlayerStateDto),
 }
@@ -456,6 +456,56 @@ pub(crate) struct DrawDto {
     to: String,
     #[serde(deserialize_with = "scalar::strict_u32")]
     count: u32,
+}
+
+/// `draw: { player, from, to, count }` of a setup step: its `count` is a Setup Count (ADR-0070).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetupDrawDto {
+    player: String,
+    from: String,
+    to: String,
+    count: SetupCountDto,
+}
+
+/// The `count` of a setup `draw`: an unquoted integer or `{ ref: <card type>.<field> }`. No
+/// `untagged`: a visitor reads the shape, so a quoted integer is an error at the key.
+enum SetupCountDto {
+    Fixed(u32),
+    Field(String),
+}
+
+impl<'de> Deserialize<'de> for SetupCountDto {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct CountVisitor;
+
+        impl<'de> Visitor<'de> for CountVisitor {
+            type Value = SetupCountDto;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an unquoted non-negative integer or `{ ref: <card type>.<field> }`")
+            }
+
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<SetupCountDto, E> {
+                u32::try_from(value)
+                    .map(SetupCountDto::Fixed)
+                    .map_err(|_| E::custom("the integer does not fit in 32 bits"))
+            }
+
+            fn visit_i64<E: de::Error>(self, value: i64) -> Result<SetupCountDto, E> {
+                u32::try_from(value)
+                    .map(SetupCountDto::Fixed)
+                    .map_err(|_| E::custom("the integer must be between 0 and 4294967295"))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<SetupCountDto, A::Error> {
+                let reference = RefDto::deserialize(de::value::MapAccessDeserializer::new(map))?;
+                Ok(SetupCountDto::Field(reference.reference))
+            }
+        }
+
+        deserializer.deserialize_any(CountVisitor)
+    }
 }
 
 /// A Response Window: `{ id, opened_by: [action ids], actions: [action ids], abilities? }`.
@@ -1534,7 +1584,10 @@ impl SetupStepDto {
                 player: step.player,
                 from: step.from,
                 to: step.to,
-                count: step.count,
+                count: match step.count {
+                    SetupCountDto::Fixed(count) => SetupCountDraft::Fixed(count),
+                    SetupCountDto::Field(reference) => SetupCountDraft::Field(RefDraft(reference)),
+                },
             },
             Self::SetState(step) => SetupStepDraft::SetPlayerState {
                 player: step.player,

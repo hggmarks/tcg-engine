@@ -23,7 +23,7 @@ use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{
     ActionId, DefinitionError, DefinitionErrorKind, Face, FieldType, FieldTypeDraft, FieldValue,
     InitializerDraft, InstanceStateDraft, MetaDraft, ParamName, PhaseId, RulesetDefinition,
-    RulesetDraft, SetupStepDraft, StateName, ZoneId,
+    RulesetDraft, SetupCountDraft, SetupStepDraft, StateName, ZoneId,
 };
 use tcg_engine::runtime::Runtime;
 use tcg_engine::turn::TurnNumber;
@@ -808,7 +808,7 @@ fn setup_draw_from_an_empty_zone_fails_game_creation() {
         player: "each".to_string(),
         from: from.to_string(),
         to: to.to_string(),
-        count,
+        count: SetupCountDraft::Fixed(count),
     };
 
     // The trash starts empty and is ordered (a setup draw needs an ordered source, ADR-0013); the
@@ -931,7 +931,7 @@ fn a_ruleset_definition_with_a_bad_setup_never_reaches_game_creation() {
         player: "each".to_string(),
         from: "deck".to_string(),
         to: "hand".to_string(),
-        count: 0,
+        count: SetupCountDraft::Fixed(0),
     }];
     assert_eq!(
         RulesetDefinition::validate(draft),

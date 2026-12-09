@@ -798,13 +798,13 @@ fn draw_effect_in_a_card_effect_checks_its_zones_count_and_player() {
         with(draw_of("controller", "deck", 0)),
         invalid_card_effect(draw_path().key("count"), DefinitionErrorKind::InvalidCount)
     );
-    // `controller` is the only player an effect acts for.
+    // An effect acts for `controller`, `active` or `opponent` (ADR-0071); `each` is none of them.
     assert_eq!(
-        with(draw_of("active", "deck", 1)),
+        with(draw_of("each", "deck", 1)),
         invalid_card_effect(
             draw_path().key("player"),
             DefinitionErrorKind::UnknownEffectPlayer {
-                player: "active".to_string(),
+                player: "each".to_string(),
             },
         )
     );

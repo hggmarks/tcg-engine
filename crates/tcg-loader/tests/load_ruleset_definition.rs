@@ -7,8 +7,8 @@ use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
     CardTypeDraft, DeckInputDraft, DefinitionError, DefinitionErrorKind, FieldDraft, FieldType,
     FieldTypeDraft, FieldValue, InitializerDraft, InstanceStateDraft, MetaDraft, ParametersDraft,
-    PlayerSelector, ReferenceTarget, RulesetDefinition, RulesetDraft, SetupStep, Visibility,
-    ZoneDraft, ZoneId,
+    PlayerSelector, ReferenceTarget, RulesetDefinition, RulesetDraft, SetupCount, SetupStep,
+    Visibility, ZoneDraft, ZoneId,
 };
 use tcg_loader::{
     content_hash, load_ruleset_definition, parse_ruleset_draft, LoadError, Location, YamlError,
@@ -835,7 +835,7 @@ fn setup_is_loaded_from_yaml() {
                 player: PlayerSelector::Each,
                 from: ZoneId::new("deck"),
                 to: ZoneId::new("hand"),
-                count: NonZeroU32::new(5).expect("5 is not zero"),
+                count: SetupCount::Fixed(NonZeroU32::new(5).expect("5 is not zero")),
             },
         ]
     );

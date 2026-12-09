@@ -56,8 +56,8 @@ pub use draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
     EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, InitializerDraft,
     InstanceStateDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft,
-    ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft, SetupStepDraft,
-    TurnDraft, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
+    ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft, SetupCountDraft,
+    SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 pub use error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 pub use model::{
@@ -67,6 +67,6 @@ pub use model::{
     Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind,
     PlayerCount, PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId,
     PlayerStateSchema, PlayerTarget, Position, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupStep, StateName, TurnStructure, ValueRef, Visibility, WinCondition, WinConditionId,
-    WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
+    SetupCount, SetupStep, StateName, TurnStructure, ValueRef, Visibility, WinCondition,
+    WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
 };

@@ -451,19 +451,29 @@ fn an_automatic_step_keeps_its_literal_count() {
 }
 
 #[test]
-fn a_setup_count_of_zero_or_a_quoted_integer_is_rejected() {
-    // The literal form is unchanged: an unquoted integer of at least 1.
-    for count in ["0", "\"3\""] {
-        match load_ruleset_definition(&ruleset_counting(count)) {
-            Err(LoadError::Yaml(error)) => {
-                assert!(
-                    matches!(error.kind, YamlErrorKind::Malformed { .. }),
-                    "{count}: got {:?}",
-                    error.kind
-                );
-                assert_eq!(error.path, at_count(), "{count}");
-            }
-            other => panic!("{count}: expected a YAML error, got {other:?}"),
+fn a_setup_count_of_zero_is_an_invalid_count() {
+    // The literal form is unchanged: an integer of at least 1, as for any `draw`.
+    assert_eq!(
+        definition_error(&ruleset_counting("0")),
+        DefinitionError {
+            path: at_count(),
+            kind: DefinitionErrorKind::InvalidCount,
         }
+    );
+}
+
+#[test]
+fn a_setup_count_that_is_a_quoted_integer_is_rejected() {
+    // A quoted `"3"` is a text, not an integer: a format error at the key.
+    match load_ruleset_definition(&ruleset_counting("\"3\"")) {
+        Err(LoadError::Yaml(error)) => {
+            assert!(
+                matches!(error.kind, YamlErrorKind::Malformed { .. }),
+                "got {:?}",
+                error.kind
+            );
+            assert_eq!(error.path, at_count());
+        }
+        other => panic!("expected a YAML error, got {other:?}"),
     }
 }

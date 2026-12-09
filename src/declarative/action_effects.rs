@@ -493,9 +493,15 @@ fn run_at(
             to,
             count,
         } => {
-            let player = match player {
-                EffectPlayer::Controller => owner_of_self(execution, bound)?,
+            let target = match player {
+                EffectPlayer::Controller => PlayerTarget::Controller,
+                EffectPlayer::Active => PlayerTarget::Active,
+                EffectPlayer::Opponent => PlayerTarget::Opponent,
             };
+            let player = expression::target_players(&execution.state, bound, target)?
+                .first()
+                .copied()
+                .ok_or(Rejection::ExpressionTypeMismatch)?;
             turn_cycle::draw(execution, player, from, to, count.get())
                 .map(done)
                 .map_err(Rejection::EventRejected)

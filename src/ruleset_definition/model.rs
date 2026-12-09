@@ -472,7 +472,7 @@ pub enum SetupStep {
         player: PlayerSelector,
         from: ZoneId,
         to: ZoneId,
-        count: NonZeroU32,
+        count: SetupCount,
     },
     /// Sets the Player state `state` of each selected Player to `value`, if it changes (ADR-0041).
     SetPlayerState {
@@ -486,6 +486,19 @@ pub enum SetupStep {
         player: PlayerSelector,
         state: PlayerStateId,
         amount: i64,
+    },
+}
+
+/// How many cards a setup `draw` moves (ADR-0070).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SetupCount {
+    /// An unquoted integer of at least 1.
+    Fixed(NonZeroU32),
+    /// `{ ref: <card type>.<field> }`: that int field of the drawing Player's one card of
+    /// `card_type`, read as a `ref` reads it (with the active Field Modifiers).
+    Field {
+        card_type: CardTypeId,
+        field: FieldName,
     },
 }
 
@@ -870,11 +883,16 @@ pub enum Decider {
     Opponent,
 }
 
-/// The player an effect acts for.
+/// The player an effect acts for (ADR-0071).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectPlayer {
-    /// The owner of `self`, the carrying card.
+    /// The owner of `self`, the carrying card. Only in a Card Effect.
     Controller,
+    /// The Active Player.
+    Active,
+    /// The opponent: of the acting Player in an action's effects, of the controller in a Card
+    /// Effect. Defined for exactly 2 Players.
+    Opponent,
 }
 
 /// The phases of every Turn, in order. At least one has actions: the Game waits in each of them, in

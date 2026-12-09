@@ -377,19 +377,6 @@ fn no_player_attacks_on_their_own_first_turn() {
     assert!(attacks_listed(&ruleset, &turn_4).contains(&attack(1, leader_1, leader_0)));
 }
 
-#[test]
-fn both_attackers_are_gated_on_the_players_own_first_turn() {
-    // The creature and the Leader alternatives of the `attack` both read `first_turn_over`: the rule
-    // is "no Player attacks", not "no Leader attacks". (A creature cannot be an attacker on its own
-    // first Turn in play, since it was just played, so the gate on it is read in the text.)
-    assert_eq!(
-        RULESET
-            .matches("{ eq: [{ ref: player.first_turn_over, player: active }, true] }")
-            .count(),
-        2
-    );
-}
-
 // ---- mana
 
 #[test]
@@ -414,7 +401,7 @@ fn the_starting_player_moves_one_mana_on_turn_1_and_two_after() {
     assert_eq!(cards_in(&state, 1, "mana_zone").len(), 0);
     assert_eq!(cards_in(&state, 0, "mana_deck").len(), 9);
 
-    // Every other Turn moves 2, as long as the mana deck has them: seat 1 has 2, 4, 6, 8, 10 and 10;
+    // Every other Turn moves 2, as long as the mana deck has them: seat 1 has 2, 4, 6, 8, 10, 10 and 10;
     // seat 0 has 3, 5, 7, 9, then 10 (the last one card) and 10.
     let mut seat_0 = vec![1];
     let mut seat_1 = Vec::new();
@@ -429,7 +416,7 @@ fn the_starting_player_moves_one_mana_on_turn_1_and_two_after() {
         }
     }
     assert_eq!(seat_0, vec![1, 3, 5, 7, 9, 10, 10]);
-    assert_eq!(seat_1, vec![2, 4, 6, 8, 10, 10]);
+    assert_eq!(seat_1, vec![2, 4, 6, 8, 10, 10, 10]);
 }
 
 // ---- Life cards

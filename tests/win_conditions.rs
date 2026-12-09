@@ -17,8 +17,8 @@ use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{
     ActionDraft, ActionId, AutomaticStepDraft, DefinitionError, DefinitionErrorKind, EffectDraft,
     ExpressionDraft, FieldValue, Loser, PhaseDraft, PhaseId, RefDraft, ReferenceTarget,
-    RulesetDefinition, RulesetDraft, SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionId,
-    WinConditionWhen, WinConditionWhenDraft, ZoneId,
+    RulesetDefinition, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft,
+    WinConditionId, WinConditionWhen, WinConditionWhenDraft, ZoneId,
 };
 
 // ---- builders
@@ -127,7 +127,7 @@ fn draft_with(
             player: "each".to_string(),
             from: "deck".to_string(),
             to: "hand".to_string(),
-            count: setup_draw,
+            count: SetupCountDraft::Fixed(setup_draw),
         },
     ];
     draft.actions = vec![ActionDraft {

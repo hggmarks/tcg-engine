@@ -16,8 +16,8 @@ zones:
   - { id: mana_zone,   visibility: public, ordered: false }
   - { id: leader_zone, visibility: public, ordered: false }
   # The Life Zone: face-down and unseen by both Players (a hidden zone, ADR-0069), in the order the
-  # cards were dealt; the top is the last card. Its count is the Leader's life: the Leader has no
-  # `current_life`.
+  # cards were dealt; the top is the last card. Its count is the Leader's life: nothing else
+  # counts it.
   - { id: life,        visibility: hidden, ordered: true }
 
 card_types:
