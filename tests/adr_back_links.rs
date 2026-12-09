@@ -1672,10 +1672,15 @@ fn guardrails_left_out_of_scope(_text: &str) -> Vec<u32> {
     Vec::new()
 }
 
-/// The `(older ADR, implementer, guardrail)` triples of `adrs` (number and text, any order) where
-/// ADR `implementer` implements guardrail `N`, an older ADR names `N` in an out-of-scope clause and
-/// that older ADR has no back-link to the implementer. Only an ADR with a smaller number than the
-/// implementer is named. Sorted.
+/// The `(older ADR, implementer, guardrail)` triples of `adrs` (number and text, any order) that
+/// the rule applies to: ADR `implementer` implements guardrail `N` and an older ADR names `N` in
+/// an out-of-scope clause. Only an ADR with a smaller number than the implementer is paired.
+/// Sorted, once each.
+fn guardrail_back_link_obligations(_adrs: &[(u32, String)]) -> Vec<(u32, u32, u32)> {
+    Vec::new()
+}
+
+/// The obligations whose older ADR has no back-link to the implementer, sorted.
 fn missing_guardrail_back_links(_adrs: &[(u32, String)]) -> Vec<(u32, u32, u32)> {
     Vec::new()
 }
@@ -1694,6 +1699,7 @@ fn an_adr_implementing_a_guardrail_left_out_of_scope_without_its_back_link_is_na
         (20, IMPLEMENTER.to_string()),
         (10, OLDER_UNLINKED.to_string()),
     ];
+    assert_eq!(guardrail_back_link_obligations(&adrs), vec![(10, 20, 148)]);
     assert_eq!(missing_guardrail_back_links(&adrs), vec![(10, 20, 148)]);
 }
 
@@ -1702,7 +1708,7 @@ fn an_older_adr_with_the_back_link_is_not_missing() {
     let linked = "# ADR-0010\n\nAmended by ADR-0020: the check exists now.\n\nA decision.\n\nOut of scope: the marked-line check (#148) *(Amended by ADR-0020: done)*.\n";
     let adrs = [(20, IMPLEMENTER.to_string()), (10, linked.to_string())];
     // The clause is still found, so the empty result is the back-link's doing.
-    assert_eq!(guardrails_left_out_of_scope(linked), vec![148]);
+    assert_eq!(guardrail_back_link_obligations(&adrs), vec![(10, 20, 148)]);
     assert_eq!(missing_guardrail_back_links(&adrs), Vec::new());
     // The lowercase form of the back-link is one too (`has_back_link`).
     let lower = "# ADR-0010\n\nOut of scope: the check (#148), later amended by ADR-0020.\n";
@@ -1797,24 +1803,16 @@ fn a_longer_number_is_not_the_guardrail() {
 fn every_adr_leaving_an_implemented_guardrail_out_of_scope_carries_its_back_link() {
     let adrs = read_adrs();
     assert!(adrs.len() >= 60, "docs/adr holds the ADRs: {}", adrs.len());
-    // The rule checks something: the ADRs of docs/adr implement guardrails, and some ADR leaves a
-    // guardrail out of scope.
-    let implementers = adrs
-        .iter()
-        .filter(|(_, text)| !implemented_guardrails(text).is_empty())
-        .count();
-    assert!(
-        implementers >= 8,
-        "the ADRs of docs/adr implement guardrails: {implementers}"
-    );
-    let out_of_scope = adrs
-        .iter()
-        .filter(|(_, text)| !guardrails_left_out_of_scope(text).is_empty())
-        .count();
-    assert!(
-        out_of_scope >= 1,
-        "an ADR of docs/adr names a guardrail in an out-of-scope clause: {out_of_scope}"
-    );
+    // The rule applies to real pairs (a rule that pairs nothing would pass for nothing): ADR-0067
+    // implements #148, which ADR-0062 leaves out of scope; ADR-0066 implements #157, which
+    // ADR-0064 and ADR-0065 leave out of scope.
+    let obligations = guardrail_back_link_obligations(&adrs);
+    for pair in [(62, 67, 148), (64, 66, 157), (65, 66, 157)] {
+        assert!(
+            obligations.contains(&pair),
+            "the rule applies to {pair:?}: {obligations:?}"
+        );
+    }
     let missing = missing_guardrail_back_links(&adrs);
     assert!(
         missing.is_empty(),
