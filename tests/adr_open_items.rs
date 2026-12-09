@@ -328,7 +328,7 @@ fn every_decided_open_item_is_amended_in_its_adr() {
     // visible change of this number, and no bullet is malformed.
     let (items, malformed) = parse_registry(&registry);
     assert!(malformed.is_empty(), "malformed bullets: {malformed:?}");
-    assert_eq!(items.len(), 27, "the open items of docs/adr/open-items.md");
+    assert_eq!(items.len(), 28, "the open items of docs/adr/open-items.md");
     assert_eq!(
         items
             .iter()
