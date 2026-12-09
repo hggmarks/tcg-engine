@@ -126,8 +126,9 @@ struct LeaderUse {
     boosts_onto_leader: usize,
     /// `boost` Actions onto a creature.
     boosts_onto_creature: usize,
-    /// `attack` Actions whose attacker's base power is below its target's and whose boosted power
-    /// (the base plus the attacker's `boosts`) is at least the target's: a boost that decided the
+    /// `attack` Actions that won (the target went to the trash, a Life card moved, or the Life Zone
+    /// was empty) whose attacker's base power is below its target's and whose boosted power (the
+    /// base plus the attacker's `boosts`) is at least the target's: a boost that decided the
     /// comparison.
     boost_decided_attacks: usize,
     /// `attack` Actions that defeated a creature with `boosts` above 0: its boosted cards returned
@@ -237,8 +238,18 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     let boosted_power = attacker_power + boosts.get(attacker).copied().unwrap_or(0);
                     used.ties += usize::from(boosted_power == target_power);
                     used.failed_attacks += usize::from(boosted_power < target_power);
-                    used.boost_decided_attacks +=
-                        usize::from(attacker_power < target_power && boosted_power >= target_power);
+                    // A won attack shows in its Events: the target moved to the trash, a Life card
+                    // moved, or a draw from the empty Life Zone (a hit that ends the Game).
+                    let won = trace.events().iter().any(|event| match event {
+                        Event::CardMoved { card, from, to, .. } => {
+                            (card == target && to.as_str() == "trash") || from.as_str() == "life"
+                        }
+                        Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life",
+                        _ => false,
+                    });
+                    used.boost_decided_attacks += usize::from(
+                        attacker_power < target_power && boosted_power >= target_power && won,
+                    );
                     let defeated = !target_leader
                         && trace.events().iter().any(|event| {
                             matches!(event, Event::CardMoved { card, to, .. }

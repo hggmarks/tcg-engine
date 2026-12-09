@@ -7,7 +7,7 @@
 //! `count` is an int Expression, `{ ref: target.boosts }`).
 //!
 //! The tests that need an attacker and a target of chosen powers load the real ruleset with the real
-//! catalog plus test-only cards appended to its text (`duel`): per seat one Leader of a given power
+//! catalog plus test-only cards appended to its text (`leader_with_test_cards`): per seat one Leader of a given power
 //! and life, and one creature of cost 1 and a given power that fills the whole main deck (the ruleset
 //! text edited to allow 50 copies), so every card of a hand is that creature and no Seed is searched.
 //! The Game is `Game`: a state and every Event so far.
@@ -116,7 +116,10 @@ fn phase(id: &str) -> Event {
 /// The real Leader Ruleset with test-only cards appended to its catalog: for each seat `n`, the
 /// Leader `test_leader_n` (`leaders[n]` is its power and life) and the creature `test_creature_n`
 /// (cost 1, power `powers[n]`), which makes up the whole main deck of seat `n` (up to 50 copies).
-fn duel(powers: [i64; 2], leaders: [(i64, u32); 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
+fn leader_with_test_cards(
+    powers: [i64; 2],
+    leaders: [(i64, u32); 2],
+) -> (DeclarativeRuleset, Vec<DeckList>) {
     let mut catalog = CATALOG.to_string();
     for seat in 0..2 {
         let (leader_power, life) = leaders[seat];
@@ -283,7 +286,7 @@ fn boost_zone_matches_hosts(state: &GameState) -> bool {
 
 #[test]
 fn boosting_moves_an_untapped_mana_card_to_the_boost_zone_and_counts_it_on_the_host() {
-    let (ruleset, decks) = duel([1, 1], [(5, 4), (5, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([1, 1], [(5, 4), (5, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, _) = game.at_turn_3();
     let leader = game.leader(0);
@@ -343,7 +346,7 @@ fn boosting_moves_an_untapped_mana_card_to_the_boost_zone_and_counts_it_on_the_h
 
 #[test]
 fn boosting_is_rejected_for_every_case_the_ticket_names_with_the_state_unchanged() {
-    let (ruleset, decks) = duel([1, 1], [(5, 4), (5, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([1, 1], [(5, 4), (5, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, e) = game.at_turn_3();
     let leader = game.leader(0);
@@ -453,7 +456,7 @@ fn boosting_is_rejected_for_every_case_the_ticket_names_with_the_state_unchanged
 
 #[test]
 fn boost_is_an_action_of_main_and_of_no_other_phase() {
-    let (ruleset, _) = duel([1, 1], [(5, 4), (5, 4)]);
+    let (ruleset, _) = leader_with_test_cards([1, 1], [(5, 4), (5, 4)]);
     let turn = ruleset.definition().turn().expect("the ruleset has a Turn");
     let mut action_phases = Vec::new();
     for phase in turn.phases() {
@@ -476,7 +479,7 @@ fn boost_is_an_action_of_main_and_of_no_other_phase() {
 fn a_boosted_attacker_wins_a_comparison_it_would_lose_unboosted() {
     // The creature of seat 0 has power 1, the Leader of seat 1 power 2 and the creature of seat 1
     // power 2: unboosted it loses to both, boosted by one card (1 + 1) it wins both.
-    let (ruleset, decks) = duel([1, 2], [(5, 4), (2, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([1, 2], [(5, 4), (2, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, e) = game.at_turn_3();
     let leader_1 = game.leader(1);
@@ -518,7 +521,7 @@ fn a_boost_does_not_count_during_the_opponents_turn() {
     // Seat 1's creature and Leader have power 2; seat 0's creature and Leader have power 3. Seat 1
     // boosts its creature twice (2 + 2 = 4) and its Leader twice (4) on its own Turn 4: during Turn 5
     // those boosts are not read, so power 3 beats the base 2, and would not beat 4.
-    let (ruleset, decks) = duel([3, 2], [(3, 4), (2, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([3, 2], [(3, 4), (2, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, e) = game.at_turn_3();
     let (leader_0, leader_1) = (game.leader(0), game.leader(1));
@@ -557,7 +560,7 @@ fn a_boost_does_not_count_during_the_opponents_turn() {
 
 #[test]
 fn boosted_cards_return_untapped_at_their_owners_start() {
-    let (ruleset, decks) = duel([1, 1], [(5, 4), (5, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([1, 1], [(5, 4), (5, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, _) = game.at_turn_3();
     let leader = game.leader(0);
@@ -636,7 +639,7 @@ fn a_defeated_hosts_boosted_cards_return_to_its_owners_mana_zone_tapped() {
     // Seat 1 has two creatures, each of power 2, and boosts `e1` twice and `e2` once on Turn 4, after
     // both have attacked (so both are tapped and targets). Seat 0's creature has power 3: on Turn 5 it
     // defeats `e1`, whose count, 2, of the Boost Zone's top cards return to seat 1's Mana Zone, tapped.
-    let (ruleset, decks) = duel([3, 2], [(5, 4), (5, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([3, 2], [(5, 4), (5, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let c = game.zone(0, "hand")[0];
     game.act(play(0, c));
@@ -690,7 +693,7 @@ fn a_defeated_hosts_boosted_cards_return_to_its_owners_mana_zone_tapped() {
 
 #[test]
 fn defeating_an_unboosted_creature_returns_no_boosted_card() {
-    let (ruleset, decks) = duel([3, 2], [(5, 4), (5, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([3, 2], [(5, 4), (5, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, e) = game.at_turn_3();
     game.act(pass_turn(0));
@@ -712,7 +715,7 @@ fn defeating_an_unboosted_creature_returns_no_boosted_card() {
 
 #[test]
 fn observations_show_each_visible_hosts_boost_count() {
-    let (ruleset, decks) = duel([1, 1], [(5, 4), (5, 4)]);
+    let (ruleset, decks) = leader_with_test_cards([1, 1], [(5, 4), (5, 4)]);
     let mut game = Game::new(&ruleset, &decks);
     let (c, _) = game.at_turn_3();
     let leader = game.leader(0);
@@ -794,7 +797,7 @@ fn the_start_return_moves_as_many_cards_as_the_mana_deck_holds() {
     // The Start return is an automatic `move` with a literal count (no Expression count stands in an
     // automatic step): it moves the cards there are, so its count must be at least the number of
     // cards of the mana deck input, the most a Boost Zone can hold.
-    let (ruleset, _) = duel([1, 1], [(5, 4), (5, 4)]);
+    let (ruleset, _) = leader_with_test_cards([1, 1], [(5, 4), (5, 4)]);
     let definition = ruleset.definition();
     let turn = definition.turn().expect("the ruleset has a Turn");
     let start = turn

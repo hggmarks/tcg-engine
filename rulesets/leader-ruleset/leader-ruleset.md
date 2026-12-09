@@ -2,7 +2,7 @@
 
 A duel between two Players, each led by a Leader who has Life Cards: a Player plays creatures with mana and attacks with their creatures and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's Hand, and a winning attack on a Leader whose Life Zone is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life Zone, a first Turn without attacks, a one-card first mana move and boosting with mana, written under original names. Version 1 (`meta.version: 1`, ticket [64], ADR-0072 and ADR-0073) adds boosting to version 0 (ticket [63], ADR-0069). It has no card effects, no blocking and no counters.
 
-This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64]. The Duel Ruleset is frozen since this ticket. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`.
+This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`.
 
 ## Parameters
 
@@ -85,12 +85,12 @@ A Turn has three phases, in order: Start, Main and End. Player 0's first Turn be
 
 ### 1. Start (automatic)
 
-1. Return the Active Player's Boost Zone: every card in it moves to their Mana Zone, top first (the step moves up to 10 cards, the size of the Mana Deck, so it moves all there are), and `boosts` becomes 0 on their cards on the Field and in the Leader Zone.
+1. Return the Active Player's Boost Zone: every card in it moves to their Mana Zone, top first (the step moves up to 10 cards, the size of the `mana_deck` input (10 mana cards), so it moves all there are), and `boosts` becomes 0 on their cards on the Field and in the Leader Zone.
 2. Untap the Active Player's cards in the Mana Zone, on the Field and in the Leader Zone (a card that has no `tapped` state is not affected). The cards returned by step 1 are in the Mana Zone, so they are untapped here.
 3. Clear `recently_played` on the Active Player's cards on the Field.
 4. On the Game's first Turn, Turn 1, and only then, the Active Player moves 1 card from the top of their Mana Deck to their Mana Zone and does not draw. On every other Turn they draw 1 card from the top of the Deck to the Hand, and then move 2 cards from the top of the Mana Deck to the Mana Zone, one at a time. Player 1 therefore draws on Turn 2 and Player 0 on Turn 3.
    - If the Deck is empty, nothing is drawn and the Player is considered to have needed to draw from an empty deck (see *Win Conditions*); the rest of the Start phase still runs.
-   - If the Mana Deck has fewer cards than it should move, the cards that are there move (a Mana Deck of 1 card still moves its last card); when it is empty nothing moves, the Mana Zone does not grow, and an empty Mana Deck never makes a Player lose. Each Player has 10 mana cards: Player 0 moves 1 on Turn 1 and 2 on each of Turns 3, 5, 7 and 9, so its tenth and last mana card moves on Turn 11 (one card); Player 1 moves 2 on each of Turns 2, 4, 6, 8 and 10, so its Mana Deck is empty after Turn 10. Each then has 10 in the Mana Zone for the rest of the Game.
+   - If the Mana Deck has fewer cards than it should move, the cards that are there move (a Mana Deck of 1 card still moves its last card); when it is empty nothing moves, the Mana Zone does not grow, and an empty Mana Deck never makes a Player lose. Each Player has 10 mana cards: Player 0 moves 1 on Turn 1 and 2 on each of Turns 3, 5, 7 and 9, so its tenth and last mana card moves on Turn 11 (one card); Player 1 moves 2 on each of Turns 2, 4, 6, 8 and 10, so its Mana Deck is empty after Turn 10. Each then has 10 mana cards, in the Mana Zone or the Boost Zone, for the rest of the Game.
 
 ### 2. Main
 
@@ -161,6 +161,6 @@ Blockers and counters are ticket [65] of Phase K, creature abilities and several
 - **Mana**: the cards of the Mana Zone, tapped to pay a creature's `cost` or to boost.
 - **Boost**: the action that moves an untapped mana card to the Boost Zone and counts it on a host.
 - **Boost Zone**: the public, ordered zone of the mana cards attached to a Player's hosts.
-- **Host**: a Leader or a creature on the Field of a Player that has `boosts`.
+- **Host**: any Leader of a Player, or creature of a Player on the Field, that a Boost can target, with attached cards or not; it counts them in `boosts`.
 - **Boosted power**: an attacker's `power` plus its `boosts`, read in the attack comparison.
 - **Draw Count**: the `count` of a `draw` effect, an int Expression (`{ ref: target.boosts }` returns a defeated host's cards). The general definition is in `CONTEXT.md` (ADR-0072).
