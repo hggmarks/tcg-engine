@@ -1,0 +1,27 @@
+# Sample deck B for the Leader Ruleset: 1 Leader (life 5), 50 creatures (at most 4 of each), 10 mana.
+# Format: rulesets/formats.md.
+
+inputs:
+  - input: leader
+    cards:
+      - { card: oracle_tamsin, count: 1 }
+  - input: main_deck
+    cards:
+      - { card: pebble_imp,    count: 3 }
+      - { card: thistle_fox,   count: 4 }
+      - { card: dusk_moth,     count: 3 }
+      - { card: copper_beetle, count: 4 }
+      - { card: reed_heron,    count: 3 }
+      - { card: lantern_newt,  count: 4 }
+      - { card: briar_stag,    count: 3 }
+      - { card: quartz_golem,  count: 4 }
+      - { card: mist_lynx,     count: 3 }
+      - { card: ridge_bear,    count: 3 }
+      - { card: ember_ox,      count: 4 }
+      - { card: glacier_elk,   count: 4 }
+      - { card: cinder_wyrm,   count: 4 }
+      - { card: thunder_roc,   count: 2 }
+      - { card: hollow_titan,  count: 2 }
+  - input: mana_deck
+    cards:
+      - { card: mana, count: 10 }

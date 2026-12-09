@@ -1,0 +1,42 @@
+# The cards of count-ruleset.yaml (ticket [63], ADR-0070 and ADR-0071). The chiefs differ in `life`;
+# `boost_chief` raises its own `life` by 2 while it is in the chief zone and `edge_chief` has a
+# `life` that one more overflows. `envoy`, `herald` and `steward` draw a card when they enter the
+# field: for the opponent of their controller, for the Active Player and for their controller.
+meta: { ruleset: counted, ruleset_version: 1 }
+
+cards:
+  - { id: elder,    type: chief, fields: { name: "Elder",    life: 3, proud: true } }
+  - { id: young,    type: chief, fields: { name: "Young",    life: 4, proud: false } }
+  - { id: bare,     type: chief, fields: { name: "Bare",     life: 0, proud: false } }
+  - { id: owing,    type: chief, fields: { name: "Owing",    life: -2, proud: false } }
+  - { id: greedy,   type: chief, fields: { name: "Greedy",   life: 10, proud: false } }
+  - id: boost_chief
+    type: chief
+    fields: { name: "Boost Chief", life: 3, proud: false }
+    effects:
+      - { while: true, modify: { field: life, amount: 2 } }
+  - id: edge_chief
+    type: chief
+    fields: { name: "Edge Chief", life: 9223372036854775807, proud: false }
+    effects:
+      - { while: true, modify: { field: life, amount: 1 } }
+
+  - { id: pawn, type: unit, fields: { name: "Pawn", power: 1 } }
+  - id: envoy
+    type: unit
+    fields: { name: "Envoy", power: 1 }
+    effects:
+      - on: { enter: field }
+        do: [ { draw: { player: opponent, from: deck, to: hand, count: 1 } } ]
+  - id: herald
+    type: unit
+    fields: { name: "Herald", power: 1 }
+    effects:
+      - on: { enter: field }
+        do: [ { draw: { player: active, from: deck, to: hand, count: 1 } } ]
+  - id: steward
+    type: unit
+    fields: { name: "Steward", power: 1 }
+    effects:
+      - on: { enter: field }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]

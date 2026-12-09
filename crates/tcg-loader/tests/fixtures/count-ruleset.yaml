@@ -1,0 +1,78 @@
+# A small ruleset for the Setup Count tests (ticket [63], ADR-0070) and the `draw` of an action's
+# effects (ADR-0071): two Players, a card type `chief` with an int field `life` and a bool field
+# `proud`, one Deck Input of size 1 for it, and a Life Zone dealt from the main deck by the `life` of
+# the Player's chief. The tests edit single lines of this text to make each load error.
+# Format: rulesets/formats.md.
+meta: { id: counted, version: 1 }
+
+parameters:
+  players: 2
+  starting_player: 0
+
+zones:
+  - { id: deck,       visibility: hidden, ordered: true }
+  - { id: hand,       visibility: owner,  ordered: false }
+  - { id: life,       visibility: hidden, ordered: true }
+  - { id: chief_zone, visibility: public, ordered: false }
+  - { id: field,      visibility: public, ordered: false }
+
+card_types:
+  - id: chief
+    fields:
+      - { name: name,  type: text }
+      - { name: life,  type: int }
+      - { name: proud, type: bool }
+    instance_state:
+      - { name: tapped, type: bool, init: false }
+    effects: true
+  - id: unit
+    fields:
+      - { name: name,  type: text }
+      - { name: power, type: int }
+    instance_state: []
+    effects: true
+
+inputs:
+  - { id: chief,     card_types: [chief], size: 1,  zone: chief_zone }
+  - { id: main_deck, card_types: [unit],  size: 12, max_copies: 12, zone: deck }
+
+# Where Card Effects act: the chief's continuous effect modifies its own `life` while it is in the
+# chief zone.
+effects:
+  active_zone: chief_zone
+
+# Each Player draws 3 cards, then as many cards to the Life Zone as the `life` of their chief.
+setup:
+  - draw: { player: each, from: deck, to: hand, count: 3 }
+  - draw: { player: each, from: deck, to: life, count: { ref: chief.life } }
+
+turn:
+  phases:
+    - id: start
+      automatic: []
+    - id: main
+      actions: [deploy, draw_for_opponent, draw_for_active, draw_two_for_opponent, pass_turn]
+    - id: end
+      automatic: []
+
+actions:
+  - id: deploy
+    params:
+      - { name: card, zone: hand, card_type: unit }
+    effects:
+      - move: { card: { ref: card }, to: field }
+
+  - id: draw_for_opponent
+    effects:
+      - draw: { player: opponent, from: deck, to: hand, count: 1 }
+
+  - id: draw_for_active
+    effects:
+      - draw: { player: active, from: deck, to: hand, count: 1 }
+
+  - id: draw_two_for_opponent
+    effects:
+      - draw: { player: opponent, from: life, to: hand, count: 2 }
+
+  - id: pass_turn
+    effects: [ { end_turn: {} } ]

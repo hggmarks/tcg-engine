@@ -1,0 +1,14 @@
+# The deck of both Players of count-ruleset.yaml (ticket [63]), with the chief `elder` (life 3) listed
+# first. The tests replace `elder` to give a Player another chief. The deck is not shuffled and its
+# top is its last card, so a Player opens with the hand `envoy`, `herald`, `steward` (drawn in that
+# order) and the Life Zone is dealt from the nine `pawn`.
+inputs:
+  - input: chief
+    cards:
+      - { card: elder, count: 1 }
+  - input: main_deck
+    cards:
+      - { card: pawn, count: 9 }
+      - { card: steward, count: 1 }
+      - { card: herald, count: 1 }
+      - { card: envoy, count: 1 }

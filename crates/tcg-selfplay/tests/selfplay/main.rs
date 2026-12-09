@@ -6,6 +6,7 @@ mod common;
 mod duel_games;
 mod effects_games;
 mod invariant_checks;
+mod leader_games;
 mod observation_checks;
 mod observation_subsets;
 mod observed_step_wire;

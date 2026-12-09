@@ -1,0 +1,690 @@
+//! The correctness net over the Leader Ruleset (ticket [63], ADR-0069): its sample decks are legal
+//! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
+//! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
+//! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
+//! deterministic from the same Seed; a hit on an empty Life Zone and a deck-out never fall in one
+//! transition, so no Game is drawn; and the Duel Ruleset is frozen since this Phase.
+//!
+//! Everything runs on the real Leader Ruleset, catalog and sample decks. The Records of Seeds
+//! `0..100` are replayed from the wire in `wire_replay.rs`, the observation Invariants over them in
+//! `observation_subsets.rs`.
+
+use std::collections::BTreeMap;
+
+use tcg_engine::card_catalog::CardId;
+use tcg_engine::declarative::{CardInstanceId, DeclarativeRuleset, Event};
+use tcg_engine::random::Seed;
+use tcg_engine::ruleset_definition::{FieldName, FieldValue};
+use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
+
+use crate::common::{
+    declared, digest_line, edit, fnv1a, leader, leader_decks, pin_difference,
+    record_round_trip_failure, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START,
+    LEADER_DECK_A, LEADER_DECK_B, MAX_STEPS,
+};
+use crate::seed_range::{
+    assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
+};
+use tcg_loader::load_deck_list;
+
+/// The Seeds of the Leader Self-Play Pin: `0..PINNED_SEEDS`.
+const PINNED_SEEDS: u64 = 1000;
+
+/// The committed pin of the Game Records and Event Traces of the Seeds `0..PINNED_SEEDS` over the
+/// Leader Ruleset, one `seed actions digest` line per Seed, in the format of the Small, Effects,
+/// Response and Duel pins.
+const DIGESTS: &str = include_str!("golden/leader-self-play-seeds-0-1000.digest");
+
+const DIGESTS_PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/selfplay/golden/leader-self-play-seeds-0-1000.digest"
+);
+
+#[test]
+fn the_leader_sample_decks_are_legal() {
+    let ruleset = leader();
+    for (name, yaml) in [("A", LEADER_DECK_A), ("B", LEADER_DECK_B)] {
+        // The engine's validation accepts the deck: one Leader, 50 creatures with at most 4 copies
+        // of each, 10 mana.
+        let deck = load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
+            .unwrap_or_else(|error| panic!("deck {name} is not legal: {error:?}"));
+        assert_eq!(deck.inputs().len(), 3);
+    }
+
+    // The same validation refuses a deck that is not legal, so the check above means something: a
+    // fifth copy of a card, and a deck of 49 cards.
+    let five_copies = edit(
+        LEADER_DECK_A,
+        "{ card: pebble_imp,    count: 4 }",
+        "{ card: pebble_imp,    count: 5 }",
+    );
+    assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &five_copies).is_err());
+    let short = edit(
+        LEADER_DECK_A,
+        "{ card: thunder_roc,   count: 2 }",
+        "{ card: thunder_roc,   count: 1 }",
+    );
+    assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
+
+    // The catalog: two Leaders of different life, at least 13 creatures that cost 1 to 6 (some cost
+    // 1, so they can be played on Turn 1), with powers that tie with each other and with the Leaders.
+    let (mut lives, mut costs, mut powers) = (Vec::new(), Vec::new(), Vec::new());
+    let mut leader_powers = Vec::new();
+    for card in ruleset.catalog().cards() {
+        let int = |name: &str| match card.field(&FieldName::new(name)) {
+            Some(FieldValue::Int(value)) => Some(*value),
+            _ => None,
+        };
+        match card.card_type().as_str() {
+            "leader" => {
+                lives.extend(int("life"));
+                leader_powers.extend(int("power"));
+            }
+            "creature" => {
+                costs.extend(int("cost"));
+                powers.extend(int("power"));
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(lives.len(), 2);
+    assert_ne!(lives[0], lives[1], "the Leaders differ in life");
+    assert!(powers.len() >= 13);
+    assert_eq!(costs.iter().min(), Some(&1));
+    assert_eq!(costs.iter().max(), Some(&6));
+    let tied = |value: &i64| powers.iter().filter(|power| *power == value).count() >= 2;
+    assert!(powers.iter().any(tied), "some creature powers tie");
+    assert!(
+        powers.iter().any(|power| leader_powers.contains(power)),
+        "a creature ties with a Leader"
+    );
+}
+
+/// What the Leader Games of the pinned Seeds exercised, counted from the Game Records, the creation
+/// traces and the Event Traces only, as ADR-0045 counts the Duel's. Each is a count of occurrences
+/// over all Games, except the two Losses, which count Games. Each is asserted at least 1.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct LeaderUse {
+    /// `play_creature` Actions.
+    creature_plays: usize,
+    /// `attack` Actions of a creature on a creature.
+    creature_attacks_creature: usize,
+    /// `attack` Actions of a creature on a Leader.
+    creature_attacks_leader: usize,
+    /// `attack` Actions of a Leader on a creature.
+    leader_attacks_creature: usize,
+    /// `attack` Actions of a Leader on a Leader.
+    leader_attacks_leader: usize,
+    /// `attack` Actions whose attacker's power equals its target's (which wins).
+    ties: usize,
+    /// `attack` Actions whose attacker's power is below its target's (which changes nothing but the
+    /// attacker's tap).
+    failed_attacks: usize,
+    /// `CardMoved` Events from the Life Zone: a Life card moved to a hand by a hit.
+    life_cards_moved: usize,
+    /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
+    life_out_losses: usize,
+    /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
+    deck_out_losses: usize,
+}
+
+impl LeaderUse {
+    fn add(&mut self, other: LeaderUse) {
+        self.creature_plays += other.creature_plays;
+        self.creature_attacks_creature += other.creature_attacks_creature;
+        self.creature_attacks_leader += other.creature_attacks_leader;
+        self.leader_attacks_creature += other.leader_attacks_creature;
+        self.leader_attacks_leader += other.leader_attacks_leader;
+        self.ties += other.ties;
+        self.failed_attacks += other.failed_attacks;
+        self.life_cards_moved += other.life_cards_moved;
+        self.life_out_losses += other.life_out_losses;
+        self.deck_out_losses += other.deck_out_losses;
+    }
+}
+
+/// The Card Definition of every card of the Game, read from the `CardCreated` Events of its
+/// creation trace: no instance id is written in `leader_use`.
+fn definitions_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, CardId> {
+    game.creation
+        .opening
+        .trace
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardCreated {
+                card, definition, ..
+            } => Some((*card, definition.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The coverage counts of one Game, read from its record, its creation trace and its Event Traces
+/// alone (never by replaying it).
+fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
+    let mut used = LeaderUse::default();
+    let definitions = definitions_of(game);
+    // Whether a card is a Leader, and its power, from its Card Definition.
+    let facts = |card: &CardInstanceId| {
+        let definition = ruleset
+            .catalog()
+            .card(&definitions[card])
+            .expect("the card is in the catalog");
+        let power = match definition.field(&FieldName::new("power")) {
+            Some(FieldValue::Int(power)) => *power,
+            other => panic!("`power` is not an int: {other:?}"),
+        };
+        (definition.card_type().as_str() == "leader", power)
+    };
+    for (action, trace) in game.record.actions().iter().zip(&game.traces) {
+        used.life_cards_moved += trace
+            .events()
+            .iter()
+            .filter(
+                |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life"),
+            )
+            .count();
+        let Some((_, id, arguments)) = declared(action) else {
+            continue;
+        };
+        match id.as_str() {
+            "play_creature" => used.creature_plays += 1,
+            "attack" => {
+                let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
+                    arguments
+                else {
+                    panic!("an `attack` names an attacker and a target: {arguments:?}");
+                };
+                let ((attacker_leader, attacker_power), (target_leader, target_power)) =
+                    (facts(attacker), facts(target));
+                match (attacker_leader, target_leader) {
+                    (false, false) => used.creature_attacks_creature += 1,
+                    (false, true) => used.creature_attacks_leader += 1,
+                    (true, false) => used.leader_attacks_creature += 1,
+                    (true, true) => used.leader_attacks_leader += 1,
+                }
+                used.ties += usize::from(attacker_power == target_power);
+                used.failed_attacks += usize::from(attacker_power < target_power);
+            }
+            _ => {}
+        }
+    }
+    if let Some(outcome) = game.state.outcome() {
+        if let [loss] = outcome.losses() {
+            match loss.reason.as_str() {
+                "life_out" => used.life_out_losses += 1,
+                "deck_out" => used.deck_out_losses += 1,
+                _ => {}
+            }
+        }
+    }
+    used
+}
+
+/// Whether one transition's Events hold a draw from an empty zone of `zone`.
+fn draws_from_empty(events: &[Event], zone: &str) -> bool {
+    events.iter().any(|event| {
+        matches!(event, Event::DrawFromEmptyZone { zone: empty, .. } if empty.as_str() == zone)
+    })
+}
+
+/// What the Games of one Leader Seed Range gave beyond the shared `SeedRangePlay`: the coverage
+/// counts, the drawn Games, the Losses by reason and the transitions that would end in a draw.
+#[derive(Debug, Default, Clone, Copy)]
+struct LeaderRangeUse {
+    /// The coverage counts of the range's Games, summed.
+    counts: LeaderUse,
+    /// The Games of the range that ended in a drawn Game.
+    drawn: usize,
+    /// The Losses of the range's Games for `life_out`, then for `deck_out`.
+    losses: (usize, usize),
+    /// The transitions (creation included) that hold a draw from an empty `deck` and a draw from an
+    /// empty `life` at once: the only way a Game of this ruleset could be drawn.
+    transitions_with_both_draws: usize,
+}
+
+/// Plays every Seed of the Seed Range `seeds` under `Checks::EngineOnly` (the nine engine
+/// Invariants; the observation Invariants run over a Seed subset, ADR-0053) and checks each Game.
+/// Failures are collected as data, never raised, so the part test reports its own lines.
+fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse> {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    let mut play = SeedRangePlay {
+        failures: Vec::new(),
+        longest: 0,
+        digests: Vec::new(),
+        used: LeaderRangeUse::default(),
+        round_trips: 0,
+    };
+    for seed in seeds {
+        match self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly) {
+            Ok(game) => {
+                play.round_trips += 1;
+                play.failures
+                    .extend(record_round_trip_failure(&ruleset, &game.record));
+                play.used.counts.add(leader_use(&ruleset, &game));
+                for events in std::iter::once(game.creation.opening.trace.events())
+                    .chain(game.traces.iter().map(|trace| trace.events()))
+                {
+                    play.used.transitions_with_both_draws += usize::from(
+                        draws_from_empty(events, "deck") && draws_from_empty(events, "life"),
+                    );
+                }
+                match game.state.outcome() {
+                    None => play
+                        .failures
+                        .push(format!("seed {seed}: the Game has no Terminal Outcome")),
+                    Some(outcome) => {
+                        play.used.drawn += usize::from(outcome.is_drawn_game());
+                        for loss in outcome.losses() {
+                            match loss.reason.as_str() {
+                                "life_out" => play.used.losses.0 += 1,
+                                "deck_out" => play.used.losses.1 += 1,
+                                other => play
+                                    .failures
+                                    .push(format!("seed {seed}: unknown reason `{other}`")),
+                            }
+                        }
+                    }
+                }
+                if game.trigger_cap_rejections != TriggerCapRejections::Counted(0) {
+                    play.failures.push(format!(
+                        "seed {seed}: {}, but no shipped deck lists a card that reaches the cap",
+                        game.trigger_cap_rejections
+                    ));
+                }
+                play.longest = play.longest.max(game.record.actions().len());
+                play.digests.push(digest_line(seed, &game));
+            }
+            Err(failure) => play.failures.push(failure.to_string()),
+        }
+    }
+    play
+}
+
+/// The Seed Ranges of the pinned Seeds, one write-once cache shared by the part tests and the
+/// joining test (ADR-0040, ADR-0053's shared helper).
+static SEED_RANGES: SeedRangeCache<SeedRangePlay<LeaderRangeUse>> =
+    SeedRangeCache::new(PINNED_SEEDS);
+
+fn seed_range(part: usize) -> &'static SeedRangePlay<LeaderRangeUse> {
+    SEED_RANGES.get(part, play_seed_range)
+}
+
+/// The part tests assert, for every Game of their Seed Range: a Terminal Outcome, a Game Record that
+/// round-trips over the Wire Format, `TriggerCapRejections::Counted(0)` and no `FailureKind`.
+fn assert_seed_range_holds(part: usize) {
+    let play = seed_range(part);
+    assert!(
+        play.failures.is_empty(),
+        "Seeds {:?}:\n{}",
+        seeds_of_range(PINNED_SEEDS, part),
+        play.failures.join("\n")
+    );
+}
+
+/// The part tests below are written by hand for four Seed Ranges: changing `PARTS` means renaming
+/// them (ADR-0040).
+const _: () = assert!(
+    PARTS == 4,
+    "the part tests are written for four Seed Ranges: add or remove part tests and rename them"
+);
+
+#[test]
+fn leader_self_play_ends_every_game_over_seeds_0_to_250_with_every_engine_invariant_holding() {
+    assert_seed_range_holds(0);
+}
+
+#[test]
+fn leader_self_play_ends_every_game_over_seeds_250_to_500_with_every_engine_invariant_holding() {
+    assert_seed_range_holds(1);
+}
+
+#[test]
+fn leader_self_play_ends_every_game_over_seeds_500_to_750_with_every_engine_invariant_holding() {
+    assert_seed_range_holds(2);
+}
+
+#[test]
+fn leader_self_play_ends_every_game_over_seeds_750_to_1000_with_every_engine_invariant_holding() {
+    assert_seed_range_holds(3);
+}
+
+#[test]
+fn the_leader_seed_ranges_cover_seeds_0_to_1000_once() {
+    assert_ranges_cover_once(PINNED_SEEDS);
+}
+
+/// The last step: the coverage counts summed over every Seed Range, and the Leader Self-Play Pin
+/// compared whole over the digest lines of all 1,000 Seeds in Seed order. It reads the Seed Ranges
+/// through the same cache as the part tests (ADR-0040), so each range is played once per process.
+#[test]
+fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds() {
+    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = (0..PARTS).map(seed_range).collect();
+    for (part, play) in plays.iter().enumerate() {
+        assert!(
+            play.failures.is_empty(),
+            "the Seeds {:?} have failures, listed by the part test for that Seed Range",
+            seeds_of_range(PINNED_SEEDS, part)
+        );
+    }
+    let longest = plays.iter().map(|play| play.longest).max().unwrap_or(0);
+    // Every Game Record of the 1,000 Seeds was written and read back (the part tests list any
+    // failure), so a range that skipped its round trips fails here.
+    assert_eq!(
+        plays.iter().map(|play| play.round_trips).sum::<usize>(),
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "the Game Records round-tripped over the Wire Format"
+    );
+    let mut used = LeaderUse::default();
+    let mut digests = Vec::new();
+    let (mut drawn, mut life_out, mut deck_out) = (0, 0, 0);
+    for play in &plays {
+        used.add(play.used.counts);
+        digests.extend(play.digests.iter().cloned());
+        drawn += play.used.drawn;
+        life_out += play.used.losses.0;
+        deck_out += play.used.losses.1;
+    }
+    // Reported, not asserted: the Losses by reason, the drawn Games, the longest Game in Actions,
+    // and every count.
+    println!(
+        "leader self-play, Seeds 0..{PINNED_SEEDS}: {life_out} life_out losses, {deck_out} deck_out losses, {drawn} drawn Games, longest {longest} Actions; {used:?}"
+    );
+    assert!(
+        longest * 2 < MAX_STEPS,
+        "the Step Cap of {MAX_STEPS} has no headroom over the longest Game ({longest} Actions)"
+    );
+
+    // The Uniform Random Policy reaches every count over the 1,000 Games. A count of 0 means the
+    // sample decks stopped reaching a rule; change the decks, not the policy.
+    for (name, count) in [
+        ("creature_plays", used.creature_plays),
+        ("creature_attacks_creature", used.creature_attacks_creature),
+        ("creature_attacks_leader", used.creature_attacks_leader),
+        ("leader_attacks_creature", used.leader_attacks_creature),
+        ("leader_attacks_leader", used.leader_attacks_leader),
+        ("ties", used.ties),
+        ("failed_attacks", used.failed_attacks),
+        ("life_cards_moved", used.life_cards_moved),
+        ("life_out_losses", used.life_out_losses),
+        ("deck_out_losses", used.deck_out_losses),
+    ] {
+        assert!(
+            count >= 1,
+            "coverage count {name} is 0 over Seeds 0..1000: {used:?}"
+        );
+    }
+    // Every Game ends in a Loss, by one reason, and none is drawn.
+    assert_eq!(life_out, used.life_out_losses);
+    assert_eq!(deck_out, used.deck_out_losses);
+    assert_eq!(
+        life_out + deck_out,
+        usize::try_from(PINNED_SEEDS).expect("a small count")
+    );
+    assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
+
+    // The summed counts are exactly the ones ADR-0069 measured, so a broken sum over the Seed Ranges
+    // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
+    // values with the pin.
+    assert_eq!(
+        used,
+        // To be measured when the Leader Ruleset plays (ticket [63]): the table of ADR-0069.
+        LeaderUse::default(),
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0069's table"
+    );
+
+    // The same Games, played once: their Game Records and Event Traces are the pinned ones.
+    if let Some(difference) = pin_difference(DIGESTS, &digests) {
+        panic!(
+            "{difference}\nIf the change is deliberate, run: cargo test -p tcg-selfplay --test selfplay -- --ignored regenerate_leader_self_play_digests\n(coverage so far: {used:?}, longest Game {longest} Actions)"
+        );
+    }
+}
+
+/// Rewrites the pin of the 1,000 Leader Games. Run it by name when a rule, an Event's shape or a
+/// shipped Leader deck changes on purpose, and read the diff before committing it. It writes that
+/// one file.
+#[test]
+#[ignore = "deliberate update: rewrites the Leader self-play pin"]
+fn regenerate_leader_self_play_digests() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    let mut text = String::new();
+    for seed in 0..PINNED_SEEDS {
+        let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On)
+            .expect("the Game is played");
+        text.push_str(&digest_line(seed, &game));
+    }
+    std::fs::write(DIGESTS_PATH, text).expect("the Leader self-play pin is written");
+}
+
+/// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition, and
+/// the ruleset has two ways to lose that cannot fall in one. A draw from an empty `deck` is made by
+/// the Start phase of an `end_turn` transition, for its new Active Player alone (the starting Player
+/// skips the draw of Turn 1, and nobody draws from the deck in setup without failing creation); a
+/// draw from an empty `life` is made by the winning `attack` of a transition, for the defender alone,
+/// and an `attack` runs no Start phase. So no transition holds both, and each holds one Player's
+/// loss at most. The test shows it over the 1,000 Seeds, and that both ways to lose happen, so the
+/// absence means something.
+#[test]
+fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
+    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = (0..PARTS).map(seed_range).collect();
+    let both: usize = plays
+        .iter()
+        .map(|play| play.used.transitions_with_both_draws)
+        .sum();
+    let drawn: usize = plays.iter().map(|play| play.used.drawn).sum();
+    let (life_out, deck_out) = plays.iter().fold((0, 0), |(life, deck), play| {
+        (life + play.used.losses.0, deck + play.used.losses.1)
+    });
+    assert!(life_out >= 1 && deck_out >= 1, "both ways to lose happen");
+    assert_eq!(
+        both, 0,
+        "no transition draws from an empty deck and an empty Life Zone"
+    );
+    assert_eq!(drawn, 0, "no Game is drawn");
+}
+
+#[test]
+fn leader_self_play_is_deterministic_from_the_same_seed() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    for seed in [0, 1, 7, 42] {
+        let play = || {
+            self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On)
+                .expect("the Game is played")
+        };
+        let (first, second) = (play(), play());
+        assert_eq!(first.record, second.record, "Seed {seed}: the record");
+        assert_eq!(first.creation, second.creation, "Seed {seed}: the creation");
+        assert_eq!(
+            first.traces, second.traces,
+            "Seed {seed}: every Event Trace"
+        );
+        assert_eq!(
+            first.state, second.state,
+            "Seed {seed}: the final GameState"
+        );
+    }
+
+    // Another Seed plays another Game.
+    let one = self_play(&ruleset, &decks, Seed(0), MAX_STEPS, Checks::On).expect("played");
+    let other = self_play(&ruleset, &decks, Seed(1), MAX_STEPS, Checks::On).expect("played");
+    assert_ne!(one.record.actions(), other.record.actions());
+}
+
+#[test]
+fn replay_reproduces_a_leader_game() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    for seed in [0, 3, 11] {
+        let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On).expect("played");
+        let replay = ruleset
+            .replay(&game.record)
+            .expect("the record of a self-played Game replays");
+        assert_eq!(replay.creation, game.creation, "Seed {seed}: the creation");
+        assert_eq!(replay.traces, game.traces, "Seed {seed}: every Event Trace");
+        assert_eq!(replay.state, game.state, "Seed {seed}: the final GameState");
+        assert!(
+            replay.state.outcome().is_some(),
+            "Seed {seed}: the Terminal Outcome is reproduced"
+        );
+        assert_eq!(replay.state.outcome(), game.state.outcome());
+    }
+}
+
+// ---- the Duel Ruleset is frozen since Phase K (ADR-0069)
+
+/// The frozen Duel Ruleset (Phase K, ADR-0069): the files that make it up, then the files that pin
+/// its Games, each with the FNV-1a digest of its bytes. Rule decisions go to the Leader Ruleset from
+/// ticket [63] on, so none of these changes. The pinned files are the Golden Snapshots, the Golden
+/// Records and the self-play pin, so regenerating one of them by accident (which would leave it
+/// matching itself) changes a digest here; the 52 Golden Observed Steps are pinned as one digest
+/// (`DUEL_OBSERVED_STEPS_DIGEST`). The digests are those of the files on `main` before ticket [63].
+const DUEL_RULESET_FREEZE: [(&str, &str, u64); 14] = [
+    (
+        "rulesets/duel-ruleset/duel-ruleset.yaml",
+        DUEL_RULESET,
+        0x16b2_3506_50fc_d2c8,
+    ),
+    (
+        "rulesets/duel-ruleset/duel-ruleset.md",
+        include_str!("../../../../rulesets/duel-ruleset/duel-ruleset.md"),
+        0xca68_1735_6d03_4756,
+    ),
+    (
+        "rulesets/duel-ruleset/duel-catalog.yaml",
+        DUEL_CATALOG,
+        0x7357_2510_1e90_9ae6,
+    ),
+    (
+        "rulesets/duel-ruleset/decks/deck-a.yaml",
+        DUEL_DECK_A,
+        0xbca1_75b3_6783_5f34,
+    ),
+    (
+        "rulesets/duel-ruleset/decks/deck-b.yaml",
+        DUEL_DECK_B,
+        0x740d_76eb_4d97_8fca,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-direct-kill.trace",
+        include_str!("../../../tcg-loader/tests/golden/duel-direct-kill.trace"),
+        0xc27f_eb19_8335_443a,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-direct-kill.observed-by-player-0.trace",
+        include_str!(
+            "../../../tcg-loader/tests/golden/duel-direct-kill.observed-by-player-0.trace"
+        ),
+        0x87a6_45c2_a7c5_6fa2,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-direct-kill.observed-by-player-1.trace",
+        include_str!(
+            "../../../tcg-loader/tests/golden/duel-direct-kill.observed-by-player-1.trace"
+        ),
+        0x1b58_1471_5ea7_97e7,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-direct-kill.record.json",
+        include_str!("../../../tcg-loader/tests/golden/duel-direct-kill.record.json"),
+        0x0ba4_aa4b_212e_bb8c,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-flip-ambush.trace",
+        include_str!("../../../tcg-loader/tests/golden/duel-flip-ambush.trace"),
+        0x1a5e_5fc5_fd55_c1f5,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-flip-ambush.observed-by-player-0.trace",
+        include_str!(
+            "../../../tcg-loader/tests/golden/duel-flip-ambush.observed-by-player-0.trace"
+        ),
+        0x76d7_0231_c5cd_c982,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-flip-ambush.observed-by-player-1.trace",
+        include_str!(
+            "../../../tcg-loader/tests/golden/duel-flip-ambush.observed-by-player-1.trace"
+        ),
+        0xd7a1_332e_0ea7_318d,
+    ),
+    (
+        "crates/tcg-loader/tests/golden/duel-flip-ambush.record.json",
+        include_str!("../../../tcg-loader/tests/golden/duel-flip-ambush.record.json"),
+        0x1d66_f724_dc09_b1cb,
+    ),
+    (
+        "crates/tcg-selfplay/tests/selfplay/golden/duel-self-play-seeds-0-1000.digest",
+        include_str!("golden/duel-self-play-seeds-0-1000.digest"),
+        0x30cd_e332_609c_33f9,
+    ),
+];
+
+/// The directory of the Duel's Golden Observed Steps, and the digest of its files: for each file, in
+/// the order of its path relative to the directory (`player-0/00.json` first), the FNV-1a, chained
+/// from the start, of the path, a newline, the bytes of the file and a newline.
+const DUEL_OBSERVED_STEPS_DIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../tcg-loader/tests/golden/duel-flip-ambush.observed-steps"
+);
+const DUEL_OBSERVED_STEPS_DIGEST: u64 = 0x008a_76be_707e_c431;
+
+/// The sorted names of the entries of the directory `path`.
+fn sorted_names(path: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(path)
+        .unwrap_or_else(|error| panic!("{} cannot be read: {error}", path.display()))
+        .map(|entry| {
+            entry
+                .expect("an entry of the directory")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+fn observed_steps_digest(directory: &str) -> (usize, u64) {
+    let root = std::path::Path::new(directory);
+    let (mut hash, mut files) = (FNV_START, 0);
+    for player in sorted_names(root) {
+        for name in sorted_names(&root.join(&player)) {
+            let bytes = std::fs::read(root.join(&player).join(&name))
+                .expect("a Golden Observed Step is read");
+            for part in [format!("{player}/{name}").as_bytes(), b"\n", &bytes, b"\n"] {
+                hash = fnv1a(hash, part);
+            }
+            files += 1;
+        }
+    }
+    (files, hash)
+}
+
+#[test]
+fn the_duel_ruleset_is_frozen_since_phase_k() {
+    let changed: Vec<String> = DUEL_RULESET_FREEZE
+        .iter()
+        .filter_map(|(name, text, pinned)| {
+            let digest = fnv1a(FNV_START, text.as_bytes());
+            (digest != *pinned)
+                .then(|| format!("{name}: digest {digest:016x}, pinned {pinned:016x}"))
+        })
+        .collect();
+    assert!(
+        changed.is_empty(),
+        "the Duel Ruleset is frozen since Phase K (ADR-0069), and its Games with it, but these changed:\n{}",
+        changed.join("\n")
+    );
+
+    let (files, digest) = observed_steps_digest(DUEL_OBSERVED_STEPS_DIR);
+    assert_eq!(files, 52, "the Duel Golden Observed Steps are 52 files");
+    assert_eq!(
+        digest, DUEL_OBSERVED_STEPS_DIGEST,
+        "the Duel Golden Observed Steps are frozen since Phase K (ADR-0069), but their digest is {digest:016x}"
+    );
+}

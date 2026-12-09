@@ -1,6 +1,7 @@
 //! The three observation Invariants over a fixed Seed subset of each ruleset (ticket #123,
-//! ADR-0053): the 1,000-Seed tests run `Checks::EngineOnly`, and these four tests play Seeds
-//! `0..N` of the Small, Effects, Response and Duel Rulesets under `Checks::On`: the twelve
+//! ADR-0053): the 1,000-Seed tests run `Checks::EngineOnly`, and these five tests play Seeds
+//! `0..N` of the Small, Effects, Response, Duel and (ticket [63], ADR-0069) Leader Rulesets under
+//! `Checks::On`: the twelve
 //! Invariants, the observation replay included, which grows with the square of a Game's length
 //! (ADR-0031).
 //!
@@ -32,7 +33,8 @@ use tcg_wire::{
 };
 
 use crate::common::{
-    decks, duel, duel_decks, effects, effects_decks, response, response_decks, small, MAX_STEPS,
+    decks, duel, duel_decks, effects, effects_decks, leader, leader_decks, response,
+    response_decks, small, MAX_STEPS,
 };
 
 /// The Seeds of the Small subset: `0..SMALL_OBSERVED_SEEDS`. See ADR-0053 for why this many.
@@ -44,6 +46,9 @@ const RESPONSE_OBSERVED_SEEDS: u64 = 100;
 /// The Seeds of the Duel subset: at least the Response's, since the Duel holds the most hidden
 /// constructs (ADR-0053).
 const DUEL_OBSERVED_SEEDS: u64 = 100;
+
+/// The Seeds of the Leader subset: the Leader Ruleset hides one construct, the Life Zone (ADR-0069).
+const LEADER_OBSERVED_SEEDS: u64 = 100;
 
 const _: () = assert!(
     EFFECTS_OBSERVED_SEEDS >= SMALL_OBSERVED_SEEDS,
@@ -57,7 +62,8 @@ const _: () = assert!(
     SMALL_OBSERVED_SEEDS >= 100
         && EFFECTS_OBSERVED_SEEDS >= 100
         && RESPONSE_OBSERVED_SEEDS >= 100
-        && DUEL_OBSERVED_SEEDS >= 100,
+        && DUEL_OBSERVED_SEEDS >= 100
+        && LEADER_OBSERVED_SEEDS >= 100,
     "every subset has at least 100 Seeds"
 );
 
@@ -495,5 +501,89 @@ fn duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
             face_down_card_choice_candidates: 189,
         },
         "the observation-coverage counts over the Duel Seeds 0..100 are not the ones of ADR-0053's table"
+    );
+}
+
+// ---- Leader
+
+/// What the Leader Games of the subset hid and revealed (ADR-0069): the Life Zone is hidden for both
+/// Players, so a card that moves into it or out of it is an unseen move to a Viewer that does not
+/// own the hand, and comes into sight when it enters its owner's hand.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct LeaderObservationCoverage {
+    /// `UnseenCardMoved` Observed Events into the Life Zone, over both Viewers: the Life cards dealt
+    /// at setup, which no Viewer sees.
+    life_cards_dealt_unseen: usize,
+    /// `UnseenCardMoved` Observed Events from the Life Zone to a hand: the Viewer is not the owner
+    /// of the card that a hit moved.
+    life_cards_moved_to_a_hand_unseen: usize,
+    /// `CardMovedIntoSight` Observed Events from the Life Zone: the owner sees the card enter its
+    /// hand.
+    life_cards_moved_into_sight: usize,
+}
+
+fn leader_coverage(
+    ruleset: &DeclarativeRuleset,
+    game: &SelfPlayGame,
+    used: &mut LeaderObservationCoverage,
+) {
+    let life = tcg_engine::ruleset_definition::ZoneId::new("life");
+    walk_observed(ruleset, game, |_, events, _| {
+        for event in events {
+            match event {
+                ObservedEvent::UnseenCardMoved { to, .. } if to == &life => {
+                    used.life_cards_dealt_unseen += 1;
+                }
+                ObservedEvent::UnseenCardMoved { from, .. } if from == &life => {
+                    used.life_cards_moved_to_a_hand_unseen += 1;
+                }
+                ObservedEvent::CardMovedIntoSight { from, .. } if from == &life => {
+                    used.life_cards_moved_into_sight += 1;
+                }
+                _ => {}
+            }
+        }
+    });
+}
+
+#[test]
+fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    let (failures, used, wire): (_, LeaderObservationCoverage, _) =
+        play_observed_subset(&ruleset, &decks, LEADER_OBSERVED_SEEDS, leader_coverage);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_round_tripped_every_step("Leader", wire);
+    assert_each_at_least_one(
+        "Leader",
+        LEADER_OBSERVED_SEEDS,
+        &[
+            ("life_cards_dealt_unseen", used.life_cards_dealt_unseen),
+            (
+                "life_cards_moved_to_a_hand_unseen",
+                used.life_cards_moved_to_a_hand_unseen,
+            ),
+            (
+                "life_cards_moved_into_sight",
+                used.life_cards_moved_into_sight,
+            ),
+        ],
+    );
+    // Each of the 100 Games deals 4 + 5 Life cards, and each of the two Viewers sees every one of
+    // them as an unseen move: 100 * 9 * 2.
+    assert_eq!(
+        used.life_cards_dealt_unseen,
+        usize::try_from(LEADER_OBSERVED_SEEDS).expect("a small count") * 9 * 2
+    );
+    assert_eq!(
+        used,
+        LeaderObservationCoverage {
+            life_cards_dealt_unseen: 1800,
+            // To be measured when the Leader Ruleset plays (ticket [63]): ADR-0069's table gives
+            // the two counts below, as ADR-0053's gives the others.
+            life_cards_moved_to_a_hand_unseen: 0,
+            life_cards_moved_into_sight: 0,
+        },
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0069's table"
     );
 }

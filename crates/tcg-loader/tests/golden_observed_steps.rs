@@ -13,9 +13,16 @@
 //! The same file holds the other criteria that need a real Observer: a read Observed Action
 //! translates to the same engine Action as the original, and no Card Instance Id appears in the
 //! JSON of an Observed Step.
+//!
+//! Ticket [63] (ADR-0069) adds the Observed Steps of the Leader Golden Game `leader-life-out`, one
+//! per Player and step as well (`tests/golden/leader-life-out.observed-steps/player-<p>/<nn>.json`,
+//! the Opening Position then each Action of its script), with their own read and write test,
+//! key-Event test and ignored regenerator, `regenerate_leader_golden_observed_steps`.
 
 #[path = "common/scripts/duel.rs"]
 mod duel_script;
+#[path = "common/scripts/leader.rs"]
+mod leader_script;
 #[path = "../../tcg-wire/tests/common/observed_vocabulary.rs"]
 mod vocabulary;
 
@@ -30,6 +37,7 @@ use tcg_engine::declarative::{
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
+use tcg_engine::ruleset_definition::ZoneId;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 use tcg_wire::{
     read_observed_action, read_observed_step, write_observed_action, write_observed_step,
@@ -39,6 +47,11 @@ const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-rul
 const DUEL_CATALOG: &str = include_str!("../../../rulesets/duel-ruleset/duel-catalog.yaml");
 const DUEL_DECK_A: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-a.yaml");
 const DUEL_DECK_B: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-b.yaml");
+
+const LEADER_RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
+const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
+const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 const GOLDEN_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden");
 const REGENERATE_COMMAND: &str =
@@ -84,8 +97,19 @@ fn duel_decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
 /// Opening Position, then each transition followed.
 fn observe_game(seed: u64, script: &[Action]) -> ObservedGame {
     let ruleset = duel_ruleset();
+    let decks = duel_decks(&ruleset);
+    observe_game_with(ruleset, &decks, seed, script)
+}
+
+/// The same for any ruleset and its decks.
+fn observe_game_with(
+    ruleset: DeclarativeRuleset,
+    decks: &[DeckList],
+    seed: u64,
+    script: &[Action],
+) -> ObservedGame {
     let created = ruleset
-        .create_game(&duel_decks(&ruleset), Seed(seed))
+        .create_game(decks, Seed(seed))
         .expect("the sample decks create a game");
     let mut state: GameState = created.opening.state.clone();
     let mut viewers: Vec<Vec<Followed>> = Vec::new();
@@ -468,5 +492,158 @@ fn a_read_answer_translates_and_a_bad_one_gives_the_same_error() {
             game.ruleset.translate_action(&before.observer, &read),
             Err(error)
         );
+    }
+}
+
+// ---- the Leader Golden Game (ticket [63], ADR-0069)
+
+fn leader_game() -> ObservedGame {
+    let definition = load_ruleset_definition(LEADER_RULESET).expect("the ruleset loads");
+    let catalog = load_card_catalog(&definition, LEADER_CATALOG).expect("the catalog loads");
+    let ruleset = DeclarativeRuleset::new(definition, catalog);
+    let decks: Vec<DeckList> = [LEADER_DECK_A, LEADER_DECK_B]
+        .iter()
+        .map(|yaml| {
+            load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
+                .expect("the sample deck is legal")
+        })
+        .collect();
+    observe_game_with(
+        ruleset,
+        &decks,
+        leader_script::SEED,
+        &leader_script::script(),
+    )
+}
+
+fn leader_directory_of(seat: usize) -> String {
+    format!(
+        "{GOLDEN_DIR}/{}.observed-steps/player-{seat}",
+        leader_script::NAME
+    )
+}
+
+const REGENERATE_LEADER_COMMAND: &str =
+    "cargo test -p tcg-loader --test golden_observed_steps -- --ignored regenerate_leader_golden_observed_steps";
+
+#[test]
+fn the_golden_observed_steps_of_leader_life_out_read_and_write_back_byte_identical() {
+    let game = leader_game();
+    let steps_per_player = leader_script::script().len() + 1;
+    assert!(steps_per_player > 1, "the script has Actions");
+    assert_eq!(game.viewers.len(), 2);
+
+    for (seat, held) in game.viewers.iter().enumerate() {
+        let directory = leader_directory_of(seat);
+        // The directory holds exactly the files 00 to the last Action's.
+        let mut names: Vec<String> = std::fs::read_dir(&directory)
+            .unwrap_or_else(|error| {
+                panic!(
+                    "{directory} cannot be read ({error}); write it with:\n  {REGENERATE_LEADER_COMMAND}"
+                )
+            })
+            .map(|entry| {
+                entry
+                    .expect("an entry of the directory")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        names.sort();
+        let expected: Vec<String> = (0..steps_per_player).map(file_name).collect();
+        assert_eq!(names, expected, "player {seat}: the files of the directory");
+        assert_eq!(held.len(), steps_per_player);
+
+        for (step, followed) in held.iter().enumerate() {
+            let path = format!("{directory}/{}", file_name(step));
+            let text = std::fs::read_to_string(&path).expect("the Golden Observed Step is read");
+            let read = read_observed_step(&text)
+                .unwrap_or_else(|error| panic!("{path} does not read: {error}"));
+            assert_eq!(read, followed.step, "{path}: the engine's Observed Step");
+            assert_eq!(write_observed_step(&read), text, "{path}: written back");
+            assert_eq!(write_observed_step(&followed.step), text, "{path}: written");
+            vocabulary::assert_in_vocabulary(&text, &path);
+        }
+    }
+}
+
+#[test]
+fn the_leader_golden_observed_steps_show_unseen_life_cards_and_a_life_card_coming_into_sight() {
+    let game = leader_game();
+    let events = |seat: usize| -> Vec<&ObservedEvent> {
+        game.viewers[seat]
+            .iter()
+            .flat_map(|followed| followed.step.events.iter())
+            .collect()
+    };
+    let life = ZoneId::new("life");
+    let hand = ZoneId::new("hand");
+    for seat in 0..2 {
+        // Both Players see the Life cards dealt as unseen moves, and no Life Zone as a list of cards.
+        assert!(events(seat).iter().any(|event| matches!(
+            event,
+            ObservedEvent::UnseenCardMoved { to, .. } if to == &life
+        )));
+        for followed in &game.viewers[seat] {
+            for owner in 0..2 {
+                let zone = followed
+                    .step
+                    .state
+                    .zone(PlayerId(owner), &life)
+                    .expect("the Life Zone is observed");
+                assert!(zone.cards().is_none(), "player {seat} sees no Life card");
+            }
+        }
+    }
+    // The owner of a Life card that was hit sees it enter its hand; its opponent sees an unseen move
+    // from the Life Zone to the hand.
+    let into_sight = |seat: usize, owner: u32| {
+        events(seat).into_iter().any(|event| {
+            matches!(
+                event,
+                ObservedEvent::CardMovedIntoSight { from, to, player, .. }
+                    if from == &life && to == &hand && *player == PlayerId(owner)
+            )
+        })
+    };
+    let unseen = |seat: usize, owner: u32| {
+        events(seat).into_iter().any(|event| {
+            matches!(
+                event,
+                ObservedEvent::UnseenCardMoved { from, to, player }
+                    if from == &life && to == &hand && *player == PlayerId(owner)
+            )
+        })
+    };
+    assert!(
+        (0..2u32).any(|owner| {
+            let other = usize::try_from(1 - owner).expect("a seat");
+            let own = usize::try_from(owner).expect("a seat");
+            into_sight(own, owner) && unseen(other, owner)
+        }),
+        "a Life card comes into sight of its owner and stays unseen by the other Player"
+    );
+}
+
+/// Rewrites the Golden Observed Steps of the Leader Golden Game. Run it on purpose, and read the diff
+/// before committing it. It touches no `.trace` and no `.record.json` file.
+#[test]
+#[ignore = "deliberate update: rewrites the Leader golden observed steps"]
+fn regenerate_leader_golden_observed_steps() {
+    let game = leader_game();
+    for (seat, held) in game.viewers.iter().enumerate() {
+        let directory = leader_directory_of(seat);
+        if std::path::Path::new(&directory).exists() {
+            std::fs::remove_dir_all(&directory).expect("the old Golden Observed Steps are removed");
+        }
+        std::fs::create_dir_all(&directory).expect("the directory is created");
+        for (step, followed) in held.iter().enumerate() {
+            std::fs::write(
+                format!("{directory}/{}", file_name(step)),
+                write_observed_step(&followed.step),
+            )
+            .expect("the Golden Observed Step is written");
+        }
     }
 }

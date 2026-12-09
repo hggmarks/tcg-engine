@@ -1,0 +1,26 @@
+# Sample deck A for the Leader Ruleset: 1 Leader (life 4), 50 creatures (at most 4 of each), 10 mana.
+# Format: rulesets/formats.md.
+
+inputs:
+  - input: leader
+    cards:
+      - { card: marshal_veyra, count: 1 }
+  - input: main_deck
+    cards:
+      - { card: pebble_imp,    count: 4 }
+      - { card: thistle_fox,   count: 4 }
+      - { card: dusk_moth,     count: 4 }
+      - { card: copper_beetle, count: 4 }
+      - { card: reed_heron,    count: 4 }
+      - { card: lantern_newt,  count: 3 }
+      - { card: briar_stag,    count: 4 }
+      - { card: quartz_golem,  count: 3 }
+      - { card: mist_lynx,     count: 4 }
+      - { card: ridge_bear,    count: 4 }
+      - { card: tide_warden,   count: 4 }
+      - { card: cinder_wyrm,   count: 3 }
+      - { card: glacier_elk,   count: 3 }
+      - { card: thunder_roc,   count: 2 }
+  - input: mana_deck
+    cards:
+      - { card: mana, count: 10 }
