@@ -139,7 +139,7 @@ Prose rules are the weakest layer. `docs/guardrails.md` holds the procedure, the
 - When a review finding repeats a past one, a fix round or follow-up PR happens, or the user corrects an agent, ask what check would have failed before the commit, and open an issue labelled `guardrail` (body template in `docs/guardrails.md`). Do this without being asked.
 - Do not answer a mistake by adding a sentence to this file or to an agent definition when a lint, a test or a type could catch it instead.
 - A ticket that implements a guardrail adds its registry row and rewrites the prose rule it replaces to point at the check.
-- ADR amendment bookkeeping (markers, back-links, restatements, phrase lists, open items) is closed for growth (ADR-0068): a slip there is fixed in review and noted as an occurrence on the existing issue; it becomes a new check only if it let a wrong *statement* reach `main`, not a missing marker alone.
+- ADR amendment bookkeeping (markers, back-links, restatements, phrase lists, open items) is closed for growth (ADR-0068): a slip there is fixed in review and recorded as an occurrence on the `guardrail` issue of the nearest existing check (closed ones included), with no new issue; the normal procedure applies only if it let a wrong *statement* reach `main`, not for a missing marker alone.
 
 ## Where things live
 

@@ -279,17 +279,25 @@ fn restatement_failures(files: &[(String, String)]) -> Vec<Failure> {
 /// The first ADR that must list its amended phrases when it amends (ADR-0068).
 const FIRST_AMENDED_PHRASES_ADR: u32 = 68;
 
-/// Whether `text`, the text of an ADR, has an `Amends` sentence: a line that begins `Amends ADR-`
-/// or `This amends ADR-` once its leading whitespace and `*` are stripped, or a line that holds
-/// `. Amends ADR-`, `. This amends ADR-` or ` it amends ADR-`. It approximates the sentence rule
-/// of ADR-0053 toward requiring the paragraph.
+/// Whether `text`, the text of an ADR, has an `Amends` sentence: a line that begins `Amends ` or
+/// `This amends ` once its leading whitespace and `*` are stripped and names `ADR-` later on the
+/// line, or a line that holds `. Amends ` or `. This amends ` followed later on the line by
+/// `ADR-`, or that holds ` it amends ADR-`. ADR-0053 reads a sentence that begins `Amends ` and
+/// names an ADR anywhere in it (`Amends the out-of-scope clause of ADR-0061.`); this reads lines,
+/// so it accepts every such sentence on one line, and a line that merely holds one after a period,
+/// which approximates the rule toward requiring the paragraph.
 fn has_amends_sentence(text: &str) -> bool {
+    let names_an_adr_after = |line: &str, opening: &str| {
+        line.match_indices(opening)
+            .any(|(at, _)| line[at + opening.len()..].contains("ADR-"))
+    };
     text.lines().any(|line| {
         let body = line.trim_start_matches(|c: char| c.is_whitespace() || c == '*');
-        body.starts_with("Amends ADR-")
-            || body.starts_with("This amends ADR-")
-            || line.contains(". Amends ADR-")
-            || line.contains(". This amends ADR-")
+        ["Amends ", "This amends "]
+            .iter()
+            .any(|opening| body.starts_with(opening) && body.contains("ADR-"))
+            || names_an_adr_after(line, ". Amends ")
+            || names_an_adr_after(line, ". This amends ")
             || line.contains(" it amends ADR-")
     })
 }
@@ -629,12 +637,25 @@ fn an_amends_sentence_is_recognised_in_each_of_its_forms() {
     assert!(has_amends_sentence(
         "# T\n\nThe decision: it amends ADR-0061 (x).\n"
     ));
+    // ADR-0053's own form: the ADR is named later in the sentence, not right after the verb.
+    assert!(has_amends_sentence(
+        "# T\n\nAmends the out-of-scope clause of ADR-0061.\n"
+    ));
+    assert!(has_amends_sentence(
+        "# T\n\nA decision. This amends the clause of ADR-0061 (x).\n"
+    ));
+    assert!(has_amends_sentence(
+        "# T\n\nA decision. Amends the rule, and ADR-0061 too.\n"
+    ));
     // A relative clause, a lowercase verb that begins a line, and a bare number are not one.
     assert!(!has_amends_sentence(
         "# T\n\nADR-0048, which already amends ADR-0034's phrase.\n"
     ));
     assert!(!has_amends_sentence("# T\n\namends ADR-0061 (x).\n"));
     assert!(!has_amends_sentence("# T\n\nAmends the rule (x).\n"));
+    assert!(!has_amends_sentence(
+        "# T\n\nA decision. Amends the rule (x).\n"
+    ));
 }
 
 fn read_files(root: &Path) -> Vec<(String, String)> {

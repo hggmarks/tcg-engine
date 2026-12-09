@@ -20,7 +20,7 @@ Catch a mistake at the lowest layer that can catch it. The lower the layer, the 
 - the user correcting an agent;
 - a rule that `CLAUDE.md`, an ADR or an agent definition states and that is enforced only "in review".
 
-**What.** Ask: *what check would have failed before the commit?* Then:
+**What.** (Except for ADR amendment bookkeeping: see *ADR bookkeeping is closed for growth* below.) Ask: *what check would have failed before the commit?* Then:
 1. Search this registry and the open issues labelled `guardrail`. If the guardrail exists and failed to catch the mistake, the check is too weak: say so on its issue or open one.
 2. Otherwise open an issue labelled `guardrail` with the body below. Do not add another sentence of prose to `CLAUDE.md` or to an agent definition instead: prose is the layer this procedure replaces.
 3. The issue is implemented by a ticket (see *Who implements it*). That ticket adds a row to the registry and rewrites the prose rule it replaces to point at the check (for example, moving a row of `CLAUDE.md`'s determinism table from "documented, enforced in review" to the lint).
@@ -41,11 +41,11 @@ Catch a mistake at the lowest layer that can catch it. The lower the layer, the 
 
 **How to write a check.** Prefer, in this order: a type that cannot carry the mistake (a private field, a sealed constructor, a closed enum); a test that is an allowlist of the shape the code may have; a denylist of what it may not contain. A denylist passes whatever its author did not think of (PR #158: `write!`, `ToString::to_string`, an early `#[cfg(test)]`). A check that reads source or doc text states its threat model, honest mistakes and not code written to defeat it, and its registry row names the check's pure functions (its check functions: the ones that hold the rule, not a helper) and, for each, a fixture: a test that calls it on a literal text and reads no file. That a row names them is checked by `every_source_text_check_names_a_fixture` (ADR-0065); that the named functions hold the rule and are no shared helper, and that the fixtures cover each rule and really fail, is for the reviewer (*Still in review only*).
 
-**Who implements it.**
+**Who implements it.** (Not for ADR amendment bookkeeping: see *ADR bookkeeping is closed for growth* below.)
 - A second occurrence within a phase: the orchestrator adds the guardrail to the scope of the next not-yet-started ticket of the current roadmap that touches the same area, and links the issue.
 - Otherwise: the first ticket of the next phase (its known-gaps ticket) implements every open `guardrail` issue. A checkpoint does not close while a `guardrail` issue has no ticket.
 
-**ADR bookkeeping is closed for growth (ADR-0068).** The checks for ADR amendment bookkeeping (markers, back-links in both directions and their placement, the text of a marked line, restated phrases and their lists, open items, the registry of the checks) are complete with #162 and #163. A slip in that bookkeeping is fixed in review and noted as a new occurrence on the existing `guardrail` issue, not turned into a new check. It becomes a new check only if it let a wrong *statement* reach `main` (an old clause that says something false because a newer decision changed it), not a missing marker, back-link or list line alone. This is the one exception to "every repeated mistake becomes a check".
+**ADR bookkeeping is closed for growth (ADR-0068).** The checks for ADR amendment bookkeeping (markers, back-links in both directions and their placement, the text of a marked line, restated phrases and their lists, open items, the registry of the checks) are complete with #162 and #163. A slip in that bookkeeping is fixed in review and recorded as an occurrence on the `guardrail` issue of the nearest existing check, closed issues included; no new issue is opened for it, no ticket implements it, and the steps of *What* and *Who implements it* do not apply to it. Only if it let a wrong *statement* reach `main` (an old clause that says something false because a newer decision changed it) does the normal procedure apply and a new check follow, never for a missing marker, back-link or list line alone. This is the one exception to "every repeated mistake becomes a check".
 
 ## Registry
 
