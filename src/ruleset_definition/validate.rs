@@ -296,6 +296,10 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         }
     }
 
+    if let Some(turn) = &valid_turn {
+        check_rebinds_outside_phases(&valid_actions, turn)?;
+    }
+
     let win_conditions_path = DefinitionPath::root().key("win_conditions");
     let mut seen = Seen::new(win_conditions_path.clone());
     let mut valid_win_conditions = Vec::with_capacity(win_conditions.len());
@@ -1073,6 +1077,36 @@ fn validate_windows(
     Ok(valid)
 }
 
+/// An action a phase lists runs outside any window, where no Stack has an Opening Item: a `rebind`
+/// in it is `RebindOutsideWindowAction`, at the first `rebind` of the action (ADR-0074).
+fn check_rebinds_outside_phases(
+    actions: &[ActionDefinition],
+    turn: &TurnStructure,
+) -> Result<(), DefinitionError> {
+    for action in actions {
+        let listed = turn.phases.iter().any(|phase| match &phase.kind {
+            PhaseKind::Actions(ids) => ids.contains(&action.id),
+            PhaseKind::Automatic(_) => false,
+        });
+        if !listed {
+            continue;
+        }
+        let list = DefinitionPath::root()
+            .key("actions")
+            .id(action.id.as_str())
+            .key("effects");
+        let mut found = Vec::new();
+        collect_rebinds(&action.effects, &list, &mut found);
+        if let Some((at, _, _)) = found.into_iter().next() {
+            return fail(
+                at.key("rebind"),
+                DefinitionErrorKind::RebindOutsideWindowAction,
+            );
+        }
+    }
+    Ok(())
+}
+
 /// The `rebind` effects of the list at `list`, with the path of each effect, looking into the
 /// branches of an `if` (an action has no other nesting).
 fn collect_rebinds<'a>(
@@ -1097,7 +1131,9 @@ fn collect_rebinds<'a>(
 
 /// The `rebind` effects of the actions (ADR-0074), in declaration order. A `rebind` replaces a
 /// Bound Card of the Opening Item, which the action that opened the window pushed: so the action
-/// that has it must be one a window lists in its `actions` (`RebindOutsideWindowAction`), every
+/// that has it must be one a window lists in its `actions` and no window has in `opened_by`, and no
+/// phase lists (`RebindOutsideWindowAction` otherwise; the phase is checked after the turn, by
+/// `check_rebinds_outside_phases`), every
 /// opener of such a window must bind the param (`RebindParamNotInOpener`), and each card type the
 /// rebinding card may be of must be one the opener's param takes (`RebindCardTypeMismatch`). A
 /// Card Effect's `rebind` is refused where the effect is checked.
@@ -1115,7 +1151,12 @@ fn check_rebinds(actions: &[ActionDefinition], windows: &[Window]) -> Result<(),
                 .iter()
                 .filter(|window| window.actions.contains(&action.id))
                 .collect();
-            if listing.is_empty() {
+            // An action that opens a window pushes the Opening Item itself, so its own `rebind`
+            // would find no Stack to change when it resolves (ADR-0074).
+            let opens = windows
+                .iter()
+                .any(|window| window.opened_by.contains(&action.id));
+            if listing.is_empty() || opens {
                 return fail(at, DefinitionErrorKind::RebindOutsideWindowAction);
             }
             let card_types: Vec<&CardTypeId> = action

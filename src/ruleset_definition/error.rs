@@ -250,8 +250,9 @@ pub enum DefinitionErrorKind {
     /// `cards[x].effects[0].activated.cost[0].move.to` (ADR-0038).
     PushedCardNotPublic { param: String, zone: String },
     /// A `rebind` effect at its own path, such as `actions[x].effects[1].rebind`: it stands in an
-    /// action no Response Window lists in its `actions` (a plain action, an `opened_by` one) or in a
-    /// Card Effect, so no Opening Item exists for it to rebind (ADR-0074).
+    /// action no Response Window lists in its `actions`, one a window has in `opened_by` (its own
+    /// item is the Opening Item), one a phase lists, or in a Card Effect, so no Opening Item exists
+    /// for it to rebind (ADR-0074).
     RebindOutsideWindowAction,
     /// The `param` of a `rebind`, such as `actions[block].effects[0].rebind.param`: the action
     /// `action`, which opens a window that lists the rebinding action, binds no param of that name
@@ -506,7 +507,7 @@ impl fmt::Display for DefinitionErrorKind {
                 "the card `{param}` of a pushed action or ability is in the zone `{zone}` once the costs are paid, which is not public"
             ),
             Self::RebindOutsideWindowAction => f.write_str(
-                "a `rebind` stands only in an action a Response Window lists in its `actions`",
+                "a `rebind` stands only in an action a Response Window lists in its `actions` and that no window opens and no phase lists",
             ),
             Self::RebindParamNotInOpener { param, action } => write!(
                 f,

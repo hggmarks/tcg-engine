@@ -141,6 +141,77 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
     );
 }
 
+/// `lunge` opens the window `battle`, is listed in its `actions` too, and rebinds `target`.
+fn lunge_ruleset() -> String {
+    let yaml = edit(
+        LEADER_RULESET,
+        "{ id: battle, opened_by: [attack], actions: [block, counter] }",
+        "{ id: battle, opened_by: [attack, lunge], actions: [block, counter, lunge] }",
+    );
+    let yaml = edit(
+        &yaml,
+        "actions: [play_creature, boost, attack, pass_turn]",
+        "actions: [play_creature, boost, attack, lunge, pass_turn]",
+    );
+    edit(
+        &yaml,
+        "  - id: pass_turn\n",
+        "  - id: lunge\n    params:\n      - { name: striker, zone: field, card_type: creature }\n      - { name: target, zone: field, card_type: creature, owner: opponent }\n    cost:\n      - tap: { card: { ref: striker } }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
+    )
+}
+
+/// `shove` is listed by the Main phase and by the window `battle`, and rebinds `target`.
+fn shove_ruleset() -> String {
+    let yaml = edit(
+        LEADER_RULESET,
+        "{ id: battle, opened_by: [attack], actions: [block, counter] }",
+        "{ id: battle, opened_by: [attack], actions: [block, counter, shove] }",
+    );
+    let yaml = edit(
+        &yaml,
+        "actions: [play_creature, boost, attack, pass_turn]",
+        "actions: [play_creature, boost, attack, shove, pass_turn]",
+    );
+    edit(
+        &yaml,
+        "  - id: pass_turn\n",
+        "  - id: shove\n    params:\n      - { name: striker, zone: field, card_type: creature }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
+    )
+}
+
+/// An action that is both in a window's `opened_by` and in its `actions` pushes the Opening Item
+/// itself, so its own `rebind` would find no Stack when it resolves: refused at load.
+#[test]
+fn a_rebind_in_an_action_that_also_opens_a_window_is_rejected_at_the_effect() {
+    let error = definition_error(&lunge_ruleset());
+    assert_eq!(error.kind, DefinitionErrorKind::RebindOutsideWindowAction);
+    assert_eq!(
+        error.path,
+        path()
+            .key("actions")
+            .id("lunge")
+            .key("effects")
+            .index(0)
+            .key("rebind")
+    );
+}
+
+/// An action a phase lists is taken outside any window, where no Opening Item exists.
+#[test]
+fn a_rebind_in_an_action_a_phase_also_lists_is_rejected_at_the_effect() {
+    let error = definition_error(&shove_ruleset());
+    assert_eq!(error.kind, DefinitionErrorKind::RebindOutsideWindowAction);
+    assert_eq!(
+        error.path,
+        path()
+            .key("actions")
+            .id("shove")
+            .key("effects")
+            .index(0)
+            .key("rebind")
+    );
+}
+
 #[test]
 fn a_rebind_in_a_card_effect_is_rejected_at_the_effect() {
     // `lamp_keeper` of the Effects Ruleset's catalog draws when it enters the field; its `do` rebinds.
