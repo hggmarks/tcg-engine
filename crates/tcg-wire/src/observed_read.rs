@@ -732,6 +732,13 @@ impl Reader {
                     _ => ObservedEvent::ItemFizzled { item },
                 })
             }
+            "opening_item_rebound" => {
+                let [_, param, card, zone] = take(members, at, ["kind", "param", "card", "zone"])?;
+                let param = self.param(param, &key("param"))?;
+                let card = Self::card(card, &key("card"))?;
+                let zone = self.zone(zone, &key("zone"))?;
+                Ok(ObservedEvent::OpeningItemRebound { param, card, zone })
+            }
             other => Err(unknown_kind(other, at)),
         }
     }

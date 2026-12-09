@@ -17,7 +17,7 @@ use super::expression::{
     validate_target, validate_value_ref, Refs, Scope, ScopedParam, PLAYER,
 };
 use super::model::{
-    ActionDefinition, ActionId, AutomaticStep, CardType, CardTypeId, Condition, Cost, Decider,
+    ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost, Decider,
     DeckInput, DeckInputId, Effect, EffectPlayer, Expression, Face, FieldName, FieldSchema,
     FieldType, FieldValue, Initializer, InstanceStateSchema, Loser, Meta, Param, ParamAlternative,
     ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition,
@@ -766,6 +766,7 @@ fn first_opponent_decider(effects: &[Effect], list: &DefinitionPath) -> Option<D
             | Effect::AdvancePhase
             | Effect::Move { .. }
             | Effect::Turn { .. }
+            | Effect::Rebind { .. }
             | Effect::SetState { .. }
             | Effect::AddState { .. }
             | Effect::SetPlayerState { .. }
@@ -1068,7 +1069,107 @@ fn validate_windows(
             );
         }
     }
+    check_rebinds(actions, &valid)?;
     Ok(valid)
+}
+
+/// The `rebind` effects of the list at `list`, with the path of each effect, looking into the
+/// branches of an `if` (an action has no other nesting).
+fn collect_rebinds<'a>(
+    effects: &'a [Effect],
+    list: &DefinitionPath,
+    found: &mut Vec<(DefinitionPath, &'a ParamName, &'a CardRef)>,
+) {
+    for (index, effect) in effects.iter().enumerate() {
+        let at = list.clone().index(index);
+        match effect {
+            Effect::Rebind { param, card } => found.push((at, param, card)),
+            Effect::If {
+                then, otherwise, ..
+            } => {
+                collect_rebinds(then, &at.clone().key("then"), found);
+                collect_rebinds(otherwise, &at.key("else"), found);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The `rebind` effects of the actions (ADR-0074), in declaration order. A `rebind` replaces a
+/// Bound Card of the Opening Item, which the action that opened the window pushed: so the action
+/// that has it must be one a window lists in its `actions` (`RebindOutsideWindowAction`), every
+/// opener of such a window must bind the param (`RebindParamNotInOpener`), and each card type the
+/// rebinding card may be of must be one the opener's param takes (`RebindCardTypeMismatch`). A
+/// Card Effect's `rebind` is refused where the effect is checked.
+fn check_rebinds(actions: &[ActionDefinition], windows: &[Window]) -> Result<(), DefinitionError> {
+    for action in actions {
+        let list = DefinitionPath::root()
+            .key("actions")
+            .id(action.id.as_str())
+            .key("effects");
+        let mut found = Vec::new();
+        collect_rebinds(&action.effects, &list, &mut found);
+        for (at, param, card) in found {
+            let at = at.key("rebind");
+            let listing: Vec<&Window> = windows
+                .iter()
+                .filter(|window| window.actions.contains(&action.id))
+                .collect();
+            if listing.is_empty() {
+                return fail(at, DefinitionErrorKind::RebindOutsideWindowAction);
+            }
+            let card_types: Vec<&CardTypeId> = action
+                .params
+                .iter()
+                .find(|candidate| candidate.name == card.param)
+                .map(|candidate| {
+                    candidate
+                        .alternatives
+                        .iter()
+                        .map(|alternative| &alternative.card_type)
+                        .collect()
+                })
+                .unwrap_or_default();
+            for window in listing {
+                for opener_id in &window.opened_by {
+                    let Some(opener) = actions.iter().find(|candidate| &candidate.id == opener_id)
+                    else {
+                        continue;
+                    };
+                    let Some(bound) = opener
+                        .params
+                        .iter()
+                        .find(|candidate| &candidate.name == param)
+                    else {
+                        return fail(
+                            at.key("param"),
+                            DefinitionErrorKind::RebindParamNotInOpener {
+                                param: param.as_str().to_string(),
+                                action: opener.id.as_str().to_string(),
+                            },
+                        );
+                    };
+                    for card_type in &card_types {
+                        let taken = bound
+                            .alternatives
+                            .iter()
+                            .any(|alternative| &alternative.card_type == *card_type);
+                        if !taken {
+                            return fail(
+                                at.key("card"),
+                                DefinitionErrorKind::RebindCardTypeMismatch {
+                                    card_type: card_type.as_str().to_string(),
+                                    param: param.as_str().to_string(),
+                                    action: opener.id.as_str().to_string(),
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The card params of a pushed action must be public once the costs are paid, because the Stack
@@ -1225,6 +1326,19 @@ fn validate_effect(
             let card = validate_card_ref(card, refs, at.clone().key("card"))?;
             let face = check_face(face, at.key("face"))?;
             Ok(Effect::Turn { card, face })
+        }
+        EffectDraft::Rebind { param, card } => {
+            let at = at.key("rebind");
+            // A Card Effect has no Opening Item; an action is checked against its windows once they
+            // are known (`check_rebinds`).
+            if refs.scope == Scope::CardEffect {
+                return fail(at, DefinitionErrorKind::RebindOutsideWindowAction);
+            }
+            let card = validate_card_ref(card, refs, at.key("card"))?;
+            Ok(Effect::Rebind {
+                param: ParamName::new(param),
+                card,
+            })
         }
         EffectDraft::SetState { card, state, value } => {
             let at = at.key("set_state");

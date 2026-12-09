@@ -1102,15 +1102,19 @@ fn the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand() {
         .zone(p(1), &zone("trash"))
         .expect("the Trash is observed");
     let shown = trash.cards().expect("the Trash is public");
-    assert_eq!(shown.len(), 1);
-    assert_eq!(
-        last_state
-            .card(shown[0])
-            .expect("a seen card")
-            .definition()
-            .as_str(),
-        "spark"
-    );
+    // The Trash holds the creature the striker defeated (5 against 2 + 2) and the counter card.
+    let mut in_trash: Vec<&str> = shown
+        .iter()
+        .map(|&handle| {
+            last_state
+                .card(handle)
+                .expect("a seen card")
+                .definition()
+                .as_str()
+        })
+        .collect();
+    in_trash.sort_unstable();
+    assert_eq!(in_trash, ["plain", "spark"]);
     let hand = hand_of_defender(&last_state);
     assert!(hand.cards().is_none(), "still no sight of the Hand");
     assert_eq!(hand.unseen_count(), Some(2));

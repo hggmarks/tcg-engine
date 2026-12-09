@@ -445,6 +445,20 @@ fn run_at(
             turn_card(execution, bound, card.param(), *face)?;
             Ok(Flow::Done)
         }
+        Effect::Rebind { param, card } => {
+            let card = bound.card(card.param())?;
+            let Some(zone) = execution.state.zone_of(card).cloned() else {
+                return Err(Rejection::CardDataMismatch { card });
+            };
+            execution
+                .apply(Event::OpeningItemRebound {
+                    param: param.clone(),
+                    card,
+                    zone,
+                })
+                .map_err(Rejection::EventRejected)?;
+            Ok(Flow::Done)
+        }
         Effect::SetState { card, state, value } => {
             let card = bound.card(card.param())?;
             change_state(execution, card, state, value.clone()).map(done)

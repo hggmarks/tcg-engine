@@ -490,6 +490,14 @@ fn event_out(event: &ObservedEvent) -> Out {
         ObservedEvent::ItemFizzled { item } => {
             tagged("item_fizzled", vec![("item", item_out(item))])
         }
+        ObservedEvent::OpeningItemRebound { param, card, zone } => tagged(
+            "opening_item_rebound",
+            vec![
+                ("param", text(param.as_str())),
+                ("card", card_out(*card)),
+                ("zone", text(zone.as_str())),
+            ],
+        ),
     }
 }
 

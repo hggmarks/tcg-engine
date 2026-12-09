@@ -764,6 +764,7 @@ pub(crate) enum EffectDto {
     AdvancePhase,
     Move(MoveEffectDto),
     Turn(TurnEffectDto),
+    Rebind(RebindEffectDto),
     SetState(SetStateEffectDto),
     AddState(AddStateEffectDto),
     Draw(DrawEffectDto),
@@ -801,6 +802,14 @@ pub(crate) struct MoveEffectDto {
 pub(crate) struct TurnEffectDto {
     card: RefDto,
     face: String,
+}
+
+/// `rebind: { param, card }`: `card` replaces the Bound Card of `param` in the Opening Item (ADR-0074).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RebindEffectDto {
+    param: String,
+    card: RefDto,
 }
 
 /// `set_state: { card, state, value }` of an instance state, or `set_state: { player, state, value }`
@@ -847,6 +856,7 @@ const EFFECT_KEYS: &[&str] = &[
     "advance_phase",
     "move",
     "turn",
+    "rebind",
     "set_state",
     "add_state",
     "draw",
@@ -888,6 +898,7 @@ impl<'de> Deserialize<'de> for EffectDto {
                         }
                         "move" => Some(EffectDto::Move(map.next_value()?)),
                         "turn" => Some(EffectDto::Turn(map.next_value()?)),
+                        "rebind" => Some(EffectDto::Rebind(map.next_value()?)),
                         "set_state" => Some(EffectDto::SetState(map.next_value()?)),
                         "add_state" => Some(EffectDto::AddState(map.next_value()?)),
                         "draw" => Some(EffectDto::Draw(map.next_value()?)),
@@ -1381,6 +1392,10 @@ impl EffectDto {
             Self::Turn(step) => EffectDraft::Turn {
                 card: RefDraft(step.card.reference),
                 face: step.face,
+            },
+            Self::Rebind(step) => EffectDraft::Rebind {
+                param: step.param,
+                card: RefDraft(step.card.reference),
             },
             Self::SetState(step) => match (step.card, step.player) {
                 (Some(card), None) => EffectDraft::SetState {

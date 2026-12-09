@@ -249,6 +249,21 @@ pub enum DefinitionErrorKind {
     /// `self` and the error is at the `to` of its last `move: self` cost, such as
     /// `cards[x].effects[0].activated.cost[0].move.to` (ADR-0038).
     PushedCardNotPublic { param: String, zone: String },
+    /// A `rebind` effect at its own path, such as `actions[x].effects[1].rebind`: it stands in an
+    /// action no Response Window lists in its `actions` (a plain action, an `opened_by` one) or in a
+    /// Card Effect, so no Opening Item exists for it to rebind (ADR-0074).
+    RebindOutsideWindowAction,
+    /// The `param` of a `rebind`, such as `actions[block].effects[0].rebind.param`: the action
+    /// `action`, which opens a window that lists the rebinding action, binds no param of that name
+    /// (ADR-0074).
+    RebindParamNotInOpener { param: String, action: String },
+    /// The `card` of a `rebind`, such as `actions[block].effects[0].rebind.card`: its param may take
+    /// the card type `card_type`, which the param `param` of the opener `action` may not (ADR-0074).
+    RebindCardTypeMismatch {
+        card_type: String,
+        param: String,
+        action: String,
+    },
     /// The card of a `tap: { card }` cost, such as `actions[attack].cost[0].tap.card`: a card type
     /// its param may take has no bool `tapped` instance state; `card_type` is the first such one.
     TapCardWithoutTappedState { card_type: String },
@@ -489,6 +504,21 @@ impl fmt::Display for DefinitionErrorKind {
             Self::PushedCardNotPublic { param, zone } => write!(
                 f,
                 "the card `{param}` of a pushed action or ability is in the zone `{zone}` once the costs are paid, which is not public"
+            ),
+            Self::RebindOutsideWindowAction => f.write_str(
+                "a `rebind` stands only in an action a Response Window lists in its `actions`",
+            ),
+            Self::RebindParamNotInOpener { param, action } => write!(
+                f,
+                "the opener `{action}` of the window binds no param `{param}` to rebind"
+            ),
+            Self::RebindCardTypeMismatch {
+                card_type,
+                param,
+                action,
+            } => write!(
+                f,
+                "the rebinding card may be of the card type `{card_type}`, which the param `{param}` of the opener `{action}` may not take"
             ),
             Self::AbilitiesActiveZoneNotPublic { zone } => write!(
                 f,

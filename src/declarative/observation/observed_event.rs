@@ -15,7 +15,7 @@ use crate::declarative::decision::DecisionKind;
 use crate::declarative::state::Loss;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldValue, PhaseId, PlayerStateId, StateName, ZoneId,
+    ActionId, CardTypeId, Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -181,6 +181,13 @@ pub enum ObservedEvent {
     ItemResolved { item: ObservedStackItem },
     /// The top item Fizzled, a card it bound having left: the item as it was.
     ItemFizzled { item: ObservedStackItem },
+    /// The Opening Item's Bound Card for `param` was replaced by `card`, in `zone` (ADR-0074). The
+    /// Stack is public and the card is in a public zone, so the Viewer holds a handle for it.
+    OpeningItemRebound {
+        param: ParamName,
+        card: ObservedCard,
+        zone: ZoneId,
+    },
 }
 
 /// The Action as a Viewer observes it taken (ADR-0029): the acting Player and, for a Declared

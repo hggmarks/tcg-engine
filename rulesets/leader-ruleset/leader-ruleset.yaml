@@ -1,8 +1,9 @@
-# The Leader Ruleset v1 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
-# and ADR-0073): the Small Ruleset's game with a Leader that attacks, Life cards, a first Turn without
-# attacks, a one-card first mana move and boosting with mana, under original names. Spec:
-# leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 1 }
+# The Leader Ruleset v2 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
+# and ADR-0073; v2 is ticket [65], ADR-0074): the Small Ruleset's game with a Leader that attacks, Life
+# cards, a first Turn without attacks, a one-card first mana move, boosting with mana, and blockers and
+# counters in the defender's window, under original names. Spec: leader-ruleset.md. Format:
+# ../formats.md.
+meta: { id: leader, version: 2 }
 
 parameters:
   players: 2
@@ -40,6 +41,10 @@ card_types:
       - { name: name,  type: text }
       - { name: cost,  type: int }
       - { name: power, type: int }
+      # `counter`: the value a card adds to the Battle Bonus when it counters from the Hand (0 cannot).
+      # `blocker`: whether the creature may block an attack (ADR-0074).
+      - { name: counter, type: int }
+      - { name: blocker, type: bool }
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
@@ -55,6 +60,12 @@ card_types:
 # Turn 2 for Player 1). `first_turn` is the Game's Turn 1 only, so it cannot say this.
 player_state:
   - { id: first_turn_over, type: bool, init: false }
+  # The current Battle (ADR-0074), kept on the attacking Player, who is the Active Player: whether
+  # their attack is in its window, whether it was blocked, and the counter values added since the
+  # defending card last changed. The attack item clears all three as its last effects.
+  - { id: attacking,    type: bool, init: false }
+  - { id: blocked,      type: bool, init: false }
+  - { id: battle_bonus, type: int,  init: 0 }
 
 inputs:
   - { id: leader,    card_types: [leader],   size: 1,  zone: leader_zone }
@@ -125,13 +136,16 @@ actions:
 
   # The attacker is an untapped creature of the acting Player that was not played this Turn, or the
   # acting Player's untapped Leader, and the Player's own first Turn is over. The target is a tapped
-  # creature of an opponent or an opponent's Leader. The attacker taps even when nothing else
-  # happens. The attacker's power is its `power` plus its `boosts` (the Boosted Power); the target's is
-  # its `power`. A creature dies when the attacker's Boosted Power is at least its own power, and goes to
-  # the top of its owner's trash after as many of its owner's Boost Zone cards as its `boosts` returned
-  # to its owner's Mana Zone (tapped); a Leader hit that way sends the top card of its owner's Life Zone
-  # to its owner's Hand, and a hit on an empty Life Zone is a draw from an empty zone, which loses
-  # (`life_out`).
+  # creature of an opponent or an opponent's Leader. The cost taps the attacker, even when nothing
+  # else happens, and begins the Battle (`attacking`); the rest is pushed onto the Stack and opens the
+  # window `battle` for the defender (ADR-0074). When it resolves, on the defender's Pass, the
+  # attacker's power is its `power` plus its `boosts` (the Boosted Power) and the target's is its
+  # `power` plus the Battle Bonus. A creature dies when the attacker's Boosted Power is at least that,
+  # and goes to the top of its owner's trash after as many of its owner's Boost Zone cards as its
+  # `boosts` returned to its owner's Mana Zone (tapped); a Leader hit that way sends the top card of
+  # its owner's Life Zone to its owner's Hand, and a hit on an empty Life Zone is a draw from an empty
+  # zone, which loses (`life_out`). The `target` a block rebound is the one compared. The last three
+  # effects clear the Battle, after both branches, whatever the result.
   - id: attack
     params:
       - name: attacker
@@ -153,22 +167,71 @@ actions:
         one_of:
           - { zone: field, card_type: creature, owner: opponent, where: { eq: [{ ref: target.tapped }, true] } }
           - { zone: leader_zone, card_type: leader, owner: opponent }
+    cost:
+      - tap: { card: { ref: attacker } }
+      - set_state: { player: active, state: attacking, value: true }
     effects:
-      - set_state: { card: { ref: attacker }, state: tapped, value: true }
       - if:
           is_card_type: [{ ref: target }, creature]
         then:
-          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { ref: target.power }] }
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
             then:
               - draw: { player: opponent, from: boost_zone, to: mana_zone, count: { ref: target.boosts } }
               - set_state: { card: { ref: target }, state: boosts, value: 0 }
               - move: { card: { ref: target }, to: trash }
         else:
-          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { ref: target.power }] }
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
             then: [ { draw: { player: opponent, from: life, to: hand, count: 1 } } ]
+      - set_state: { player: active, state: battle_bonus, value: 0 }
+      - set_state: { player: active, state: blocked, value: false }
+      - set_state: { player: active, state: attacking, value: false }
+
+  # A response of the defender in the window `battle` (ADR-0074), once per Battle: an untapped creature
+  # of the acting Player with the keyword `blocker` becomes the attack's target. `player: active` is
+  # the attacker, whose Player state holds the Battle; `opponent` is the attacker when the defender
+  # acts, so only the defender may block (the attacker's `attacking` is true, the defender's is not).
+  # The cost taps the blocker (a tapped one is refused by the cost) and records the block. The effects
+  # run when the attacker passes: the blocker is the target now, and the Battle Bonus starts again, so a
+  # counter applies to the defending card of the moment it is played.
+  - id: block
+    params:
+      - name: blocker
+        zone: field
+        card_type: creature
+        where:
+          and:
+            - { eq: [{ ref: blocker.blocker }, true] }
+            - { eq: [{ ref: player.attacking, player: opponent }, true] }
+            - { eq: [{ ref: player.blocked, player: active }, false] }
+    cost:
+      - tap: { card: { ref: blocker } }
+      - set_state: { player: active, state: blocked, value: true }
+    effects: [ { rebind: { param: target, card: { ref: blocker } } }, { set_state: { player: active, state: battle_bonus, value: 0 } } ]
+
+  # A response of the defender, any number of times: a creature of the acting Player's Hand with a
+  # `counter` above 0 goes to the Trash (a public zone, so the Stack shows it) and adds its `counter`
+  # to the Battle Bonus when the attacker passes (ADR-0074).
+  - id: counter
+    params:
+      - name: card
+        zone: hand
+        card_type: creature
+        where:
+          and:
+            - { gt: [{ ref: card.counter }, 0] }
+            - { eq: [{ ref: player.attacking, player: opponent }, true] }
+    cost:
+      - move: { card: { ref: card }, to: trash }
+    effects:
+      - add_state: { player: active, state: battle_bonus, amount: { ref: card.counter } }
 
   - id: pass_turn
     effects: [ { end_turn: {} } ]
+
+# The window of an attack (ADR-0037, ADR-0074): the defender, who holds Priority, blocks or counters
+# or passes, and a pass resolves the top item. The attacker's only Legal Action is Pass.
+windows:
+  - { id: battle, opened_by: [attack], actions: [block, counter] }
 
 # A Player loses by drawing from an empty Life Zone (a hit on a Leader whose Life Zone is empty) or
 # from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is

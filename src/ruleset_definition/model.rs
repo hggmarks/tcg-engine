@@ -808,6 +808,9 @@ pub enum Effect {
     },
     /// Turns `card` in place to `face`, if it changes (ADR-0047).
     Turn { card: CardRef, face: Face },
+    /// Replaces the Bound Card of `param` in the Opening Item, the bottom Stack Item, by `card`
+    /// (ADR-0074). Only an action a Response Window lists in its `actions` has it.
+    Rebind { param: ParamName, card: CardRef },
     /// Sets the instance state `state` of `card` to `value`, if it changes.
     SetState {
         card: CardRef,
