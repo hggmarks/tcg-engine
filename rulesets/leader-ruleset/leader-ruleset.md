@@ -85,7 +85,7 @@ A Turn has three phases, in order: Start, Main and End. Player 0's first Turn be
 
 ### 1. Start (automatic)
 
-1. Return the Active Player's Boost Zone: every card in it moves to their Mana Zone, top first (the step moves up to 10 cards, the size of the `mana_deck` input (10 mana cards), so it moves all there are), and `boosts` becomes 0 on their cards on the Field and in the Leader Zone.
+1. Return the Active Player's Boost Zone: every card in it moves to their Mana Zone, top first (the step moves up to 10 cards, the size of the `mana_deck` input, so it moves all there are), and `boosts` becomes 0 on their cards on the Field and in the Leader Zone.
 2. Untap the Active Player's cards in the Mana Zone, on the Field and in the Leader Zone (a card that has no `tapped` state is not affected). The cards returned by step 1 are in the Mana Zone, so they are untapped here.
 3. Clear `recently_played` on the Active Player's cards on the Field.
 4. On the Game's first Turn, Turn 1, and only then, the Active Player moves 1 card from the top of their Mana Deck to their Mana Zone and does not draw. On every other Turn they draw 1 card from the top of the Deck to the Hand, and then move 2 cards from the top of the Mana Deck to the Mana Zone, one at a time. Player 1 therefore draws on Turn 2 and Player 0 on Turn 3.
