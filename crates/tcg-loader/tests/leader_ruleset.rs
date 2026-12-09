@@ -244,7 +244,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 0);
+    assert_eq!(ruleset.definition().meta().version().get(), 1);
     assert_eq!(decks.len(), 2);
 
     let creation = create(&ruleset, &decks, 1);
