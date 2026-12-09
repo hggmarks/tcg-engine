@@ -201,7 +201,8 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         | ObservedEvent::CardTurnedConcealed { card, .. }
         | ObservedEvent::ConcealedCardTurnedFaceUp { card, .. }
         | ObservedEvent::ConcealedCardMovedFaceUp { card, .. }
-        | ObservedEvent::CardStateChanged { card, .. } => Some(*card),
+        | ObservedEvent::CardStateChanged { card, .. }
+        | ObservedEvent::OpeningItemRebound { card, .. } => Some(*card),
         ObservedEvent::UnseenCardCreated { .. }
         | ObservedEvent::UnseenCardMoved { .. }
         | ObservedEvent::ZoneShuffled { .. }
@@ -215,8 +216,7 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         | ObservedEvent::DecisionAnswered { .. }
         | ObservedEvent::ItemPushed { .. }
         | ObservedEvent::ItemResolved { .. }
-        | ObservedEvent::ItemFizzled { .. }
-        | ObservedEvent::OpeningItemRebound { .. } => None,
+        | ObservedEvent::ItemFizzled { .. } => None,
     }
 }
 

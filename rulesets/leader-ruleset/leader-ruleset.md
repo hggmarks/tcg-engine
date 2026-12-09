@@ -99,7 +99,7 @@ A Turn has three phases, in order: Start, Main and End. Player 0's first Turn be
 
 ### 2. Main
 
-The Active Player may take Play Creature, Boost and Attack actions in any order, and Pass Turn, which ends Main and is the only way to leave it. Only the Active Player acts in Main, except in the window of their own attack, where only the defender acts (see *Battle*).
+The Active Player may take Play Creature, Boost and Attack actions in any order, and Pass Turn, which ends Main and is the only way to leave it. Only the Active Player acts in Main, except in the window of their own attack, where only the defender responds and the attacker's only Action is the Pass that resolves each response (see *Battle*).
 
 ### 3. End (automatic)
 
@@ -126,7 +126,7 @@ Cost: the attacker taps, even when nothing else happens, and the Player's `attac
 - a creature target returns as many cards from the top of its owner's Boost Zone to its owner's Mana Zone as its `boosts` (tapped, as they were tapped by the cost; none when `boosts` is 0, and then no card moves and nothing is drawn from an empty Boost Zone), its `boosts` becomes 0, and it goes to the top of its owner's Trash and keeps its instance state there;
 - a Leader target makes its owner draw: the top card of their Life Zone moves to their Hand (the Life Card is moved face-up, so its owner sees it and the other Player sees only that a card moved). "Their" is the target's owner, which with exactly 2 Players is the acting Player's opponent (`player: opponent`, ADR-0071). If the Life Zone is empty the draw finds no card and the owner loses (see *Win Conditions*).
 
-An attack whose attacker's boosted power is below the defending power changes nothing but the attacker's tap. Whatever the result, the last effects of the attack set `battle_bonus` to 0, `blocked` to false and `attacking` to false, in that order.
+An attack whose attacker's boosted power is below the defending power itself changes nothing but the attacker's tap (its cost) and the Battle states: whatever the result, the last effects of the attack set `battle_bonus` to 0, `blocked` to false and `attacking` to false, in that order.
 
 ### Block
 
@@ -149,13 +149,13 @@ In this order, both for the Player whose zone was found empty (`loser: owner`):
 
 The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves), the Game enters Main, and only then, at the end of the transition, the win conditions are checked and the Game ends. The Game ends at once: no action is accepted afterwards.
 
-**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead); a draw from the Life Zone happens only in an `attack`, for the defender alone, and an `attack` runs no Start phase. So no transition holds both, and each holds one Player's loss at most.
+**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead); a draw from the Life Zone happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Start phase. So no transition holds both, and each holds one Player's loss at most.
 
 ## Battle
 
 An attack opens the Response Window `battle` for its defender (ADR-0037, ADR-0074). The attack is the **Opening Item** of the Stack: a Stack Item the attack's Action pushed, with the cards it names bound to its parameters. The Player with Priority is the first Player other than the controller of the top item, so the defender holds it after the attack is pushed, and the window is open exactly while the Stack is not empty. What each Player may do in it:
 - **The defender** may Block (at most once), Counter (any number of times) and Pass. A Block or a Counter is an item of the defender's, pushed on top: the attacker then holds Priority.
-- **The attacker's** only Legal Action is Pass. Their Pass **resolves** the top item, which is a block or a counter, and Priority returns to the defender. The attacker never responds.
+- **The attacker's** only Action is the Pass that resolves each response of the defender. Their Pass **resolves** the top item, which is a block or a counter, and Priority returns to the defender. The attacker never responds.
 - **A defender's Pass** with the attack on top of the Stack resolves the attack. A Pass with a block or a counter on top is the attacker's.
 
 **Battle Bonus**: the counter values added to the defending card, `battle_bonus`, read in the comparison as part of the defending power. A block starts it again at 0, so a counter played before a block does not apply to the blocker, and a counter played after it does. The bonus belongs to the defending card of the moment, not to the Player or to the card. It is cleared when the attack resolves, so no bonus carries from a Battle to the next, and there is no duration modifier.

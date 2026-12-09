@@ -418,7 +418,17 @@ fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
     assert!(rebound >= blocks, "each block rebinds the attack's target");
     assert!(counters >= 1, "the script counters");
     assert!(raised >= 1, "a counter raises the Battle Bonus");
-    assert!(attacks_resolved >= 1, "an attack resolves in a Pass");
+    let attacks = played
+        .steps
+        .iter()
+        .filter(|(action, _)| {
+            matches!(action, Action::Declared { action, .. } if action.as_str() == "attack")
+        })
+        .count();
+    assert_eq!(
+        attacks_resolved, attacks,
+        "every attack of the script resolves in a Pass"
+    );
 }
 
 /// After every Action of the Game, each Player's Boost Zone holds as many cards as the `boosts` of

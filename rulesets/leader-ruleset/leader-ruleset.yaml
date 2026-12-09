@@ -235,8 +235,8 @@ windows:
 
 # A Player loses by drawing from an empty Life Zone (a hit on a Leader whose Life Zone is empty) or
 # from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is
-# the Start phase of an `end_turn` transition, a Life Zone draw is an `attack`, so no transition
-# ends the Game as a draw.
+# the Start phase of an `end_turn` transition, a Life Zone draw is the resolution of an `attack`, in
+# the Pass of its defender, which runs no Start phase, so no transition ends the Game as a draw.
 win_conditions:
   - id: life_out
     when: { draw_from_empty: life }

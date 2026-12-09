@@ -1076,6 +1076,11 @@ fn the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand() {
             .expect("the transition is followed");
         game.state = transition.state;
         observed_events.extend(step.events);
+        // At every step the attacker sees the defender's Hand as a count only.
+        assert!(
+            hand_of_defender(&step.state).cards().is_none(),
+            "the attacker cannot see the Hand after {action:?}"
+        );
         last_state = step.state;
     }
     let revealed: Vec<&ObservedEvent> = observed_events
