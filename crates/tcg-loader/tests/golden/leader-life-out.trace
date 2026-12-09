@@ -61,7 +61,7 @@ CardCreated { card: CardInstanceId(57), owner: PlayerId(0), definition: CardId("
 CardCreated { card: CardInstanceId(58), owner: PlayerId(0), definition: CardId("mana"), zone: ZoneId("mana_deck"), state: [(StateName("tapped"), Bool(false))] }
 CardCreated { card: CardInstanceId(59), owner: PlayerId(0), definition: CardId("mana"), zone: ZoneId("mana_deck"), state: [(StateName("tapped"), Bool(false))] }
 CardCreated { card: CardInstanceId(60), owner: PlayerId(0), definition: CardId("mana"), zone: ZoneId("mana_deck"), state: [(StateName("tapped"), Bool(false))] }
-CardCreated { card: CardInstanceId(61), owner: PlayerId(1), definition: CardId("oracle_tamsin"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false))] }
+CardCreated { card: CardInstanceId(61), owner: PlayerId(1), definition: CardId("oracle_brisel"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false))] }
 CardCreated { card: CardInstanceId(62), owner: PlayerId(1), definition: CardId("pebble_imp"), zone: ZoneId("deck"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false))] }
 CardCreated { card: CardInstanceId(63), owner: PlayerId(1), definition: CardId("pebble_imp"), zone: ZoneId("deck"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false))] }
 CardCreated { card: CardInstanceId(64), owner: PlayerId(1), definition: CardId("pebble_imp"), zone: ZoneId("deck"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false))] }

@@ -5,7 +5,7 @@
 //! are dealt at setup and seen by nobody, a winning hit moves the top Life card to the Hand, and a
 //! winning hit on an empty Life Zone loses.
 //!
-//! The Leaders of the sample decks are `marshal_veyra` (power 5, life 4, seat 0) and `oracle_tamsin`
+//! The Leaders of the sample decks are `marshal_veyra` (power 5, life 4, seat 0) and `oracle_brisel`
 //! (power 5, life 5, seat 1). The tests that need a Leader of life 0 or 1 load the real ruleset with
 //! the real catalog plus two test-only Leaders appended to its text, and a sample deck whose Leader
 //! is replaced. A test that needs a card in an opening hand finds the Seed whose Opening Position
@@ -20,8 +20,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, WinConditionId,
-    ZoneId,
+    ActionId, CardTypeId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName,
+    WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -108,7 +108,7 @@ fn with_leaders(leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
     );
     let deck_b = edit(
         DECK_B,
-        "{ card: oracle_tamsin, count: 1 }",
+        "{ card: oracle_brisel, count: 1 }",
         &format!("{{ card: {}, count: 1 }}", leaders[1]),
     );
     load_with(&catalog, [&deck_a, &deck_b])
@@ -263,7 +263,24 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
     // its own: the Life Zone's count is the value.
     assert_eq!(stat(&ruleset, state, leader_of(state, 0), "life"), 4);
     assert_eq!(stat(&ruleset, state, leader_of(state, 1), "life"), 5);
-    assert!(!RULESET.contains("current_life"));
+    let leader_type = ruleset
+        .definition()
+        .card_type(&CardTypeId::new("leader"))
+        .expect("the Leader card type is declared");
+    assert!(
+        leader_type
+            .instance_state()
+            .iter()
+            .all(|state| state.name().as_str() != "current_life"),
+        "the Leader has no `current_life` instance state"
+    );
+    assert!(
+        leader_type
+            .fields()
+            .iter()
+            .all(|field| field.name().as_str() != "current_life"),
+        "the Leader has no `current_life` field"
+    );
     let ids: Vec<&str> = ruleset
         .definition()
         .win_conditions()

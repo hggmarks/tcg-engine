@@ -61,7 +61,7 @@ UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
-CardCreated { card: ObservedCard(1), owner: PlayerId(1), definition: CardId("oracle_tamsin"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false))] }
+CardCreated { card: ObservedCard(1), owner: PlayerId(1), definition: CardId("oracle_brisel"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false))] }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }

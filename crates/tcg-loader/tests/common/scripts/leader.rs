@@ -12,7 +12,7 @@ use tcg_engine::ruleset_definition::ActionId;
 pub const NAME: &str = "leader-life-out";
 
 /// The Seed of the Golden Game, with the Leader sample decks: seat 0 Marshal Veyra (life 4), seat 1
-/// Oracle Tamsin (life 5). With it seat 0 opens with `mist_lynx` (33, cost 3, power 5) and
+/// Oracle Brisel (life 5). With it seat 0 opens with `mist_lynx` (33, cost 3, power 5) and
 /// `ridge_bear` (37, cost 4, power 5) in its hand.
 pub const SEED: u64 = 197;
 

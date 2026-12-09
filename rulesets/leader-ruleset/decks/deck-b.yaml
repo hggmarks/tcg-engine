@@ -4,7 +4,7 @@
 inputs:
   - input: leader
     cards:
-      - { card: oracle_tamsin, count: 1 }
+      - { card: oracle_brisel, count: 1 }
   - input: main_deck
     cards:
       - { card: pebble_imp,    count: 3 }

@@ -270,6 +270,77 @@ fn a_card_effect_draws_for_the_opponent_the_active_player_and_its_controller() {
     }
 }
 
+#[test]
+fn a_card_effect_draws_by_each_selector_when_its_controller_is_not_the_active_player() {
+    // The `probe` of seat 1 is the top card of its deck. Seat 0 is the Active Player and takes
+    // `draw_for_opponent`, which draws the probe into seat 1's hand: the probe's trigger
+    // (`on: { enter: hand }`) runs with seat 1 as its controller while seat 0 is the Active Player,
+    // so `controller`, `active` and `opponent` name different Players. `opponent` is the
+    // controller's opponent (seat 0), `active` is seat 0 and `controller` is seat 1.
+    let expected_drawer = [("opponent", 0), ("active", 0), ("controller", 1)];
+    for (selector, drawer) in expected_drawer {
+        let catalog = format!(
+            "{CATALOG}  - {{ id: filler, type: unit, fields: {{ name: \"Filler\", power: 1 }} }}
+  - id: probe
+    type: unit
+    fields: {{ name: \"Probe\", power: 1 }}
+    effects:
+      - on: {{ enter: hand }}
+        do: [ {{ draw: {{ player: {selector}, from: deck, to: hand, count: 1 }} }} ]
+"
+        );
+        let definition = load_ruleset_definition(RULESET).expect("the ruleset loads");
+        let catalog = load_card_catalog(&definition, &catalog).expect("the catalog loads");
+        let ruleset = DeclarativeRuleset::new(definition, catalog);
+        // Bottom first: 5 pawns, the probe, 3 fillers (dealt to the Life Zone), then the hand.
+        let probe_deck = edit(
+            DECK,
+            "      - { card: pawn, count: 9 }\n",
+            "      - { card: pawn, count: 5 }\n      - { card: probe, count: 1 }\n      - { card: filler, count: 3 }\n",
+        );
+        let decks: Vec<DeckList> = [DECK, probe_deck.as_str()]
+            .iter()
+            .map(|yaml| {
+                load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
+                    .expect("the deck is legal")
+            })
+            .collect();
+        let creation = ruleset
+            .create_game(&decks, Seed(1))
+            .expect("the decks create a game");
+        let state = &creation.opening.state;
+        assert_eq!(state.active_player(), p(0));
+
+        let deck_0 = cards_in(state, 0, "deck");
+        let deck_1 = cards_in(state, 1, "deck");
+        let probe = *deck_1.last().expect("seat 1's deck has a top");
+        assert_eq!(
+            state
+                .card(probe)
+                .map(|instance| instance.definition().as_str()),
+            Some("probe")
+        );
+        // What each Player's deck shows on top once the probe has been drawn.
+        let top_0 = *deck_0.last().expect("seat 0's deck has a top");
+        let top_1_after = deck_1[deck_1.len() - 2];
+        let drawn_card = if drawer == 0 { top_0 } else { top_1_after };
+
+        let step = take(&ruleset, state, &declared(0, "draw_for_opponent", &[]));
+        let to_hand: Vec<Event> = step
+            .trace
+            .events()
+            .iter()
+            .filter(|event| matches!(event, Event::CardMoved { to, .. } if to == &zone("hand")))
+            .cloned()
+            .collect();
+        assert_eq!(
+            to_hand,
+            vec![drawn(probe, 1, "deck"), drawn(drawn_card, drawer, "deck")],
+            "`{selector}` of a card of seat 1 while seat 0 is the Active Player"
+        );
+    }
+}
+
 // ---- the load errors of the Player of a `draw`
 
 #[test]

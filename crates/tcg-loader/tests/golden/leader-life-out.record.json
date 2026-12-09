@@ -3,12 +3,12 @@
   "ruleset": {
     "id": "leader",
     "version": 0,
-    "content_hash": "82ddbd0e699af10cb96774645ef582ca8448e01bef1b4edcebd58e77978b66e3"
+    "content_hash": "c7b8aedf18fc68f549b38056ef96fa3052ef523a466f30a4ff3528bed913edaf"
   },
   "catalog": {
     "ruleset": "leader",
     "ruleset_version": 0,
-    "content_hash": "29b2c16087835ab1ad87a611f6fcbc3bb2434e115353bdeb264485a7383a333c"
+    "content_hash": "0f5d592877832d53aed0ec4940d9ff0a3170d32e5e2260416956c2fa0c8a47c6"
   },
   "decks": [
     {
@@ -100,7 +100,7 @@
           "input": "leader",
           "cards": [
             {
-              "card": "oracle_tamsin",
+              "card": "oracle_brisel",
               "count": 1
             }
           ]

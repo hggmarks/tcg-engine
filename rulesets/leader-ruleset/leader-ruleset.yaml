@@ -54,9 +54,9 @@ inputs:
   - { id: main_deck, card_types: [creature], size: 50, max_copies: 4, zone: deck }
   - { id: mana_deck, card_types: [mana],     size: 10, zone: mana_deck }
 
-# Each Player, Player 0 first: the main deck is shuffled, 5 cards are drawn, then as many cards as the
-# Player's Leader has `life` are dealt from the top of the main deck to the Life Zone (a Setup
-# Count, ADR-0070).
+# Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
+# shuffled, then every Player draws 5 cards, then every Player has as many cards as their Leader has
+# `life` dealt from the top of the main deck to the Life Zone (a Setup Count, ADR-0070).
 setup:
   - shuffle: { player: each, zone: deck }
   - draw: { player: each, from: deck, to: hand, count: 5 }

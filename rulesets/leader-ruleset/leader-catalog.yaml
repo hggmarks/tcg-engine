@@ -7,7 +7,7 @@ cards:
   # Leaders: one per Player, starts in the Leader Zone. The `life` of a Leader is the number of cards
   # dealt to its Life Zone at setup.
   - { id: marshal_veyra, type: leader, fields: { name: "Marshal Veyra", power: 5, life: 4 } }
-  - { id: oracle_tamsin, type: leader, fields: { name: "Oracle Tamsin", power: 5, life: 5 } }
+  - { id: oracle_brisel, type: leader, fields: { name: "Oracle Brisel", power: 5, life: 5 } }
 
   # Creatures, cost 1 to 6, power 1 to 8.
   - { id: pebble_imp,    type: creature, fields: { name: "Pebble Imp",    cost: 1, power: 1 } }
