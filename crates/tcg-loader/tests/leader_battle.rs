@@ -508,7 +508,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
         game.act(pass(0)),
         vec![resolved(block_item(wall)), rebound(wall)]
     );
-    assert_eq!(game.state.stack(), [blocked_item.clone()]);
+    assert_eq!(game.state.stack(), std::slice::from_ref(&blocked_item));
     assert_eq!(game.state.priority(), Some(p(1)));
 
     // The defender's Pass compares against the blocker: a weak blocker (3) is beaten by the striker

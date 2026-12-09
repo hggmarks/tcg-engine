@@ -1,5 +1,7 @@
 # Observing transitions
 
+Amended by ADR-0074: an Observed Event `OpeningItemRebound` follows the Observed Stack (marked in the table below).
+
 Amended by ADR-0056: every Observed Event, the Taken Action and the Observed Answer have a Wire Format, each Observed Event an object tagged by the snake_case of its variant; no Observed Event changes, and the reader checks the shape of an Observed Event, never whether it applies (`apply` does).
 
 Amended by ADR-0048: eight Observed Events were added for a face-down card, `CardMoved` of a Concealed Card is a reveal, and the apply knows Concealed Cards (marked below).
@@ -32,7 +34,7 @@ The second half of the Observer (ticket [24], #64, of the Observations roadmap #
 | `PlayerStateChanged` *(added by ADR-0041)* | | the same in full: player, state and value, always, for every Viewer |
 | `TurnBegan`, `PhaseBegan`, `DrawFromEmptyZone`, `GameEnded` | | the same, always |
 | `DecisionPending` *(added by ADR-0033)* | | `DecisionPending`: decider and kind, always; never the Paused Resolution |
-| `ItemPushed`, `ItemResolved`, `ItemFizzled` *(added by ADR-0037)* | | the same Event with the whole Observed Stack Item (controller, source *(amended by ADR-0038: an `ObservedStackSource`, an ability's card as a handle, `None` once left)*, bound cards as handles, `None` once left), always |
+| `ItemPushed`, `ItemResolved`, `ItemFizzled` *(added by ADR-0037)* *(Amended by ADR-0074: and `OpeningItemRebound { param, card, zone }`, which names the rebound card as a handle)* | | the same Event with the whole Observed Stack Item (controller, source *(amended by ADR-0038: an `ObservedStackSource`, an ability's card as a handle, `None` once left)*, bound cards as handles, `None` once left), always |
 | `DecisionAnswered` *(added by ADR-0033)* | | `DecisionAnswered`: the Player and the `ObservedAnswer` (the option index *(Amended by ADR-0034: or, for a Card Answer, the card as the Viewer sees it at that Event: the handle the Observer holds, else `HiddenCard`; the Taken Action rule is the Taken Action's)*), always |
 
 A seen shuffle maps each id through the Observer; an id with no handle is `ObserverOutOfStep`.

@@ -37,3 +37,4 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
 - ADR-0051: "The param a `from_item_below` names is not checked at load time" — decided by ADR-0053
 - ADR-0057: "Options for [56], none taken here" — decided by ADR-0058
 - ADR-0068: "They are decided when a real client or the Format Version policy arrives."
+- ADR-0074: "A Fizzling attack would leave `attacking` and `blocked` set"

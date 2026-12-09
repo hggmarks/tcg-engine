@@ -126,9 +126,7 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
     let yaml = edit(
         LEADER_RULESET,
         ATTACK_FIRST_EFFECT,
-        &format!(
-            "    effects:\n      - rebind: {{ param: target, card: {{ ref: attacker }} }}\n      - if:\n          is_card_type: [{{ ref: target }}, creature]\n"
-        ),
+        "    effects:\n      - rebind: { param: target, card: { ref: attacker } }\n      - if:\n          is_card_type: [{ ref: target }, creature]\n",
     );
     let error = definition_error(&yaml);
     assert_eq!(error.kind, DefinitionErrorKind::RebindOutsideWindowAction);

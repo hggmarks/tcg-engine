@@ -316,6 +316,11 @@ fn describe(game: &SelfPlayGame, event: &Event) -> String {
         Event::ItemPushed { item } => format!("Player {} pushes an item", item.controller.0),
         Event::ItemResolved { item } => format!("Player {}'s item resolves", item.controller.0),
         Event::ItemFizzled { item } => format!("Player {}'s item fizzles", item.controller.0),
+        Event::OpeningItemRebound { param, card, .. } => format!(
+            "the opening item binds {} to {}",
+            param.as_str(),
+            card_name(game, *card)
+        ),
     }
 }
 
