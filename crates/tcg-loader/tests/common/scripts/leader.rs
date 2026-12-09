@@ -26,10 +26,16 @@ pub const CREATURE_A: CardInstanceId = CardInstanceId(31);
 pub const CREATURE_B: CardInstanceId = CardInstanceId(37);
 /// The `ember_ox` of seat 1 (power 6), which it plays on Turn 4 (4 mana).
 pub const OX: CardInstanceId = CardInstanceId(98);
-/// The first mana card of seat 1's Mana Zone, which it boosts the `ember_ox` with on Turn 6.
-pub const MANA_1: CardInstanceId = CardInstanceId(121);
+/// The last mana card of seat 1's Mana Zone (the `glacier_elk` taps the first five), which it boosts the
+/// `ember_ox` with on Turn 6.
+pub const MANA_1: CardInstanceId = CardInstanceId(116);
 /// The first mana card of seat 0's Mana Zone, which it boosts its Leader with on Turn 7.
 pub const MANA_0: CardInstanceId = CardInstanceId(60);
+/// The `glacier_elk` of seat 1 (power 5, a blocker), which it plays on Turn 6 (5 mana) and blocks
+/// with on Turn 7.
+pub const ELK: CardInstanceId = CardInstanceId(102);
+/// The `mist_lynx` of seat 0 (counter 1), which it counters the `ember_ox`'s attack with on Turn 6.
+pub const COUNTER_CARD: CardInstanceId = CardInstanceId(34);
 
 fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     Action::Declared {
@@ -56,11 +62,30 @@ fn boost(player: u32, mana: CardInstanceId, host: CardInstanceId) -> Action {
     action(player, "boost", &[mana, host])
 }
 
-/// The Actions of the Game, in order. Every one is accepted. Seat 0 takes the Leader of seat 1
-/// (life 5) down with five hits that each move a Life card to the hand and a sixth that finds the
-/// Life Zone empty; on the way the boosted `ember_ox` (power 6) of seat 1 is defeated by a boost that
-/// decides the comparison. The Seed and the script were found by a search over the real Leader
-/// Ruleset (not committed: the script is the Game).
+fn block(player: u32, blocker: CardInstanceId) -> Action {
+    action(player, "block", &[blocker])
+}
+
+fn counter(player: u32, card: CardInstanceId) -> Action {
+    action(player, "counter", &[card])
+}
+
+/// A Pass in the window of an attack (ADR-0037): it resolves the top item of the Stack.
+fn window_pass(player: u32) -> Action {
+    Action::Pass {
+        player: PlayerId(player),
+    }
+}
+
+/// The Actions of the Game, in order. Every one is accepted. Every attack opens the window `battle`
+/// for its defender (ADR-0074), and the attack resolves in the Pass of the defender once the stack
+/// above it is resolved: the attacker's own Pass resolves a block or a counter. Seat 0 takes the
+/// Leader of seat 1 (life 5) down with five hits that each move a Life card to the hand and a sixth
+/// that finds the Life Zone empty; on the way the `ember_ox` (power 6) of seat 1 hits the Leader of
+/// seat 0 despite a counter, the boosted `ember_ox` is defeated by a boost that decides the
+/// comparison, and the `glacier_elk` of seat 1 blocks an attack and is defeated in the creature's
+/// place. The Seed and the script were found by a search over the real Leader Ruleset (not
+/// committed: the script is the Game).
 pub fn script() -> Vec<Action> {
     vec![
         // Turn 1, seat 0 (1 mana): nothing is played and no one attacks on a first Turn.
@@ -68,8 +93,9 @@ pub fn script() -> Vec<Action> {
         // Turn 2, seat 1: its own first Turn.
         pass(1),
         // Turn 3, seat 0: the Leader hits the Leader of seat 1, 5 against 5, a tie, which wins:
-        // Life card 1 of 5 goes to the hand of seat 1. Then a creature.
+        // Life card 1 of 5 goes to the hand of seat 1 when seat 1 passes. Then a creature.
         attack(0, LEADER_0, LEADER_1),
+        window_pass(1),
         play(0, CREATURE_A),
         pass(0),
         // Turn 4, seat 1: the `ember_ox`, power 6.
@@ -79,26 +105,45 @@ pub fn script() -> Vec<Action> {
         // (Life cards 2 and 3 of 5).
         play(0, CREATURE_B),
         attack(0, LEADER_0, LEADER_1),
+        window_pass(1),
         attack(0, CREATURE_A, LEADER_1),
+        window_pass(1),
         pass(0),
-        // Turn 6, seat 1: the `ember_ox` hits the Leader of seat 0, 6 against 5 (Life card 1 of 4),
-        // which taps it, and seat 1 boosts it with a mana card: boosts 1.
+        // Turn 6, seat 1: the `glacier_elk`, a blocker (5 of 6 mana), then the `ember_ox` hits the
+        // Leader of seat 0, 6 against 5. Seat 0 counters with a `mist_lynx` (counter 1): its Pass
+        // resolves the counter, and 6 against 5 + 1 is a tie, which wins (Life card 1 of 4). The
+        // attack taps the `ember_ox`, and seat 1 boosts it with its last mana card: boosts 1.
+        play(1, ELK),
         attack(1, OX, LEADER_0),
+        counter(0, COUNTER_CARD),
+        window_pass(1),
+        window_pass(0),
         boost(1, MANA_1, OX),
         pass(1),
         // Turn 7, seat 0: the Leader is boosted with a mana card, 5 + 1 = 6, which decides: 5 alone
-        // would lose to the `ember_ox`'s 6. The tapped, boosted `ember_ox` is defeated and its
-        // boosted card returns to seat 1's Mana Zone, tapped. The two creatures hit the Leader of
-        // seat 1 (Life cards 4 and 5).
+        // would lose to the `ember_ox`'s 6. Seat 1 does not block. The tapped, boosted `ember_ox` is
+        // defeated and its boosted card returns to seat 1's Mana Zone, tapped. The first creature
+        // hits the Leader of seat 1, which blocks with the `glacier_elk`: the target becomes the
+        // `glacier_elk`, 5 against 5, a tie, and it is defeated. The second creature hits the Leader
+        // of seat 1 (Life card 4 of 5).
         boost(0, MANA_0, LEADER_0),
         attack(0, LEADER_0, OX),
+        window_pass(1),
         attack(0, CREATURE_A, LEADER_1),
+        block(1, ELK),
+        window_pass(0),
+        window_pass(1),
         attack(0, CREATURE_B, LEADER_1),
+        window_pass(1),
         pass(0),
         // Turn 8, seat 1.
         pass(1),
         // Turn 9, seat 0: the Start returned the card that boosted the Leader. The Leader hits the
-        // Life Zone of seat 1, which is empty: seat 1 loses by `life_out`.
+        // Leader of seat 1 (Life card 5 of 5), then the first creature hits its Life Zone, which is
+        // empty: seat 1 loses by `life_out`, when it passes.
         attack(0, LEADER_0, LEADER_1),
+        window_pass(1),
+        attack(0, CREATURE_A, LEADER_1),
+        window_pass(1),
     ]
 }

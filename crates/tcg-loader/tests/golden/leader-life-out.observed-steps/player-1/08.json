@@ -6,12 +6,25 @@
   },
   "events": [
     {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "turn_began",
+      "player": 0,
+      "turn": 5
+    },
+    {
+      "kind": "phase_began",
+      "phase": "start"
+    },
+    {
       "kind": "card_state_changed",
       "card": 7,
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
@@ -20,7 +33,7 @@
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
@@ -29,25 +42,40 @@
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
       "kind": "card_state_changed",
-      "card": 18,
+      "card": 0,
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 20,
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "unseen_card_moved",
       "player": 0,
-      "from": "hand",
-      "to": "field",
-      "definition": "ridge_bear",
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 18,
+      "player": 0,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
       "state": [
         {
           "state": "tapped",
@@ -55,43 +83,36 @@
             "kind": "bool",
             "value": false
           }
-        },
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 19,
+      "player": 0,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
         {
-          "state": "recently_played",
+          "state": "tapped",
           "value": {
             "kind": "bool",
             "value": false
-          }
-        },
-        {
-          "state": "boosts",
-          "value": {
-            "kind": "int",
-            "value": "0"
           }
         }
       ]
     },
     {
-      "kind": "card_state_changed",
-      "card": 20,
-      "state": "recently_played",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 0,
-    "action": "play_creature",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 20
-      }
-    ]
+    "player": 1,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -114,6 +135,27 @@
               "kind": "bool",
               "value": true
             }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ]
       },
@@ -125,6 +167,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -142,14 +205,13 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 5
+            "count": 6
           },
           {
             "kind": "seen",
             "zone": "field",
             "cards": [
-              14,
-              20
+              14
             ]
           },
           {
@@ -459,7 +521,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -533,7 +595,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -548,7 +610,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -680,7 +742,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -696,35 +758,6 @@
             "value": {
               "kind": "bool",
               "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 20,
-        "owner": 0,
-        "definition": "ridge_bear",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          },
-          {
-            "state": "boosts",
-            "value": {
-              "kind": "int",
-              "value": "0"
             }
           }
         ],
@@ -765,6 +798,11 @@
       "value": "5"
     },
     {
+      "card": 2,
+      "field": "counter",
+      "value": "0"
+    },
+    {
       "card": 3,
       "field": "cost",
       "value": "4"
@@ -773,6 +811,11 @@
       "card": 3,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 3,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 4,
@@ -785,6 +828,11 @@
       "value": "8"
     },
     {
+      "card": 4,
+      "field": "counter",
+      "value": "0"
+    },
+    {
       "card": 5,
       "field": "cost",
       "value": "4"
@@ -793,6 +841,11 @@
       "card": 5,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 6,
@@ -805,6 +858,11 @@
       "value": "6"
     },
     {
+      "card": 6,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 8,
       "field": "cost",
       "value": "2"
@@ -815,6 +873,11 @@
       "value": "4"
     },
     {
+      "card": 8,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 13,
       "field": "cost",
       "value": "2"
@@ -825,6 +888,11 @@
       "value": "3"
     },
     {
+      "card": 13,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 14,
       "field": "cost",
       "value": "3"
@@ -833,6 +901,11 @@
       "card": 14,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 14,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 15,
@@ -845,14 +918,9 @@
       "value": "6"
     },
     {
-      "card": 20,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 20,
-      "field": "power",
-      "value": "5"
+      "card": 15,
+      "field": "counter",
+      "value": "1"
     }
   ],
   "legal_actions": []

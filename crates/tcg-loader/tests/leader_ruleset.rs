@@ -142,6 +142,48 @@ fn take(
         .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"))
 }
 
+/// An attack taken through its window (ADR-0074): the `attack` Action pushes its item and the
+/// defender's `Pass` resolves it. `events` are those of the attack's own rules, as they were when the
+/// attack resolved in the Action itself: the cost's tap, then what the resolution does, without the
+/// window's bookkeeping (`ItemPushed`, `ItemResolved` and the Battle's Player state), which
+/// `leader_battle.rs` asserts. `state` is the state after the Pass.
+struct Attacked {
+    events: Vec<Event>,
+    state: GameState,
+    /// Each Action taken, the GameState it was taken in and its Transition, in order.
+    steps: Vec<(Action, GameState, Transition<GameState, Event>)>,
+}
+
+fn take_attack(ruleset: &DeclarativeRuleset, state: &GameState, action: &Action) -> Attacked {
+    let Action::Declared { player, .. } = action else {
+        panic!("an attack is a Declared Action: {action:?}");
+    };
+    let defender = Action::Pass {
+        player: p(1 - player.0),
+    };
+    let mut events = Vec::new();
+    let mut steps = Vec::new();
+    let mut current = state.clone();
+    for step in [action.clone(), defender] {
+        let transition = take(ruleset, &current, &step);
+        events.extend(transition.trace.events().iter().cloned());
+        let next = transition.state.clone();
+        steps.push((step, current, transition));
+        current = next;
+    }
+    events.retain(|event| {
+        !matches!(
+            event,
+            Event::PlayerStateChanged { state, .. } if state.as_str() != "first_turn_over"
+        ) && !matches!(event, Event::ItemPushed { .. } | Event::ItemResolved { .. })
+    });
+    Attacked {
+        events,
+        state: current,
+        steps,
+    }
+}
+
 /// Each Active Player passes the Turn, in turn, until Turn `turn` begins.
 fn pass_to_turn(ruleset: &DeclarativeRuleset, state: &GameState, turn: u32) -> GameState {
     let mut state = state.clone();
@@ -244,7 +286,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 1);
+    assert_eq!(ruleset.definition().meta().version().get(), 2);
     assert_eq!(decks.len(), 2);
 
     let creation = create(&ruleset, &decks, 1);
@@ -317,9 +359,9 @@ fn the_leader_attacks_a_leader_and_a_tapped_creature() {
     // The Leader attacks the Leader: it taps, and its power (5) is at least the other's (5), so the
     // top Life card of seat 1 goes to its hand.
     let top_life = *cards_in(&turn_3, 1, "life").last().expect("a Life card");
-    let hit = take(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
-        hit.trace.events().to_vec(),
+        hit.events.clone(),
         vec![tapped(leader_0), moved(top_life, 1, "life", "hand")]
     );
 
@@ -336,13 +378,13 @@ fn the_leader_attacks_a_leader_and_a_tapped_creature() {
     // Turn 4, the creature of seat 1 attacks the Leader of seat 0 and taps; its power is below 5 or
     // equal, and Turn 5's Leader of seat 0 attacks the tapped creature and sends it to the trash.
     let turn_4 = pass_to_turn(&ruleset, &after, 4);
-    let creature_attack = take(&ruleset, &turn_4, &attack(1, creature, leader_0));
-    assert_eq!(creature_attack.trace.events()[0], tapped(creature));
+    let creature_attack = take_attack(&ruleset, &turn_4, &attack(1, creature, leader_0));
+    assert_eq!(creature_attack.events[0], tapped(creature));
     let turn_5 = pass_to_turn(&ruleset, &creature_attack.state, 5);
     assert!(attacks_listed(&ruleset, &turn_5).contains(&attack(0, leader_0, creature)));
-    let kill = take(&ruleset, &turn_5, &attack(0, leader_0, creature));
+    let kill = take_attack(&ruleset, &turn_5, &attack(0, leader_0, creature));
     assert_eq!(
-        kill.trace.events().to_vec(),
+        kill.events.clone(),
         vec![tapped(leader_0), moved(creature, 1, "field", "trash")]
     );
 }
@@ -570,7 +612,7 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
     let creation = create(&ruleset, &decks, 7);
     let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
     let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
-    let hit = take(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
 
     // Seat 1 owns the Life card: it sees it enter its hand. Seat 0 sees an unseen move.
     let followed = |seat: u32| {
@@ -592,11 +634,21 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
                 .expect("the pass is followed");
             state = step.state;
         }
-        let attack_action = attack(0, leader_0, leader_1);
-        ruleset
-            .follow_transition(&mut observer, &state, &attack_action, &hit)
-            .expect("the hit is followed")
-            .events
+        // The attack, then the defender's Pass that resolves it: the card moves in the second.
+        assert_eq!(
+            hit.steps[0].1, state,
+            "the attack is taken in the same state"
+        );
+        let mut observed = Vec::new();
+        for (action, previous, transition) in &hit.steps {
+            observed.extend(
+                ruleset
+                    .follow_transition(&mut observer, previous, action, transition)
+                    .expect("the hit is followed")
+                    .events,
+            );
+        }
+        observed
     };
     let owner = followed(1);
     assert!(
@@ -641,17 +693,17 @@ fn a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand() {
     // A losing attack (the creature's power is below the Leader's) moves no Life card.
     let life_before = cards_in(&turn_3, 1, "life");
     let hand_before = cards_in(&turn_3, 1, "hand");
-    let lost = take(&ruleset, &turn_3, &attack(0, creature, leader_1));
-    assert_eq!(lost.trace.events().to_vec(), vec![tapped(creature)]);
+    let lost = take_attack(&ruleset, &turn_3, &attack(0, creature, leader_1));
+    assert_eq!(lost.events.clone(), vec![tapped(creature)]);
     assert_eq!(cards_in(&lost.state, 1, "life"), life_before);
     assert_eq!(cards_in(&lost.state, 1, "hand"), hand_before);
 
     // A tie wins: the Leaders have power 5 each. The exact top card goes to the hand of its owner,
     // the order of the rest is kept, and the Life Zone of the attacker is untouched.
     let top = *life_before.last().expect("a Life card");
-    let hit = take(&ruleset, &lost.state, &attack(0, leader_0, leader_1));
+    let hit = take_attack(&ruleset, &lost.state, &attack(0, leader_0, leader_1));
     assert_eq!(
-        hit.trace.events().to_vec(),
+        hit.events.clone(),
         vec![tapped(leader_0), moved(top, 1, "life", "hand")]
     );
     assert_eq!(
@@ -685,9 +737,9 @@ fn a_winning_hit_on_a_leader_with_an_empty_life_zone_loses() {
 
     // The winning hit on it: a draw from the empty Life Zone, so seat 1 loses by `life_out`.
     let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
-    let hit = take(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
-        hit.trace.events().to_vec(),
+        hit.events.clone(),
         vec![
             tapped(leader_0),
             Event::DrawFromEmptyZone {
@@ -722,9 +774,9 @@ fn the_last_life_card_moves_to_the_hand_and_the_next_winning_hit_loses() {
     let only = cards_in(&turn_3, 1, "life");
     assert_eq!(only.len(), 1);
 
-    let first = take(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    let first = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
-        first.trace.events().to_vec(),
+        first.events.clone(),
         vec![tapped(leader_0), moved(only[0], 1, "life", "hand")]
     );
     assert!(cards_in(&first.state, 1, "life").is_empty());
@@ -734,7 +786,7 @@ fn the_last_life_card_moves_to_the_hand_and_the_next_winning_hit_loses() {
     );
 
     let turn_5 = pass_to_turn(&ruleset, &first.state, 5);
-    let second = take(&ruleset, &turn_5, &attack(0, leader_0, leader_1));
+    let second = take_attack(&ruleset, &turn_5, &attack(0, leader_0, leader_1));
     assert_eq!(
         second.state.outcome().expect("the Game ended").losses(),
         [loss(1, "life_out")]
@@ -876,9 +928,9 @@ fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
     assert!(cards_in(&turn_3, 1, "life").is_empty());
 
     let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
-    let hit = take(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
-        hit.trace.events().to_vec(),
+        hit.events.clone(),
         vec![
             tapped(leader_0),
             Event::DrawFromEmptyZone {

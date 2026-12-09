@@ -15,10 +15,35 @@
       }
     },
     {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "life",
-      "to": "hand"
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_zone",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_zone",
+            "card": 1
+          }
+        ]
+      }
     }
   ],
   "taken": {
@@ -46,7 +71,27 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [],
+    "stack": [
+      {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_zone",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_zone",
+            "card": 1
+          }
+        ]
+      }
+    ],
     "player_state": [
       {
         "player": 0,
@@ -56,6 +101,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -68,6 +134,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -148,7 +235,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 7
+            "count": 6
           },
           {
             "kind": "seen",
@@ -183,7 +270,7 @@
           {
             "kind": "unseen",
             "zone": "life",
-            "count": 4
+            "count": 5
           },
           {
             "kind": "seen",
@@ -522,6 +609,11 @@
       "value": "5"
     },
     {
+      "card": 2,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 3,
       "field": "cost",
       "value": "4"
@@ -530,6 +622,11 @@
       "card": 3,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 3,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 4,
@@ -542,6 +639,11 @@
       "value": "2"
     },
     {
+      "card": 4,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 5,
       "field": "cost",
       "value": "2"
@@ -552,6 +654,11 @@
       "value": "3"
     },
     {
+      "card": 5,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 6,
       "field": "cost",
       "value": "3"
@@ -562,6 +669,11 @@
       "value": "5"
     },
     {
+      "card": 6,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 10,
       "field": "cost",
       "value": "4"
@@ -570,103 +682,12 @@
       "card": 10,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 10,
+      "field": "counter",
+      "value": "1"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_creature",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_creature",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_creature",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_creature",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 6
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "boost",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 12
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "boost",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 11
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "boost",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 7
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "pass_turn",
-      "arguments": []
-    }
-  ]
+  "legal_actions": []
 }

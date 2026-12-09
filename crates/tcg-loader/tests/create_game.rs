@@ -182,6 +182,7 @@ fn describe(event: &Event) -> String {
         Event::ItemPushed { .. } => "pushed".to_string(),
         Event::ItemResolved { .. } => "resolved".to_string(),
         Event::ItemFizzled { .. } => "fizzled".to_string(),
+        Event::OpeningItemRebound { .. } => "rebound".to_string(),
     }
 }
 

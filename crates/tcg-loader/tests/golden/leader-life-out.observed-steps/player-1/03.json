@@ -15,35 +15,35 @@
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 13,
-      "player": 1,
-      "from": "life",
-      "to": "hand",
-      "definition": "reed_heron",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
         },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_zone",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_zone",
+            "card": 1
           }
-        },
-        {
-          "state": "boosts",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        }
-      ]
+        ]
+      }
     }
   ],
   "taken": {
@@ -71,7 +71,27 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [],
+    "stack": [
+      {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_zone",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_zone",
+            "card": 1
+          }
+        ]
+      }
+    ],
     "player_state": [
       {
         "player": 0,
@@ -81,6 +101,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -93,6 +134,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -172,8 +234,7 @@
               4,
               5,
               6,
-              8,
-              13
+              8
             ]
           },
           {
@@ -209,7 +270,7 @@
           {
             "kind": "unseen",
             "zone": "life",
-            "count": 4
+            "count": 5
           },
           {
             "kind": "seen",
@@ -512,35 +573,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 13,
-        "owner": 1,
-        "definition": "reed_heron",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "boosts",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -577,6 +609,11 @@
       "value": "5"
     },
     {
+      "card": 2,
+      "field": "counter",
+      "value": "0"
+    },
+    {
       "card": 3,
       "field": "cost",
       "value": "4"
@@ -585,6 +622,11 @@
       "card": 3,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 3,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 4,
@@ -597,6 +639,11 @@
       "value": "8"
     },
     {
+      "card": 4,
+      "field": "counter",
+      "value": "0"
+    },
+    {
       "card": 5,
       "field": "cost",
       "value": "4"
@@ -605,6 +652,11 @@
       "card": 5,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 6,
@@ -617,6 +669,11 @@
       "value": "6"
     },
     {
+      "card": 6,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 8,
       "field": "cost",
       "value": "2"
@@ -627,15 +684,59 @@
       "value": "4"
     },
     {
-      "card": 13,
-      "field": "cost",
+      "card": 8,
+      "field": "counter",
       "value": "2"
-    },
-    {
-      "card": 13,
-      "field": "power",
-      "value": "3"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    }
+  ]
 }

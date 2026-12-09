@@ -127,7 +127,7 @@ fn leader_with_test_cards(
             "  - {{ id: test_leader_{seat}, type: leader, fields: {{ name: \"Test Leader {seat}\", power: {leader_power}, life: {life} }} }}\n"
         ));
         catalog.push_str(&format!(
-            "  - {{ id: test_creature_{seat}, type: creature, fields: {{ name: \"Test Creature {seat}\", cost: 1, power: {} }} }}\n",
+            "  - {{ id: test_creature_{seat}, type: creature, fields: {{ name: \"Test Creature {seat}\", cost: 1, power: {}, counter: 0, blocker: false }} }}\n",
             powers[seat]
         ));
     }
@@ -193,6 +193,31 @@ impl<'a> Game<'a> {
         let events = transition.trace.events().to_vec();
         self.events.extend(events.iter().cloned());
         self.state = transition.state;
+        events
+    }
+
+    /// An attack of seat `player` through its window (ADR-0074): the Action pushes the item and the
+    /// defender's Pass resolves it. Returns the Events of the attack's own rules: the cost's tap, then
+    /// what the resolution does, without the window's bookkeeping (`ItemPushed`, `ItemResolved` and the
+    /// Battle's Player state), which `leader_battle.rs` asserts.
+    fn attack_through(
+        &mut self,
+        player: u32,
+        attacker: CardInstanceId,
+        target: CardInstanceId,
+    ) -> Vec<Event> {
+        let mut events = self.act(attack(player, attacker, target));
+        events.extend(self.act(Action::Pass {
+            player: p(1 - player),
+        }));
+        events.retain(|event| {
+            !matches!(
+                event,
+                Event::PlayerStateChanged { .. }
+                    | Event::ItemPushed { .. }
+                    | Event::ItemResolved { .. }
+            )
+        });
         events
     }
 
@@ -486,31 +511,32 @@ fn a_boosted_attacker_wins_a_comparison_it_would_lose_unboosted() {
 
     // Turn 3, against the Leader. Unboosted: the attack changes nothing but the attacker's tap.
     let mut control = game.clone();
-    assert_eq!(control.act(attack(0, c, leader_1)), vec![tapped(c)]);
+    assert_eq!(control.attack_through(0, c, leader_1), vec![tapped(c)]);
     // Boosted: the Life card goes to the hand of seat 1.
     let top_life = *game.zone(1, "life").last().expect("a Life card");
     let mut boosted = game.clone();
     let mana = boosted.zone(0, "mana_zone")[0];
     boosted.act(boost(0, mana, c));
     assert_eq!(
-        boosted.act(attack(0, c, leader_1)),
+        boosted.attack_through(0, c, leader_1),
         vec![tapped(c), moved(top_life, 1, "life", "hand")]
     );
 
     // Turn 5, against the creature of seat 1, which attacked on Turn 4 (and so is tapped, a target).
     // Seat 0's own Start returned any boost, so the boost is taken again.
     game.act(pass_turn(0));
-    game.act(attack(1, e, game.leader(0)));
+    let leader_0 = game.leader(0);
+    game.attack_through(1, e, leader_0);
     game.act(pass_turn(1));
     assert!(game.is_tapped(e));
     let mut control = game.clone();
-    assert_eq!(control.act(attack(0, c, e)), vec![tapped(c)]);
+    assert_eq!(control.attack_through(0, c, e), vec![tapped(c)]);
     assert_eq!(control.zone(1, "field"), vec![e], "the creature survives");
     let mut boosted = game.clone();
     let mana = boosted.zone(0, "mana_zone")[0];
     boosted.act(boost(0, mana, c));
     assert_eq!(
-        boosted.act(attack(0, c, e)),
+        boosted.attack_through(0, c, e),
         vec![tapped(c), moved(e, 1, "field", "trash")]
     );
     assert!(boost_zone_matches_hosts(&boosted.state));
@@ -527,7 +553,7 @@ fn a_boost_does_not_count_during_the_opponents_turn() {
     let (leader_0, leader_1) = (game.leader(0), game.leader(1));
     game.act(pass_turn(0));
     // Turn 4: seat 1's creature attacks (and fails against power 3), which taps it, then seat 1 boosts.
-    game.act(attack(1, e, leader_0));
+    game.attack_through(1, e, leader_0);
     let mana = game.zone(1, "mana_zone");
     assert_eq!(mana.len(), 4);
     game.act(boost(1, mana[0], e));
@@ -543,14 +569,14 @@ fn a_boost_does_not_count_during_the_opponents_turn() {
 
     let top_life = *game.zone(1, "life").last().expect("a Life card");
     let mut creature_hit = game.clone();
-    let events = creature_hit.act(attack(0, c, e));
+    let events = creature_hit.attack_through(0, c, e);
     assert!(
         events.contains(&moved(e, 1, "field", "trash")),
         "power 3 beats the boosted creature's base 2: {events:?}"
     );
     let mut leader_hit = game.clone();
     assert_eq!(
-        leader_hit.act(attack(0, leader_0, leader_1)),
+        leader_hit.attack_through(0, leader_0, leader_1),
         vec![tapped(leader_0), moved(top_life, 1, "life", "hand")],
         "power 3 beats the boosted Leader's base 2"
     );
@@ -650,8 +676,8 @@ fn a_defeated_hosts_boosted_cards_return_to_its_owners_mana_zone_tapped() {
     game.act(pass_turn(1));
     game.act(pass_turn(0));
     let leader_0 = game.leader(0);
-    game.act(attack(1, e1, leader_0));
-    game.act(attack(1, e2, leader_0));
+    game.attack_through(1, e1, leader_0);
+    game.attack_through(1, e2, leader_0);
     let mana = game.zone(1, "mana_zone");
     game.act(boost(1, mana[0], e1));
     game.act(boost(1, mana[1], e1));
@@ -665,7 +691,7 @@ fn a_defeated_hosts_boosted_cards_return_to_its_owners_mana_zone_tapped() {
     assert_eq!(game.boosts(e1), Some(FieldValue::Int(2)));
     assert_eq!(game.boosts(e2), Some(FieldValue::Int(1)));
 
-    let events = game.act(attack(0, c, e1));
+    let events = game.attack_through(0, c, e1);
     assert_eq!(
         events,
         vec![
@@ -697,13 +723,14 @@ fn defeating_an_unboosted_creature_returns_no_boosted_card() {
     let mut game = Game::new(&ruleset, &decks);
     let (c, e) = game.at_turn_3();
     game.act(pass_turn(0));
-    game.act(attack(1, e, game.leader(0)));
+    let leader_0 = game.leader(0);
+    game.attack_through(1, e, leader_0);
     game.act(pass_turn(1));
     assert_eq!(game.boosts(e), Some(FieldValue::Int(0)));
 
     // A count of 0: no `draw` Event, no draw-from-empty fact (the Boost Zone is empty), no change of
     // `boosts`; the attacker taps and the creature goes to the trash.
-    let events = game.act(attack(0, c, e));
+    let events = game.attack_through(0, c, e);
     assert_eq!(events, vec![tapped(c), moved(e, 1, "field", "trash")]);
     assert!(!events
         .iter()
