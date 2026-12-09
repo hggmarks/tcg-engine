@@ -123,7 +123,9 @@ fn definitions_of(played: &Played) -> BTreeMap<CardInstanceId, CardId> {
 struct Fight {
     attacker_is_leader: bool,
     target_is_leader: bool,
-    attacker_power: i64,
+    /// The attacker's power plus its `boosts` at the time of the attack: what the comparison reads
+    /// (ADR-0073).
+    attacker_boosted_power: i64,
     target_power: i64,
 }
 
@@ -140,13 +142,14 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
         };
         (definition.card_type().as_str() == "leader", power)
     };
-    played
-        .steps
-        .iter()
-        .filter_map(|(action, _)| match action {
-            Action::Declared {
-                action, arguments, ..
-            } if action.as_str() == "attack" => {
+    let mut boosts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    let mut fights = Vec::new();
+    for (action, events) in &played.steps {
+        if let Action::Declared {
+            action, arguments, ..
+        } = action
+        {
+            if action.as_str() == "attack" {
                 let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
                     arguments.as_slice()
                 else {
@@ -154,16 +157,29 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                 };
                 let (attacker_is_leader, attacker_power) = facts(attacker);
                 let (target_is_leader, target_power) = facts(target);
-                Some(Fight {
+                fights.push(Fight {
                     attacker_is_leader,
                     target_is_leader,
-                    attacker_power,
+                    attacker_boosted_power: attacker_power
+                        + boosts.get(attacker).copied().unwrap_or(0),
                     target_power,
-                })
+                });
             }
-            _ => None,
-        })
-        .collect()
+        }
+        for event in events {
+            if let Event::CardStateChanged {
+                card,
+                state,
+                value: FieldValue::Int(value),
+            } = event
+            {
+                if state.as_str() == "boosts" {
+                    boosts.insert(*card, *value);
+                }
+            }
+        }
+    }
+    fights
 }
 
 /// The key Events of the Game, asserted outside the snapshot, so a script edit that stops short of
@@ -195,11 +211,11 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
         "a Life card moves to the hand"
     );
 
-    // A tie: an attack whose power equals the target's, which wins.
+    // A tie: an attack whose boosted power equals the target's, which wins.
     assert!(
         fights
             .iter()
-            .any(|fight| fight.attacker_power == fight.target_power),
+            .any(|fight| fight.attacker_boosted_power == fight.target_power),
         "an attack ties"
     );
 
@@ -212,7 +228,7 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
     ));
     let last_fight = fights.last().expect("the script attacks");
     assert!(last_fight.target_is_leader);
-    assert!(last_fight.attacker_power >= last_fight.target_power);
+    assert!(last_fight.attacker_boosted_power >= last_fight.target_power);
     assert!(last_events.iter().any(|event| matches!(
         event,
         Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life"
@@ -244,6 +260,146 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
             .count(),
         1
     );
+}
+
+/// A card's `power` from its Card Definition.
+fn power_of(
+    ruleset: &DeclarativeRuleset,
+    definitions: &BTreeMap<CardInstanceId, CardId>,
+    card: &CardInstanceId,
+) -> i64 {
+    let definition = ruleset
+        .catalog()
+        .card(&definitions[card])
+        .expect("the card is in the catalog");
+    match definition.field(&FieldName::new("power")) {
+        Some(FieldValue::Int(power)) => *power,
+        other => panic!("`power` is not an int: {other:?}"),
+    }
+}
+
+/// Boosting (ticket [64], ADR-0073), asserted outside the snapshot: the script holds a `boost` whose
+/// card decides a comparison (the attacker's base power is below its target's, the boosted power is
+/// not), a boosted creature defeated, which returns as many cards to its owner's Mana Zone as its
+/// `boosts`, and a Start that returns boosted cards, and still ends by `life_out`.
+#[test]
+fn the_leader_life_out_golden_game_holds_a_deciding_boost_a_defeated_boosted_host_and_a_start_return(
+) {
+    let ruleset = leader();
+    let played = play_leader_life_out();
+    let definitions = definitions_of(&played);
+    let mut boosts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    let (mut boost_steps, mut deciding, mut defeated, mut returned_at_start) = (0, 0, 0, 0);
+    for (action, events) in &played.steps {
+        let Action::Declared {
+            action: id,
+            arguments,
+            ..
+        } = action
+        else {
+            continue;
+        };
+        let returned = events
+            .iter()
+            .filter(|event| {
+                matches!(event, Event::CardMoved { from, to, .. }
+                    if from.as_str() == "boost_zone" && to.as_str() == "mana_zone")
+            })
+            .count();
+        match id.as_str() {
+            "boost" => boost_steps += 1,
+            "pass_turn" => returned_at_start += usize::from(returned > 0),
+            "attack" => {
+                let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
+                    arguments.as_slice()
+                else {
+                    panic!("an attack names an attacker and a target: {arguments:?}");
+                };
+                let base = power_of(&ruleset, &definitions, attacker);
+                let boosted = base + boosts.get(attacker).copied().unwrap_or(0);
+                let target_power = power_of(&ruleset, &definitions, target);
+                deciding += usize::from(base < target_power && boosted >= target_power);
+                let target_boosts = boosts.get(target).copied().unwrap_or(0);
+                let trashed = events.iter().any(|event| {
+                    matches!(event, Event::CardMoved { card, to, .. }
+                        if card == target && to.as_str() == "trash")
+                });
+                if trashed && target_boosts > 0 {
+                    defeated += 1;
+                    assert_eq!(
+                        i64::try_from(returned).expect("a small count"),
+                        target_boosts,
+                        "a defeated host returns as many cards as its `boosts`"
+                    );
+                }
+            }
+            _ => {}
+        }
+        for event in events {
+            if let Event::CardStateChanged {
+                card,
+                state,
+                value: FieldValue::Int(value),
+            } = event
+            {
+                if state.as_str() == "boosts" {
+                    boosts.insert(*card, *value);
+                }
+            }
+        }
+    }
+    assert!(boost_steps >= 1, "the script boosts");
+    assert!(deciding >= 1, "a boost decides a comparison");
+    assert!(defeated >= 1, "a boosted creature is defeated");
+    assert!(returned_at_start >= 1, "a Start returns boosted cards");
+}
+
+/// After every Action of the Game, each Player's Boost Zone holds as many cards as the `boosts` of
+/// their Leader and creatures on the Field add up to.
+#[test]
+fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game() {
+    use tcg_engine::ruleset::Ruleset;
+    use tcg_engine::ruleset_definition::{StateName, ZoneId};
+
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    let created = ruleset
+        .create_game(&decks, tcg_engine::random::Seed(leader_script::SEED))
+        .expect("the decks create a game");
+    let boosts = StateName::new("boosts");
+    let check = |state: &tcg_engine::declarative::GameState, step: usize| {
+        for &player in state.player_order().players() {
+            let zone = |id: &str| {
+                state
+                    .zone(player, &ZoneId::new(id))
+                    .expect("the zone exists")
+                    .to_vec()
+            };
+            let sum: i64 = zone("leader_zone")
+                .into_iter()
+                .chain(zone("field"))
+                .filter_map(|host| match state.card(host)?.state_value(&boosts)? {
+                    FieldValue::Int(count) => Some(*count),
+                    _ => None,
+                })
+                .sum();
+            assert_eq!(
+                i64::try_from(zone("boost_zone").len()).ok(),
+                Some(sum),
+                "after step {step}, Player {}: Boost Zone cards against the hosts' `boosts`",
+                player.0
+            );
+        }
+    };
+    let mut state = created.opening.state;
+    check(&state, 0);
+    for (index, action) in leader_script::script().iter().enumerate() {
+        state = ruleset
+            .transition(&state, action)
+            .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"))
+            .state;
+        check(&state, index + 1);
+    }
 }
 
 #[test]

@@ -1,5 +1,7 @@
 # `draw` for the Active Player and the opponent in an effect
 
+Amended by ADR-0072: the `count` of a `draw` effect is an int Expression (marked where the clause stands).
+
 Amends ADR-0023 (the `player` of a `draw` effect was `controller` alone, so `UnknownEffectPlayer` named every other value, and ADR-0041's note there that `draw` keeps its one selector) and ADR-0014 (only an automatic draw can lose). Builds on ADR-0041 (the selectors by context and `OpponentNeedsTwoPlayers`) and ADR-0014 (`draw_from_empty`). Ticket [63] (#166) of the Phase K roadmap #164. No Event, no wire shape and no observation changes; every shipped ruleset, catalog, deck, pin, Golden Game and Golden Record is unchanged.
 
 **Decision.** The `player` of a `draw` in the `effects` of an action or of a Card Effect takes the selectors of a Player-state write that name one Player (ADR-0041): `active`, `opponent`, and `controller` where a `self` exists. In an action's `effects`, `active` is the Active Player and `opponent` is the acting Player's opponent (the Player-state selector of an action does the same); in a Card Effect, `controller` is the owner of `self`, `active` is the Active Player and `opponent` is the controller's opponent. `controller` in an action's effects stays `ControllerOutsideCardEffect`, `each` or any other value stays `UnknownEffectPlayer { player }`, and `opponent` in a ruleset that does not have exactly 2 Players is `OpponentNeedsTwoPlayers { players }`, at the path `.draw.player`, as for Player state.
@@ -19,6 +21,6 @@ Amends ADR-0023 (the `player` of a `draw` effect was `controller` alone, so `Unk
 - ADR-0023: "`draw` keeps its one selector"
 - ADR-0014: "Only Start-phase and later automatic draws can lose"
 
-**Out of scope, by design.** `each` in a `draw` effect, a `draw` of several Players in one effect, a `count` that is an expression, and a draw that moves a card face-down.
+**Out of scope, by design.** `each` in a `draw` effect, a `draw` of several Players in one effect, a `count` that is an expression *(Amended by ADR-0072: the `count` of a `draw` effect is an int Expression, the Draw Count)*, and a draw that moves a card face-down.
 
 **Status**: accepted

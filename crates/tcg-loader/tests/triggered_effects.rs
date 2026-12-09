@@ -15,8 +15,6 @@
 //! card (the one name in scope is `self`), and a Leader carries no Card Effect. The win-check test
 //! therefore uses `deck_out`, the outcome a trigger can cause.
 
-use std::num::NonZeroU32;
-
 use tcg_engine::card_catalog::{CardCatalog, CardEffect, TriggerMatcher};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -28,8 +26,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{
-    ActionId, Effect, EffectPlayer, FieldValue, RulesetDefinition, StateName, WinConditionId,
-    ZoneId,
+    ActionId, Effect, EffectPlayer, Expression, FieldValue, RulesetDefinition, StateName,
+    WinConditionId, ZoneId,
 };
 use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, parse_ruleset_draft,
@@ -738,7 +736,7 @@ fn effects_block_loads_and_its_unknown_keys_are_syntax_errors() {
 // ---- the draw effect in the catalog file
 
 #[test]
-fn draw_effect_count_is_an_unquoted_positive_integer() {
+fn draw_effect_count_is_an_int_expression_and_a_literal_is_positive() {
     let with_count = |count: &str| {
         let yaml = format!(
             "meta: {{ ruleset: effects, ruleset_version: 1 }}\ncards:\n  - {{ id: sage, type: creature, fields: {{ name: Sage, cost: 1, power: 1 }}, effects: [ {{ on: {{ enter: field }}, do: [ {{ draw: {{ player: controller, from: deck, to: hand, count: {count} }} }} ] }} ] }}\n"
@@ -746,13 +744,23 @@ fn draw_effect_count_is_an_unquoted_positive_integer() {
         load_card_catalog(&definition(), &yaml)
     };
     assert!(with_count("2").is_ok());
-    for bad in ["\"1\"", "1.5", "true"] {
+    assert!(with_count("{ add: [1, 1] }").is_ok());
+    // A quoted integer is a text and `true` a bool: not ints, so a type mismatch (ADR-0072); a float
+    // is not a scalar of the format.
+    for bad in ["\"1\"", "true"] {
         assert!(
-            matches!(with_count(bad), Err(CatalogLoadError::Yaml(_))),
+            matches!(with_count(bad), Err(CatalogLoadError::Catalog(_))),
             "count {bad}"
         );
     }
-    assert!(matches!(with_count("0"), Err(CatalogLoadError::Catalog(_))));
+    assert!(matches!(with_count("1.5"), Err(CatalogLoadError::Yaml(_))));
+    // A literal below 1 is `InvalidCount`.
+    for bad in ["0", "-1"] {
+        assert!(
+            matches!(with_count(bad), Err(CatalogLoadError::Catalog(_))),
+            "count {bad}"
+        );
+    }
 }
 
 /// The shipped catalogs write `on:` unquoted, in block style (`- on: { enter: field }`). Under YAML
@@ -779,15 +787,18 @@ cards:
     };
     assert_eq!(effect.matcher(), &TriggerMatcher::Enter(zone("field")));
     assert_eq!(effect.condition(), None);
-    assert_eq!(
-        effect.body(),
-        [Effect::Draw {
-            player: EffectPlayer::Controller,
-            from: zone("deck"),
-            to: zone("hand"),
-            count: NonZeroU32::new(2).expect("2 is not zero"),
-        }]
-    );
+    let [Effect::Draw {
+        player,
+        from,
+        to,
+        count,
+    }] = effect.body()
+    else {
+        panic!("the card draws");
+    };
+    assert_eq!(*player, EffectPlayer::Controller);
+    assert_eq!((from, to), (&zone("deck"), &zone("hand")));
+    assert_eq!(count.expression(), &Expression::Literal(FieldValue::Int(2)));
 }
 
 /// `turned_face_up: {}` loads as the Trigger Matcher of a card turned face-up (ADR-0050), beside

@@ -180,7 +180,7 @@ pub enum Rejection {
         param: ParamName,
         card: CardInstanceId,
     },
-    /// A cost resolved to a negative count.
+    /// A cost or a `draw` effect resolved to a negative count.
     NegativeCount { value: i64 },
     /// A tap cost needs `required` untapped cards in the acting Player's `zone` and there are only
     /// `available`.
@@ -381,7 +381,10 @@ impl fmt::Display for Rejection {
                 param.as_str()
             ),
             Self::NegativeCount { value } => {
-                write!(f, "a cost resolved to the negative count {value}")
+                write!(
+                    f,
+                    "a cost or a draw effect resolved to the negative count {value}"
+                )
             }
             Self::NotEnoughUntappedCards {
                 zone,

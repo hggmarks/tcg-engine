@@ -12,9 +12,9 @@ use super::draft::{
 };
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
-    check_amount, check_condition, check_literal_amount, check_setup_count, check_two_players,
-    fail, find_player_state, params_read, reads_player_state, validate_card_ref, validate_target,
-    validate_value_ref, Refs, Scope, ScopedParam, PLAYER,
+    check_amount, check_condition, check_draw_count, check_literal_amount, check_setup_count,
+    check_two_players, fail, find_player_state, params_read, reads_player_state, validate_card_ref,
+    validate_target, validate_value_ref, Refs, Scope, ScopedParam, PLAYER,
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardType, CardTypeId, Condition, Cost, Decider,
@@ -1334,7 +1334,7 @@ fn validate_effect(
             };
             let from = validate_ordered_zone(from, refs.zones, at.clone().key("from"))?;
             let to = validate_zone_reference(to, refs.zones, at.clone().key("to"))?;
-            let count = validate_count(*count, at.key("count"))?;
+            let count = check_draw_count(count, refs, at.key("count"))?;
             Ok(Effect::Draw {
                 player,
                 from,

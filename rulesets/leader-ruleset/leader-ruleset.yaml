@@ -1,7 +1,8 @@
-# The Leader Ruleset v0 (ticket [63] of the Phase K roadmap, ADR-0069): the Small Ruleset's game
-# with a Leader that attacks, Life cards, a first Turn without attacks and a one-card first mana move,
-# under original names. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 0 }
+# The Leader Ruleset v1 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
+# and ADR-0073): the Small Ruleset's game with a Leader that attacks, Life cards, a first Turn without
+# attacks, a one-card first mana move and boosting with mana, under original names. Spec:
+# leader-ruleset.md. Format: ../formats.md.
+meta: { id: leader, version: 1 }
 
 parameters:
   players: 2
@@ -19,6 +20,9 @@ zones:
   # cards were dealt; the top is the last card. Its count is the Leader's life: nothing else
   # counts it.
   - { id: life,        visibility: hidden, ordered: true }
+  # The Boost Zone: the mana cards attached to the Player's Leader and creatures by `boost` (ADR-0073),
+  # public; the top is the last card. Its count is the sum of the `boosts` of the Player's hosts.
+  - { id: boost_zone,  visibility: public, ordered: true }
 
 card_types:
   - id: leader
@@ -28,6 +32,8 @@ card_types:
       - { name: life,  type: int }
     instance_state:
       - { name: tapped, type: bool, init: false }
+      # How many mana cards are attached: it adds to the power in the attack comparison only.
+      - { name: boosts, type: int, init: 0 }
     effects: false
   - id: creature
     fields:
@@ -37,6 +43,7 @@ card_types:
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
+      - { name: boosts,          type: int,  init: 0 }
     effects: false
   - id: mana
     fields: []
@@ -66,6 +73,12 @@ turn:
   phases:
     - id: start
       automatic:
+        # The Active Player's attached mana cards go back to the Mana Zone, and their hosts count none
+        # (ADR-0073). 10 is the mana deck's input size: the step moves the cards there are. It runs
+        # before the untap, so the returned cards are untapped with the rest.
+        - move: { player: active, from: boost_zone, to: mana_zone, count: 10, position: top }
+        - set_state: { player: active, zone: field, state: boosts, value: 0 }
+        - set_state: { player: active, zone: leader_zone, state: boosts, value: 0 }
         - untap: { player: active, zones: [mana_zone, field, leader_zone] }
         - set_state: { player: active, zone: field, state: recently_played, value: false }
         # The starting Player moves 1 mana card on the Game's first Turn and does not draw; every
@@ -77,7 +90,7 @@ turn:
             - draw: { player: active, from: deck, to: hand, count: 1 }
             - move: { player: active, from: mana_deck, to: mana_zone, count: 2, position: top }
     - id: main
-      actions: [play_creature, attack, pass_turn]
+      actions: [play_creature, boost, attack, pass_turn]
     - id: end
       automatic:
         # The Player's own first Turn is over: they may attack from their next Turn on.
@@ -93,12 +106,32 @@ actions:
       - move: { card: { ref: card }, to: field }
       - set_state: { card: { ref: card }, state: recently_played, value: true }
 
+  # Boosting (ADR-0073): the Active Player moves one untapped mana card to their Boost Zone and counts
+  # it on a host, their Leader or one of their creatures on the Field. Each attached card adds 1 to the
+  # host's power in the attack comparison, during its owner's Turn only (the attacker is the Active
+  # Player's, the target never is).
+  - id: boost
+    params:
+      - { name: card, zone: mana_zone, card_type: mana }
+      - name: host
+        one_of:
+          - { zone: leader_zone, card_type: leader }
+          - { zone: field, card_type: creature }
+    cost:
+      - tap: { card: { ref: card } }
+    effects:
+      - move: { card: { ref: card }, to: boost_zone }
+      - add_state: { card: { ref: host }, state: boosts, amount: 1 }
+
   # The attacker is an untapped creature of the acting Player that was not played this Turn, or the
   # acting Player's untapped Leader, and the Player's own first Turn is over. The target is a tapped
   # creature of an opponent or an opponent's Leader. The attacker taps even when nothing else
-  # happens. A creature dies when the attacker's power is at least its own, and goes to the top of its
-  # owner's trash; a Leader hit that way sends the top card of its owner's Life Zone to its owner's
-  # Hand, and a hit on an empty Life Zone is a draw from an empty zone, which loses (`life_out`).
+  # happens. The attacker's power is its `power` plus its `boosts` (the Boosted Power); the target's is
+  # its `power`. A creature dies when the attacker's Boosted Power is at least its own power, and goes to
+  # the top of its owner's trash after as many of its owner's Boost Zone cards as its `boosts` returned
+  # to its owner's Mana Zone (tapped); a Leader hit that way sends the top card of its owner's Life Zone
+  # to its owner's Hand, and a hit on an empty Life Zone is a draw from an empty zone, which loses
+  # (`life_out`).
   - id: attack
     params:
       - name: attacker
@@ -125,10 +158,13 @@ actions:
       - if:
           is_card_type: [{ ref: target }, creature]
         then:
-          - if: { gte: [{ ref: attacker.power }, { ref: target.power }] }
-            then: [ { move: { card: { ref: target }, to: trash } } ]
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { ref: target.power }] }
+            then:
+              - draw: { player: opponent, from: boost_zone, to: mana_zone, count: { ref: target.boosts } }
+              - set_state: { card: { ref: target }, state: boosts, value: 0 }
+              - move: { card: { ref: target }, to: trash }
         else:
-          - if: { gte: [{ ref: attacker.power }, { ref: target.power }] }
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { ref: target.power }] }
             then: [ { draw: { player: opponent, from: life, to: hand, count: 1 } } ]
 
   - id: pass_turn

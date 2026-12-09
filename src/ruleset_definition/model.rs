@@ -822,12 +822,13 @@ pub enum Effect {
         amount: Amount,
     },
     /// Draws for `player`: moves `count` cards one at a time from the Top of `from` onto the Top
-    /// of `to` of that player; an empty `from` emits DrawFromEmptyZone and stops.
+    /// of `to` of that player; an empty `from` emits DrawFromEmptyZone and stops. `count` is read
+    /// when the draw runs (ADR-0072).
     Draw {
         player: EffectPlayer,
         from: ZoneId,
         to: ZoneId,
-        count: NonZeroU32,
+        count: DrawCount,
     },
     /// Runs `then` if the condition holds when the effect runs, `otherwise` if not.
     If {
@@ -869,6 +870,18 @@ pub struct Amount(pub(super) Expression);
 
 impl Amount {
     /// The int Expression the amount evaluates.
+    pub fn expression(&self) -> &Expression {
+        &self.0
+    }
+}
+
+/// The `count` of a `draw` effect (ADR-0072): an int Expression, read when the draw runs. A literal
+/// is at least 1, checked at load; 0 draws nothing; a negative value refuses the Action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawCount(pub(super) Expression);
+
+impl DrawCount {
+    /// The int Expression the count evaluates.
     pub fn expression(&self) -> &Expression {
         &self.0
     }

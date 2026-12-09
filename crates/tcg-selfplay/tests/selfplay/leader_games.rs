@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (ticket [63], ADR-0069): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] and [64], ADR-0069, ADR-0073): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
@@ -122,6 +122,21 @@ struct LeaderUse {
     failed_attacks: usize,
     /// `CardMoved` Events from the Life Zone: a Life card moved to a hand by a hit.
     life_cards_moved: usize,
+    /// `boost` Actions onto a Leader (ticket [64], ADR-0073).
+    boosts_onto_leader: usize,
+    /// `boost` Actions onto a creature.
+    boosts_onto_creature: usize,
+    /// `attack` Actions that won (the target went to the trash, a Life card moved, or the Life Zone
+    /// was empty) whose attacker's base power is below its target's and whose boosted power (the
+    /// base plus the attacker's `boosts`) is at least the target's: a boost that decided the
+    /// comparison.
+    boost_decided_attacks: usize,
+    /// `attack` Actions that defeated a creature with `boosts` above 0: its boosted cards returned
+    /// to its owner's Mana Zone.
+    boosted_hosts_defeated: usize,
+    /// `CardMoved` Events from the Boost Zone to the Mana Zone in a `pass_turn`: a boosted card
+    /// returned at its owner's Start.
+    boosted_cards_returned_at_start: usize,
     /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
     life_out_losses: usize,
     /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
@@ -138,6 +153,11 @@ impl LeaderUse {
         self.ties += other.ties;
         self.failed_attacks += other.failed_attacks;
         self.life_cards_moved += other.life_cards_moved;
+        self.boosts_onto_leader += other.boosts_onto_leader;
+        self.boosts_onto_creature += other.boosts_onto_creature;
+        self.boost_decided_attacks += other.boost_decided_attacks;
+        self.boosted_hosts_defeated += other.boosted_hosts_defeated;
+        self.boosted_cards_returned_at_start += other.boosted_cards_returned_at_start;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
     }
@@ -177,6 +197,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
         };
         (definition.card_type().as_str() == "leader", power)
     };
+    // The `boosts` of every card, from the `CardStateChanged` Events seen so far: a card starts at 0.
+    let mut boosts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
         used.life_cards_moved += trace
             .events()
@@ -185,29 +207,81 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life"),
             )
             .count();
-        let Some((_, id, arguments)) = declared(action) else {
-            continue;
-        };
-        match id.as_str() {
-            "play_creature" => used.creature_plays += 1,
-            "attack" => {
-                let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
-                    arguments
-                else {
-                    panic!("an `attack` names an attacker and a target: {arguments:?}");
-                };
-                let ((attacker_leader, attacker_power), (target_leader, target_power)) =
-                    (facts(attacker), facts(target));
-                match (attacker_leader, target_leader) {
-                    (false, false) => used.creature_attacks_creature += 1,
-                    (false, true) => used.creature_attacks_leader += 1,
-                    (true, false) => used.leader_attacks_creature += 1,
-                    (true, true) => used.leader_attacks_leader += 1,
+        if let Some((_, id, arguments)) = declared(action) {
+            match id.as_str() {
+                "play_creature" => used.creature_plays += 1,
+                "boost" => {
+                    let [_, tcg_engine::declarative::Argument::Card(host)] = arguments else {
+                        panic!("a `boost` names a mana card and a host: {arguments:?}");
+                    };
+                    if facts(host).0 {
+                        used.boosts_onto_leader += 1;
+                    } else {
+                        used.boosts_onto_creature += 1;
+                    }
                 }
-                used.ties += usize::from(attacker_power == target_power);
-                used.failed_attacks += usize::from(attacker_power < target_power);
+                "attack" => {
+                    let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
+                        arguments
+                    else {
+                        panic!("an `attack` names an attacker and a target: {arguments:?}");
+                    };
+                    let ((attacker_leader, attacker_power), (target_leader, target_power)) =
+                        (facts(attacker), facts(target));
+                    match (attacker_leader, target_leader) {
+                        (false, false) => used.creature_attacks_creature += 1,
+                        (false, true) => used.creature_attacks_leader += 1,
+                        (true, false) => used.leader_attacks_creature += 1,
+                        (true, true) => used.leader_attacks_leader += 1,
+                    }
+                    // The comparison reads the attacker's boosted power and the target's base.
+                    let boosted_power = attacker_power + boosts.get(attacker).copied().unwrap_or(0);
+                    used.ties += usize::from(boosted_power == target_power);
+                    used.failed_attacks += usize::from(boosted_power < target_power);
+                    // A won attack shows in its Events: the target moved to the trash, a Life card
+                    // moved, or a draw from the empty Life Zone (a hit that ends the Game).
+                    let won = trace.events().iter().any(|event| match event {
+                        Event::CardMoved { card, from, to, .. } => {
+                            (card == target && to.as_str() == "trash") || from.as_str() == "life"
+                        }
+                        Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life",
+                        _ => false,
+                    });
+                    used.boost_decided_attacks += usize::from(
+                        attacker_power < target_power && boosted_power >= target_power && won,
+                    );
+                    let defeated = !target_leader
+                        && trace.events().iter().any(|event| {
+                            matches!(event, Event::CardMoved { card, to, .. }
+                                if card == target && to.as_str() == "trash")
+                        });
+                    used.boosted_hosts_defeated +=
+                        usize::from(defeated && boosts.get(target).copied().unwrap_or(0) > 0);
+                }
+                "pass_turn" => {
+                    used.boosted_cards_returned_at_start += trace
+                        .events()
+                        .iter()
+                        .filter(|event| {
+                            matches!(event, Event::CardMoved { from, to, .. }
+                                if from.as_str() == "boost_zone" && to.as_str() == "mana_zone")
+                        })
+                        .count();
+                }
+                _ => {}
             }
-            _ => {}
+        }
+        for event in trace.events() {
+            if let Event::CardStateChanged {
+                card,
+                state,
+                value: FieldValue::Int(value),
+            } = event
+            {
+                if state.as_str() == "boosts" {
+                    boosts.insert(*card, *value);
+                }
+            }
         }
     }
     if let Some(outcome) = game.state.outcome() {
@@ -220,6 +294,36 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
         }
     }
     used
+}
+
+/// The Invariant of boosting (ADR-0073): each Player's Boost Zone holds as many cards as the `boosts`
+/// of their Leader and of their creatures on the Field add up to. `None` when it holds.
+fn boost_zone_failure(state: &tcg_engine::declarative::GameState) -> Option<String> {
+    let boosts = tcg_engine::ruleset_definition::StateName::new("boosts");
+    for &player in state.player_order().players() {
+        let zone = |id: &str| {
+            state
+                .zone(player, &tcg_engine::ruleset_definition::ZoneId::new(id))
+                .map(<[CardInstanceId]>::to_vec)
+                .unwrap_or_default()
+        };
+        let sum: i64 = zone("leader_zone")
+            .into_iter()
+            .chain(zone("field"))
+            .filter_map(|host| match state.card(host)?.state_value(&boosts)? {
+                FieldValue::Int(count) => Some(*count),
+                _ => None,
+            })
+            .sum();
+        let held = i64::try_from(zone("boost_zone").len()).ok();
+        if held != Some(sum) {
+            return Some(format!(
+                "Player {}: the Boost Zone holds {held:?} cards, their hosts' `boosts` add up to {sum}",
+                player.0
+            ));
+        }
+    }
+    None
 }
 
 /// Whether one transition's Events hold a draw from an empty zone of `zone`.
@@ -264,6 +368,10 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.failures
                     .extend(record_round_trip_failure(&ruleset, &game.record));
                 play.used.counts.add(leader_use(&ruleset, &game));
+                play.failures.extend(
+                    boost_zone_failure(&game.state)
+                        .map(|failure| format!("seed {seed}: {failure}")),
+                );
                 for events in std::iter::once(game.creation.opening.trace.events())
                     .chain(game.traces.iter().map(|trace| trace.events()))
                 {
@@ -400,7 +508,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
     // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
     // is not on the list: a deck-out needs about 80 Turns with a main deck of 50, and no Game is
-    // longer than 156 Actions (ADR-0069). It is covered by the scripted tests of
+    // longer than 239 Actions (ADR-0069, ADR-0073). It is covered by the scripted tests of
     // `leader_ruleset.rs` instead.
     for (name, count) in [
         ("creature_plays", used.creature_plays),
@@ -411,6 +519,14 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ("ties", used.ties),
         ("failed_attacks", used.failed_attacks),
         ("life_cards_moved", used.life_cards_moved),
+        ("boosts_onto_leader", used.boosts_onto_leader),
+        ("boosts_onto_creature", used.boosts_onto_creature),
+        ("boost_decided_attacks", used.boost_decided_attacks),
+        ("boosted_hosts_defeated", used.boosted_hosts_defeated),
+        (
+            "boosted_cards_returned_at_start",
+            used.boosted_cards_returned_at_start,
+        ),
         ("life_out_losses", used.life_out_losses),
     ] {
         assert!(
@@ -427,24 +543,29 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0069 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0073 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            creature_plays: 21195,
-            creature_attacks_creature: 11685,
-            creature_attacks_leader: 11743,
-            leader_attacks_creature: 3304,
-            leader_attacks_leader: 4384,
-            ties: 8690,
-            failed_attacks: 13705,
-            life_cards_moved: 6990,
+            creature_plays: 14356,
+            creature_attacks_creature: 5405,
+            creature_attacks_leader: 8833,
+            leader_attacks_creature: 2447,
+            leader_attacks_leader: 4617,
+            ties: 4833,
+            failed_attacks: 6919,
+            life_cards_moved: 7355,
+            boosts_onto_leader: 13208,
+            boosts_onto_creature: 29869,
+            boost_decided_attacks: 2216,
+            boosted_hosts_defeated: 4078,
+            boosted_cards_returned_at_start: 27379,
             life_out_losses: 1000,
             deck_out_losses: 0,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0069's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0073's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.

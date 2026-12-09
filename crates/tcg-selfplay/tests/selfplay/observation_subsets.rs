@@ -579,9 +579,9 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_moved_to_a_hand_unseen: 701,
-            life_cards_moved_into_sight: 701,
+            life_cards_moved_to_a_hand_unseen: 730,
+            life_cards_moved_into_sight: 730,
         },
-        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0069's table"
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0073's table"
     );
 }

@@ -502,7 +502,17 @@ fn run_at(
                 .first()
                 .copied()
                 .ok_or(Rejection::ExpressionTypeMismatch)?;
-            turn_cycle::draw(execution, player, from, to, count.get())
+            // The count is read when the draw runs (ADR-0072): a negative value refuses the Action,
+            // 0 draws nothing (no Event, no draw-from-empty fact).
+            let value = expression::draw_count(ruleset, &execution.state, bound, count)?;
+            let Ok(cards) = u64::try_from(value) else {
+                return Err(Rejection::NegativeCount { value });
+            };
+            if cards == 0 {
+                return Ok(Flow::Done);
+            }
+            let cards = u32::try_from(cards).unwrap_or(u32::MAX);
+            turn_cycle::draw(execution, player, from, to, cards)
                 .map(done)
                 .map_err(Rejection::EventRejected)
         }
