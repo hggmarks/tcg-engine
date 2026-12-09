@@ -1201,7 +1201,7 @@ fn a_registry_row_names_the_test_files_it_cites() {
 /// the registry names that read a source or doc text. The check below asserts that the checks it
 /// detects are these and no others, so it cannot pass for finding nothing (the lesson of PR #155)
 /// and a new check is added here on purpose.
-const KNOWN_SOURCE_TEXT_CHECKS: [&str; 20] = [
+const KNOWN_SOURCE_TEXT_CHECKS: [&str; 22] = [
     "every_amended_adr_carries_its_back_link",
     "every_back_link_is_named_in_its_amenders_amends_sentence",
     "every_existing_adr_keeps_the_text_of_its_lines",
@@ -1222,6 +1222,8 @@ const KNOWN_SOURCE_TEXT_CHECKS: [&str; 20] = [
     "every_source_text_check_is_in_the_registry",
     "context_md_keeps_the_text_of_its_marked_lines",
     "the_bindings_name_no_javascript_value_beyond_strings",
+    "every_adr_leaving_an_implemented_guardrail_out_of_scope_carries_its_back_link",
+    "every_adr_from_the_cutoff_with_an_amends_sentence_lists_its_amended_phrases",
 ];
 
 #[test]

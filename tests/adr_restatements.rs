@@ -25,6 +25,12 @@
 //! line where the match starts.
 //! The functions are pure over (path, text) pairs, each tested on fixed texts; the last test
 //! applies them to the real files.
+//!
+//! The paragraph is required from ADR-0068 on (guardrail #163, ticket #165): an ADR from
+//! `FIRST_AMENDED_PHRASES_ADR` on that has an `Amends` sentence (`has_amends_sentence`) has an
+//! `**Amended phrases.**` paragraph (`has_amended_phrases_paragraph`), or the single line
+//! `**Amended phrases.** none`, which lists no phrase and has no further line in its paragraph.
+//! `adrs_without_amended_phrases` names each ADR that has the sentence and no paragraph.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -50,6 +56,9 @@ enum Failure {
         amended: u32,
         phrase: String,
     },
+    /// `file`, an ADR from `FIRST_AMENDED_PHRASES_ADR` on, has an `Amends` sentence and no
+    /// `**Amended phrases.**` paragraph (`none` included).
+    NoAmendedPhrases { file: String },
 }
 
 /// A phrase an ADR declares it amends.
@@ -262,6 +271,29 @@ fn restatement_failures(files: &[(String, String)]) -> Vec<Failure> {
     failures
 }
 
+/// The first ADR that must list its amended phrases when it amends (ADR-0068).
+const FIRST_AMENDED_PHRASES_ADR: u32 = 68;
+
+/// Whether `text`, the text of an ADR, has an `Amends` sentence: a line that begins `Amends ADR-`
+/// or `This amends ADR-` once its leading whitespace and `*` are stripped, or a line that holds
+/// `. Amends ADR-`, `. This amends ADR-` or ` it amends ADR-`. It approximates the sentence rule
+/// of ADR-0053 toward requiring the paragraph.
+fn has_amends_sentence(_text: &str) -> bool {
+    false
+}
+
+/// Whether `text` has an `**Amended phrases.**` paragraph: a line that begins a paragraph with
+/// `**Amended phrases.**`, the list form or the `none` form.
+fn has_amended_phrases_paragraph(_text: &str) -> bool {
+    false
+}
+
+/// The ADRs of `files` from `FIRST_AMENDED_PHRASES_ADR` on that have an `Amends` sentence and no
+/// `**Amended phrases.**` paragraph, in file order.
+fn adrs_without_amended_phrases(_files: &[(String, String)]) -> Vec<Failure> {
+    Vec::new()
+}
+
 // ---- fixtures
 
 const DECLARING_PATH: &str = "docs/adr/0061-the-binding.md";
@@ -442,6 +474,138 @@ fn a_malformed_amended_phrase_line_is_reported() {
     );
 }
 
+/// An ADR of the cutoff that amends ADR-0061 and lists nothing.
+const AMENDER_WITHOUT_PARAGRAPH: &str =
+    "# ADR-0068\n\nA decision.\n\nAmends ADR-0061 (the paragraph is optional).\n";
+
+fn without_phrases(file: &str) -> Failure {
+    Failure::NoAmendedPhrases {
+        file: file.to_owned(),
+    }
+}
+
+#[test]
+fn an_adr_from_the_cutoff_with_an_amends_sentence_and_no_amended_phrases_is_named() {
+    let files = vec![
+        file("docs/adr/0068-new.md", AMENDER_WITHOUT_PARAGRAPH),
+        file(
+            "docs/adr/0069-later.md",
+            "# ADR-0069\n\nThis amends ADR-0068 (a clause).\n",
+        ),
+        file("docs/adr/0070-plain.md", "# ADR-0070\n\nA decision.\n"),
+    ];
+    assert_eq!(
+        adrs_without_amended_phrases(&files),
+        vec![
+            without_phrases("docs/adr/0068-new.md"),
+            without_phrases("docs/adr/0069-later.md")
+        ]
+    );
+}
+
+#[test]
+fn an_amended_phrases_paragraph_satisfies_the_rule() {
+    let text = "# ADR-0068\n\nAmends ADR-0061 (the paragraph).\n\n**Amended phrases.**\n- ADR-0061: \"the paragraph is optional\"\n";
+    let files = vec![
+        file("docs/adr/0068-new.md", text),
+        file(
+            "docs/adr/0061-old.md",
+            "# ADR-0061\n\nThe paragraph is optional. *(Amended by ADR-0068: required)*\n",
+        ),
+    ];
+    assert!(has_amended_phrases_paragraph(text));
+    assert_eq!(adrs_without_amended_phrases(&files), Vec::new());
+    assert_eq!(restatement_failures(&files), Vec::new());
+}
+
+#[test]
+fn an_amended_phrases_paragraph_saying_none_satisfies_the_rule() {
+    let text = "# ADR-0068\n\nAmends ADR-0061 (a wording).\n\n**Amended phrases.** none\n";
+    let files = vec![file("docs/adr/0068-new.md", text)];
+    assert!(has_amended_phrases_paragraph(text));
+    assert_eq!(adrs_without_amended_phrases(&files), Vec::new());
+    assert_eq!(restatement_failures(&files), Vec::new());
+    // The line declares no phrase and is not malformed.
+    assert_eq!(
+        read_declarations("docs/adr/0068-new.md", 68, text),
+        (Vec::new(), Vec::new())
+    );
+}
+
+#[test]
+fn a_line_after_amended_phrases_none_is_malformed() {
+    let text = "# ADR-0068\n\nAmends ADR-0061 (a wording).\n\n**Amended phrases.** none\n- ADR-0061: \"a wording\"\n";
+    let files = vec![file("docs/adr/0068-new.md", text)];
+    assert_eq!(
+        restatement_failures(&files),
+        vec![Failure::Malformed {
+            file: "docs/adr/0068-new.md".to_owned(),
+            line: 6
+        }]
+    );
+    // The paragraph is there, so the rule of the cutoff is met; the line is what is wrong.
+    assert_eq!(adrs_without_amended_phrases(&files), Vec::new());
+    // `none` with other text on its line is malformed too, like any other text after the marker.
+    let other = "# ADR-0068\n\nAmends ADR-0061 (a wording).\n\n**Amended phrases.** none, really\n";
+    assert_eq!(
+        restatement_failures(&[file("docs/adr/0068-new.md", other)]),
+        vec![Failure::Malformed {
+            file: "docs/adr/0068-new.md".to_owned(),
+            line: 5
+        }]
+    );
+}
+
+#[test]
+fn an_adr_before_the_cutoff_is_not_checked() {
+    let files = vec![file(
+        "docs/adr/0067-before.md",
+        "# ADR-0067\n\nAmends ADR-0061 (the paragraph is optional).\n",
+    )];
+    assert_eq!(adrs_without_amended_phrases(&files), Vec::new());
+    // The same text one number later is named.
+    let files = vec![file("docs/adr/0068-at.md", AMENDER_WITHOUT_PARAGRAPH)];
+    assert_eq!(
+        adrs_without_amended_phrases(&files),
+        vec![without_phrases("docs/adr/0068-at.md")]
+    );
+}
+
+#[test]
+fn an_adr_without_an_amends_sentence_needs_no_amended_phrases() {
+    let files = vec![
+        file(
+            "docs/adr/0068-plain.md",
+            "# ADR-0068\n\nA decision. It cites ADR-0061 (and says nothing of amending).\n\nThe Amends sentence is absent; ADR-0053 says that this amends ADR-0061 only in a sentence.\n",
+        ),
+        file("docs/adr/open-items.md", "Amends ADR-0061 (not an ADR).\n"),
+        file("docs/notes.md", "Amends ADR-0061 (not an ADR).\n"),
+    ];
+    assert_eq!(adrs_without_amended_phrases(&files), Vec::new());
+}
+
+#[test]
+fn an_amends_sentence_is_recognised_in_each_of_its_forms() {
+    assert!(has_amends_sentence("# T\n\nAmends ADR-0061 (x).\n"));
+    assert!(has_amends_sentence("# T\n\n  *Amends ADR-0061 (x).*\n"));
+    assert!(has_amends_sentence("# T\n\nThis amends ADR-0061 (x).\n"));
+    assert!(has_amends_sentence(
+        "# T\n\nA decision. Amends ADR-0061 (x).\n"
+    ));
+    assert!(has_amends_sentence(
+        "# T\n\nA decision. This amends ADR-0061 (x).\n"
+    ));
+    assert!(has_amends_sentence(
+        "# T\n\nThe decision: it amends ADR-0061 (x).\n"
+    ));
+    // A relative clause, a lowercase verb that begins a line, and a bare number are not one.
+    assert!(!has_amends_sentence(
+        "# T\n\nADR-0048, which already amends ADR-0034's phrase.\n"
+    ));
+    assert!(!has_amends_sentence("# T\n\namends ADR-0061 (x).\n"));
+    assert!(!has_amends_sentence("# T\n\nAmends the rule (x).\n"));
+}
+
 fn read_files(root: &Path) -> Vec<(String, String)> {
     fn walk(directory: &Path, extension: &str, found: &mut Vec<PathBuf>) {
         let Ok(entries) = fs::read_dir(directory) else {
@@ -567,4 +731,27 @@ fn a_declared_phrase_missing_from_its_adr_is_reported() {
     );
     assert_eq!(failures.len(), 3, "{failures:?}");
     assert!(matches!(&failures[2], Failure::Unmarked { line: 3, .. }));
+}
+
+#[test]
+fn every_adr_from_the_cutoff_with_an_amends_sentence_lists_its_amended_phrases() {
+    let files = read_files(Path::new(env!("CARGO_MANIFEST_DIR")));
+    // The rule checks something: ADR-0068, the cutoff ADR, exists and amends, so the check reads
+    // at least one ADR that it applies to.
+    let applies = files
+        .iter()
+        .filter(|(path, text)| {
+            adr_file_number(path).is_some_and(|number| number >= FIRST_AMENDED_PHRASES_ADR)
+                && has_amends_sentence(text)
+        })
+        .count();
+    assert!(
+        applies >= 1,
+        "an ADR from ADR-{FIRST_AMENDED_PHRASES_ADR:04} on has an Amends sentence: {applies}"
+    );
+    let failures = adrs_without_amended_phrases(&files);
+    assert!(
+        failures.is_empty(),
+        "an ADR with an Amends sentence has no `**Amended phrases.**` paragraph (`none` is one, ADR-0068):\n{failures:#?}"
+    );
 }
