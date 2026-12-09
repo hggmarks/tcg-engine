@@ -88,7 +88,7 @@ A Turn has three phases, in order: Start, Main and End. Player 0's first Turn be
 2. Clear `recently_played` on the Active Player's cards on the Field.
 3. On the Game's first Turn, Turn 1, and only then, the Active Player moves 1 card from the top of their Mana Deck to their Mana Zone and does not draw. On every other Turn they draw 1 card from the top of the Deck to the Hand, and then move 2 cards from the top of the Mana Deck to the Mana Zone, one at a time. Player 1 therefore draws on Turn 2 and Player 0 on Turn 3.
    - If the Deck is empty, nothing is drawn and the Player is considered to have needed to draw from an empty deck (see *Win Conditions*); the rest of the Start phase still runs.
-   - If the Mana Deck has fewer cards than it should move, the cards that are there move (a Mana Deck of 1 card still moves its last card); when it is empty nothing moves, the Mana Zone does not grow, and an empty Mana Deck never makes a Player lose. Each Player has 10 mana cards: Player 0 moves 1 on Turn 1 and 2 on each later Turn of theirs, and so runs out on Turn 9 or after, with 10 in the Mana Zone for the rest of the Game.
+   - If the Mana Deck has fewer cards than it should move, the cards that are there move (a Mana Deck of 1 card still moves its last card); when it is empty nothing moves, the Mana Zone does not grow, and an empty Mana Deck never makes a Player lose. Each Player has 10 mana cards: Player 0 moves 1 on Turn 1 and 2 on each of Turns 3, 5, 7 and 9, so its tenth and last mana card moves on Turn 11 (one card); Player 1 moves 2 on each of Turns 2, 4, 6, 8 and 10, so its Mana Deck is empty after Turn 10. Each then has 10 in the Mana Zone for the rest of the Game.
 
 ### 2. Main
 
@@ -128,7 +128,7 @@ In this order, both for the Player whose zone was found empty (`loser: owner`):
 1. `life_out`: a draw from an empty Life Zone, which a winning attack on a Leader with no Life Card left makes. A Life Zone that is at 0 is not a loss by itself: the Player loses by the hit that finds it empty, so a Leader of `life` 4 is taken by five winning hits.
 2. `deck_out`: a draw from an empty Deck, which the Start phase makes.
 
-The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. If passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves) and the Game ends then. The Game ends at once: no action is accepted afterwards.
+The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves), the Game enters Main, and only then, at the end of the transition, the win conditions are checked and the Game ends. The Game ends at once: no action is accepted afterwards.
 
 **No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead); a draw from the Life Zone happens only in an `attack`, for the defender alone, and an `attack` runs no Start phase. So no transition holds both, and each holds one Player's loss at most.
 
