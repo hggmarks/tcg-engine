@@ -141,17 +141,13 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
     );
 }
 
-/// `lunge` opens the window `battle`, is listed in its `actions` too, and rebinds `target`.
+/// `lunge` opens the window `battle`, is listed in its `actions` too, is in no phase, and rebinds
+/// `target`: only the `opens` clause of the check refuses it.
 fn lunge_ruleset() -> String {
     let yaml = edit(
         LEADER_RULESET,
         "{ id: battle, opened_by: [attack], actions: [block, counter] }",
         "{ id: battle, opened_by: [attack, lunge], actions: [block, counter, lunge] }",
-    );
-    let yaml = edit(
-        &yaml,
-        "actions: [play_creature, boost, attack, pass_turn]",
-        "actions: [play_creature, boost, attack, lunge, pass_turn]",
     );
     edit(
         &yaml,
