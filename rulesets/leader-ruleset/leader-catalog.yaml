@@ -1,7 +1,7 @@
 # Starter card catalog for the Leader Ruleset (rulesets/leader-ruleset/leader-ruleset.yaml).
 # Format: rulesets/formats.md. The names are original.
 
-meta: { ruleset: leader, ruleset_version: 1 }
+meta: { ruleset: leader, ruleset_version: 2 }
 
 cards:
   # Leaders: one per Player, starts in the Leader Zone. The `life` of a Leader is the number of cards
@@ -9,23 +9,25 @@ cards:
   - { id: marshal_veyra, type: leader, fields: { name: "Marshal Veyra", power: 5, life: 4 } }
   - { id: oracle_brisel, type: leader, fields: { name: "Oracle Brisel", power: 5, life: 5 } }
 
-  # Creatures, cost 1 to 6, power 1 to 8.
-  - { id: pebble_imp,    type: creature, fields: { name: "Pebble Imp",    cost: 1, power: 1 } }
-  - { id: thistle_fox,   type: creature, fields: { name: "Thistle Fox",   cost: 1, power: 2 } }
-  - { id: dusk_moth,     type: creature, fields: { name: "Dusk Moth",     cost: 1, power: 3 } }
-  - { id: copper_beetle, type: creature, fields: { name: "Copper Beetle", cost: 2, power: 2 } }
-  - { id: reed_heron,    type: creature, fields: { name: "Reed Heron",    cost: 2, power: 3 } }
-  - { id: lantern_newt,  type: creature, fields: { name: "Lantern Newt",  cost: 2, power: 4 } }
-  - { id: briar_stag,    type: creature, fields: { name: "Briar Stag",    cost: 3, power: 4 } }
-  - { id: quartz_golem,  type: creature, fields: { name: "Quartz Golem",  cost: 3, power: 3 } }
-  - { id: mist_lynx,     type: creature, fields: { name: "Mist Lynx",     cost: 3, power: 5 } }
-  - { id: ridge_bear,    type: creature, fields: { name: "Ridge Bear",    cost: 4, power: 5 } }
-  - { id: tide_warden,   type: creature, fields: { name: "Tide Warden",   cost: 4, power: 4 } }
-  - { id: ember_ox,      type: creature, fields: { name: "Ember Ox",      cost: 4, power: 6 } }
-  - { id: cinder_wyrm,   type: creature, fields: { name: "Cinder Wyrm",   cost: 5, power: 6 } }
-  - { id: glacier_elk,   type: creature, fields: { name: "Glacier Elk",   cost: 5, power: 5 } }
-  - { id: thunder_roc,   type: creature, fields: { name: "Thunder Roc",   cost: 6, power: 7 } }
-  - { id: hollow_titan,  type: creature, fields: { name: "Hollow Titan",  cost: 6, power: 8 } }
+  # Creatures, cost 1 to 6, power 1 to 8. `counter` (cost 1-2: 2, cost 3-4: 1, cost 5-6: 0) is what the card adds
+  # to the Battle Bonus when it counters from the Hand; `blocker` marks the three creatures that may block
+  # (ADR-0074).
+  - { id: pebble_imp,    type: creature, fields: { name: "Pebble Imp",    cost: 1, power: 1, counter: 2, blocker: false } }
+  - { id: thistle_fox,   type: creature, fields: { name: "Thistle Fox",   cost: 1, power: 2, counter: 2, blocker: false } }
+  - { id: dusk_moth,     type: creature, fields: { name: "Dusk Moth",     cost: 1, power: 3, counter: 2, blocker: false } }
+  - { id: copper_beetle, type: creature, fields: { name: "Copper Beetle", cost: 2, power: 2, counter: 2, blocker: false } }
+  - { id: reed_heron,    type: creature, fields: { name: "Reed Heron",    cost: 2, power: 3, counter: 2, blocker: false } }
+  - { id: lantern_newt,  type: creature, fields: { name: "Lantern Newt",  cost: 2, power: 4, counter: 2, blocker: false } }
+  - { id: briar_stag,    type: creature, fields: { name: "Briar Stag",    cost: 3, power: 4, counter: 1, blocker: false } }
+  - { id: quartz_golem,  type: creature, fields: { name: "Quartz Golem",  cost: 3, power: 3, counter: 1, blocker: true } }
+  - { id: mist_lynx,     type: creature, fields: { name: "Mist Lynx",     cost: 3, power: 5, counter: 1, blocker: false } }
+  - { id: ridge_bear,    type: creature, fields: { name: "Ridge Bear",    cost: 4, power: 5, counter: 1, blocker: false } }
+  - { id: tide_warden,   type: creature, fields: { name: "Tide Warden",   cost: 4, power: 4, counter: 1, blocker: true } }
+  - { id: ember_ox,      type: creature, fields: { name: "Ember Ox",      cost: 4, power: 6, counter: 1, blocker: false } }
+  - { id: cinder_wyrm,   type: creature, fields: { name: "Cinder Wyrm",   cost: 5, power: 6, counter: 0, blocker: false } }
+  - { id: glacier_elk,   type: creature, fields: { name: "Glacier Elk",   cost: 5, power: 5, counter: 0, blocker: true } }
+  - { id: thunder_roc,   type: creature, fields: { name: "Thunder Roc",   cost: 6, power: 7, counter: 0, blocker: false } }
+  - { id: hollow_titan,  type: creature, fields: { name: "Hollow Titan",  cost: 6, power: 8, counter: 0, blocker: false } }
 
   # Mana: the mana card has no fields, so one definition serves the whole mana deck.
   - { id: mana, type: mana, fields: {} }

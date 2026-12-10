@@ -454,6 +454,14 @@ impl DeclarativeRuleset {
             (Event::ItemFizzled { item }, Sight::NoCard) => ObservedEvent::ItemFizzled {
                 item: observed_item(observer, item)?,
             },
+            (Event::OpeningItemRebound { param, card, zone }, Sight::NoCard) => {
+                // The Stack is public and the card is in a public zone: the Viewer holds its handle.
+                ObservedEvent::OpeningItemRebound {
+                    param: param.clone(),
+                    card: observer.observed_card(*card).ok_or_else(out_of_step)?,
+                    zone: zone.clone(),
+                }
+            }
             _ => return Err(out_of_step()),
         };
         Ok(Some(projected))

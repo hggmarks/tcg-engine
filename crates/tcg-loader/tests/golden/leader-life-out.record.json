@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 1,
-    "content_hash": "8caf5ae13083558a8adec2237cf5b394af89a1876960e41ec08b481f55f68fc3"
+    "version": 2,
+    "content_hash": "172eb714d9e5f784c2be407702588a0dc588126d18489e988738e296dd4ba3c3"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 1,
-    "content_hash": "d9c943e69a66f84ea636f0d0adb46d7d68ffc223c62bc10385445964e85428b6"
+    "ruleset_version": 2,
+    "content_hash": "3b0adc68cc20106623d929439e993655e9810afab19368a728c8db1d1f392a9a"
   },
   "decks": [
     {
@@ -212,6 +212,10 @@
       ]
     },
     {
+      "kind": "pass",
+      "player": 1
+    },
+    {
       "kind": "declared",
       "player": 0,
       "action": "play_creature",
@@ -272,6 +276,10 @@
       ]
     },
     {
+      "kind": "pass",
+      "player": 1
+    },
+    {
       "kind": "declared",
       "player": 0,
       "action": "attack",
@@ -287,10 +295,25 @@
       ]
     },
     {
+      "kind": "pass",
+      "player": 1
+    },
+    {
       "kind": "declared",
       "player": 0,
       "action": "pass_turn",
       "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 102
+        }
+      ]
     },
     {
       "kind": "declared",
@@ -309,12 +332,31 @@
     },
     {
       "kind": "declared",
+      "player": 0,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 34
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "pass",
+      "player": 0
+    },
+    {
+      "kind": "declared",
       "player": 1,
       "action": "boost",
       "arguments": [
         {
           "kind": "card",
-          "card": 121
+          "card": 116
         },
         {
           "kind": "card",
@@ -359,6 +401,10 @@
       ]
     },
     {
+      "kind": "pass",
+      "player": 1
+    },
+    {
       "kind": "declared",
       "player": 0,
       "action": "attack",
@@ -375,6 +421,25 @@
     },
     {
       "kind": "declared",
+      "player": 1,
+      "action": "block",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 102
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 0
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
       "player": 0,
       "action": "attack",
       "arguments": [
@@ -387,6 +452,10 @@
           "card": 61
         }
       ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
     },
     {
       "kind": "declared",
@@ -414,6 +483,29 @@
           "card": 61
         }
       ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 31
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
     }
   ]
 }

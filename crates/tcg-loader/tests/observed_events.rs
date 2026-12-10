@@ -23,8 +23,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldValue, PhaseId, PlayerStateId, StateName, WinConditionId,
-    ZoneId,
+    ActionId, CardTypeId, Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName,
+    WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -201,7 +201,8 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         | ObservedEvent::CardTurnedConcealed { card, .. }
         | ObservedEvent::ConcealedCardTurnedFaceUp { card, .. }
         | ObservedEvent::ConcealedCardMovedFaceUp { card, .. }
-        | ObservedEvent::CardStateChanged { card, .. } => Some(*card),
+        | ObservedEvent::CardStateChanged { card, .. }
+        | ObservedEvent::OpeningItemRebound { card, .. } => Some(*card),
         ObservedEvent::UnseenCardCreated { .. }
         | ObservedEvent::UnseenCardMoved { .. }
         | ObservedEvent::ZoneShuffled { .. }
@@ -1054,6 +1055,11 @@ fn binds_every_field_with_its_type(event: &ObservedEvent) {
             for bound in &item.bound {
                 let _: &Option<ObservedCard> = &bound.card;
             }
+        }
+        ObservedEvent::OpeningItemRebound { param, card, zone } => {
+            let _: &ParamName = param;
+            let _: &ObservedCard = card;
+            let _: &ZoneId = zone;
         }
     }
 }

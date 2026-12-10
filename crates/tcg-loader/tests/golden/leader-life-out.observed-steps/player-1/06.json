@@ -6,68 +6,93 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 9,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "kind": "phase_began",
+      "phase": "end"
     },
     {
-      "kind": "card_state_changed",
-      "card": 10,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 16,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 17,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "card_moved",
-      "card": 6,
+      "kind": "turn_began",
       "player": 1,
-      "from": "hand",
-      "to": "field"
+      "turn": 4
     },
     {
-      "kind": "card_state_changed",
-      "card": 6,
-      "state": "recently_played",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "kind": "phase_began",
+      "phase": "start"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 15,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "ember_ox",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "boosts",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 16,
+      "player": 1,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 17,
+      "player": 1,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 1,
-    "action": "play_creature",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 6
-      }
-    ]
+    "player": 0,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -90,6 +115,27 @@
               "kind": "bool",
               "value": true
             }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ]
       },
@@ -101,6 +147,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -181,6 +248,7 @@
               3,
               4,
               5,
+              6,
               8,
               13,
               15
@@ -189,9 +257,7 @@
           {
             "kind": "seen",
             "zone": "field",
-            "cards": [
-              6
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -410,7 +476,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -476,7 +542,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -491,7 +557,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -623,7 +689,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -638,7 +704,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -679,6 +745,11 @@
       "value": "5"
     },
     {
+      "card": 2,
+      "field": "counter",
+      "value": "0"
+    },
+    {
       "card": 3,
       "field": "cost",
       "value": "4"
@@ -687,6 +758,11 @@
       "card": 3,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 3,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 4,
@@ -699,6 +775,11 @@
       "value": "8"
     },
     {
+      "card": 4,
+      "field": "counter",
+      "value": "0"
+    },
+    {
       "card": 5,
       "field": "cost",
       "value": "4"
@@ -707,6 +788,11 @@
       "card": 5,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 6,
@@ -719,6 +805,11 @@
       "value": "6"
     },
     {
+      "card": 6,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 8,
       "field": "cost",
       "value": "2"
@@ -729,6 +820,11 @@
       "value": "4"
     },
     {
+      "card": 8,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 13,
       "field": "cost",
       "value": "2"
@@ -737,6 +833,11 @@
       "card": 13,
       "field": "power",
       "value": "3"
+    },
+    {
+      "card": 13,
+      "field": "counter",
+      "value": "2"
     },
     {
       "card": 14,
@@ -749,6 +850,11 @@
       "value": "5"
     },
     {
+      "card": 14,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 15,
       "field": "cost",
       "value": "4"
@@ -757,9 +863,140 @@
       "card": 15,
       "field": "power",
       "value": "6"
+    },
+    {
+      "card": 15,
+      "field": "counter",
+      "value": "1"
     }
   ],
   "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 13
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 15
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_creature",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 16
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 10
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "boost",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 9
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
     {
       "kind": "declared",
       "player": 1,

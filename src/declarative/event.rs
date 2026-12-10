@@ -7,7 +7,9 @@ use super::state::{CardInstanceId, Loss};
 use crate::card_catalog::CardId;
 use crate::player::PlayerId;
 use crate::random::RandomState;
-use crate::ruleset_definition::{Face, FieldValue, PhaseId, PlayerStateId, StateName, ZoneId};
+use crate::ruleset_definition::{
+    Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
+};
 use crate::turn::TurnNumber;
 
 /// A fact that occurred. Applying Events through `GameState::apply` is the only way a declarative
@@ -107,4 +109,13 @@ pub enum Event {
     /// Event of the trace of a Pass, in the place of `ItemResolved`, and nothing of the item's
     /// effects happens. Applying it pops the item, which must be the top one and must Fizzle.
     ItemFizzled { item: StackItem },
+    /// The Opening Item's Bound Card for `param` was replaced by `card`, in `zone` (ADR-0074): the
+    /// effect `rebind` emits it with the card's current zone, in the trace of the Pass that resolved
+    /// the item holding the effect. Applying it replaces the Bound Card in place, not `left`; the
+    /// Stack must not be empty, its bottom item must bind `param`, and the card must be in `zone`.
+    OpeningItemRebound {
+        param: ParamName,
+        card: CardInstanceId,
+        zone: ZoneId,
+    },
 }

@@ -418,7 +418,8 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
         Event::CardMoved { card, .. }
         | Event::CardMovedFaceDown { card, .. }
         | Event::CardTurned { card, .. }
-        | Event::CardStateChanged { card, .. } => {
+        | Event::CardStateChanged { card, .. }
+        | Event::OpeningItemRebound { card, .. } => {
             *card = map(*card);
         }
         Event::ZoneShuffled { order, .. } => {

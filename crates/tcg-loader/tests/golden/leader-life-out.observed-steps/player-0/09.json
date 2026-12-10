@@ -7,7 +7,7 @@
   "events": [
     {
       "kind": "card_state_changed",
-      "card": 0,
+      "card": 7,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -15,24 +15,57 @@
       }
     },
     {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "life",
-      "to": "hand"
+      "kind": "card_state_changed",
+      "card": 11,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 12,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 17,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_moved",
+      "card": 3,
+      "player": 0,
+      "from": "hand",
+      "to": "field"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 3,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
     }
   ],
   "taken": {
     "kind": "declared",
     "player": 0,
-    "action": "attack",
+    "action": "play_creature",
     "arguments": [
       {
         "kind": "card",
-        "card": 0
-      },
-      {
-        "kind": "card",
-        "card": 1
+        "card": 3
       }
     ]
   },
@@ -57,6 +90,27 @@
               "kind": "bool",
               "value": true
             }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
           }
         ]
       },
@@ -68,6 +122,27 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "attacking",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "blocked",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "battle_bonus",
+            "value": {
+              "kind": "int",
+              "value": "0"
             }
           }
         ]
@@ -152,7 +227,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 8
+            "count": 7
           },
           {
             "kind": "seen",
@@ -191,7 +266,7 @@
           {
             "kind": "unseen",
             "zone": "life",
-            "count": 3
+            "count": 4
           },
           {
             "kind": "seen",
@@ -211,7 +286,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -648,6 +723,11 @@
       "value": "5"
     },
     {
+      "card": 2,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 3,
       "field": "cost",
       "value": "4"
@@ -656,6 +736,11 @@
       "card": 3,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 3,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 4,
@@ -668,6 +753,11 @@
       "value": "2"
     },
     {
+      "card": 4,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 5,
       "field": "cost",
       "value": "2"
@@ -678,6 +768,11 @@
       "value": "3"
     },
     {
+      "card": 5,
+      "field": "counter",
+      "value": "2"
+    },
+    {
       "card": 6,
       "field": "cost",
       "value": "3"
@@ -688,6 +783,11 @@
       "value": "5"
     },
     {
+      "card": 6,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 10,
       "field": "cost",
       "value": "4"
@@ -696,6 +796,11 @@
       "card": 10,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 10,
+      "field": "counter",
+      "value": "1"
     },
     {
       "card": 15,
@@ -708,6 +813,11 @@
       "value": "6"
     },
     {
+      "card": 15,
+      "field": "counter",
+      "value": "1"
+    },
+    {
       "card": 16,
       "field": "cost",
       "value": "5"
@@ -716,6 +826,11 @@
       "card": 16,
       "field": "power",
       "value": "5"
+    },
+    {
+      "card": 16,
+      "field": "counter",
+      "value": "0"
     }
   ],
   "legal_actions": [
@@ -772,6 +887,21 @@
         {
           "kind": "card",
           "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 1
         }
       ]
     },

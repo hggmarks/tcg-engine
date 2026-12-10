@@ -135,7 +135,8 @@ impl Observer {
             | Event::DecisionAnswered { .. }
             | Event::ItemPushed { .. }
             | Event::ItemResolved { .. }
-            | Event::ItemFizzled { .. } => Ok(Sight::NoCard),
+            | Event::ItemFizzled { .. }
+            | Event::OpeningItemRebound { .. } => Ok(Sight::NoCard),
         }
     }
 

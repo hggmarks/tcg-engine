@@ -806,6 +806,23 @@ impl ObservedGameState {
             }
             ObservedEvent::ItemResolved { item } => self.pop_top(item, false),
             ObservedEvent::ItemFizzled { item } => self.pop_top(item, true),
+            ObservedEvent::OpeningItemRebound { param, card, zone } => {
+                if !self.holds(*card) {
+                    return Err(misfit);
+                }
+                let opening = self.stack.first_mut().ok_or(misfit)?;
+                let bound = opening
+                    .bound
+                    .iter_mut()
+                    .find(|bound| &bound.param == param)
+                    .ok_or(misfit)?;
+                *bound = ObservedBoundCard {
+                    param: param.clone(),
+                    zone: zone.clone(),
+                    card: Some(*card),
+                };
+                Ok(())
+            }
         }
     }
 

@@ -280,11 +280,12 @@ fn variant(event: &ObservedEvent) -> (usize, &'static str) {
         ObservedEvent::ItemPushed { .. } => (24, "item_pushed"),
         ObservedEvent::ItemResolved { .. } => (25, "item_resolved"),
         ObservedEvent::ItemFizzled { .. } => (26, "item_fizzled"),
+        ObservedEvent::OpeningItemRebound { .. } => (27, "opening_item_rebound"),
     }
 }
 
 /// How many variants `ObservedEvent` has: the largest index of `variant`, plus one.
-const VARIANTS: usize = 27;
+const VARIANTS: usize = 28;
 
 /// A text that needs escaping: quotes, a backslash, a line break, a tab, a control character and
 /// characters beyond ASCII.
@@ -439,6 +440,12 @@ fn every_observed_event() -> Vec<ObservedEvent> {
         ObservedEvent::ItemResolved { item: item() },
         ObservedEvent::ItemFizzled {
             item: stack_items().remove(1),
+        },
+        // The Opening Item's `target` was replaced by the blocker, in the field (ADR-0074).
+        ObservedEvent::OpeningItemRebound {
+            param: ParamName::new("target"),
+            card: h(4),
+            zone: z("field"),
         },
     ]
 }

@@ -291,6 +291,12 @@ pub enum EffectDraft {
         card: RefDraft,
         face: String,
     },
+    /// `rebind: { param, card }`: `card` replaces the Bound Card of `param` in the Opening Item
+    /// (ADR-0074).
+    Rebind {
+        param: String,
+        card: RefDraft,
+    },
     SetState {
         card: RefDraft,
         state: String,

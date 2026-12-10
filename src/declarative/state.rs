@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use super::decision::PendingDecision;
 use super::event::Event;
-use super::stack::StackItem;
+use super::stack::{BoundCard, StackItem};
 use crate::card_catalog::CardId;
 use crate::player::{PlayerId, PlayerOrder};
 use crate::random::RandomState;
 use crate::ruleset_definition::{
-    Face, FieldType, FieldValue, PhaseId, PlayerStateId, PlayerStateSchema, StateName,
+    Face, FieldType, FieldValue, ParamName, PhaseId, PlayerStateId, PlayerStateSchema, StateName,
     WinConditionId, ZoneId,
 };
 use crate::turn::TurnNumber;
@@ -256,6 +256,8 @@ pub enum ApplyError {
     /// A Turn or a phase began while the Stack is not empty: a window closes before the Turn goes
     /// on.
     StackNotEmpty,
+    /// A rebind names a param the Opening Item, the bottom Stack Item, does not bind (ADR-0074).
+    RebindParamNotBound { param: ParamName },
 }
 
 impl fmt::Display for ApplyError {
@@ -341,6 +343,11 @@ impl fmt::Display for ApplyError {
                 write!(f, "the item's Fizzle state does not fit the Event")
             }
             Self::StackNotEmpty => write!(f, "the Stack is not empty"),
+            Self::RebindParamNotBound { param } => write!(
+                f,
+                "the Opening Item binds no param `{}` to rebind",
+                param.as_str()
+            ),
         }
     }
 }
@@ -790,6 +797,38 @@ impl GameState {
             }
             Event::ItemFizzled { item } => {
                 self.pop_top(item, true)?;
+                Ok(())
+            }
+            Event::OpeningItemRebound { param, card, zone } => {
+                let opening = self.stack.first().ok_or(ApplyError::StackEmpty)?;
+                if !opening.bound.iter().any(|bound| &bound.param == param) {
+                    return Err(ApplyError::RebindParamNotBound {
+                        param: param.clone(),
+                    });
+                }
+                let owner = self
+                    .card(*card)
+                    .ok_or(ApplyError::UnknownCard { card: *card })?
+                    .owner;
+                if !self.require_zone(owner, zone)?.contains(card) {
+                    return Err(ApplyError::CardNotInZone {
+                        card: *card,
+                        player: owner,
+                        zone: zone.clone(),
+                    });
+                }
+                if let Some(bound) = self
+                    .stack
+                    .first_mut()
+                    .and_then(|item| item.bound.iter_mut().find(|bound| &bound.param == param))
+                {
+                    *bound = BoundCard {
+                        param: param.clone(),
+                        card: *card,
+                        zone: zone.clone(),
+                        left: false,
+                    };
+                }
                 Ok(())
             }
         }
