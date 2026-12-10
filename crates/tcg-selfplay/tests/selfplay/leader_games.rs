@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (tickets [63] and [64], ADR-0069, ADR-0073): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [66], ADR-0069, ADR-0073, ADR-0074, ADR-0075): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
@@ -9,10 +9,11 @@
 //! `0..100` are replayed from the wire in `wire_replay.rs`, the observation Invariants over them in
 //! `observation_subsets.rs`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
-use tcg_engine::declarative::{CardInstanceId, DeclarativeRuleset, Event, StackSource};
+use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, StackSource};
+use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset_definition::{FieldName, FieldValue};
 use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
@@ -144,6 +145,26 @@ struct LeaderUse {
     /// Battles a counter decided: the attack resolved without a win, its attacker's boosted power
     /// is at least its final target's base power and below that power plus the Battle Bonus.
     counter_decided_battles: usize,
+    /// `play_creature` Actions whose Trigger Resolution fired an on-play ability (ticket [66],
+    /// ADR-0075): Events after the play's own last Event (`recently_played`), a draw or a pause.
+    on_play_fired: usize,
+    /// `attack` Actions of a Leader whose Leader's when-attacking ability fired: Events after the
+    /// push of the item.
+    when_attacking_fired_by_leader: usize,
+    /// `attack` Actions of a creature whose when-attacking ability fired.
+    when_attacking_fired_by_creature: usize,
+    /// Passes that resolved an attack and woke a when-K.O.'d ability: a move from the Mana Deck to
+    /// the Mana Zone, which no other Event of such a Pass is.
+    ko_fired_after_a_battle: usize,
+    /// Answers that woke a when-K.O.'d ability: the same move in the trace of an Answer.
+    ko_fired_after_an_effect: usize,
+    /// `attack` Actions that resolved with a Leader attacker whose power read in the comparison held
+    /// an own-Turn bonus: `oracle_brisel`, or a Leader of a Player who has a `banner_squire` in
+    /// their Field (a Leader attacker is always the Active Player's, so `own_turn` holds).
+    own_turn_attacks: usize,
+    /// `attack` Actions by a creature with `rush` on the Turn it was played (its `recently_played`
+    /// was true).
+    rush_attacks_on_the_turn_of_play: usize,
     /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
     life_out_losses: usize,
     /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
@@ -168,6 +189,13 @@ impl LeaderUse {
         self.blocks += other.blocks;
         self.counters += other.counters;
         self.counter_decided_battles += other.counter_decided_battles;
+        self.on_play_fired += other.on_play_fired;
+        self.when_attacking_fired_by_leader += other.when_attacking_fired_by_leader;
+        self.when_attacking_fired_by_creature += other.when_attacking_fired_by_creature;
+        self.ko_fired_after_a_battle += other.ko_fired_after_a_battle;
+        self.ko_fired_after_an_effect += other.ko_fired_after_an_effect;
+        self.own_turn_attacks += other.own_turn_attacks;
+        self.rush_attacks_on_the_turn_of_play += other.rush_attacks_on_the_turn_of_play;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
     }
@@ -190,11 +218,53 @@ fn definitions_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, CardId> {
         .collect()
 }
 
+/// The owner of every card of the Game, read from the same `CardCreated` Events.
+fn owners_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, PlayerId> {
+    game.creation
+        .opening
+        .trace
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardCreated { card, owner, .. } => Some((*card, *owner)),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The coverage counts of one Game, read from its record, its creation trace and its Event Traces
 /// alone (never by replaying it).
 fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     let mut used = LeaderUse::default();
     let definitions = definitions_of(game);
+    let owners = owners_of(game);
+    // The zone of every card, from the `CardCreated` and `CardMoved` Events seen so far, and the
+    // cards whose `recently_played` is true.
+    let mut zones: BTreeMap<CardInstanceId, String> = BTreeMap::new();
+    let mut recently_played: BTreeSet<CardInstanceId> = BTreeSet::new();
+    for event in game.creation.opening.trace.events() {
+        if let Event::CardCreated { card, zone, .. } = event {
+            zones.insert(*card, zone.as_str().to_string());
+        }
+    }
+    // The own-Turn bonus of a Leader that attacks (ADR-0075): Brisel's own +1, and +1 for each
+    // `banner_squire` of its owner in the Field. The attacker is the Active Player's, so `own_turn`
+    // holds for it. The target is the opponent's: no own-Turn bonus of its owner is active.
+    let own_turn_bonus = |attacker: &CardInstanceId, zones: &BTreeMap<CardInstanceId, String>| {
+        let mut bonus = i64::from(definitions[attacker].as_str() == "oracle_brisel");
+        bonus += i64::try_from(
+            zones
+                .iter()
+                .filter(|(card, zone)| {
+                    zone.as_str() == "field"
+                        && owners.get(*card) == owners.get(attacker)
+                        && definitions[*card].as_str() == "banner_squire"
+                })
+                .count(),
+        )
+        .unwrap_or(0);
+        bonus
+    };
     // Whether a card is a Leader, and its power, from its Card Definition.
     let facts = |card: &CardInstanceId| {
         let definition = ruleset
@@ -243,6 +313,13 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 }
                 // The comparison: the attacker's boosted power against the target's base power plus
                 // the Battle Bonus of the moment (ADR-0074).
+                let bonus_of_turn = if attacker_leader {
+                    own_turn_bonus(attacker, &zones)
+                } else {
+                    0
+                };
+                used.own_turn_attacks += usize::from(bonus_of_turn > 0);
+                let attacker_power = attacker_power + bonus_of_turn;
                 let boosted_power = attacker_power + boosts.get(attacker).copied().unwrap_or(0);
                 let defending_power = target_power + bonus;
                 used.ties += usize::from(boosted_power == defending_power);
@@ -262,6 +339,10 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 used.counter_decided_battles += usize::from(
                     boosted_power >= target_power && boosted_power < defending_power && !won,
                 );
+                used.ko_fired_after_a_battle += usize::from(trace.events().iter().any(|event| {
+                    matches!(event, Event::CardMoved { from, to, .. }
+                        if from.as_str() == "mana_deck" && to.as_str() == "mana_zone")
+                }));
                 let defeated = !target_leader
                     && trace.events().iter().any(|event| {
                         matches!(event, Event::CardMoved { card, to, .. }
@@ -271,9 +352,47 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     usize::from(defeated && boosts.get(target).copied().unwrap_or(0) > 0);
             }
         }
+        if matches!(action, Action::Answer { .. }) {
+            used.ko_fired_after_an_effect += usize::from(trace.events().iter().any(|event| {
+                matches!(event, Event::CardMoved { from, to, .. }
+                    if from.as_str() == "mana_deck" && to.as_str() == "mana_zone")
+            }));
+        }
         if let Some((_, id, arguments)) = declared(action) {
             match id.as_str() {
-                "play_creature" => used.creature_plays += 1,
+                "play_creature" => {
+                    used.creature_plays += 1;
+                    // The play's own Events end with `recently_played`; a trigger's Events (a
+                    // draw, a pause) follow it.
+                    let own_end = trace.events().iter().position(|event| {
+                        matches!(event, Event::CardStateChanged { state, .. }
+                            if state.as_str() == "recently_played")
+                    });
+                    used.on_play_fired += usize::from(
+                        own_end.is_some_and(|end| trace.events().len() > end.saturating_add(1)),
+                    );
+                }
+                "attack" => {
+                    let [tcg_engine::declarative::Argument::Card(attacker), _] = arguments else {
+                        panic!("an `attack` names an attacker and a target: {arguments:?}");
+                    };
+                    // A when-attacking ability fires in the attack's own transition, after the
+                    // push of the item.
+                    let fired = trace
+                        .events()
+                        .iter()
+                        .position(|event| matches!(event, Event::ItemPushed { .. }))
+                        .is_some_and(|push| trace.events().len() > push.saturating_add(1));
+                    if facts(attacker).0 {
+                        used.when_attacking_fired_by_leader += usize::from(fired);
+                    } else {
+                        used.when_attacking_fired_by_creature += usize::from(fired);
+                        used.rush_attacks_on_the_turn_of_play += usize::from(
+                            definitions[attacker].as_str() == "spark_hound"
+                                && recently_played.contains(attacker),
+                        );
+                    }
+                }
                 "boost" => {
                     let [_, tcg_engine::declarative::Argument::Card(host)] = arguments else {
                         panic!("a `boost` names a mana card and a host: {arguments:?}");
@@ -301,6 +420,20 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
         }
         for event in trace.events() {
             match event {
+                Event::CardMoved { card, to, .. } => {
+                    zones.insert(*card, to.as_str().to_string());
+                }
+                Event::CardStateChanged {
+                    card,
+                    state,
+                    value: FieldValue::Bool(value),
+                } if state.as_str() == "recently_played" => {
+                    if *value {
+                        recently_played.insert(*card);
+                    } else {
+                        recently_played.remove(card);
+                    }
+                }
                 Event::CardStateChanged {
                     card,
                     state,
@@ -600,6 +733,22 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ("blocks", used.blocks),
         ("counters", used.counters),
         ("counter_decided_battles", used.counter_decided_battles),
+        ("on_play_fired", used.on_play_fired),
+        (
+            "when_attacking_fired_by_leader",
+            used.when_attacking_fired_by_leader,
+        ),
+        (
+            "when_attacking_fired_by_creature",
+            used.when_attacking_fired_by_creature,
+        ),
+        ("ko_fired_after_a_battle", used.ko_fired_after_a_battle),
+        ("ko_fired_after_an_effect", used.ko_fired_after_an_effect),
+        ("own_turn_attacks", used.own_turn_attacks),
+        (
+            "rush_attacks_on_the_turn_of_play",
+            used.rush_attacks_on_the_turn_of_play,
+        ),
         ("life_out_losses", used.life_out_losses),
     ] {
         assert!(
@@ -638,10 +787,19 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             blocks: 1626,
             counters: 16714,
             counter_decided_battles: 3984,
+            // Ticket [66]: the counts of abilities, re-measured with the pin once the Leader
+            // Ruleset v3 and its decks are in (ADR-0075); and the counts above with them.
+            on_play_fired: 0,
+            when_attacking_fired_by_leader: 0,
+            when_attacking_fired_by_creature: 0,
+            ko_fired_after_a_battle: 0,
+            ko_fired_after_an_effect: 0,
+            own_turn_attacks: 0,
+            rush_attacks_on_the_turn_of_play: 0,
             life_out_losses: 1000,
             deck_out_losses: 0,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0074's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0075's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
