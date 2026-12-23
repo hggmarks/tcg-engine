@@ -1,33 +1,92 @@
 # Starter card catalog for the Leader Ruleset (rulesets/leader-ruleset/leader-ruleset.yaml).
 # Format: rulesets/formats.md. The names are original.
 
-meta: { ruleset: leader, ruleset_version: 2 }
+meta: { ruleset: leader, ruleset_version: 3 }
 
 cards:
   # Leaders: one per Player, starts in the Leader Zone. The `life` of a Leader is the number of cards
   # dealt to its Life Zone at setup.
-  - { id: marshal_veyra, type: leader, fields: { name: "Marshal Veyra", power: 5, life: 4 } }
-  - { id: oracle_brisel, type: leader, fields: { name: "Oracle Brisel", power: 5, life: 5 } }
+  #
+  # Marshal Veyra: when she attacks, if she has at most 3 cards in her Hand, she draws a card (a when-attacking
+  # ability, ADR-0075). Oracle Brisel: +1 power during her own Turn (a continuous Card Effect with `own_turn`).
+  - id: marshal_veyra
+    type: leader
+    fields: { name: "Marshal Veyra", power: 5, life: 4 }
+    effects:
+      - on: { pushed: { action: attack, param: attacker } }
+        if: { lte: [ { count: { zone: hand, player: controller } }, 3 ] }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+  - id: oracle_brisel
+    type: leader
+    fields: { name: "Oracle Brisel", power: 5, life: 5 }
+    effects:
+      - { while: { own_turn: {} }, modify: { field: power, amount: 1 } }
 
   # Creatures, cost 1 to 6, power 1 to 8. `counter` (cost 1-2: 2, cost 3-4: 1, cost 5-6: 0) is what the card adds
   # to the Battle Bonus when it counters from the Hand; `blocker` marks the three creatures that may block
   # (ADR-0074).
-  - { id: pebble_imp,    type: creature, fields: { name: "Pebble Imp",    cost: 1, power: 1, counter: 2, blocker: false } }
-  - { id: thistle_fox,   type: creature, fields: { name: "Thistle Fox",   cost: 1, power: 2, counter: 2, blocker: false } }
-  - { id: dusk_moth,     type: creature, fields: { name: "Dusk Moth",     cost: 1, power: 3, counter: 2, blocker: false } }
-  - { id: copper_beetle, type: creature, fields: { name: "Copper Beetle", cost: 2, power: 2, counter: 2, blocker: false } }
-  - { id: reed_heron,    type: creature, fields: { name: "Reed Heron",    cost: 2, power: 3, counter: 2, blocker: false } }
-  - { id: lantern_newt,  type: creature, fields: { name: "Lantern Newt",  cost: 2, power: 4, counter: 2, blocker: false } }
-  - { id: briar_stag,    type: creature, fields: { name: "Briar Stag",    cost: 3, power: 4, counter: 1, blocker: false } }
-  - { id: quartz_golem,  type: creature, fields: { name: "Quartz Golem",  cost: 3, power: 3, counter: 1, blocker: true } }
-  - { id: mist_lynx,     type: creature, fields: { name: "Mist Lynx",     cost: 3, power: 5, counter: 1, blocker: false } }
-  - { id: ridge_bear,    type: creature, fields: { name: "Ridge Bear",    cost: 4, power: 5, counter: 1, blocker: false } }
-  - { id: tide_warden,   type: creature, fields: { name: "Tide Warden",   cost: 4, power: 4, counter: 1, blocker: true } }
-  - { id: ember_ox,      type: creature, fields: { name: "Ember Ox",      cost: 4, power: 6, counter: 1, blocker: false } }
-  - { id: cinder_wyrm,   type: creature, fields: { name: "Cinder Wyrm",   cost: 5, power: 6, counter: 0, blocker: false } }
-  - { id: glacier_elk,   type: creature, fields: { name: "Glacier Elk",   cost: 5, power: 5, counter: 0, blocker: true } }
-  - { id: thunder_roc,   type: creature, fields: { name: "Thunder Roc",   cost: 6, power: 7, counter: 0, blocker: false } }
-  - { id: hollow_titan,  type: creature, fields: { name: "Hollow Titan",  cost: 6, power: 8, counter: 0, blocker: false } }
+  - { id: pebble_imp,    type: creature, fields: { name: "Pebble Imp",    cost: 1, power: 1, counter: 2, blocker: false, rush: false } }
+  - { id: thistle_fox,   type: creature, fields: { name: "Thistle Fox",   cost: 1, power: 2, counter: 2, blocker: false, rush: false } }
+  - { id: dusk_moth,     type: creature, fields: { name: "Dusk Moth",     cost: 1, power: 3, counter: 2, blocker: false, rush: false } }
+  - { id: copper_beetle, type: creature, fields: { name: "Copper Beetle", cost: 2, power: 2, counter: 2, blocker: false, rush: false } }
+  - { id: reed_heron,    type: creature, fields: { name: "Reed Heron",    cost: 2, power: 3, counter: 2, blocker: false, rush: false } }
+  - { id: lantern_newt,  type: creature, fields: { name: "Lantern Newt",  cost: 2, power: 4, counter: 2, blocker: false, rush: false } }
+  - { id: briar_stag,    type: creature, fields: { name: "Briar Stag",    cost: 3, power: 4, counter: 1, blocker: false, rush: false } }
+  - { id: quartz_golem,  type: creature, fields: { name: "Quartz Golem",  cost: 3, power: 3, counter: 1, blocker: true, rush: false } }
+  - { id: mist_lynx,     type: creature, fields: { name: "Mist Lynx",     cost: 3, power: 5, counter: 1, blocker: false, rush: false } }
+  - { id: ridge_bear,    type: creature, fields: { name: "Ridge Bear",    cost: 4, power: 5, counter: 1, blocker: false, rush: false } }
+  - { id: tide_warden,   type: creature, fields: { name: "Tide Warden",   cost: 4, power: 4, counter: 1, blocker: true, rush: false } }
+  - { id: ember_ox,      type: creature, fields: { name: "Ember Ox",      cost: 4, power: 6, counter: 1, blocker: false, rush: false } }
+  - { id: cinder_wyrm,   type: creature, fields: { name: "Cinder Wyrm",   cost: 5, power: 6, counter: 0, blocker: false, rush: false } }
+  - { id: glacier_elk,   type: creature, fields: { name: "Glacier Elk",   cost: 5, power: 5, counter: 0, blocker: true, rush: false } }
+  - { id: thunder_roc,   type: creature, fields: { name: "Thunder Roc",   cost: 6, power: 7, counter: 0, blocker: false, rush: false } }
+  - { id: hollow_titan,  type: creature, fields: { name: "Hollow Titan",  cost: 6, power: 8, counter: 0, blocker: false, rush: false } }
+
+  # Creatures with abilities (ticket [66], ADR-0075), and one with rush. `rush` lets a creature attack on the
+  # Turn it was played, never on its owner's own first Turn.
+  # Spark Hound: rush.
+  - { id: spark_hound,   type: creature, fields: { name: "Spark Hound",   cost: 1, power: 2, counter: 2, blocker: false, rush: true } }
+  # Herald Finch: on play, its controller draws a card.
+  - id: herald_finch
+    type: creature
+    fields: { name: "Herald Finch", cost: 2, power: 2, counter: 2, blocker: false, rush: false }
+    effects:
+      - on: { enter: field }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+  # Ash Viper: on play, its controller chooses a creature of an opponent's Field with power 3 or less, which is defeated
+  # as an attack defeats it: its boosted cards return to its owner's Mana Zone, tapped, its boosts become 0, and it goes
+  # to the Trash. Nothing is asked when no creature qualifies.
+  - id: ash_viper
+    type: creature
+    fields: { name: "Ash Viper", cost: 3, power: 3, counter: 1, blocker: false, rush: false }
+    effects:
+      - on: { enter: field }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: field, card_type: creature, owner: opponent, where: { lte: [ { ref: victim.power }, 3 ] } }
+          - draw: { player: opponent, from: boost_zone, to: mana_zone, count: { ref: victim.boosts } }
+          - set_state: { card: { ref: victim }, state: boosts, value: 0 }
+          - move: { card: { ref: victim }, to: trash }
+  # Grave Beetle: when K.O.'d, from the Field to the Trash by a battle or an effect, its controller moves a card from the
+  # Mana Deck to the Mana Zone. It fires from the Trash; a counter from the Hand does not fire it.
+  - id: grave_beetle
+    type: creature
+    fields: { name: "Grave Beetle", cost: 2, power: 3, counter: 2, blocker: false, rush: false }
+    effects:
+      - on: { moved: { from: field, to: trash } }
+        do: [ { draw: { player: controller, from: mana_deck, to: mana_zone, count: 1 } } ]
+  # Raider Wolf: when it attacks, its controller draws a card.
+  - id: raider_wolf
+    type: creature
+    fields: { name: "Raider Wolf", cost: 4, power: 5, counter: 1, blocker: false, rush: false }
+    effects:
+      - on: { pushed: { action: attack, param: attacker } }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+  # Banner Squire: during its controller's Turn, their Leader has +1 power while the squire is in the Field.
+  - id: banner_squire
+    type: creature
+    fields: { name: "Banner Squire", cost: 3, power: 2, counter: 1, blocker: false, rush: false }
+    effects:
+      - { while: { own_turn: {} }, scope: { zone: leader_zone, card_type: leader }, modify: { field: power, amount: 1 } }
 
   # Mana: the mana card has no fields, so one definition serves the whole mana deck.
   - { id: mana, type: mana, fields: {} }

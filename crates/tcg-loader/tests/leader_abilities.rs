@@ -941,7 +941,7 @@ fn own_turn_is_false_while_there_is_no_active_player() {
 /// The Game at the start of Main of Turn `turn`, reached by passing from Turn 1 with no arrangement of
 /// the first-Turn flags: seat 0 is active on the odd Turns. Turn 3 and Turn 4 are the first Turns
 /// after each Player's own first Turn.
-fn game_at_turn(ruleset: &DeclarativeRuleset, decks: &[DeckList], turn: u32) -> Game<'_> {
+fn game_at_turn<'a>(ruleset: &'a DeclarativeRuleset, decks: &[DeckList], turn: u32) -> Game<'a> {
     let mut game = Game::new(ruleset, decks, false);
     for taken in 1..turn {
         game.act(pass_turn((taken - 1) % 2));
