@@ -127,7 +127,7 @@ fn leader_with_test_cards(
             "  - {{ id: test_leader_{seat}, type: leader, fields: {{ name: \"Test Leader {seat}\", power: {leader_power}, life: {life} }} }}\n"
         ));
         catalog.push_str(&format!(
-            "  - {{ id: test_creature_{seat}, type: creature, fields: {{ name: \"Test Creature {seat}\", cost: 1, power: {}, counter: 0, blocker: false }} }}\n",
+            "  - {{ id: test_creature_{seat}, type: creature, fields: {{ name: \"Test Creature {seat}\", cost: 1, power: {}, counter: 0, blocker: false, rush: false }} }}\n",
             powers[seat]
         ));
     }

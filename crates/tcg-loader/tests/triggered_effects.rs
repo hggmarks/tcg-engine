@@ -704,14 +704,14 @@ fn identical_runs_produce_identical_states_and_traces() {
 
 #[test]
 fn the_effects_ruleset_declares_the_field_as_its_active_zone() {
-    assert_eq!(definition().effects_active_zone(), Some(&zone("field")));
+    assert_eq!(definition().effects_active_zones(), [zone("field")]);
 }
 
 #[test]
 fn effects_block_loads_and_its_unknown_keys_are_syntax_errors() {
     let draft = parse_ruleset_draft(EFFECTS_RULESET).expect("parses");
     assert_eq!(
-        draft.effects.map(|effects| effects.active_zone),
+        draft.effects.and_then(|effects| effects.active_zone),
         Some("field".to_string())
     );
 
@@ -728,9 +728,11 @@ fn effects_block_loads_and_its_unknown_keys_are_syntax_errors() {
         DefinitionPath::root().key("effects").key("bogus")
     );
 
-    // An effects block without its one key is malformed.
+    // An effects block without its key parses (ADR-0075: the other form is `active_zones`), and the
+    // definition refuses it.
     let yaml = EFFECTS_RULESET.replace("  active_zone: field", "  {}");
-    assert!(parse_ruleset_draft(&yaml).is_err());
+    assert!(parse_ruleset_draft(&yaml).is_ok());
+    assert!(load_ruleset_definition(&yaml).is_err());
 }
 
 // ---- the draw effect in the catalog file
@@ -844,7 +846,7 @@ fn without_an_effects_block_no_trigger_is_eligible() {
     // while the same Action on the real ruleset draws.
     let yaml = EFFECTS_RULESET.replace("effects:\n  active_zone: field", "");
     let without = load_ruleset_definition(&yaml).expect("the ruleset loads without the block");
-    assert_eq!(without.effects_active_zone(), None);
+    assert!(without.effects_active_zones().is_empty());
     let catalog = load_card_catalog(&without, &catalog_yaml()).expect("the test catalog loads");
     let ruleset = DeclarativeRuleset::new(without, catalog);
 

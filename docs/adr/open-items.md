@@ -38,4 +38,5 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
 - ADR-0057: "Options for [56], none taken here" — decided by ADR-0058
 - ADR-0068: "They are decided when a real client or the Format Version policy arrives."
 - ADR-0074: "A Fizzling attack would leave `attacking` and `blocked` set"
+  Still open after ADR-0075 (ticket [66]): Leader Ruleset v3 still cannot Fizzle an attack, since no ability is usable in the window `battle`, the when-attacking triggers only draw, a when-K.O.'d trigger runs after the item resolved, and a counter moves an unbound card. The item passes to the first ticket whose catalog lets a bound card leave while the window is open.
 - ADR-0074: "would refuse the `Pass` that resolves the attack or the counter"

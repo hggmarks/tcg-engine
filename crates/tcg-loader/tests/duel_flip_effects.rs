@@ -539,7 +539,7 @@ fn turned_face_up_does_not_fire_without_an_active_zone() {
     let without_zone = FLIP_RULESET.replace("effects:\n  active_zone: field\n\n", "");
     assert_ne!(without_zone, FLIP_RULESET, "the block is removed");
     let definition = load_ruleset_definition(&without_zone).expect("the ruleset loads");
-    assert_eq!(definition.effects_active_zone(), None);
+    assert!(definition.effects_active_zones().is_empty());
     let catalog = load_card_catalog(&definition, FLIP_CATALOG).expect("the fixture catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
     let decks: Vec<_> = (0..2)

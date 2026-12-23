@@ -637,11 +637,11 @@ fn identical_runs_produce_identical_states_and_traces() {
 #[test]
 fn the_effects_ruleset_declares_its_active_zone() {
     let definition = load_ruleset_definition(RULESET).expect("the Effects Ruleset loads");
-    assert_eq!(definition.effects_active_zone(), Some(&zone("field")));
+    assert_eq!(definition.effects_active_zones(), [zone("field")]);
 
     // A ruleset with no `effects` block has no active zone.
     let small = load_ruleset_definition(SMALL_RULESET).expect("the Small Ruleset loads");
-    assert_eq!(small.effects_active_zone(), None);
+    assert!(small.effects_active_zones().is_empty());
 }
 
 #[test]
@@ -662,10 +662,15 @@ fn the_active_zone_must_be_a_declared_zone() {
 #[test]
 fn the_effects_block_needs_its_active_zone_and_knows_no_other_key() {
     let missing = edit(RULESET, "  active_zone: field", "  {}");
-    let Err(error) = parse_ruleset_draft(&missing) else {
-        panic!("an effects block without an active zone is refused");
-    };
-    assert!(matches!(error.kind, YamlErrorKind::Malformed { .. }));
+    // ADR-0075: with the second form `active_zones`, a block with neither key parses and the
+    // definition names the missing key.
+    assert_eq!(
+        load_ruleset_definition(&missing),
+        Err(LoadError::Definition(DefinitionError {
+            path: path().key("effects"),
+            kind: DefinitionErrorKind::ActiveZoneMissing,
+        }))
+    );
 
     let unknown = edit(
         RULESET,

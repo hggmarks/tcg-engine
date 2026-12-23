@@ -12,20 +12,22 @@ use tcg_engine::ruleset_definition::ActionId;
 /// Golden Observed Steps.
 pub const NAME: &str = "leader-life-out";
 
-/// The Seed of the Golden Game, with the Leader sample decks: seat 0 Marshal Veyra (life 4), seat 1
-/// Oracle Brisel (life 5). With it seat 0 holds `mist_lynx` (31, cost 3, power 5) and `ridge_bear`
-/// (37, cost 4, power 5) by Turns 3 and 5, and seat 1 holds an `ember_ox` (98, cost 4, power 6) by
-/// Turn 4.
-pub const SEED: u64 = 0;
+/// The Seed of the Golden Game, with the Leader sample decks of v3 (ADR-0075): seat 0 Marshal Veyra
+/// (life 4), seat 1 Oracle Brisel (life 5). With it seat 0 holds `mist_lynx` (24, cost 3, power 5)
+/// by Turn 3, a `glacier_elk` (36, cost 5, power 5) by Turn 5 and a `briar_stag` (17, counter 1) by
+/// Turn 6, and seat 1 holds an `ember_ox` (89, cost 4, power 6) by Turn 4 and a `glacier_elk` (91) by
+/// Turn 6. It was re-found over v3 because the decks changed (the abilities of the cards drawn are
+/// not exercised by this script; `leader_abilities.rs` covers them).
+pub const SEED: u64 = 19;
 
 pub const LEADER_0: CardInstanceId = CardInstanceId(0);
 pub const LEADER_1: CardInstanceId = CardInstanceId(61);
 /// The `mist_lynx` of seat 0, which it plays on Turn 3 (3 mana): its power is that of a Leader.
-pub const CREATURE_A: CardInstanceId = CardInstanceId(31);
-/// The `ridge_bear` of seat 0, which it plays on Turn 5 (5 mana).
-pub const CREATURE_B: CardInstanceId = CardInstanceId(37);
+pub const CREATURE_A: CardInstanceId = CardInstanceId(24);
+/// The `glacier_elk` of seat 0 (power 5, cost 5), which it plays on Turn 5 (5 mana).
+pub const CREATURE_B: CardInstanceId = CardInstanceId(36);
 /// The `ember_ox` of seat 1 (power 6), which it plays on Turn 4 (4 mana).
-pub const OX: CardInstanceId = CardInstanceId(98);
+pub const OX: CardInstanceId = CardInstanceId(89);
 /// The last mana card of seat 1's Mana Zone (the `glacier_elk` taps the first five), which it boosts the
 /// `ember_ox` with on Turn 6.
 pub const MANA_1: CardInstanceId = CardInstanceId(116);
@@ -33,9 +35,9 @@ pub const MANA_1: CardInstanceId = CardInstanceId(116);
 pub const MANA_0: CardInstanceId = CardInstanceId(60);
 /// The `glacier_elk` of seat 1 (power 5, a blocker), which it plays on Turn 6 (5 mana) and blocks
 /// with on Turn 7.
-pub const ELK: CardInstanceId = CardInstanceId(102);
-/// The `mist_lynx` of seat 0 (counter 1), which it counters the `ember_ox`'s attack with on Turn 6.
-pub const COUNTER_CARD: CardInstanceId = CardInstanceId(34);
+pub const ELK: CardInstanceId = CardInstanceId(91);
+/// The `briar_stag` of seat 0 (counter 1), which it counters the `ember_ox`'s attack with on Turn 6.
+pub const COUNTER_CARD: CardInstanceId = CardInstanceId(17);
 
 fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     Action::Declared {
@@ -110,7 +112,7 @@ pub fn script() -> Vec<Action> {
         window_pass(1),
         pass(0),
         // Turn 6, seat 1: the `glacier_elk`, a blocker (5 of 6 mana), then the `ember_ox` hits the
-        // Leader of seat 0, 6 against 5. Seat 0 counters with a `mist_lynx` (counter 1): its Pass
+        // Leader of seat 0, 6 against 5. Seat 0 counters with a `briar_stag` (counter 1): its Pass
         // resolves the counter, and 6 against 5 + 1 is a tie, which wins (Life card 1 of 4). The
         // attack taps the `ember_ox`, and seat 1 boosts it with its last mana card: boosts 1.
         play(1, ELK),

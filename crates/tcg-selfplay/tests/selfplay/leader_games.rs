@@ -165,6 +165,10 @@ struct LeaderUse {
     /// `attack` Actions by a creature with `rush` on the Turn it was played (its `recently_played`
     /// was true).
     rush_attacks_on_the_turn_of_play: usize,
+    /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
+    /// asserted equal to 0. v3 still cannot Fizzle an attack (ADR-0075): the open item of ADR-0074
+    /// stays open, and a count above 0 would mean a bound card left while the window was open.
+    fizzled_attacks: usize,
     /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
     life_out_losses: usize,
     /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
@@ -196,6 +200,7 @@ impl LeaderUse {
         self.ko_fired_after_an_effect += other.ko_fired_after_an_effect;
         self.own_turn_attacks += other.own_turn_attacks;
         self.rush_attacks_on_the_turn_of_play += other.rush_attacks_on_the_turn_of_play;
+        self.fizzled_attacks += other.fizzled_attacks;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
     }
@@ -283,6 +288,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     // starts at 0 and the attack that resolves clears it (ADR-0074).
     let mut bonus: i64 = 0;
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
+        used.fizzled_attacks += trace
+            .events()
+            .iter()
+            .filter(|event| {
+                matches!(event, Event::ItemFizzled { item }
+                    if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"))
+            })
+            .count();
         used.life_cards_moved += trace
             .events()
             .iter()
@@ -711,7 +724,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
     // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
     // is not on the list: a deck-out needs about 80 Turns with a main deck of 50, and no Game is
-    // longer than 394 Actions (ADR-0069, ADR-0074). It is covered by the scripted tests of
+    // longer than 423 Actions (ADR-0069, ADR-0074, ADR-0075). It is covered by the scripted tests of
     // `leader_ruleset.rs` instead.
     for (name, count) in [
         ("creature_plays", used.creature_plays),
@@ -756,6 +769,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             "coverage count {name} is 0 over Seeds 0..1000: {used:?}"
         );
     }
+    // No attack Fizzles (ADR-0075): the open item of ADR-0074 stays open until a catalog lets a
+    // bound card leave while the window `battle` is open.
+    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v3");
     // Every Game ends in a Loss, by one reason, and none is drawn.
     assert_eq!(life_out, used.life_out_losses);
     assert_eq!(deck_out, used.deck_out_losses);
@@ -765,37 +781,38 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0074 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0075 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            creature_plays: 12295,
-            creature_attacks_creature: 6205,
-            creature_attacks_leader: 10064,
-            leader_attacks_creature: 3729,
-            leader_attacks_leader: 5808,
-            ties: 4083,
-            failed_attacks: 11111,
-            life_cards_moved: 7062,
-            boosts_onto_leader: 25426,
-            boosts_onto_creature: 46397,
-            boost_decided_attacks: 3573,
-            boosted_hosts_defeated: 4843,
-            boosted_cards_returned_at_start: 51609,
-            blocks: 1626,
-            counters: 16714,
-            counter_decided_battles: 3984,
-            // Ticket [66]: the counts of abilities, re-measured with the pin once the Leader
-            // Ruleset v3 and its decks are in (ADR-0075); and the counts above with them.
-            on_play_fired: 0,
-            when_attacking_fired_by_leader: 0,
-            when_attacking_fired_by_creature: 0,
-            ko_fired_after_a_battle: 0,
-            ko_fired_after_an_effect: 0,
-            own_turn_attacks: 0,
-            rush_attacks_on_the_turn_of_play: 0,
+            creature_plays: 12950,
+            creature_attacks_creature: 6441,
+            creature_attacks_leader: 10333,
+            leader_attacks_creature: 3837,
+            leader_attacks_leader: 5919,
+            ties: 3699,
+            failed_attacks: 11478,
+            life_cards_moved: 7202,
+            boosts_onto_leader: 25748,
+            boosts_onto_creature: 46962,
+            boost_decided_attacks: 3429,
+            boosted_hosts_defeated: 4922,
+            boosted_cards_returned_at_start: 52370,
+            blocks: 1702,
+            counters: 19622,
+            counter_decided_battles: 3952,
+            // Ticket [66]: the counts of abilities (ADR-0075); the counts above are re-measured
+            // over v3 with them.
+            on_play_fired: 772,
+            when_attacking_fired_by_leader: 2687,
+            when_attacking_fired_by_creature: 434,
+            ko_fired_after_a_battle: 76,
+            ko_fired_after_an_effect: 12,
+            own_turn_attacks: 5185,
+            rush_attacks_on_the_turn_of_play: 297,
+            fizzled_attacks: 0,
             life_out_losses: 1000,
             deck_out_losses: 0,
         },
