@@ -72,7 +72,7 @@ pub struct RulesetDefinition {
     pub(super) windows: Vec<Window>,
     pub(super) turn: Option<TurnStructure>,
     pub(super) win_conditions: Vec<WinCondition>,
-    pub(super) effects_active_zone: Option<ZoneId>,
+    pub(super) effects_active_zones: Vec<ZoneId>,
 }
 
 impl RulesetDefinition {
@@ -158,14 +158,22 @@ impl RulesetDefinition {
         &self.win_conditions
     }
 
-    /// The Active Zone, where Card Effects act (`effects.active_zone`): a Field Modifier applies
-    /// only to a card in it (ADR-0024) and a `turn_start` trigger is eligible only there
-    /// (ADR-0023); an `enter` trigger fires on arrival in the zone it names, whichever zone that is,
-    /// and a `turned_face_up` trigger wherever its card is (ADR-0050). `None` when the ruleset
-    /// declares none, and no Card Effect is then ever active: no modifier applies and no trigger is
-    /// eligible, `enter` and `turned_face_up` included.
-    pub fn effects_active_zone(&self) -> Option<&ZoneId> {
-        self.effects_active_zone.as_ref()
+    /// The Active Zones, where Card Effects act (`effects.active_zone` or `effects.active_zones`,
+    /// ADR-0075), in the order the block declares them, which is the scan order: a Field Modifier
+    /// applies from a carrier in any of them and only from them (ADR-0024), a `turn_start` or
+    /// `pushed` trigger is eligible only while its card is in one (ADR-0023, ADR-0075), an activated
+    /// ability is usable from any of them (ADR-0038); an `enter` trigger fires on arrival in the zone
+    /// it names, whichever zone that is, and `turned_face_up` and `moved` wherever their card is
+    /// (ADR-0050, ADR-0075). Empty when the ruleset declares none, and no Card Effect is then ever
+    /// active: no modifier applies and no trigger is eligible, `enter`, `turned_face_up` and `moved`
+    /// included.
+    pub fn effects_active_zones(&self) -> &[ZoneId] {
+        &self.effects_active_zones
+    }
+
+    /// Whether `zone` is one of the Active Zones (ADR-0075).
+    pub fn is_effects_active_zone(&self, zone: &ZoneId) -> bool {
+        self.effects_active_zones.contains(zone)
     }
 }
 
@@ -657,6 +665,9 @@ pub enum Expression {
     ZoneCount(ZoneCount),
     /// Holds on the Game's first Turn only: the Turn Number is 1 (ADR-0042). Bool.
     FirstTurn,
+    /// Holds while a Turn is in progress and the Active Player is the owner of `self` (ADR-0075).
+    /// Bool; a Card Effect's only.
+    OwnTurn,
 }
 
 /// `{ count: { zone, player } }`: the number of cards in the zone of one Player, derived from the

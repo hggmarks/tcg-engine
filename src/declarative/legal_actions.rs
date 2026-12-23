@@ -89,12 +89,17 @@ impl DeclarativeRuleset {
             }
         }
         // Then, in a window that allows abilities, the activated abilities of the actor's cards in
-        // the Active Zone, in ascending Card Instance Id, then Ability Index (ADR-0038).
-        if let (true, Some(active)) = (abilities, self.definition().effects_active_zone()) {
+        // any Active Zone, in ascending Card Instance Id, then Ability Index (ADR-0038, ADR-0075).
+        if abilities {
             let mut mine: Vec<CardInstanceId> = state
                 .cards()
                 .iter()
-                .filter(|card| card.owner() == actor && state.zone_of(card.id()) == Some(active))
+                .filter(|card| {
+                    card.owner() == actor
+                        && state
+                            .zone_of(card.id())
+                            .is_some_and(|zone| self.definition().is_effects_active_zone(zone))
+                })
                 .map(CardInstance::id)
                 .collect();
             mine.sort();

@@ -66,6 +66,17 @@ pub enum TriggerMatcherDraft {
     TurnStart,
     /// `turned_face_up`: the card itself was turned face-up.
     TurnedFaceUp,
+    /// `moved: { from, to }`: the card itself moved from `from` to `to` (ADR-0075).
+    Moved {
+        from: String,
+        to: String,
+    },
+    /// `pushed: { action, param }`: an Action was pushed binding the card itself to `param`
+    /// (ADR-0075).
+    Pushed {
+        action: String,
+        param: String,
+    },
     Other(String),
 }
 

@@ -6,8 +6,8 @@ use super::error::CatalogError;
 use crate::content_hash::ContentHash;
 use crate::id::id_type;
 use crate::ruleset_definition::{
-    CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, ParamName, RulesetDefinition,
-    RulesetId, RulesetVersion, ZoneId,
+    ActionId, CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, ParamName,
+    RulesetDefinition, RulesetId, RulesetVersion, ZoneId,
 };
 
 id_type!(
@@ -215,6 +215,12 @@ pub enum TriggerMatcher {
     /// The card itself was turned face-up (`CardTurned` to `up`): a flip summon, a flip by an
     /// attack. Not a card that moved into a zone face-up, nor one turned face-down.
     TurnedFaceUp,
+    /// `moved: { from, to }`: the card itself moved from `from` to `to` (`CardMoved`), wherever it is
+    /// when the Event is scanned (ADR-0075).
+    Moved { from: ZoneId, to: ZoneId },
+    /// `pushed: { action, param }`: `ItemPushed` with source `StackSource::Action(action)` binding
+    /// the card itself to `param`, while the card is in an Active Zone (ADR-0075).
+    Pushed { action: ActionId, param: ParamName },
 }
 
 /// `while` and `modify`: while the condition holds, the Field Modifier applies to the carrying

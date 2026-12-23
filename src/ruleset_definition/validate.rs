@@ -5,10 +5,10 @@ use std::num::NonZeroU32;
 
 use super::draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    EffectDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft, InstanceStateDraft,
-    ParamAlternativeDraft, ParamCardsDraft, ParamDraft, PhaseDraft, PlayerStateDraft, RulesetDraft,
-    SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft,
-    WindowDraft,
+    EffectDraft, EffectsDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft,
+    InstanceStateDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft, PhaseDraft,
+    PlayerStateDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft,
+    WinConditionWhenDraft, WindowDraft,
 };
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
@@ -318,16 +318,10 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         )?);
     }
 
-    let effects_active_zone = effects
-        .as_ref()
-        .map(|effects| {
-            validate_zone_reference(
-                &effects.active_zone,
-                &valid_zones,
-                DefinitionPath::root().key("effects").key("active_zone"),
-            )
-        })
-        .transpose()?;
+    let effects_active_zones = match &effects {
+        Some(effects) => validate_active_zones(effects, &valid_zones)?,
+        None => Vec::new(),
+    };
 
     // A window that allows abilities in a ruleset where no Card Effect is ever active could never
     // do anything (ADR-0038).
@@ -336,20 +330,24 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             .key("windows")
             .id(window.id.as_str())
             .key("abilities");
-        let Some(active) = &effects_active_zone else {
+        if effects_active_zones.is_empty() {
             return fail(at, DefinitionErrorKind::AbilitiesWithoutActiveZone);
-        };
-        // The card of an ability is bound in the Active Zone and the Stack is public (ADR-0038).
-        let public = valid_zones
-            .iter()
-            .any(|zone| &zone.id == active && zone.visibility == Visibility::Public);
-        if !public {
-            return fail(
-                at,
-                DefinitionErrorKind::AbilitiesActiveZoneNotPublic {
-                    zone: active.as_str().to_string(),
-                },
-            );
+        }
+        // The card of an ability is bound in an Active Zone and the Stack is public (ADR-0038):
+        // every Active Zone is public, and the first that is not, in the declared order, is named
+        // (ADR-0075).
+        for active in &effects_active_zones {
+            let public = valid_zones
+                .iter()
+                .any(|zone| &zone.id == active && zone.visibility == Visibility::Public);
+            if !public {
+                return fail(
+                    at,
+                    DefinitionErrorKind::AbilitiesActiveZoneNotPublic {
+                        zone: active.as_str().to_string(),
+                    },
+                );
+            }
         }
     }
 
@@ -372,8 +370,42 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         windows: valid_windows,
         turn: valid_turn,
         win_conditions: valid_win_conditions,
-        effects_active_zone,
+        effects_active_zones,
     })
+}
+
+/// The Active Zones of the `effects` block (ADR-0024, ADR-0075): exactly one of the two forms, each
+/// zone declared and none repeated, in the order the block gives them.
+fn validate_active_zones(
+    effects: &EffectsDraft,
+    zones: &[Zone],
+) -> Result<Vec<ZoneId>, DefinitionError> {
+    let block = DefinitionPath::root().key("effects");
+    match (&effects.active_zone, &effects.active_zones) {
+        (Some(_), Some(_)) => fail(block, DefinitionErrorKind::ActiveZoneFormsBoth),
+        (None, None) => fail(block, DefinitionErrorKind::ActiveZoneMissing),
+        (Some(zone), None) => {
+            validate_zone_reference(zone, zones, block.key("active_zone")).map(|zone| vec![zone])
+        }
+        (None, Some(list)) => {
+            let at = block.key("active_zones");
+            if list.is_empty() {
+                return fail(at, DefinitionErrorKind::ActiveZonesEmpty);
+            }
+            let mut valid: Vec<ZoneId> = Vec::with_capacity(list.len());
+            for (index, id) in list.iter().enumerate() {
+                let zone = validate_zone_reference(id, zones, at.clone().index(index))?;
+                if valid.contains(&zone) {
+                    return fail(
+                        at.index(index),
+                        DefinitionErrorKind::ActiveZoneRepeated { zone: id.clone() },
+                    );
+                }
+                valid.push(zone);
+            }
+            Ok(valid)
+        }
+    }
 }
 
 /// What the steps of a turn are validated against.

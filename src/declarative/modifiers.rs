@@ -1,12 +1,13 @@
 //! Field Modifiers as derived reads (ADR-0024, ADR-0025).
 //!
 //! A Continuous Card Effect adds an amount to an int field of the card that carries it, or of every
-//! card its Modifier Scope matches, while its carrier is in the Active Zone and a condition holds.
+//! card its Modifier Scope matches, while its carrier is in an Active Zone and a condition holds
+//! (any of the ruleset's Active Zones, ADR-0075).
 //! Nothing here writes: the sum is computed from the GameState each time a field is read, so it can
 //! never disagree with the state it was derived from.
 //!
 //! [`modifier_sum`] takes the whole GameState and the card being read, not just that card's own
-//! definition: it scans the carriers in the Active Zone. Nothing that calls it knows about scopes.
+//! definition: it scans the carriers in the Active Zones. Nothing that calls it knows about scopes.
 
 use super::action::Rejection;
 use super::arguments::BoundCards;
@@ -18,7 +19,7 @@ use crate::ruleset_definition::{FieldName, ParamName};
 
 /// The sum the active Field Modifiers add to the int field `field` of `card`'s definition,
 /// computed at read time (ADR-0024, ADR-0025). A modifier is active while its carrying card is in
-/// the effects active zone and its `while` holds; `while` reads base values only. It reaches `card`
+/// any of the effects active zones (ADR-0075) and its `while` holds; `while` reads base values only. It reaches `card`
 /// when it has no scope and `card` is its carrier, or when `card` matches its Modifier Scope.
 pub(super) fn modifier_sum(
     ruleset: &DeclarativeRuleset,
@@ -26,9 +27,10 @@ pub(super) fn modifier_sum(
     card: CardInstanceId,
     field: &FieldName,
 ) -> Result<i64, Rejection> {
-    let Some(active_zone) = ruleset.definition().effects_active_zone() else {
+    let active_zones = ruleset.definition().effects_active_zones();
+    if active_zones.is_empty() {
         return Ok(0);
-    };
+    }
     let overflow = || Rejection::DerivedValueOverflow {
         card,
         field: field.clone(),
@@ -44,51 +46,56 @@ pub(super) fn modifier_sum(
         .card(target.definition())
         .ok_or(Rejection::CardDataMismatch { card })?;
     let target_zone = state.zone_of(card);
-    let mut sum = if target_zone == Some(active_zone) {
-        own_modifier_sum(ruleset, state, card, target_definition, field)?
-    } else {
-        0
-    };
-    // The carriers of set-scoped modifiers are in the active zone, whichever zone `card` is in.
-    for &player in state.player_order().players() {
-        let Some(carriers) = state.zone(player, active_zone) else {
-            continue;
+    let mut sum =
+        if target_zone.is_some_and(|zone| ruleset.definition().is_effects_active_zone(zone)) {
+            own_modifier_sum(ruleset, state, card, target_definition, field)?
+        } else {
+            0
         };
-        for &carrier in carriers {
-            let Some(carrier_definition) = state
-                .card(carrier)
-                .and_then(|instance| ruleset.catalog().card(instance.definition()))
-            else {
-                return Err(Rejection::CardDataMismatch { card: carrier });
+    // The carriers of set-scoped modifiers are in an Active Zone, whichever zone `card` is in: the
+    // scan takes the Players in Player Order, then the Active Zones in declared order, then the
+    // stored order of each zone (ADR-0075).
+    for &player in state.player_order().players() {
+        for active_zone in active_zones {
+            let Some(carriers) = state.zone(player, active_zone) else {
+                continue;
             };
-            for effect in carrier_definition.effects() {
-                let CardEffect::Continuous(continuous) = effect else {
-                    continue;
+            for &carrier in carriers {
+                let Some(carrier_definition) = state
+                    .card(carrier)
+                    .and_then(|instance| ruleset.catalog().card(instance.definition()))
+                else {
+                    return Err(Rejection::CardDataMismatch { card: carrier });
                 };
-                let Some(scope) = continuous.scope() else {
-                    continue;
-                };
-                if continuous.modify().field() != field
-                    || target_zone != Some(scope.zone())
-                    || target_definition.card_type() != scope.card_type()
-                    || (carrier == card && !scope.include_self())
-                {
-                    continue;
+                for effect in carrier_definition.effects() {
+                    let CardEffect::Continuous(continuous) = effect else {
+                        continue;
+                    };
+                    let Some(scope) = continuous.scope() else {
+                        continue;
+                    };
+                    if continuous.modify().field() != field
+                        || target_zone != Some(scope.zone())
+                        || target_definition.card_type() != scope.card_type()
+                        || (carrier == card && !scope.include_self())
+                    {
+                        continue;
+                    }
+                    let reaches = match scope.owner() {
+                        ScopeOwner::Controller => target_owner == player,
+                        ScopeOwner::Opponent => target_owner != player,
+                    };
+                    if !reaches {
+                        continue;
+                    }
+                    let bound = BoundCards::of(ParamName::new("self"), carrier);
+                    if !expression::holds_base(ruleset, state, &bound, continuous.condition())? {
+                        continue;
+                    }
+                    sum = sum
+                        .checked_add(continuous.modify().amount())
+                        .ok_or_else(overflow)?;
                 }
-                let reaches = match scope.owner() {
-                    ScopeOwner::Controller => target_owner == player,
-                    ScopeOwner::Opponent => target_owner != player,
-                };
-                if !reaches {
-                    continue;
-                }
-                let bound = BoundCards::of(ParamName::new("self"), carrier);
-                if !expression::holds_base(ruleset, state, &bound, continuous.condition())? {
-                    continue;
-                }
-                sum = sum
-                    .checked_add(continuous.modify().amount())
-                    .ok_or_else(overflow)?;
             }
         }
     }
@@ -96,7 +103,7 @@ pub(super) fn modifier_sum(
 }
 
 /// The part of the sum that comes from the Card Effects of `card` itself that have no scope; `card`
-/// is in the active zone and `definition` is its Card Definition.
+/// is in an active zone and `definition` is its Card Definition.
 fn own_modifier_sum(
     ruleset: &DeclarativeRuleset,
     state: &GameState,

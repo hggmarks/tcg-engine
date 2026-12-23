@@ -496,6 +496,14 @@ fn check_expression(
             }
             Ok((Expression::FirstTurn, FieldType::Bool))
         }
+        // The owner of `self` is the Player whose Turn it is: only a Card Effect has a `self`
+        // (ADR-0075).
+        ExpressionDraft::OwnTurn => {
+            if refs.scope != Scope::CardEffect {
+                return fail(at, DefinitionErrorKind::OwnTurnOutsideCardEffect);
+            }
+            Ok((Expression::OwnTurn, FieldType::Bool))
+        }
         ExpressionDraft::Eq(left, right) => {
             let at = at.key("eq");
             let (left, expected) = check_expression(left, refs, at.clone().index(0))?;
@@ -810,7 +818,8 @@ pub(super) fn reads_player_state(expression: &Expression) -> bool {
         | Expression::Value(_)
         | Expression::IsCardType { .. }
         | Expression::ZoneCount(_)
-        | Expression::FirstTurn => false,
+        | Expression::FirstTurn
+        | Expression::OwnTurn => false,
         Expression::Eq(left, right)
         | Expression::Gt(left, right)
         | Expression::Gte(left, right)
@@ -835,7 +844,8 @@ pub(super) fn params_read(expression: &Expression) -> Vec<&ParamName> {
             Expression::Literal(_)
             | Expression::PlayerValue(_)
             | Expression::ZoneCount(_)
-            | Expression::FirstTurn => {}
+            | Expression::FirstTurn
+            | Expression::OwnTurn => {}
             Expression::Value(value) => note(found, &value.param),
             Expression::IsCardType { card, .. } => note(found, &card.param),
             Expression::Eq(left, right)

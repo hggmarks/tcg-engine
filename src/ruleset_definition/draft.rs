@@ -27,11 +27,14 @@ pub struct RulesetDraft {
     pub effects: Option<EffectsDraft>,
 }
 
-/// The `effects` block of the ruleset file (ADR-0023, ADR-0024).
+/// The `effects` block of the ruleset file (ADR-0023, ADR-0024, ADR-0075). Exactly one of the two
+/// forms is given; validation rejects both and neither.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EffectsDraft {
-    /// The zone where Card Effects act.
-    pub active_zone: String,
+    /// `active_zone: <zone>`, the one-zone form (ADR-0024), kept so the frozen rulesets load unchanged.
+    pub active_zone: Option<String>,
+    /// `active_zones: [<zone>, ...]`, the several-zone form (ADR-0075).
+    pub active_zones: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,6 +237,8 @@ pub enum ExpressionDraft {
     },
     /// `first_turn: {}` (ADR-0042).
     FirstTurn,
+    /// `own_turn: {}` (ADR-0075).
+    OwnTurn,
 }
 
 /// The text of a ref, such as `card` or `card.cost`; the engine parses it.

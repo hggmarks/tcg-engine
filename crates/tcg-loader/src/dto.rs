@@ -57,11 +57,16 @@ struct PlayerStateDto {
     init: ScalarDto,
 }
 
-/// The `effects` block: the zone where Card Effects act.
+/// The `effects` block: the zone where Card Effects act (`active_zone`, ADR-0024) or the zones
+/// (`active_zones`, ADR-0075). A key that is present must have a value (a null is not accepted);
+/// which forms are given, and whether they mix, is the engine's to decide.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EffectsDto {
-    active_zone: String,
+    #[serde(default, deserialize_with = "some")]
+    active_zone: Option<String>,
+    #[serde(default, deserialize_with = "some")]
+    active_zones: Option<Vec<String>>,
 }
 
 /// A value of a key that is present: unlike `Option`, a null is not accepted as `None`.
@@ -174,6 +179,8 @@ pub(crate) enum ExpressionDto {
     Count(CountDto),
     /// `first_turn: {}` (ADR-0042).
     FirstTurn,
+    /// `own_turn: {}` (ADR-0075).
+    OwnTurn,
 }
 
 /// The map of `count`: the zone and, which validation requires, the `player` whose zone it is.
@@ -200,6 +207,7 @@ const EXPRESSION_KEYS: &[&str] = &[
     "is_card_type",
     "count",
     "first_turn",
+    "own_turn",
 ];
 
 /// Reads the value of the operator `key`, whose key was just read from `map`, and checks that it
@@ -265,6 +273,10 @@ fn read_operator<'de, A: MapAccess<'de>>(
         "first_turn" => {
             let EmptyDto {} = map.next_value()?;
             ExpressionDto::FirstTurn
+        }
+        "own_turn" => {
+            let EmptyDto {} = map.next_value()?;
+            ExpressionDto::OwnTurn
         }
         other => return Err(de::Error::unknown_variant(other, EXPRESSION_KEYS)),
     };
@@ -407,6 +419,7 @@ impl ExpressionDto {
                 player: count.player,
             },
             Self::FirstTurn => ExpressionDraft::FirstTurn,
+            Self::OwnTurn => ExpressionDraft::OwnTurn,
         }
     }
 }
@@ -1312,6 +1325,7 @@ impl RulesetDto {
                 .collect(),
             effects: self.effects.map(|effects| EffectsDraft {
                 active_zone: effects.active_zone,
+                active_zones: effects.active_zones,
             }),
         }
     }
