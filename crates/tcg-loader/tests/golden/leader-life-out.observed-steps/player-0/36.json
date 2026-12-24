@@ -6,7 +6,25 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
+      "kind": "card_state_changed",
+      "card": 3,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
       "item": {
         "controller": 0,
         "source": {
@@ -26,34 +44,22 @@
           }
         ]
       }
-    },
-    {
-      "kind": "draw_from_empty_zone",
-      "player": 1,
-      "zone": "life"
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
-      "value": {
-        "kind": "bool",
-        "value": false
-      }
-    },
-    {
-      "kind": "game_ended",
-      "losses": [
-        {
-          "player": 1,
-          "reason": "life_out"
-        }
-      ]
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 0,
+    "action": "attack",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 3
+      },
+      {
+        "kind": "card",
+        "card": 1
+      }
+    ]
   },
   "state": {
     "players": [
@@ -63,16 +69,29 @@
     "active_player": 0,
     "turn_number": 9,
     "phase": "main",
-    "outcome": {
-      "losses": [
-        {
-          "player": 1,
-          "reason": "life_out"
-        }
-      ]
-    },
+    "outcome": null,
     "pending": null,
-    "stack": [],
+    "stack": [
+      {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "field",
+            "card": 3
+          },
+          {
+            "param": "target",
+            "zone": "leader_zone",
+            "card": 1
+          }
+        ]
+      }
+    ],
     "player_state": [
       {
         "player": 0,
@@ -88,7 +107,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -223,12 +242,12 @@
           {
             "kind": "unseen",
             "zone": "deck",
-            "count": 36
+            "count": 35
           },
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 12
+            "count": 13
           },
           {
             "kind": "seen",
@@ -301,6 +320,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -308,7 +334,7 @@
       {
         "card": 1,
         "owner": 1,
-        "definition": "oracle_brisel",
+        "definition": "keeper_odran",
         "state": [
           {
             "state": "tapped",
@@ -322,6 +348,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -352,6 +385,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -380,6 +420,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -410,6 +457,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -417,7 +471,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "briar_stag",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -438,6 +492,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -468,6 +529,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -496,7 +564,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -511,7 +579,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -520,7 +588,7 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "copper_beetle",
+        "definition": "tinker_mole",
         "state": [
           {
             "state": "tapped",
@@ -541,6 +609,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -631,6 +706,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -659,6 +741,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -749,6 +838,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -778,6 +874,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -806,6 +909,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -895,6 +1005,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -1007,7 +1124,7 @@
     {
       "card": 5,
       "field": "power",
-      "value": "4"
+      "value": "3"
     },
     {
       "card": 5,
@@ -1037,7 +1154,7 @@
     {
       "card": 10,
       "field": "power",
-      "value": "2"
+      "value": "1"
     },
     {
       "card": 10,

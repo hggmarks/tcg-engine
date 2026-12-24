@@ -281,6 +281,7 @@ fn draft_with(params: Vec<ParamDraft>, effects: Vec<EffectDraft>) -> RulesetDraf
             id: "main".to_string(),
             automatic: None,
             actions: Some(vec!["attack".to_string(), "pass_turn".to_string()]),
+            abilities: false,
         }],
     });
     draft

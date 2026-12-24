@@ -79,8 +79,9 @@ pub enum DefinitionErrorKind {
     /// Card Effect is addressed the same way, and the selectors that exist depend on the context
     /// (ADR-0041).
     UnknownPlayerSelector { selector: String },
-    /// A `count` of a draw or a move (it is 0), such as `setup[1].draw.count` or
-    /// `turn.phases[start].automatic[3].move.count`.
+    /// A `count` of a draw, a move or a `tap` cost (it is below 1), such as `setup[1].draw.count`,
+    /// `turn.phases[start].automatic[3].move.count` or `actions[play_creature].cost[0].tap.count`
+    /// (ADR-0076).
     InvalidCount,
     /// The `player` of a `draw` effect, such as `cards[goblin].effects[0].do[0].draw.player`: it
     /// is `controller`, `active` or `opponent` (ADR-0071).
@@ -229,15 +230,19 @@ pub enum DefinitionErrorKind {
     ActiveZonesEmpty,
     /// `effects.active_zones[2]`: the zone is already in the list at an earlier place (ADR-0075).
     ActiveZoneRepeated { zone: String },
-    /// `windows[attack_response].abilities`: a window with `abilities: true` in a ruleset without
-    /// `effects.active_zone`, where no Card Effect is ever active, so the flag could never do
-    /// anything (ADR-0038).
+    /// `windows[attack_response].abilities` (or `turn.phases[main].abilities`, ADR-0076): a window
+    /// or an action phase with `abilities: true` in a ruleset without `effects.active_zone`, where
+    /// no Card Effect is ever active, so the flag could never do anything (ADR-0038).
     AbilitiesWithoutActiveZone,
-    /// `windows[attack_response].abilities`: a window with `abilities: true` in a ruleset one of
-    /// whose Active Zones is not `public`. The card of an ability is bound in an Active Zone and the
-    /// Stack is public (ADR-0037, ADR-0038); `zone` is the first Active Zone, in the declared
-    /// order, that is not public (ADR-0075).
+    /// `windows[attack_response].abilities` (or `turn.phases[main].abilities`, ADR-0076): a window
+    /// or an action phase with `abilities: true` in a ruleset one of whose Active Zones is not
+    /// `public`. The card of an ability is bound in an Active Zone and the Stack is public
+    /// (ADR-0037, ADR-0038); `zone` is the first Active Zone, in the declared order, that is not
+    /// public (ADR-0075).
     AbilitiesActiveZoneNotPublic { zone: String },
+    /// `turn.phases[start].abilities`: an automatic phase with `abilities: true`. Only an action
+    /// phase has a Player who may activate (ADR-0076).
+    AbilitiesInAutomaticPhase,
     /// At `actions[x].params[p].from_item_below`: only an activated ability's param binds from the
     /// Stack Item below (ADR-0051); an action's param is chosen by the Player.
     FromItemBelowOutsideActivatedAbility,
@@ -374,7 +379,7 @@ impl fmt::Display for DefinitionErrorKind {
                 f,
                 "`{selector}` is not a player selector here; the selectors depend on where it stands (`each`, `active`, `opponent`, `controller`)"
             ),
-            Self::InvalidCount => write!(f, "a draw or a move must take at least 1 card"),
+            Self::InvalidCount => write!(f, "a draw, a move or a tap must take at least 1 card"),
             Self::UnknownEffectPlayer { player } => write!(
                 f,
                 "`{player}` is not a player of an effect; they are `controller`, `active` and `opponent`"
@@ -517,7 +522,7 @@ impl fmt::Display for DefinitionErrorKind {
             ),
             Self::AbilitiesWithoutActiveZone => write!(
                 f,
-                "a window allows abilities, but the ruleset declares no Active Zone (`effects`)"
+                "a window or an action phase allows abilities, but the ruleset declares no Active Zone (`effects`)"
             ),
             Self::WindowsNeedTwoPlayers { players } => write!(
                 f,
@@ -552,7 +557,10 @@ impl fmt::Display for DefinitionErrorKind {
             ),
             Self::AbilitiesActiveZoneNotPublic { zone } => write!(
                 f,
-                "a window allows abilities, but the Active Zone `{zone}` is not public"
+                "a window or an action phase allows abilities, but the Active Zone `{zone}` is not public"
+            ),
+            Self::AbilitiesInAutomaticPhase => f.write_str(
+                "an automatic phase has no Player to activate an ability: `abilities` is for an action phase",
             ),
             Self::FromItemBelowOutsideActivatedAbility => f.write_str(
                 "`from_item_below` is for the param of an activated ability: an action's param is chosen by the Player",

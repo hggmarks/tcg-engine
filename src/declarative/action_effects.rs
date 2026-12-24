@@ -16,7 +16,7 @@ use super::turn_cycle;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
     Amount, Cost, Decider, Effect, EffectPlayer, Face, FieldValue, ParamName, PlayerStateId,
-    PlayerTarget, StateName, ValueRef, ZoneId,
+    PlayerTarget, StateName, ZoneId,
 };
 
 /// Pays one cost on behalf of `player`, the acting Player.
@@ -28,7 +28,13 @@ pub(super) fn pay(
     cost: &Cost,
 ) -> Result<(), Rejection> {
     match cost {
-        Cost::Tap { zone, count } => tap(ruleset, execution, bound, player, zone, count),
+        Cost::Tap { zone, count } => {
+            let value = expression::tap_count(ruleset, &execution.state, bound, count)?;
+            let Ok(required) = u64::try_from(value) else {
+                return Err(Rejection::NegativeCount { value });
+            };
+            tap(execution, player, zone, required)
+        }
         Cost::TapCard { card } => tap_card(execution, bound, card.param()),
         Cost::Move { card, to, face } => move_card(execution, bound, card.param(), to, *face),
         Cost::Turn { card, face } => turn_card(execution, bound, card.param(), *face),
@@ -162,22 +168,11 @@ fn turn_card(
 /// Taps the first `count` untapped cards of the acting Player's `zone`, in list order. A card is
 /// untapped when its card type declares `tapped` and the value is false.
 fn tap(
-    ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
-    bound: &BoundCards,
     player: PlayerId,
     zone: &ZoneId,
-    count: &ValueRef,
+    required: u64,
 ) -> Result<(), Rejection> {
-    let card = bound.card(count.param())?;
-    let FieldValue::Int(value) = expression::read(ruleset, &execution.state, card, count.value())?
-    else {
-        return Err(Rejection::CardDataMismatch { card });
-    };
-    let Ok(required) = u64::try_from(value) else {
-        return Err(Rejection::NegativeCount { value });
-    };
-
     let tapped = StateName::new("tapped");
     let untapped: Vec<CardInstanceId> = execution
         .cards_of(player, zone)

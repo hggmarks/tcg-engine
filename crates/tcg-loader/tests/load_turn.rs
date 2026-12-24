@@ -130,16 +130,19 @@ fn turn_and_actions_are_loaded_from_yaml() {
                         },
                     ]),
                     actions: None,
+                    abilities: false,
                 },
                 PhaseDraft {
                     id: "main".to_string(),
                     automatic: None,
                     actions: Some(vec!["pass_turn".to_string()]),
+                    abilities: false,
                 },
                 PhaseDraft {
                     id: "end".to_string(),
                     automatic: Some(vec![]),
                     actions: None,
+                    abilities: false,
                 },
             ],
         })

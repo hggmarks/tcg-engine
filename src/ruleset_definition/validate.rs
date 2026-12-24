@@ -13,8 +13,8 @@ use super::draft::{
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
     check_amount, check_condition, check_draw_count, check_literal_amount, check_setup_count,
-    check_two_players, fail, find_player_state, params_read, reads_player_state, validate_card_ref,
-    validate_target, validate_value_ref, Refs, Scope, ScopedParam, PLAYER,
+    check_tap_count, check_two_players, fail, find_player_state, params_read, reads_player_state,
+    validate_card_ref, validate_target, Refs, Scope, ScopedParam, PLAYER,
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost,
@@ -323,13 +323,33 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         None => Vec::new(),
     };
 
-    // A window that allows abilities in a ruleset where no Card Effect is ever active could never
-    // do anything (ADR-0038).
-    if let Some(window) = valid_windows.iter().find(|window| window.abilities) {
-        let at = DefinitionPath::root()
-            .key("windows")
-            .id(window.id.as_str())
-            .key("abilities");
+    // A window or an action phase that allows abilities in a ruleset where no Card Effect is ever
+    // active could never do anything (ADR-0038, ADR-0076). The windows are checked first, then the
+    // phases, each the first of its kind in declared order.
+    let ability_places = valid_windows
+        .iter()
+        .find(|window| window.abilities)
+        .map(|window| {
+            DefinitionPath::root()
+                .key("windows")
+                .id(window.id.as_str())
+                .key("abilities")
+        })
+        .into_iter()
+        .chain(
+            valid_turn
+                .iter()
+                .flat_map(|turn| turn.phases.iter())
+                .find(|phase| phase.abilities)
+                .map(|phase| {
+                    DefinitionPath::root()
+                        .key("turn")
+                        .key("phases")
+                        .id(phase.id.as_str())
+                        .key("abilities")
+                }),
+        );
+    for at in ability_places {
         if effects_active_zones.is_empty() {
             return fail(at, DefinitionErrorKind::AbilitiesWithoutActiveZone);
         }
@@ -931,7 +951,7 @@ fn validate_cost(
         CostDraft::Tap { zone, count } => {
             let at = at.key("tap");
             let zone = validate_zone_reference(zone, refs.zones, at.clone().key("zone"))?;
-            let count = validate_value_ref(count, FieldType::Int, refs, at.clone().key("count"))?;
+            let count = check_tap_count(count, refs, at.clone().key("count"))?;
             check_state_value(refs.card_types, "tapped", FieldType::Bool, (at.clone(), at))?;
             Ok(Cost::Tap { zone, count })
         }
@@ -1735,13 +1755,21 @@ fn validate_turn(
         check_id(&phases_path, index, "id", &phase.id)?;
         seen.insert(&phase.id, index)?;
         let at = phases_path.clone().id(&phase.id);
-        let kind = validate_phase_kind(phase, context, at)?;
+        let kind = validate_phase_kind(phase, context, at.clone())?;
+        // Only an action phase has a Player who may activate (ADR-0076).
+        if phase.abilities && matches!(kind, PhaseKind::Automatic(_)) {
+            return fail(
+                at.key("abilities"),
+                DefinitionErrorKind::AbilitiesInAutomaticPhase,
+            );
+        }
         if let PhaseKind::Actions(listed) = &kind {
             action_phases.push((phase.id.as_str(), listed.clone()));
         }
         phases.push(Phase {
             id: PhaseId::new(&phase.id),
             kind,
+            abilities: phase.abilities,
         });
     }
     // At least one, or the Game would never wait for a Player (ADR-0042).

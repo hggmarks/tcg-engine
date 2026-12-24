@@ -21,6 +21,7 @@ use tcg_engine::ruleset_definition::{
     ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParamName, ParamOwner, PhaseId, RefDraft,
     RefType, ReferenceTarget, StateName, ZoneId,
 };
+use tcg_engine::ruleset_definition::{Expression, ExpressionDraft};
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, parse_ruleset_draft, LoadError,
@@ -344,6 +345,9 @@ fn play_creature_loads_with_params_cost_and_effects() {
         panic!("play_creature has one tap cost, got {:?}", play.costs());
     };
     assert_eq!(tapped, &zone("mana_zone"));
+    let Expression::Value(count) = count.expression() else {
+        panic!("the count is a ref, got {:?}", count.expression());
+    };
     assert_eq!(count.param(), &card_param());
     assert_eq!(count.value(), &CardValue::Field(FieldName::new("cost")));
 
@@ -393,7 +397,7 @@ fn the_loader_reads_params_cost_and_effects_as_plain_drafts() {
             }],
             cost: vec![CostDraft::Tap {
                 zone: "mana_zone".to_string(),
-                count: RefDraft("card.cost".to_string()),
+                count: ExpressionDraft::Ref(RefDraft("card.cost".to_string())),
             }],
             effects: vec![
                 EffectDraft::Move {
@@ -430,7 +434,7 @@ fn the_loader_reads_params_cost_and_effects_as_plain_drafts() {
         draft.actions[0].cost,
         vec![CostDraft::Tap {
             zone: "mana_zone".to_string(),
-            count: RefDraft(String::new()),
+            count: ExpressionDraft::Ref(RefDraft(String::new())),
         }]
     );
 }
@@ -586,11 +590,11 @@ fn ref_of_the_wrong_type_is_rejected_at_load() {
         .key("count");
     let int = RefType::Value(FieldType::Int);
 
-    // `tap.count` needs an int value: not a text field, not a bool state, not a card.
+    // `tap.count` is an int Expression (ADR-0076, as a draw's `count` is): not a text field and not a
+    // bool state, each an `ExpressionTypeMismatch`; and not a card.
     for (reference, found) in [
-        ("card.name", RefType::Value(FieldType::Text)),
-        ("card.tapped", RefType::Value(FieldType::Bool)),
-        ("card", RefType::Card),
+        ("card.name", FieldType::Text),
+        ("card.tapped", FieldType::Bool),
     ] {
         let yaml = edit(
             &small_cut(),
@@ -600,12 +604,20 @@ fn ref_of_the_wrong_type_is_rejected_at_load() {
         assert_definition_error(
             &yaml,
             tap_count.clone(),
-            DefinitionErrorKind::ReferenceTypeMismatch {
-                expected: int,
+            DefinitionErrorKind::ExpressionTypeMismatch {
+                expected: FieldType::Int,
                 found,
             },
         );
     }
+    let yaml = edit(&small_cut(), "{ ref: card.cost }", "{ ref: card }");
+    assert_definition_error(
+        &yaml,
+        tap_count.clone(),
+        DefinitionErrorKind::CardRefNotAValue {
+            reference: "card".to_string(),
+        },
+    );
 
     // `move.card` and `set_state.card` need a card.
     let in_move = edit(

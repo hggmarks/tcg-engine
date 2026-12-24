@@ -1,5 +1,5 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; boosting added by
-//! ticket [64], ADR-0073), defined once: `leader_golden_game.rs` plays it against its snapshots,
+//! ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076), defined once: `leader_golden_game.rs` plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
 //! dead code.
@@ -12,12 +12,14 @@ use tcg_engine::ruleset_definition::ActionId;
 /// Golden Observed Steps.
 pub const NAME: &str = "leader-life-out";
 
-/// The Seed of the Golden Game, with the Leader sample decks of v3 (ADR-0075): seat 0 Marshal Veyra
-/// (life 4), seat 1 Oracle Brisel (life 5). With it seat 0 holds `mist_lynx` (24, cost 3, power 5)
+/// The Seed of the Golden Game, with the Leader sample decks of v4 (ADR-0076): seat 0 Marshal Veyra
+/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds `mist_lynx` (24, cost 3, power 5)
 /// by Turn 3, a `glacier_elk` (36, cost 5, power 5) by Turn 5 and a `briar_stag` (17, counter 1) by
 /// Turn 6, and seat 1 holds an `ember_ox` (89, cost 4, power 6) by Turn 4 and a `glacier_elk` (91) by
 /// Turn 6. It was re-found over v3 because the decks changed (the abilities of the cards drawn are
-/// not exercised by this script; `leader_abilities.rs` covers them).
+/// not exercised by this script; `leader_abilities.rs` covers them). The v4 decks swap cards in
+/// place, so the instance ids below name the same cards, but for `COUNTER_CARD`, a `rune_scribe`
+/// (counter 1) now where a `briar_stag` (counter 1) was.
 pub const SEED: u64 = 19;
 
 pub const LEADER_0: CardInstanceId = CardInstanceId(0);
@@ -54,6 +56,15 @@ fn play(player: u32, card: CardInstanceId) -> Action {
 /// Ends the Turn of `player`.
 fn pass(player: u32) -> Action {
     action(player, "pass_turn", &[])
+}
+
+/// A Phase Activate (ADR-0076): `player` uses the ability at `ability` of `card` in Main.
+fn activate(player: u32, card: CardInstanceId, ability: u32) -> Action {
+    Action::Activate {
+        player: PlayerId(player),
+        card,
+        ability,
+    }
 }
 
 fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -138,7 +149,9 @@ pub fn script() -> Vec<Action> {
         attack(0, CREATURE_B, LEADER_1),
         window_pass(1),
         pass(0),
-        // Turn 8, seat 1.
+        // Turn 8, seat 1: Keeper Odran's ability, in Main: 2 mana are tapped and seat 1 draws a card
+        // (a Phase Activate, ADR-0076: nothing goes on the Stack).
+        activate(1, LEADER_1, 0),
         pass(1),
         // Turn 9, seat 0: the Start returned the card that boosted the Leader. The Leader hits the
         // Leader of seat 1 (Life card 5 of 5), then the first creature hits its Life Zone, which is

@@ -17,7 +17,7 @@ use super::state::{ApplyError, CardInstanceId, GameState};
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
     Amount, CardValue, DrawCount, Expression, FieldValue, ParamName, PlayerRef, PlayerRefSelector,
-    PlayerTarget,
+    PlayerTarget, TapCount,
 };
 use crate::turn::TurnNumber;
 
@@ -260,6 +260,20 @@ pub(super) fn draw_count(
     state: &GameState,
     bound: &BoundCards,
     count: &DrawCount,
+) -> Result<i64, Rejection> {
+    match evaluate(ruleset, state, bound, count.expression(), ReadMode::Derived)? {
+        FieldValue::Int(value) => Ok(value),
+        FieldValue::Bool(_) | FieldValue::Text(_) => Err(Rejection::ExpressionTypeMismatch),
+    }
+}
+
+/// The int a `tap` cost's `count` evaluates to against the GameState as it stands (ADR-0076): an
+/// Expression read as a draw's `count` is.
+pub(super) fn tap_count(
+    ruleset: &DeclarativeRuleset,
+    state: &GameState,
+    bound: &BoundCards,
+    count: &TapCount,
 ) -> Result<i64, Rejection> {
     match evaluate(ruleset, state, bound, count.expression(), ReadMode::Derived)? {
         FieldValue::Int(value) => Ok(value),

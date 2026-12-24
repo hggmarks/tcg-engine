@@ -1,6 +1,6 @@
 # leader-life-out observed by player 0 | seed 19 | seat 0 deck-a, seat 1 deck-b
 == creation
-CardCreated { card: ObservedCard(0), owner: PlayerId(0), definition: CardId("marshal_veyra"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardCreated { card: ObservedCard(0), owner: PlayerId(0), definition: CardId("marshal_veyra"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("deck") }
@@ -61,7 +61,7 @@ UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(0), zone: ZoneId("mana_deck") }
-CardCreated { card: ObservedCard(1), owner: PlayerId(1), definition: CardId("oracle_brisel"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardCreated { card: ObservedCard(1), owner: PlayerId(1), definition: CardId("keeper_odran"), zone: ZoneId("leader_zone"), state: [(StateName("tapped"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("deck") }
@@ -124,11 +124,11 @@ UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("mana_deck") }
 UnseenCardCreated { owner: PlayerId(1), zone: ZoneId("mana_deck") }
 UnseenZoneShuffled { player: PlayerId(0), zone: ZoneId("deck") }
 UnseenZoneShuffled { player: PlayerId(1), zone: ZoneId("deck") }
-CardMovedIntoSight { card: ObservedCard(2), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("spark_hound"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
-CardMovedIntoSight { card: ObservedCard(3), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("mist_lynx"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
-CardMovedIntoSight { card: ObservedCard(4), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("dusk_moth"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
-CardMovedIntoSight { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("briar_stag"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
-CardMovedIntoSight { card: ObservedCard(6), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("glacier_elk"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(2), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("spark_hound"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(3), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("mist_lynx"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(4), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("dusk_moth"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(5), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("rune_scribe"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
+CardMovedIntoSight { card: ObservedCard(6), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("glacier_elk"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 UnseenCardMoved { player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
 UnseenCardMoved { player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
 UnseenCardMoved { player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
@@ -163,7 +163,7 @@ PhaseBegan { phase: PhaseId("end") }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("first_turn_over"), value: Bool(true) }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(3) }
 PhaseBegan { phase: PhaseId("start") }
-CardMovedIntoSight { card: ObservedCard(10), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("copper_beetle"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(10), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("tinker_mole"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(11), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(12), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 PhaseBegan { phase: PhaseId("main") }
@@ -199,7 +199,7 @@ CardStateChanged { card: ObservedCard(8), state: StateName("tapped"), value: Boo
 CardStateChanged { card: ObservedCard(9), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(13), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(14), state: StateName("tapped"), value: Bool(true) }
-CardMovedIntoSight { card: ObservedCard(15), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("field"), definition: CardId("ember_ox"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(15), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("field"), definition: CardId("ember_ox"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 CardStateChanged { card: ObservedCard(15), state: StateName("recently_played"), value: Bool(true) }
 == action 8
 TakenAction { player: PlayerId(1), action: ActionId("pass_turn"), arguments: [] }
@@ -211,7 +211,7 @@ CardStateChanged { card: ObservedCard(11), state: StateName("tapped"), value: Bo
 CardStateChanged { card: ObservedCard(12), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: ObservedCard(0), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: ObservedCard(3), state: StateName("recently_played"), value: Bool(false) }
-CardMovedIntoSight { card: ObservedCard(16), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("banner_squire"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(16), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("banner_squire"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(17), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(18), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 PhaseBegan { phase: PhaseId("main") }
@@ -265,7 +265,7 @@ CardStateChanged { card: ObservedCard(9), state: StateName("tapped"), value: Boo
 CardStateChanged { card: ObservedCard(13), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(14), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: ObservedCard(19), state: StateName("tapped"), value: Bool(true) }
-CardMovedIntoSight { card: ObservedCard(21), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("field"), definition: CardId("glacier_elk"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(21), player: PlayerId(1), from: ZoneId("hand"), to: ZoneId("field"), definition: CardId("glacier_elk"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 CardStateChanged { card: ObservedCard(21), state: StateName("recently_played"), value: Bool(true) }
 == action 16
 TakenAction { player: PlayerId(1), action: ActionId("attack"), arguments: [Card(ObservedCard(15)), Card(ObservedCard(0))] }
@@ -283,7 +283,7 @@ PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("battle_bonus"), 
 == action 19
 Pass { player: PlayerId(0) }
 ItemResolved { item: ObservedStackItem { controller: PlayerId(1), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("field"), card: Some(ObservedCard(15)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(0)) }] } }
-CardMovedIntoSight { card: ObservedCard(22), player: PlayerId(0), from: ZoneId("life"), to: ZoneId("hand"), definition: CardId("ash_viper"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(22), player: PlayerId(0), from: ZoneId("life"), to: ZoneId("hand"), definition: CardId("ash_viper"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("battle_bonus"), value: Int(0) }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 20
@@ -304,7 +304,7 @@ CardStateChanged { card: ObservedCard(18), state: StateName("tapped"), value: Bo
 CardStateChanged { card: ObservedCard(3), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: ObservedCard(0), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: ObservedCard(6), state: StateName("recently_played"), value: Bool(false) }
-CardMovedIntoSight { card: ObservedCard(23), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("reed_heron"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(23), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("reed_heron"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(24), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(25), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 PhaseBegan { phase: PhaseId("main") }
@@ -371,8 +371,15 @@ CardMovedIntoSight { card: ObservedCard(26), player: PlayerId(1), from: ZoneId("
 CardMovedIntoSight { card: ObservedCard(27), player: PlayerId(1), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 PhaseBegan { phase: PhaseId("main") }
 == action 32
+Activate { player: PlayerId(1), card: ObservedCard(1), ability: 0 }
+CardStateChanged { card: ObservedCard(8), state: StateName("tapped"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(9), state: StateName("tapped"), value: Bool(true) }
+CardStateChanged { card: ObservedCard(1), state: StateName("ability_used"), value: Bool(true) }
+UnseenCardMoved { player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
+== action 33
 TakenAction { player: PlayerId(1), action: ActionId("pass_turn"), arguments: [] }
 PhaseBegan { phase: PhaseId("end") }
+CardStateChanged { card: ObservedCard(1), state: StateName("ability_used"), value: Bool(false) }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(9) }
 PhaseBegan { phase: PhaseId("start") }
 CardMoved { card: ObservedCard(7), player: PlayerId(0), from: ZoneId("boost_zone"), to: ZoneId("mana_zone") }
@@ -381,26 +388,26 @@ CardStateChanged { card: ObservedCard(7), state: StateName("tapped"), value: Boo
 CardStateChanged { card: ObservedCard(3), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: ObservedCard(6), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: ObservedCard(0), state: StateName("tapped"), value: Bool(false) }
-CardMovedIntoSight { card: ObservedCard(28), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("mist_lynx"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0))] }
+CardMovedIntoSight { card: ObservedCard(28), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand"), definition: CardId("mist_lynx"), state: [(StateName("tapped"), Bool(false)), (StateName("recently_played"), Bool(false)), (StateName("boosts"), Int(0)), (StateName("ability_used"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(29), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 CardMovedIntoSight { card: ObservedCard(30), player: PlayerId(0), from: ZoneId("mana_deck"), to: ZoneId("mana_zone"), definition: CardId("mana"), state: [(StateName("tapped"), Bool(false))] }
 PhaseBegan { phase: PhaseId("main") }
-== action 33
+== action 34
 TakenAction { player: PlayerId(0), action: ActionId("attack"), arguments: [Card(ObservedCard(0)), Card(ObservedCard(1))] }
 CardStateChanged { card: ObservedCard(0), state: StateName("tapped"), value: Bool(true) }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(true) }
 ItemPushed { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(0)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(1)) }] } }
-== action 34
+== action 35
 Pass { player: PlayerId(1) }
 ItemResolved { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(0)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(1)) }] } }
 UnseenCardMoved { player: PlayerId(1), from: ZoneId("life"), to: ZoneId("hand") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
-== action 35
+== action 36
 TakenAction { player: PlayerId(0), action: ActionId("attack"), arguments: [Card(ObservedCard(3)), Card(ObservedCard(1))] }
 CardStateChanged { card: ObservedCard(3), state: StateName("tapped"), value: Bool(true) }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(true) }
 ItemPushed { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("field"), card: Some(ObservedCard(3)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(1)) }] } }
-== action 36
+== action 37
 Pass { player: PlayerId(1) }
 ItemResolved { item: ObservedStackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [ObservedBoundCard { param: ParamName("attacker"), zone: ZoneId("field"), card: Some(ObservedCard(3)) }, ObservedBoundCard { param: ParamName("target"), zone: ZoneId("leader_zone"), card: Some(ObservedCard(1)) }] } }
 DrawFromEmptyZone { player: PlayerId(1), zone: ZoneId("life") }

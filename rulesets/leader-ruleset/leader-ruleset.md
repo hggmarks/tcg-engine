@@ -1,8 +1,8 @@
 # Ruleset: Leader
 
-A duel between two Players, each led by a Leader who has Life Cards: a Player plays creatures with mana and attacks with their creatures and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's Hand, and a winning attack on a Leader whose Life Zone is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life Zone, a first Turn without attacks, a one-card first mana move and boosting with mana, written under original names. Version 3 (`meta.version: 3`, ticket [66], ADR-0075) adds creature and Leader abilities and rush to version 2 (ticket [65], ADR-0074), which adds blockers and counters in the defender's window to version 1 (ticket [64], ADR-0072 and ADR-0073), which adds boosting to version 0 (ticket [63], ADR-0069). Only the Leaders and the creatures carry card effects.
+A duel between two Players, each led by a Leader who has Life Cards: a Player plays creatures with mana and attacks with their creatures and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's Hand, and a winning attack on a Leader whose Life Zone is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life Zone, a first Turn without attacks, a one-card first mana move and boosting with mana, written under original names. Version 4 (`meta.version: 4`, ticket [67], ADR-0076) adds activated abilities used in Main, once per Turn or not, to version 3 (ticket [66], ADR-0075), which adds creature and Leader abilities and rush to version 2 (ticket [65], ADR-0074), which adds blockers and counters in the defender's window to version 1 (ticket [64], ADR-0072 and ADR-0073), which adds boosting to version 0 (ticket [63], ADR-0069). Only the Leaders and the creatures carry card effects.
 
-This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64], blockers and counters are ticket [65] and abilities are ticket [66]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`.
+This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64], blockers and counters are ticket [65], abilities are ticket [66] and abilities used in Main are ticket [67]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`.
 
 ## Parameters
 
@@ -49,13 +49,13 @@ The **Life Zone** is face-down and unseen by both Players: each Player sees only
 
 | Type | Fields | Instance state | Effects |
 |---|---|---|---|
-| Leader | `name`, `power`, `life` | `tapped`, `boosts` | allowed (see *Abilities*) |
-| Creature | `name`, `cost`, `power`, `counter`, `blocker`, `rush` | `tapped`, `recently_played`, `boosts` | allowed (see *Abilities*) |
+| Leader | `name`, `power`, `life` | `tapped`, `boosts`, `ability_used` | allowed (see *Abilities*) |
+| Creature | `name`, `cost`, `power`, `counter`, `blocker`, `rush` | `tapped`, `recently_played`, `boosts`, `ability_used` | allowed (see *Abilities*) |
 | Mana | none | `tapped` | none |
 
-`boosts` is an int that starts at 0: how many mana cards are attached to the card (see *Boosting*). `life` of a Leader is the number of cards dealt to its Player's Life Zone at setup (the Setup Count, ADR-0070). `power` of a Leader or a creature is compared in an attack. `cost` is the number of Mana cards a creature taps to be played. `counter` is an int, the **Counter Value** the creature adds to the Battle Bonus when it counters from the Hand: 2 for a creature of cost 1 or 2, 1 for cost 3 or 4 and 0 for cost 5 or 6, and 0 cannot counter. `blocker` is a bool, whether the creature may block: `quartz_golem`, `tide_warden` and `glacier_elk` do. `rush` is a bool, whether the creature may attack on the Turn it was played: `spark_hound` may (see *Rush*). The Leader has no `current_life`: the number of cards in the Life Zone is its life, and no win condition reads the Leader.
+`boosts` is an int that starts at 0: how many mana cards are attached to the card (see *Boosting*). `ability_used` is a bool that starts at false: whether the card's once-per-Turn ability was used this Turn (see *Abilities*). Instance state does not reset when a card changes zone, and no rule of this ruleset returns a card from the Field to the Hand, so a creature's `ability_used` is true in the Trash if it died after using its ability, and no rule reads it there. `life` of a Leader is the number of cards dealt to its Player's Life Zone at setup (the Setup Count, ADR-0070). `power` of a Leader or a creature is compared in an attack. `cost` is the number of Mana cards a creature taps to be played. `counter` is an int, the **Counter Value** the creature adds to the Battle Bonus when it counters from the Hand: 2 for a creature of cost 1 or 2, 1 for cost 3 or 4 and 0 for cost 5 or 6, and 0 cannot counter. `blocker` is a bool, whether the creature may block: `quartz_golem`, `tide_warden` and `glacier_elk` do. `rush` is a bool, whether the creature may attack on the Turn it was played: `spark_hound` may (see *Rush*). The Leader has no `current_life`: the number of cards in the Life Zone is its life, and no win condition reads the Leader.
 
-The catalog has two Leaders with different `life`, `marshal_veyra` (power 5, life 4) and `oracle_brisel` (power 5, life 5), and twenty-two creatures of cost 1 to 6 and power 1 to 8, six of them with abilities (see *Abilities*): some cost 1, so a creature can be played on Turn 1, and the powers span ties with the Leaders' power 5.
+The catalog has three Leaders, `marshal_veyra` (power 5, life 4), `oracle_brisel` (power 5, life 5) and `keeper_odran` (power 5, life 5), and twenty-four creatures of cost 1 to 6 and power 1 to 8, eight of them with abilities (see *Abilities*): some cost 1, so a creature can be played on Turn 1, and the powers span ties with the Leaders' power 5.
 
 ## Decks
 
@@ -67,7 +67,7 @@ Each Deck List has three inputs:
 | `main_deck` | creatures | 50 | at most 4 of each |
 | `mana_deck` | mana | 10 | any |
 
-Deck A holds `marshal_veyra` and is Player 0's; deck B holds `oracle_brisel` and is Player 1's.
+Deck A holds `marshal_veyra` and is Player 0's; deck B holds `keeper_odran` and is Player 1's. Each deck holds two `tinker_mole` and two `rune_scribe`.
 
 ## Game Inputs
 
@@ -99,11 +99,11 @@ A Turn has three phases, in order: Start, Main and End. Player 0's first Turn be
 
 ### 2. Main
 
-The Active Player may take Play Creature, Boost and Attack actions in any order, and Pass Turn, which ends Main and is the only way to leave it. Only the Active Player acts in Main, except in the window of their own attack, where only the defender responds and the attacker's only Action is the Pass that resolves each response (see *Battle*).
+The Active Player may take Play Creature, Boost and Attack actions and use the activated abilities of their Leader and their creatures on the Field (see *Activate*), in any order, and Pass Turn, which ends Main and is the only way to leave it. Only the Active Player acts in Main, except in the window of their own attack, where only the defender responds and the attacker's only Action is the Pass that resolves each response (see *Battle*).
 
 ### 3. End (automatic)
 
-The Active Player's `first_turn_over` becomes true: they may attack from their next Turn on.
+The Active Player's `first_turn_over` becomes true: they may attack from their next Turn on. Their `ability_used` becomes false on their Leader and on their creatures on the Field, so their once-per-Turn abilities may be used again on their next Turn.
 
 ## Actions
 
@@ -136,6 +136,21 @@ A creature of the acting Player's own Field that is a `blocker`, in the window o
 
 A creature of the acting Player's own Hand with a `counter` above 0, in the window of an attack of the opponent, any number of times. Cost: the card moves to the top of its owner's Trash, which is public, so the Stack shows it. Effect, when the item resolves: `battle_bonus` goes up by the card's `counter`. It is rejected, with the GameState unchanged, for a card with `counter` 0, a card not in the Hand and the attacker.
 
+### Activate
+
+The Active Player uses an activated ability of their Leader or of one of their creatures on the Field, in Main, while the Stack is empty, with `Action::Activate { player, card, ability }` (ADR-0076): a **Phase Activate**. The phase `main` declares `abilities: true`; no other phase and no window does, so an Activate is rejected in the window `battle` (`AbilitiesNotInWindow`), in the Start and End phases (no Player acts there) and by the other Player (`NotDecidingPlayer`). The ability must exist (`NotAnActivatedAbility`), the card must be the acting Player's own (`NotCardOwner`) and in the Leader Zone or the Field (`CardNotInZone`, naming the Leader Zone, otherwise), in this order. The ability's `if` must hold (`AbilityConditionNotMet`), then its cost is paid in order (`CardAlreadyTapped`, `NotEnoughUntappedCards`), and the rejection of any of them changes nothing and has no Events.
+
+A Phase Activate **resolves at once**, in its own transition: the cost Events, then the ability's effects with the card as `self`, then the triggers they wake, then the win conditions. Nothing is pushed on the Stack, no window opens, Priority is not set, and the ability does not Fizzle, even if a cost moved its card. The Active Player is still in Main afterwards and may take another action.
+
+**Once per Turn** is the ability's own rule, not the engine's: it reads the card's `ability_used`, its first effect sets it to true, and the End phase sets it back to false for the Active Player's Leader and creatures on the Field, so the card's controller may use it again on their next Turn (`AbilityConditionNotMet` for a second use in a Turn). An ability without that state is limited by its cost alone.
+
+The shipped abilities:
+- `keeper_odran` (Leader), once per Turn: the cost taps 2 untapped cards of the Mana Zone, and the Player draws 1 card from the Deck to the Hand.
+- `tinker_mole` (creature, not once per Turn): the cost taps the mole itself, and the Player moves 1 card from the top of the Mana Deck to the Mana Zone, so it is limited to once between two untaps, as the Start phase untaps it. With the Mana Deck empty the cost is still paid and nothing moves (the transition records `DrawFromEmptyZone`); that is no loss.
+- `rune_scribe` (creature), once per Turn: the cost taps 1 untapped card of the Mana Zone, and the scribe untaps itself, so it may attack again this Turn (untapping does not lift the rule that a creature played this Turn does not attack, unless it has `rush`).
+
+The Legal Actions of Main are the Declared Actions, then the Activates of the Active Player's cards in the Leader Zone and the Field that `transition` accepts, in ascending Card Instance Id and then Ability Index. An ability that is used up, whose cost taps its own card while that card is tapped (`tinker_mole`) or whose cost cannot be paid is not listed.
+
 ### Pass Turn
 
 Ends the Turn: the Active Player's End phase runs, then the next Player in seat order begins their Turn, and their Start phase begins at once, in the same transition, so the Game always waits in the Active Player's Main until it ends, except in a Battle window, which is inside that Main and where the Player with Priority decides (the defender Blocks, Counters or Passes; after a response the attacker decides its Pass).
@@ -145,11 +160,11 @@ Ends the Turn: the Active Player's End phase runs, then the next Player in seat 
 In this order, both for the Player whose zone was found empty (`loser: owner`):
 
 1. `life_out`: a draw from an empty Life Zone, which a winning attack on a Leader with no Life Card left makes. A Life Zone that is at 0 is not a loss by itself: the Player loses by the hit that finds it empty, so a Leader of `life` 4 is taken by five winning hits.
-2. `deck_out`: a draw from an empty Deck, which the Start phase makes, or a draw by an ability (`herald_finch` on play, `raider_wolf` or `marshal_veyra` when attacking).
+2. `deck_out`: a draw from an empty Deck, which the Start phase makes, or a draw by an ability (`herald_finch` on play, `raider_wolf` or `marshal_veyra` when attacking, `keeper_odran` in Main).
 
 The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves), the Game enters Main, and only then, at the end of the transition, the win conditions are checked and the Game ends. A draw by an ability finding the Deck empty ends the Game the same way, at the end of the transition that ran the ability. The Game ends at once: no action is accepted afterwards.
 
-**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead), and in the abilities that draw a card for their controller when it is the Active Player who acts (an on-play ability in their own `play_creature`, a when-attacking ability in their own `attack`; the abilities of the other Player draw from the Deck only when they enter the Field or attack, which only the Active Player does); a draw from the Life Zone happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Start phase and no ability draws from the Deck in it (a when K.O.'d ability draws from the Mana Deck, whose empty zone is no loss). So no transition holds both, and each holds one Player's loss at most.
+**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead), and in the abilities that draw a card for their controller when it is the Active Player who acts (an on-play ability in their own `play_creature`, a when-attacking ability in their own `attack`, `keeper_odran` in their own Phase Activate; the abilities of the other Player draw from the Deck only when they enter the Field, attack or are used in Main, which only the Active Player does); a draw from the Life Zone happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Start phase and no ability draws from the Deck in it (a when K.O.'d ability and `tinker_mole` draw from the Mana Deck, whose empty zone is no loss). So no transition holds both, and each holds one Player's loss at most.
 
 ## Battle
 
@@ -164,7 +179,7 @@ Outside an attack no window is open: the Stack is empty and `Pass` is not listed
 
 ## Abilities
 
-Card effects act in two Active Zones, the Leader Zone and the Field, in that order (ADR-0075): a Leader's or a creature's continuous and triggered effects are active from either, and from no other zone. The shipped abilities are original and use the moments below.
+Card effects act in two Active Zones, the Leader Zone and the Field, in that order (ADR-0075): a Leader's or a creature's continuous, triggered and activated effects are active from either, and from no other zone. The shipped abilities are original and use the moments below.
 
 | Moment | When it happens | Where the card is | Shipped by |
 |---|---|---|---|
@@ -172,6 +187,7 @@ Card effects act in two Active Zones, the Leader Zone and the Field, in that ord
 | **When attacking** | its card is declared as an attacker, so in the attack's own transition, after the cost and before the defender's window | the Leader Zone or the Field | `marshal_veyra` draws a card if she has at most 3 cards in her Hand; `raider_wolf` draws a card |
 | **When K.O.'d** | the card moves from the Field to the Trash, whether a battle or an effect moved it | the Trash (wherever the card is when the move is scanned) | `grave_beetle`: its controller moves a card from the top of the Mana Deck to the Mana Zone (nothing happens when the Mana Deck is empty, and that is no loss) |
 | **During your Turn** | the effect is active while it is its owner's Turn and its carrier is in an Active Zone | the Leader Zone or the Field | `oracle_brisel` has +1 power; `banner_squire` gives its controller's Leader +1 power |
+| **In Main** | the Active Player uses it (see *Activate*), at once | the Leader Zone or the Field | `keeper_odran` (once per Turn), `tinker_mole`, `rune_scribe` (once per Turn) |
 
 Order. A when-attacking ability resolves in the transition of the attack, before the defender holds Priority, so the defender sees its effects; a block does not wake it (a block pushes the `block` item, and the Rebind that makes the blocker the target pushes nothing). A when-K.O.'d ability resolves after the effects that defeated the card have run to their end: in a battle, after the attack's comparison, the return of its boosted cards, the move to the Trash and the clearing of the Battle, all in the defender's Pass; in an effect, after the effect's own Events, in the same transition. A card that moves from the Hand to the Trash (a counter, a discard) is not K.O.'d.
 
@@ -194,7 +210,7 @@ A Leader is never removed from the Leader Zone, so a Leader's boosts return only
 
 ## Not yet
 
-Activated abilities in Main and once per Turn are ticket [67] of Phase K. Double hit, a hit that trashes the Life Card, a revealed Life Card's effect and abilities of mana cards are not planned. The attacker responding to a block or a counter, counter event cards and windows opened by anything but an attack are not planned in version 3. An attack that cannot resolve (a Fizzle) would leave the Battle set: no rule of the Leader Ruleset moves a card of the Opening Item while the window is open (no ability is usable in `battle`, the when-attacking abilities only draw, a when K.O.'d ability runs after the item resolved and a counter moves an unbound card), so it cannot happen, and `docs/adr/open-items.md` carries it for the first ticket whose catalog lets a bound card leave while the window is open. Boosting during the opponent's Turn and moving attached cards between hosts are not planned. A revealed Life Card's effect, events and non-creature cards, a field limit and a mulligan are deferred past Phase K.
+Activated abilities in the opponent's Turn, in a window or of a card that is neither a Leader nor a creature, and a once-per-Turn ability in a window (it would need a cost on the card's own state: a window's ability goes on the Stack and its effects run later), are not planned. Double hit, a hit that trashes the Life Card, a revealed Life Card's effect and abilities of mana cards are not planned. The attacker responding to a block or a counter, counter event cards and windows opened by anything but an attack are not planned in version 4. An attack that cannot resolve (a Fizzle) would leave the Battle set: no rule of the Leader Ruleset moves a card of the Opening Item while the window is open (no ability is usable in `battle` (the window has no `abilities`, and a Phase Activate needs an empty Stack), the when-attacking abilities only draw, a when K.O.'d ability runs after the item resolved and a counter moves an unbound card), so it cannot happen, and `docs/adr/open-items.md` carries it for the first ticket whose catalog lets a bound card leave while the window is open. Boosting during the opponent's Turn and moving attached cards between hosts are not planned. A revealed Life Card's effect, events and card kinds other than Leaders, creatures and mana, a field limit and a mulligan are deferred past Phase K.
 
 ## Glossary: Leader Ruleset
 
@@ -208,7 +224,9 @@ Activated abilities in Main and once per Turn are ticket [67] of Phase K. Double
 - **Host**: any Leader of a Player, or creature of a Player on the Field, that a Boost can target, with attached cards or not; it counts them in `boosts`.
 - **Boosted power**: an attacker's `power` plus its `boosts`, read in the attack comparison.
 - **Active Zones**: the Leader Zone and the Field, where card effects act (ADR-0075).
-- **On play**, **When attacking**, **When K.O.'d**, **During your Turn**: the moments of abilities (see *Abilities*).
+- **On play**, **When attacking**, **When K.O.'d**, **During your Turn**, **In Main**: the moments of abilities (see *Abilities*).
+- **Phase Activate**: an `Activate` taken by the Active Player in Main, with the Stack empty, that resolves at once and pushes nothing (ADR-0076). The general definition is in `CONTEXT.md`.
+- **Once-per-Turn Ability**: an ability that cannot be used a second time in a Turn: its `if` reads the card's `ability_used`, its `do` sets it, and the End phase clears it (ADR-0076). The general definition is in `CONTEXT.md`.
 - **Rush**: the keyword `rush` of a creature, which lets it attack on the Turn it was played.
 - **Battle**: the three Player states `attacking`, `blocked` and `battle_bonus` of an attacking Player, from the attack's cost to its resolution.
 - **Battle Bonus**: the counter values added to the defending card since it last changed, `battle_bonus`; the defending power is the target's `power` plus it.

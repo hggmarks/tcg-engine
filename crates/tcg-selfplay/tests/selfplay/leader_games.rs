@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [66], ADR-0069, ADR-0073, ADR-0074, ADR-0075): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
@@ -67,7 +67,7 @@ fn the_leader_sample_decks_are_legal() {
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
 
-    // The catalog: two Leaders of different life, at least 13 creatures that cost 1 to 6 (some cost
+    // The catalog: Leaders of different life, at least 13 creatures that cost 1 to 6 (some cost
     // 1, so they can be played on Turn 1), with powers that tie with each other and with the Leaders.
     let (mut lives, mut costs, mut powers) = (Vec::new(), Vec::new(), Vec::new());
     let mut leader_powers = Vec::new();
@@ -88,7 +88,7 @@ fn the_leader_sample_decks_are_legal() {
             _ => {}
         }
     }
-    assert_eq!(lives.len(), 2);
+    assert_eq!(lives.len(), 3);
     assert_ne!(lives[0], lives[1], "the Leaders differ in life");
     assert!(powers.len() >= 13);
     assert_eq!(costs.iter().min(), Some(&1));
@@ -165,8 +165,16 @@ struct LeaderUse {
     /// `attack` Actions by a creature with `rush` on the Turn it was played (its `recently_played`
     /// was true).
     rush_attacks_on_the_turn_of_play: usize,
+    /// `Activate` Actions of a Leader in Main, a Phase Activate (ticket [67], ADR-0076): nothing is
+    /// pushed, so the trace holds no `ItemPushed`.
+    phase_activates_by_leader: usize,
+    /// `Activate` Actions of a creature in Main.
+    phase_activates_by_creature: usize,
+    /// `Activate` Actions of a once-per-Turn ability (`keeper_odran`, `rune_scribe`) of a card whose
+    /// ability was used on an earlier Turn: the End phase cleared its state.
+    once_per_turn_reused_on_a_later_turn: usize,
     /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
-    /// asserted equal to 0. v3 still cannot Fizzle an attack (ADR-0075): the open item of ADR-0074
+    /// asserted equal to 0. v4 still cannot Fizzle an attack (ADR-0075, ADR-0076): the open item of ADR-0074
     /// stays open, and a count above 0 would mean a bound card left while the window was open.
     fizzled_attacks: usize,
     /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
@@ -200,6 +208,9 @@ impl LeaderUse {
         self.ko_fired_after_an_effect += other.ko_fired_after_an_effect;
         self.own_turn_attacks += other.own_turn_attacks;
         self.rush_attacks_on_the_turn_of_play += other.rush_attacks_on_the_turn_of_play;
+        self.phase_activates_by_leader += other.phase_activates_by_leader;
+        self.phase_activates_by_creature += other.phase_activates_by_creature;
+        self.once_per_turn_reused_on_a_later_turn += other.once_per_turn_reused_on_a_later_turn;
         self.fizzled_attacks += other.fizzled_attacks;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
@@ -287,7 +298,38 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     // The Battle Bonus of the attacking Player, from the `PlayerStateChanged` Events seen so far: it
     // starts at 0 and the attack that resolves clears it (ADR-0074).
     let mut bonus: i64 = 0;
+    // The Turn the Game is in (1 on the first, one more for each `pass_turn`), and the Turn each
+    // once-per-Turn ability was last used in, by card.
+    let mut turn: u64 = 1;
+    let mut used_in_turn: BTreeMap<CardInstanceId, u64> = BTreeMap::new();
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
+        if let Action::Activate { card, .. } = action {
+            // A Phase Activate pushes nothing: no Activate of these Games is taken in a window.
+            assert!(
+                !trace
+                    .events()
+                    .iter()
+                    .any(|event| matches!(event, Event::ItemPushed { .. })),
+                "an Activate in Main pushes no item"
+            );
+            if facts(card).0 {
+                used.phase_activates_by_leader += 1;
+            } else {
+                used.phase_activates_by_creature += 1;
+            }
+            if matches!(definitions[card].as_str(), "keeper_odran" | "rune_scribe") {
+                // Once per Turn: the ability is never used twice in one Turn, in any of the Games.
+                if let Some(last) = used_in_turn.get(card) {
+                    assert!(
+                        *last < turn,
+                        "{card:?} ({}) is used twice in Turn {turn}",
+                        definitions[card].as_str()
+                    );
+                    used.once_per_turn_reused_on_a_later_turn += 1;
+                }
+                used_in_turn.insert(*card, turn);
+            }
+        }
         used.fizzled_attacks += trace
             .events()
             .iter()
@@ -419,6 +461,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 "block" => used.blocks += 1,
                 "counter" => used.counters += 1,
                 "pass_turn" => {
+                    turn += 1;
                     used.boosted_cards_returned_at_start += trace
                         .events()
                         .iter()
@@ -724,7 +767,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
     // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
     // is not on the list: a deck-out needs about 80 Turns with a main deck of 50, and no Game is
-    // longer than 423 Actions (ADR-0069, ADR-0074, ADR-0075). It is covered by the scripted tests of
+    // longer than 449 Actions (ADR-0069, ADR-0074, ADR-0075, ADR-0076). It is covered by the scripted tests of
     // `leader_ruleset.rs` instead.
     for (name, count) in [
         ("creature_plays", used.creature_plays),
@@ -762,6 +805,15 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             "rush_attacks_on_the_turn_of_play",
             used.rush_attacks_on_the_turn_of_play,
         ),
+        ("phase_activates_by_leader", used.phase_activates_by_leader),
+        (
+            "phase_activates_by_creature",
+            used.phase_activates_by_creature,
+        ),
+        (
+            "once_per_turn_reused_on_a_later_turn",
+            used.once_per_turn_reused_on_a_later_turn,
+        ),
         ("life_out_losses", used.life_out_losses),
     ] {
         assert!(
@@ -771,7 +823,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     }
     // No attack Fizzles (ADR-0075): the open item of ADR-0074 stays open until a catalog lets a
     // bound card leave while the window `battle` is open.
-    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v3");
+    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v4");
     // Every Game ends in a Loss, by one reason, and none is drawn.
     assert_eq!(life_out, used.life_out_losses);
     assert_eq!(deck_out, used.deck_out_losses);
@@ -781,42 +833,47 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0075 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0076 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            creature_plays: 12950,
-            creature_attacks_creature: 6441,
-            creature_attacks_leader: 10333,
-            leader_attacks_creature: 3837,
-            leader_attacks_leader: 5919,
-            ties: 3699,
-            failed_attacks: 11478,
-            life_cards_moved: 7202,
-            boosts_onto_leader: 25748,
-            boosts_onto_creature: 46962,
-            boost_decided_attacks: 3429,
-            boosted_hosts_defeated: 4922,
-            boosted_cards_returned_at_start: 52370,
-            blocks: 1702,
-            counters: 19622,
-            counter_decided_battles: 3952,
+            creature_plays: 13744,
+            creature_attacks_creature: 7525,
+            creature_attacks_leader: 10930,
+            leader_attacks_creature: 4328,
+            leader_attacks_leader: 6180,
+            ties: 4358,
+            failed_attacks: 13239,
+            life_cards_moved: 7145,
+            boosts_onto_leader: 26643,
+            boosts_onto_creature: 49486,
+            boost_decided_attacks: 3646,
+            boosted_hosts_defeated: 5377,
+            boosted_cards_returned_at_start: 55387,
+            blocks: 1828,
+            counters: 21755,
+            counter_decided_battles: 4909,
             // Ticket [66]: the counts of abilities (ADR-0075); the counts above are re-measured
             // over v3 with them.
-            on_play_fired: 772,
-            when_attacking_fired_by_leader: 2687,
-            when_attacking_fired_by_creature: 434,
-            ko_fired_after_a_battle: 76,
-            ko_fired_after_an_effect: 12,
-            own_turn_attacks: 5185,
-            rush_attacks_on_the_turn_of_play: 297,
+            on_play_fired: 789,
+            when_attacking_fired_by_leader: 2976,
+            when_attacking_fired_by_creature: 435,
+            ko_fired_after_a_battle: 82,
+            ko_fired_after_an_effect: 7,
+            own_turn_attacks: 692,
+            rush_attacks_on_the_turn_of_play: 307,
+            // Ticket [67]: the counts of Main-phase abilities (ADR-0076); every count above is
+            // re-measured over v4.
+            phase_activates_by_leader: 2082,
+            phase_activates_by_creature: 866,
+            once_per_turn_reused_on_a_later_turn: 1309,
             fizzled_attacks: 0,
             life_out_losses: 1000,
             deck_out_losses: 0,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0075's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0076's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.

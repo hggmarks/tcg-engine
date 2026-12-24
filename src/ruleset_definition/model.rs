@@ -775,7 +775,7 @@ pub enum CardValue {
 pub enum Cost {
     /// Taps the first `count` untapped cards (a card whose card type declares `tapped` and whose
     /// value is false), in list order, of the acting Player's `zone`.
-    Tap { zone: ZoneId, count: ValueRef },
+    Tap { zone: ZoneId, count: TapCount },
     /// Taps `card`, which must be untapped; every card type its param may take declares a bool
     /// `tapped` instance state.
     TapCard { card: CardRef },
@@ -901,6 +901,19 @@ impl DrawCount {
     }
 }
 
+/// The `count` of a `tap: { zone, count }` cost (ADR-0076, after ADR-0072's [`DrawCount`]): an int
+/// Expression, read when the cost is paid. A literal is at least 1, checked at load; 0 taps nothing;
+/// a negative value refuses the Action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TapCount(pub(super) Expression);
+
+impl TapCount {
+    /// The int Expression the count evaluates.
+    pub fn expression(&self) -> &Expression {
+        &self.0
+    }
+}
+
 /// The Player a Choice asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decider {
@@ -941,6 +954,7 @@ impl TurnStructure {
 pub struct Phase {
     pub(super) id: PhaseId,
     pub(super) kind: PhaseKind,
+    pub(super) abilities: bool,
 }
 
 impl Phase {
@@ -950,6 +964,12 @@ impl Phase {
 
     pub fn kind(&self) -> &PhaseKind {
         &self.kind
+    }
+
+    /// Whether this action phase allows Phase Activates (ADR-0076); false for every automatic
+    /// phase.
+    pub fn abilities(&self) -> bool {
+        self.abilities
     }
 }
 

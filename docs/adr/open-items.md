@@ -28,7 +28,7 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
 - ADR-0037: "Out of scope**, for later tickets: activated abilities" — decided by ADR-0038
 - ADR-0037: "the Response Golden Game and a Response self-play pin" — decided by ADR-0039
 - ADR-0037: "replacement effects, layering, durations"
-- ADR-0038: "Out of scope**, for later tickets: abilities in the Action phase"
+- ADR-0038: "Out of scope**, for later tickets: abilities in the Action phase" — decided by ADR-0076
 - ADR-0038: "coverage counts, the Response Golden Game and pins ([36])" — decided by ADR-0039
 - ADR-0046: "splitting the Small test is the next step and is for a later ticket"
 - ADR-0047: "what a face-down card does or does not do is not decided here" — decided by ADR-0051
@@ -39,4 +39,5 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
 - ADR-0068: "They are decided when a real client or the Format Version policy arrives."
 - ADR-0074: "A Fizzling attack would leave `attacking` and `blocked` set"
   Still open after ADR-0075 (ticket [66]): Leader Ruleset v3 still cannot Fizzle an attack, since no ability is usable in the window `battle`, the when-attacking triggers only draw, a when-K.O.'d trigger runs after the item resolved, and a counter moves an unbound card. The item passes to the first ticket whose catalog lets a bound card leave while the window is open.
+  Still open after ADR-0076 (ticket [67]): Leader Ruleset v4 still cannot Fizzle an attack. A Phase Activate needs an empty Stack, so no ability is usable in the window `battle`, and a Phase Activate never goes on the Stack, so no item of it can Fizzle either.
 - ADR-0074: "would refuse the `Pass` that resolves the attack or the counter"
