@@ -9,6 +9,9 @@
 //! A few tests edit the text of the catalog (a cost, a Leader's life) or of the ruleset (a `where`,
 //! a phase's `actions`, the whole `turn`), and say so.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
@@ -98,6 +101,10 @@ fn decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
 
 /// Deck A for seat 0 and deck B for seat 1.
 fn opening(ruleset: &DeclarativeRuleset) -> GameState {
+    // A ruleset without a `turn` has no Action, so none of its Games is live.
+    if ruleset.definition().turn().is_some() {
+        liveness::assert_live(ruleset, &decks(ruleset));
+    }
     ruleset
         .create_game(&decks(ruleset), Seed(SEED))
         .expect("the sample decks create a game")

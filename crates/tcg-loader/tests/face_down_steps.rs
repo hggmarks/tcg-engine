@@ -7,6 +7,9 @@
 //!
 //! Each Player opens with the whole deck in the hand: two `alpha`, two `beta` and one each of the relics `omen`, `lull` and `probe`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
@@ -54,6 +57,7 @@ fn game() -> (DeclarativeRuleset, GameState) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let state = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game")

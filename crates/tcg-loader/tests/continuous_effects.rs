@@ -18,6 +18,9 @@
 //! hands. A few tests edit the text of the ruleset (one more action, a `where` on power, the active
 //! zone) and say so.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::CardCatalog;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -171,6 +174,7 @@ fn deck(ruleset: &DeclarativeRuleset) -> DeckList {
 
 fn create(ruleset: &DeclarativeRuleset, seed: u64) -> GameCreation {
     let decks = [deck(ruleset), deck(ruleset)];
+    liveness::assert_live(ruleset, &decks);
     ruleset
         .create_game(&decks, Seed(seed))
         .expect("the test decks create a game")

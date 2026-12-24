@@ -10,6 +10,9 @@
 //! each. The rule that uses it, `block`, is in `leader_battle.rs`; the Observed Event's wire form is in
 //! `crates/tcg-wire/tests/observed_round_trip.rs`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -38,6 +41,9 @@ const RESPONSE_CATALOG: &str =
     include_str!("../../../rulesets/response-ruleset/response-catalog.yaml");
 const RESPONSE_DECK_A: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-a.yaml");
 const RESPONSE_DECK_B: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-b.yaml");
+const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
+const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 // ---- helpers
 
@@ -141,19 +147,50 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
     );
 }
 
+/// Where a ruleset names `lunge`, an action that rebinds `target`: each of the three lists that
+/// says who takes it, and when.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Placement {
+    in_the_main_phase: bool,
+    opens_the_window: bool,
+    listed_by_the_window: bool,
+}
+
+/// The Leader Ruleset v2 with the action `lunge`, named by the lists `placement` says.
+fn placed(placement: Placement) -> String {
+    let mut yaml = edit(
+        LEADER_RULESET,
+        "  - id: pass_turn\n",
+        "  - id: lunge\n    params:\n      - { name: striker, zone: field, card_type: creature }\n      - { name: target, zone: field, card_type: creature, owner: opponent }\n    cost:\n      - tap: { card: { ref: striker } }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
+    );
+    if placement.in_the_main_phase {
+        yaml = edit(
+            &yaml,
+            "actions: [play_creature, boost, attack, pass_turn]",
+            "actions: [play_creature, boost, attack, lunge, pass_turn]",
+        );
+    }
+    if placement.opens_the_window {
+        yaml = edit(&yaml, "opened_by: [attack]", "opened_by: [attack, lunge]");
+    }
+    if placement.listed_by_the_window {
+        yaml = edit(
+            &yaml,
+            "actions: [block, counter]",
+            "actions: [block, counter, lunge]",
+        );
+    }
+    yaml
+}
+
 /// `lunge` opens the window `battle`, is listed in its `actions` too, is in no phase, and rebinds
 /// `target`: only the `opens` clause of the check refuses it.
 fn lunge_ruleset() -> String {
-    let yaml = edit(
-        LEADER_RULESET,
-        "{ id: battle, opened_by: [attack], actions: [block, counter] }",
-        "{ id: battle, opened_by: [attack, lunge], actions: [block, counter, lunge] }",
-    );
-    edit(
-        &yaml,
-        "  - id: pass_turn\n",
-        "  - id: lunge\n    params:\n      - { name: striker, zone: field, card_type: creature }\n      - { name: target, zone: field, card_type: creature, owner: opponent }\n    cost:\n      - tap: { card: { ref: striker } }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
-    )
+    placed(Placement {
+        in_the_main_phase: false,
+        opens_the_window: true,
+        listed_by_the_window: true,
+    })
 }
 
 /// `shove` is listed by the Main phase and by the window `battle`, and rebinds `target`.
@@ -206,6 +243,68 @@ fn a_rebind_in_an_action_a_phase_also_lists_is_rejected_at_the_effect() {
             .index(0)
             .key("rebind")
     );
+}
+
+/// Every placement of an action that rebinds, and not one fixture per error kind: a `rebind` loads
+/// only in an action that a window lists, that opens no window and that no phase lists.
+#[test]
+fn a_rebind_loads_only_in_an_action_that_a_window_lists_and_nothing_else_takes() {
+    let refused_at = path()
+        .key("actions")
+        .id("lunge")
+        .key("effects")
+        .index(0)
+        .key("rebind");
+    let both = [false, true];
+    let mut loaded = Vec::new();
+    for in_the_main_phase in both {
+        for opens_the_window in both {
+            for listed_by_the_window in both {
+                let placement = Placement {
+                    in_the_main_phase,
+                    opens_the_window,
+                    listed_by_the_window,
+                };
+                let yaml = placed(placement);
+                match load_ruleset_definition(&yaml) {
+                    Ok(definition) => loaded.push((placement, definition)),
+                    Err(LoadError::Definition(error)) => assert_eq!(
+                        error,
+                        DefinitionError {
+                            path: refused_at.clone(),
+                            kind: DefinitionErrorKind::RebindOutsideWindowAction,
+                        },
+                        "{placement:?}"
+                    ),
+                    Err(other) => panic!("{placement:?}: {other:?}"),
+                }
+            }
+        }
+    }
+
+    let placements: Vec<Placement> = loaded.iter().map(|(placement, _)| *placement).collect();
+    assert_eq!(
+        placements,
+        [Placement {
+            in_the_main_phase: false,
+            opens_the_window: false,
+            listed_by_the_window: true,
+        }]
+    );
+
+    // And the Game of the one that loads is not stuck.
+    for (_, definition) in loaded {
+        let catalog =
+            load_card_catalog(&definition, LEADER_CATALOG).expect("the Leader catalog loads");
+        let ruleset = DeclarativeRuleset::new(definition, catalog);
+        let decks: Vec<DeckList> = [LEADER_DECK_A, LEADER_DECK_B]
+            .iter()
+            .map(|yaml| {
+                load_deck_list(ruleset.definition(), ruleset.catalog(), yaml).expect("a legal deck")
+            })
+            .collect();
+        liveness::assert_live(&ruleset, &decks);
+    }
 }
 
 #[test]

@@ -7,6 +7,9 @@
 //! hand, so one card could fill several of them. Seat 0 opens with three `alpha` in hand. The same
 //! rule on the Duel Ruleset's `tribute_summon_two` is tested in `tributes_and_spells.rs`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, GameCreation, GameState, Rejection,
 };
@@ -44,6 +47,7 @@ fn game() -> (DeclarativeRuleset, GameCreation) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

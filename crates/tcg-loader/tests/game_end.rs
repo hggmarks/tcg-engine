@@ -8,6 +8,9 @@
 //! win conditions, the Terminal Outcome and `apply` are tested in the engine crate
 //! (`tests/win_conditions.rs`).
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, Rejection,
@@ -145,6 +148,7 @@ fn play_to_the_end() -> (
     Vec<Transition<GameState, Event>>,
 ) {
     let ruleset = ruleset();
+    liveness::assert_live(&ruleset, &decks(&ruleset));
     let opening = ruleset
         .create_game(&decks(&ruleset), Seed(1))
         .expect("the sample decks create a game")
@@ -256,6 +260,7 @@ fn a_game_where_both_players_only_pass_ends_by_deck_out_of_player_1_on_turn_92()
     // so its deck is empty after Turn 90 and the draw of Turn 92 finds it empty.
     // Turn n starts after n - 1 PassTurns, so Turn 92 starts with the 91st.
     let ruleset = ruleset();
+    liveness::assert_live(&ruleset, &decks(&ruleset));
     let creation = ruleset
         .create_game(&decks(&ruleset), Seed(1))
         .expect("the sample decks create a game");

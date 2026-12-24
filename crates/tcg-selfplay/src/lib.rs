@@ -7,6 +7,7 @@
 
 mod harness;
 mod invariants;
+mod liveness;
 mod observations;
 
 pub use harness::{
@@ -17,6 +18,7 @@ pub use invariants::{
     check_opening, check_recomputation, check_rejection, check_transition, Invariant,
     InvariantViolation,
 };
+pub use liveness::check_liveness;
 pub use observations::{
     check_hidden_cards_ignored, check_observed_actions, check_observed_consistency, RELABEL_STREAM,
 };

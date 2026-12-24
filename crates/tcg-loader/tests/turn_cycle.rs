@@ -6,6 +6,9 @@
 //! attacking in `combat.rs`. Code-built Turn cycles, the rejections and the
 //! definition errors are tested in the engine crate (`tests/turn_cycle.rs`).
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, GameState};
 use tcg_engine::player::PlayerId;
@@ -44,7 +47,9 @@ fn definition() -> RulesetDefinition {
 fn ruleset() -> DeclarativeRuleset {
     let definition = definition();
     let catalog = load_card_catalog(&definition, SMALL_CATALOG).expect("the catalog loads");
-    DeclarativeRuleset::new(definition, catalog)
+    let ruleset = DeclarativeRuleset::new(definition, catalog);
+    liveness::assert_live(&ruleset, &decks(&ruleset));
+    ruleset
 }
 
 /// Deck A for seat 0 and deck B for seat 1.

@@ -9,6 +9,9 @@
 //! one line of the ruleset text. A Player opens with the hand `envoy`, `herald`, `steward` (drawn in
 //! that order) and the Life Zone of the chief `elder` (3 cards) dealt from the nine `pawn`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -67,6 +70,7 @@ fn created_with(chiefs: [&str; 2]) -> (DeclarativeRuleset, GameCreation) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
@@ -305,6 +309,7 @@ fn a_card_effect_draws_by_each_selector_when_its_controller_is_not_the_active_pl
                     .expect("the deck is legal")
             })
             .collect();
+        liveness::assert_live(&ruleset, &decks);
         let creation = ruleset
             .create_game(&decks, Seed(1))
             .expect("the decks create a game");

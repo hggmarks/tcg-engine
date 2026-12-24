@@ -8,6 +8,9 @@
 //! The ruleset is the real Leader Ruleset with its real catalog and sample decks; each case edits
 //! the one line of `play_creature` that pays its cost.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
@@ -107,6 +110,7 @@ fn game(ruleset_yaml: &str, mana: usize) -> (DeclarativeRuleset, GameState, Card
                 .expect("the sample deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

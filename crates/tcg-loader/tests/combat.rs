@@ -8,6 +8,9 @@
 //! Static validation of expressions, code-built drafts and the Display of the new errors are tested
 //! in the engine crate (`tests/expressions.rs`).
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, Rejection,
@@ -97,6 +100,7 @@ fn decks(ruleset: &DeclarativeRuleset, yamls: &[&str]) -> Vec<DeckList> {
 
 /// Deck A for seat 0 and deck B for seat 1.
 fn opening(ruleset: &DeclarativeRuleset) -> GameState {
+    liveness::assert_live(ruleset, &decks(ruleset, &[DECK_A, DECK_B]));
     ruleset
         .create_game(&decks(ruleset, &[DECK_A, DECK_B]), Seed(SEED))
         .expect("the sample decks create a game")
@@ -987,6 +991,7 @@ fn opponent_is_any_player_other_than_the_actor() {
         &edit(SMALL_RULESET, "  players: 2", "  players: 3"),
         SMALL_CATALOG,
     );
+    liveness::assert_live(&ruleset, &decks(&ruleset, &[DECK_A, DECK_B, DECK_A]));
     let creation = ruleset
         .create_game(&decks(&ruleset, &[DECK_A, DECK_B, DECK_A]), Seed(SEED))
         .expect("three decks create a three-Player game");
@@ -1193,6 +1198,7 @@ fn a_card_of_a_definition_missing_from_the_catalog_rejects_the_action_that_ends_
 #[test]
 fn a_leader_at_zero_or_negative_life_loses_at_game_creation() {
     let created = |ruleset: &DeclarativeRuleset| {
+        liveness::assert_live(ruleset, &decks(ruleset, &[DECK_A, DECK_B]));
         ruleset
             .create_game(&decks(ruleset, &[DECK_A, DECK_B]), Seed(SEED))
             .expect("the sample decks create a game")
@@ -1350,6 +1356,7 @@ fn play_a_game() -> (
     Vec<Transition<GameState, Event>>,
 ) {
     let ruleset = small_with_catalog("power: 1, life: 6", "power: 1, life: 2");
+    liveness::assert_live(&ruleset, &decks(&ruleset, &[DECK_A, DECK_B]));
     let opening = ruleset
         .create_game(&decks(&ruleset, &[DECK_A, DECK_B]), Seed(SEED))
         .expect("the sample decks create a game")

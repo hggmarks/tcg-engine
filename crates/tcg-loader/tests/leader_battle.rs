@@ -18,6 +18,9 @@
 //!
 //! The Event Traces are asserted whole, as literals read off the rules of the ticket.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameState,
@@ -207,7 +210,7 @@ fn battle_ruleset() -> (DeclarativeRuleset, Vec<DeckList>) {
         .iter()
         .map(|(id, count)| format!("      - {{ card: {id}, count: {count} }}\n"))
         .collect();
-    let decks = ["marshal_veyra", "oracle_brisel"]
+    let decks: Vec<DeckList> = ["marshal_veyra", "oracle_brisel"]
         .iter()
         .map(|leader| {
             let yaml = format!(
@@ -226,6 +229,7 @@ fn battle_ruleset() -> (DeclarativeRuleset, Vec<DeckList>) {
                 .expect("the test deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 

@@ -15,6 +15,9 @@
 //! of the top item's controller, answers with a window Action (pushed too) or a `Pass`, which
 //! resolves the top item.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, ApplyError, Argument, BoundCard, CardInstanceId, DecisionKind,
@@ -342,6 +345,7 @@ struct Scene {
 }
 
 fn arrange(ruleset: &DeclarativeRuleset, decks: &[DeckList]) -> Scene {
+    liveness::assert_live(ruleset, decks);
     let mut state = ruleset
         .create_game(decks, Seed(SEED))
         .expect("the decks create a game")
@@ -1132,6 +1136,7 @@ fn scripted_game(
     decks: &[DeckList],
     seed: u64,
 ) -> (GameRecord, Vec<Vec<Event>>, GameState) {
+    liveness::assert_live(ruleset, decks);
     let mut record = GameRecord::new(ruleset, decks, Seed(seed));
     let mut state = ruleset
         .create_game(decks, Seed(seed))

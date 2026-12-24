@@ -12,6 +12,9 @@
 //! text edited to allow 50 copies), so every card of a hand is that creature and no Seed is searched.
 //! The Game is `Game`: a state and every Event so far.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection, Viewer,
@@ -139,7 +142,7 @@ fn leader_with_test_cards(
     let definition = load_ruleset_definition(&text).expect("the Leader Ruleset loads");
     let catalog = load_card_catalog(&definition, &catalog).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
-    let decks = (0..2)
+    let decks: Vec<DeckList> = (0..2)
         .map(|seat| {
             let yaml = format!(
                 "inputs:
@@ -158,6 +161,7 @@ fn leader_with_test_cards(
                 .expect("the test deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 

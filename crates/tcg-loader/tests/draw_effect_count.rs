@@ -4,6 +4,9 @@
 //! refuses the Action (`NegativeCount`) with the GameState unchanged and no Events. The ruleset,
 //! catalog and deck are the fixtures `count-*.yaml` of `action_draw.rs`; each case edits one line.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -68,6 +71,7 @@ fn created_from(
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

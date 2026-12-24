@@ -30,6 +30,9 @@
 #[path = "common/scripts/aura_combat.rs"]
 mod aura_combat_script;
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use aura_combat_script::{attack, deck_yaml, find, find_two, pass, play, TEST_CARDS};
 use tcg_engine::card_catalog::{CardEffect, ScopeOwner};
 use tcg_engine::deck_list::DeckList;
@@ -152,6 +155,7 @@ fn decks(ruleset: &DeclarativeRuleset, leader_1: &str) -> [DeckList; 2] {
 }
 
 fn create(ruleset: &DeclarativeRuleset, seed: u64, leader_1: &str) -> GameCreation {
+    liveness::assert_live(ruleset, &decks(ruleset, leader_1));
     ruleset
         .create_game(&decks(ruleset, leader_1), Seed(seed))
         .expect("the test decks create a game")
@@ -1213,6 +1217,7 @@ fn a_carrier_leaving_the_active_zone_changes_a_read_in_the_same_transition() {
             load_deck_list(ruleset.definition(), ruleset.catalog(), &deck).expect("legal"),
             load_deck_list(ruleset.definition(), ruleset.catalog(), &deck).expect("legal"),
         ];
+        liveness::assert_live(ruleset, &decks);
         let creation = ruleset
             .create_game(&decks, Seed(EXIT_SEED))
             .expect("the decks create a game");
@@ -1292,6 +1297,7 @@ fn owner_opponent_reaches_every_player_other_than_the_carriers_owner() {
             &deck_yaml("captain_ardel"),
         )
         .expect("the test deck is legal");
+        liveness::assert_live(&ruleset, &[deck.clone(), deck.clone(), deck.clone()]);
         let creation = ruleset
             .create_game(&[deck.clone(), deck.clone(), deck], Seed(THREE_SEED))
             .expect("the decks create a game");

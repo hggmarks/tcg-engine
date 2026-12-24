@@ -9,6 +9,9 @@
 //! (`fixtures/duel-test-deck.yaml`). A test finds the Seed whose opening hand holds the card it
 //! needs, and asserts that it does.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Loss,
@@ -110,13 +113,14 @@ fn load(catalog: &str, decks: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) 
     let definition = load_ruleset_definition(RULESET).expect("the Duel Ruleset loads");
     let catalog = load_card_catalog(&definition, catalog).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
-    let decks = decks
+    let decks: Vec<DeckList> = decks
         .iter()
         .map(|yaml| {
             load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
                 .expect("the sample deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 

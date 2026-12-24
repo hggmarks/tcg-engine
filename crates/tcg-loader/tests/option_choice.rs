@@ -10,6 +10,9 @@
 //! A Declared Action and an Answer are the two kinds of `Action`. While a decision is pending the
 //! only Legal Actions are the Answers, in index order, and only the Deciding Player may take them.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -343,6 +346,7 @@ fn state_changed(card: CardInstanceId, state: &str, value: bool) -> Event {
 
 /// Seed 1's opening: Player 0 is in Main of Turn 1, nothing arranged.
 fn start(ruleset: &DeclarativeRuleset) -> GameState {
+    liveness::assert_live(ruleset, &decks(ruleset));
     ruleset
         .create_game(&decks(ruleset), Seed(1))
         .expect("the test decks create a game")

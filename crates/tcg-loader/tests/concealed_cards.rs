@@ -9,6 +9,9 @@
 //! the whole deck in the hand (two `alpha`, two `beta` and one each of the relics `omen`, `lull` and
 //! `probe`). Seat 0 acts first.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, GameState, ObservationError,
@@ -92,6 +95,7 @@ fn game() -> (Watch, Watch) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
