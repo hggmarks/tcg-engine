@@ -318,7 +318,13 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 used.phase_activates_by_creature += 1;
             }
             if matches!(definitions[card].as_str(), "keeper_odran" | "rune_scribe") {
-                if used_in_turn.get(card).is_some_and(|last| *last < turn) {
+                // Once per Turn: the ability is never used twice in one Turn, in any of the Games.
+                if let Some(last) = used_in_turn.get(card) {
+                    assert!(
+                        *last < turn,
+                        "{card:?} ({}) is used twice in Turn {turn}",
+                        definitions[card].as_str()
+                    );
                     used.once_per_turn_reused_on_a_later_turn += 1;
                 }
                 used_in_turn.insert(*card, turn);

@@ -143,7 +143,7 @@ cards:
     - on: { enter: field }     # triggered: a matcher, `enter: <zone>`, `turn_start: {}` or `turned_face_up: {}` (ADR-0075: also `moved: { from, to }` and `pushed: { action, param }`)
       if: { ... }              # optional: a bool expression
       do: [ <action effects> ] # at least one; `end_turn` is not allowed in it; `choose_one` and `choose_card` are allowed (below)
-    - activated:               # activated (ADR-0038): used as a response, in a window with `abilities: true`
+    - activated:               # activated (ADR-0038): used as a response, in a window with `abilities: true` *(Amended by ADR-0076: or, with no window open, in an action phase with `abilities: true`, a Phase Activate that responds to nothing)*
         if: { ... }              # optional (ADR-0051): a bool expression, with only `self` in scope, read before the costs
         params:                  # optional (ADR-0051): each bound at activation to a card of the Stack Item below
           - { name: attacker, from_item_below: attacker }

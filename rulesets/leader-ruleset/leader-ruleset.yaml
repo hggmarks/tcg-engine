@@ -259,10 +259,10 @@ windows:
 # A Player loses by drawing from an empty Life Zone (a hit on a Leader whose Life Zone is empty) or
 # from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is
 # the Start phase of an `end_turn` transition or an ability of the Player who acts (a when-attacking
-# draw in their own `attack`, an on-play draw in their own `play_creature`), a Life Zone draw is the
-# resolution of an `attack`, in the Pass of its defender, and no ability draws from the deck in a
-# Pass (a when-K.O.'d ability draws from the mana deck, which has no win condition), so no
-# transition ends the Game as a draw.
+# draw in their own `attack`, an on-play draw in their own `play_creature`, the draw of `keeper_odran`
+# in their own Phase Activate), a Life Zone draw is the resolution of an `attack`, in the Pass of its
+# defender, and no ability draws from the deck in a Pass (a when-K.O.'d ability and `tinker_mole`
+# draw from the mana deck, which has no win condition), so no transition ends the Game as a draw.
 win_conditions:
   - id: life_out
     when: { draw_from_empty: life }
@@ -272,6 +272,6 @@ win_conditions:
     loser: owner
 
 # Card Effects act in the Leader Zone and in the Field, the two Active Zones, in this order (ADR-0075):
-# a Leader's and a creature's continuous and triggered effects are active from either.
+# a Leader's and a creature's continuous, triggered and activated effects are active from either.
 effects:
   active_zones: [leader_zone, field]

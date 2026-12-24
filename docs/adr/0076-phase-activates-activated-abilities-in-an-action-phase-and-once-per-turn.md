@@ -1,6 +1,6 @@
 # Phase Activates: activated abilities in an action phase, and once per Turn
 
-Amends ADR-0038 (an activated ability is usable only inside an open window and is always pushed, the check that rejects an Activate with no window open, the Legal Actions of an action phase and the out-of-scope clause), ADR-0075 (the Leader Ruleset is v3: its out-of-scope clause names [67], and its catalog, decks, Golden Game, net and test time are those of v3), ADR-0015 and ADR-0016 (the `count` of a `tap` cost takes only a ref), ADR-0069, ADR-0073 and ADR-0074 (their out-of-scope clauses name [67]). Builds on ADR-0037 (the Stack and the Response Window), ADR-0041 (Player state), ADR-0051 (the Ability Condition, Reveal on Activate), ADR-0053 (the Observation Subset), ADR-0058 (the Test-Time Budget), ADR-0072 (the Draw Count) and ADR-0075 (the Active Zones, the pushed trigger). Ticket [67] (#170) of the Phase K roadmap #164. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
+Amends ADR-0038 (an activated ability is usable only inside an open window and is always pushed, the check that rejects an Activate with no window open, the Legal Actions of an action phase and the out-of-scope clause), ADR-0075 (the Leader Ruleset is v3: its out-of-scope clause names [67], and its catalog, decks, Golden Game, net and test time are those of v3), ADR-0015 and ADR-0016 (the `count` of a `tap` cost takes only a ref), ADR-0018 (the Listing Order and how a phase lists its actions: the Phase Activates come after them), ADR-0023 (the triggers of an Activate are scanned after `ItemPushed`), ADR-0030 (the Activate is listed for the Player with Priority), ADR-0024 (a cost's `tap.count` is read directly), ADR-0069, ADR-0073 and ADR-0074 (their out-of-scope clauses name [67], and the Golden Game, the longest Game and the Observation Subset they restate are those of v3). Builds on ADR-0037 (the Stack and the Response Window), ADR-0041 (Player state), ADR-0051 (the Ability Condition, Reveal on Activate), ADR-0053 (the Observation Subset), ADR-0058 (the Test-Time Budget), ADR-0072 (the Draw Count) and ADR-0075 (the Active Zones, the pushed trigger). Ticket [67] (#170) of the Phase K roadmap #164. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
 **Decision.** The Leader Ruleset is v4 (`meta.version: 4`, the catalog's `ruleset_version: 4`): in Main the Active Player uses an activated ability of their Leader or of a creature of theirs on the Field, outside any window, with the cost steps that exist, and an ability may be used once per Turn. It widens `Action::Activate` and adds no engine variant: the Action's fields, its Wire Format, its Game Record entry, its Observed Action and Taken Action and `translate_action` are the types of ADR-0038, unchanged. No Event is added.
 
@@ -8,7 +8,7 @@ Amends ADR-0038 (an activated ability is usable only inside an open window and i
 
 **The checks, in order.** `GameOver`, `UnknownPlayer`, `NotDecidingPlayer` and `ActivateWhileDecisionPending` as before. Then the place: a window is open and its declaration lacks `abilities` is `AbilitiesNotInWindow { window }`; no window is open, the Stack is empty and the current phase has `abilities: true` is a Phase Activate and the checks go on; anything else is `ActivateWithoutWindow`. A non-empty Stack with no window open cannot happen, and it stays `ActivateWithoutWindow`, never a panic. Then `UnknownCard`, `NotAnActivatedAbility`, `NotCardOwner`, `CardNotInZone { zone: <first Active Zone> }`, `AbilityConditionNotMet`, `NoCardBelow` (always, for an Ability Param, in a Phase Activate: the Stack is empty) and the costs. `ActivateWithoutWindow`'s message is unchanged; its doc comment says what it covers now. `Rejection` gains no variant, and a rejection changes nothing and has no Events.
 
-**The Legal Actions.** With no decision pending, no window open and an empty Stack, a Player lists the current phase's Declared Actions, as before, **then**, if the phase has `abilities: true`, the Activates of the Active Player's cards in any Active Zone, in ascending Card Instance Id and then Ability Index, each `consider`ed through `transition`, so the listing is exactly what is accepted (ADR-0018): an ability that is used up, a tapped card and a cost that cannot be paid are not listed. The same loop lists the window's Activates, with `actor` and `abilities` read from the phase.
+**The Legal Actions.** With no decision pending, no window open and an empty Stack, a Player lists the current phase's Declared Actions, as before, **then**, if the phase has `abilities: true`, the Activates of the Active Player's cards in any Active Zone, in ascending Card Instance Id and then Ability Index, each `consider`ed through `transition`, so the listing is exactly what is accepted (ADR-0018): an ability that is used up, an ability whose cost taps its own card while that card is tapped (`tinker_mole`) and an ability whose cost cannot be paid are not listed. The same loop lists the window's Activates, with `actor` and `abilities` read from the phase.
 
 **Load checks.** `abilities: true` on an automatic phase is `AbilitiesInAutomaticPhase`, at `turn.phases[<id>].abilities`. On an action phase, in a ruleset with no Active Zone it is `AbilitiesWithoutActiveZone`, and with an Active Zone that is not `public` it is `AbilitiesActiveZoneNotPublic { zone }`, the first one declared that is not; both are the errors of a window, at the same path with the phase's key, checked after the Active Zones and after the windows. A Phase Activate pushes nothing, so the Stack does not need a public Active Zone, but `TakenAction::Activate` carries a plain Observed Card, which a Viewer sees only if the card is in a public zone, and the check of ADR-0038 guarantees it (a hand would hide it from the opponent). Reusing the errors keeps the rule in one place.
 
@@ -65,6 +65,18 @@ Every count but the last two is at least 1, and `fizzled_attacks` is asserted 0.
 - ADR-0015: "`tap.count` still takes only a ref"
 - ADR-0015: "`tap.count` needs an int value"
 - ADR-0016: "literals in `tap.count` are not part of it"
+- ADR-0018: "for each action the current phase lists, every way to bind the params in order"
+- ADR-0018: "Actions come in the order the current Action Phase lists its `actions`"
+- ADR-0023: "scanned after its cost Events and `ItemPushed`"
+- ADR-0030: "listed after the Declared Actions for the Player with Priority"
+- ADR-0024: "a cost's `tap.count` directly"
+- ADR-0069: "v3's script is Seed 19, 36 Actions"
+- ADR-0069: "423 over v3"
+- ADR-0069: "734 and 734 over v3"
+- ADR-0074: "Seed 19, 36 Actions over v3"
+- ADR-0074: "734 each over v3"
+- ADR-0075: "the longest has 423 Actions"
+- ADR-0075: "the longest has 423 against 394"
 - ADR-0038: "only inside an open window"
 - ADR-0038: "any ability that skips the Stack"
 - ADR-0038: "the Stack is empty, any action phase included"
@@ -72,6 +84,6 @@ Every count but the last two is at least 1, and `fizzled_attacks` is asserted 0.
 - ADR-0074: "activated abilities in Main ([67])"
 - ADR-0075: "Main-phase activated abilities and once per Turn ([67])"
 
-**Out of scope, by design.** Activated abilities in the opponent's Turn; quick-play; negation; any other window (`battle` keeps no abilities); abilities of non-creature cards; a new Action variant or Event; a card-state cost step (so no once-per-Turn ability in a window); an engine `once_per_turn` flag; a Phase Activate with an Ability Param.
+**Out of scope, by design.** Activated abilities in the opponent's Turn; quick-play; negation; any other window (`battle` keeps no abilities); abilities of a card that is neither a Leader nor a creature; a new Action variant or Event; a card-state cost step (so no once-per-Turn ability in a window); an engine `once_per_turn` flag; a Phase Activate with an Ability Param.
 
 **Status**: accepted

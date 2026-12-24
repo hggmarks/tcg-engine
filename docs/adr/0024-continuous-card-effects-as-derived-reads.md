@@ -1,12 +1,14 @@
 # Continuous Card Effects as derived reads
 
+Amended by ADR-0076: a cost's `tap.count` is a Tap Count, an Expression read through `evaluate` (marked where the clause stands).
+
 Amended by ADR-0075: a ruleset may declare several Active Zones, `effects_active_zone` becomes `effects_active_zones`, and a Field Modifier is active, and a carrier scanned, in any of them (marked where the clauses stand).
 
 Amended by ADR-0025: the open item "set scopes are not decided here" is decided there (marked where it stands in *Out of scope, by design*; found by the open-item registry, ADR-0058).
 
 **The decision.** A Continuous Card Effect (`while`, `modify: { field, amount }`) is a **derived read**: nothing is written to the GameState and no Event is emitted for a Field Modifier. Every read of an int field of a card through a ref resolves to the field's base value plus the amounts of the modifiers that are active at the moment of the read (CLAUDE.md: derived values are calculated, not duplicated). A replay of Events therefore reproduces the state exactly, and the modifier can never disagree with the state it comes from.
 
-**Where it lives.** `expression::read` is the one place a ref is resolved. Every read path of the ruleset goes through it: `where`, `if` and the combat `gte`/`lte` through `evaluate`, and a cost's `tap.count` directly. It becomes the derived read: for an int field it returns the base value `checked_add` the sum of `declarative::modifiers::modifier_sum`; a non-int field and an instance state (`CardValue::State`) are read as before, because instance states are not modifiable in this phase. No call site changes.
+**Where it lives.** `expression::read` is the one place a ref is resolved. Every read path of the ruleset goes through it: `where`, `if` and the combat `gte`/`lte` through `evaluate`, and a cost's `tap.count` directly *(Amended by ADR-0076: `tap.count` is a Tap Count, an int Expression read through `evaluate`)*. It becomes the derived read: for an int field it returns the base value `checked_add` the sum of `declarative::modifiers::modifier_sum`; a non-int field and an instance state (`CardValue::State`) are read as before, because instance states are not modifiable in this phase. No call site changes.
 
 **The seam for [19].** `modifier_sum(ruleset, state, card, field)` takes the whole GameState and the card being read, not the card's own definition. Today its body scans the Card Effects of that card's definition; ticket [19] (set-scoped modifiers) widens only that body, to the modifiers of other cards that scope over `card`, without touching `expression::read` or any caller. A modifier is active while its carrying card is in the ruleset's active zone *(Amended by ADR-0075: in any of its Active Zones)* and its `while` holds; additive modifiers commute, so no ordering rule is needed among them.
 

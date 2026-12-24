@@ -13,7 +13,7 @@ inputs:
       - { card: pebble_imp,    count: 3 }
       - { card: thistle_fox,   count: 2 }
       - { card: dusk_moth,     count: 3 }
-      - { card: tinker_mole,    count: 2 }
+      - { card: tinker_mole,   count: 2 }
       - { card: reed_heron,    count: 3 }
       - { card: lantern_newt,  count: 2 }
       - { card: briar_stag,    count: 1 }

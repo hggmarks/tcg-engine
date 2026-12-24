@@ -24,7 +24,7 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DefinitionError, DefinitionErrorKind, FieldValue, ParamName, PlayerStateId,
+    ActionId, DefinitionError, DefinitionErrorKind, FieldValue, ParamName, PhaseId, PlayerStateId,
     StateName, WinConditionId, WindowId, ZoneId,
 };
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition, LoadError};
@@ -39,20 +39,24 @@ const MAIN_WITHOUT_ABILITIES: &str = "      actions: [play_creature, boost, atta
 
 /// The cards only these tests need, appended to the real catalog.
 ///
+/// - `martyr_imp`: a creature whose ability costs moving itself to the Trash and draws a card, and
+///   whose trigger draws a Mana card when it moves from the Field to the Trash.
 /// - `echo_imp`: a creature whose ability has an ability param (it binds from the item below, which
 ///   a Phase Activate never has), an `if` on its own `tapped`, and a cost no Player can pay.
 const TEST_CARDS: &str = "
+  - { id: martyr_imp, type: creature, fields: { name: \"Martyr Imp\", cost: 1, power: 1, counter: 0, blocker: false, rush: false }, effects: [ { activated: { cost: [ { move: { card: { ref: self }, to: trash } } ], do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } }, { on: { moved: { from: field, to: trash } }, do: [ { draw: { player: controller, from: mana_deck, to: mana_zone, count: 1 } } ] } ] }
   - { id: echo_imp, type: creature, fields: { name: \"Echo Imp\", cost: 1, power: 1, counter: 0, blocker: false, rush: false }, effects: [ { activated: { if: { eq: [ { ref: self.tapped }, false ] }, params: [ { name: shadow, from_item_below: attacker } ], cost: [ { tap: { zone: mana_zone, count: 50 } } ], do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
 ";
 
 /// How many of each creature a main deck holds: 50 cards in all.
-const DECK_COUNTS: [(&str, u32); 7] = [
+const DECK_COUNTS: [(&str, u32); 8] = [
     ("tinker_mole", 4),
     ("rune_scribe", 4),
     ("echo_imp", 4),
+    ("martyr_imp", 2),
     ("ash_viper", 4),
     ("mist_lynx", 4),
-    ("pebble_imp", 15),
+    ("pebble_imp", 13),
     ("dusk_moth", 15),
 ];
 
@@ -390,6 +394,24 @@ fn a_phase_activate_of_a_creature_resolves_at_once() {
 }
 
 // ---- rejections: outside Main, the other Player, another zone, an unpaid cost, a second use
+
+#[test]
+fn a_phase_activate_outside_main_is_rejected() {
+    // Main allows abilities, the other phases of the same ruleset do not: the same Activate that
+    // Main accepts is refused once the Game is in `end`, with the GameState unchanged.
+    let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
+    let mut game = Game::new(&ruleset, &decks, false);
+    game.add_mana(0, 1);
+    let odran = game.leader(0);
+    assert!(ruleset
+        .transition(&game.state, &activate(0, odran, 0))
+        .is_ok());
+    game.arrange(vec![Event::PhaseBegan {
+        phase: PhaseId::new("end"),
+    }]);
+    assert_eq!(game.phase(), Some("end"));
+    game.assert_rejected(&activate(0, odran, 0), Rejection::ActivateWithoutWindow);
+}
 
 #[test]
 fn a_phase_activate_in_the_battle_window_is_rejected() {
@@ -876,5 +898,91 @@ fn a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks() {
             card: odran,
             ability: 0,
         },
+    );
+}
+
+// ---- a Phase Activate ends in the same transition: the win conditions, a cost that moves `self`,
+// the triggers
+
+#[test]
+fn a_phase_activate_draw_from_an_empty_deck_loses_by_deck_out() {
+    let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
+    let mut game = Game::new(&ruleset, &decks, false);
+    game.add_mana(0, 1);
+    for card in game.zone(0, "deck") {
+        game.arrange(vec![moved(card, 0, "deck", "trash")]);
+    }
+    let odran = game.leader(0);
+    // Keeper Odran's draw finds the Deck empty: the win conditions run after the Activate, in its own
+    // transition, and its controller loses.
+    let events = game.act(activate(0, odran, 0));
+    assert_eq!(
+        events.last(),
+        Some(&Event::GameEnded {
+            losses: vec![Loss {
+                player: p(0),
+                reason: WinConditionId::new("deck_out"),
+            }],
+        })
+    );
+}
+
+#[test]
+fn a_cost_that_moves_self_still_runs_the_do_of_a_phase_activate() {
+    let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
+    let mut game = Game::new(&ruleset, &decks, false);
+    let imp = game.bring("martyr_imp", 0, "field");
+    let drawn = game.top(0, "deck");
+    let events = game.act(activate(0, imp, 0));
+    // The cost moved the imp to the Trash; its `do` still draws for its controller, `self` staying
+    // bound whatever zone it is in, and there is no Fizzle. The imp is in the Trash afterwards.
+    assert_eq!(events[0], moved(imp, 0, "field", "trash"));
+    assert_eq!(events[1], moved(drawn, 0, "deck", "hand"));
+    assert!(events
+        .iter()
+        .all(|event| !matches!(event, Event::ItemFizzled { .. } | Event::ItemPushed { .. })));
+    assert!(game.zone(0, "trash").contains(&imp));
+    assert!(game.zone(0, "hand").contains(&drawn));
+}
+
+#[test]
+fn a_tinker_mole_with_an_empty_mana_deck_pays_its_cost_and_moves_nothing() {
+    let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
+    let mut game = Game::new(&ruleset, &decks, false);
+    let mole = game.bring("tinker_mole", 0, "field");
+    for card in game.zone(0, "mana_deck") {
+        game.arrange(vec![moved(card, 0, "mana_deck", "trash")]);
+    }
+    // The cost is paid and the draw finds nothing to move: it records the fact
+    // `DrawFromEmptyZone`, and there is no loss, as the Mana Deck has no win condition.
+    assert_eq!(
+        game.act(activate(0, mole, 0)),
+        vec![
+            tapped(mole),
+            Event::DrawFromEmptyZone {
+                player: p(0),
+                zone: zone("mana_deck"),
+            },
+        ]
+    );
+    assert!(game.state.stack().is_empty());
+    assert_eq!(game.phase(), Some("main"));
+}
+
+#[test]
+fn a_phase_activate_wakes_triggers() {
+    let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
+    let mut game = Game::new(&ruleset, &decks, false);
+    let imp = game.bring("martyr_imp", 0, "field");
+    let (drawn, mana) = (game.top(0, "deck"), game.top(0, "mana_deck"));
+    // The cost's move of the imp from the Field to the Trash wakes the imp's `moved` trigger, which
+    // resolves after the `do`: the whole trace is the cost, the `do`, then the trigger's draw.
+    assert_eq!(
+        game.act(activate(0, imp, 0)),
+        vec![
+            moved(imp, 0, "field", "trash"),
+            moved(drawn, 0, "deck", "hand"),
+            moved(mana, 0, "mana_deck", "mana_zone"),
+        ]
     );
 }

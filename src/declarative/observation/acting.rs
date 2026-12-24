@@ -30,8 +30,9 @@ pub enum ObservedAction {
     },
     /// The Player with Priority passes.
     Pass { player: PlayerId },
-    /// The Player with Priority uses the activated ability of `card`, an Observed Card (it is in
-    /// an Active Zone the Viewer sees), at Ability Index `ability` (ADR-0038).
+    /// The Player with Priority in a window, or the Active Player in a Phase Activate (ADR-0076),
+    /// uses the activated ability of `card`, an Observed Card (it is in an Active Zone the Viewer
+    /// sees), at Ability Index `ability` (ADR-0038).
     Activate {
         player: PlayerId,
         card: ObservedCard,

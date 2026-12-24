@@ -17,7 +17,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, DefinitionError, DefinitionErrorKind, FieldType, FieldValue, StateName, ZoneId,
+    ActionId, DefinitionError, DefinitionErrorKind, FieldType, FieldValue, ReferenceTarget,
+    StateName, ZoneId,
 };
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition, LoadError};
 
@@ -231,6 +232,55 @@ fn a_tap_cost_count_literal_of_zero_is_a_load_error() {
             "the literal {literal}"
         );
     }
+}
+
+#[test]
+fn a_tap_cost_count_is_checked_after_the_zone_and_before_the_tapped_state() {
+    // The order is the zone, then the count, then the `tapped` state (ADR-0076, as ADR-0015 says for
+    // a ref). A dangling zone with a literal 0 reports the zone.
+    let dangling = edit(
+        &with_count("0"),
+        "tap: { zone: mana_zone, count: 0 }",
+        "tap: { zone: nowhere, count: 0 }",
+    );
+    assert_eq!(
+        definition_error(&dangling),
+        DefinitionError {
+            path: DefinitionPath::root()
+                .key("actions")
+                .id("play_creature")
+                .key("cost")
+                .index(0)
+                .key("tap")
+                .key("zone"),
+            kind: DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::Zone,
+                id: "nowhere".to_string(),
+            },
+        }
+    );
+    // No card type declares `tapped` (each declaration is renamed): a literal 0 reports the count,
+    // which comes before the `tapped` state, and a valid count reports the state.
+    let untappable = |text: &str| text.replace("name: tapped,", "name: spun,");
+    assert_eq!(
+        definition_error(&untappable(&with_count("0"))),
+        DefinitionError {
+            path: at_tap_count(),
+            kind: DefinitionErrorKind::InvalidCount,
+        }
+    );
+    let error = definition_error(&untappable(RULESET));
+    assert_ne!(error.kind, DefinitionErrorKind::InvalidCount);
+    assert_eq!(
+        error.path,
+        DefinitionPath::root()
+            .key("actions")
+            .id("play_creature")
+            .key("cost")
+            .index(0)
+            .key("tap"),
+        "{error:?}"
+    );
 }
 
 #[test]

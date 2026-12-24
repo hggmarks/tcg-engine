@@ -1,12 +1,14 @@
 # Acting from an Observation
 
+Amended by ADR-0076: the `Activate` of a Phase Activate is listed for the Active Player, not for a Player with Priority (marked where the clause stands).
+
 Amended by ADR-0060: an Observed Action now arrives from a client, through `LocalGame::act`, and the errors of its translation are Session Errors (marked in §5).
 
 Amended by ADR-0056: the Observed Action has a Wire Format, and a read one is translated only through `translate_action` (marked in §5 and in the out-of-scope list).
 
 Amended by ADR-0048: the Observed Listing Order puts Concealed Cards after Visible ones, by handle (§3), and "sees" means holding a handle (§4); both marked where they stand.
 
-Amended by ADR-0038: `ObservedAction` has a fourth variant, `Activate { player, card, ability }`, listed after the Declared Actions for the Player with Priority.
+Amended by ADR-0038: `ObservedAction` has a fourth variant, `Activate { player, card, ability }`, listed after the Declared Actions for the Player with Priority. *(Amended by ADR-0076: for the Player with Priority in a window, and for the Active Player in an action phase with `abilities: true`, where Priority is `None`)*
 
 Amended by ADR-0037: `ObservedAction` has a third variant, `Pass { player }`, listed first for the Player with Priority.
 

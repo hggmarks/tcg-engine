@@ -208,8 +208,8 @@ pub enum TakenAction {
     },
     /// The Player with Priority passed.
     Pass { player: PlayerId },
-    /// The Player with Priority used the activated ability of `card` at Ability Index `ability`
-    /// (ADR-0038). The card was in a public Active Zone, so it is a plain Observed Card: the one
+    /// The Player with Priority in a window, or the Active Player in a Phase Activate (ADR-0076),
+    /// used the activated ability of `card` at Ability Index `ability` (ADR-0038). The card was in a public Active Zone, so it is a plain Observed Card: the one
     /// the Viewer holds after the transition, else the one it held before (now retired).
     Activate {
         player: PlayerId,
