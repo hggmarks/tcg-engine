@@ -6,60 +6,129 @@
   },
   "events": [
     {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 1,
+      "state": "ability_used",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "turn_began",
+      "player": 0,
+      "turn": 9
+    },
+    {
+      "kind": "phase_began",
+      "phase": "start"
+    },
+    {
+      "kind": "card_moved",
+      "card": 7,
+      "player": 0,
+      "from": "boost_zone",
+      "to": "mana_zone"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 0,
+      "state": "boosts",
+      "value": {
+        "kind": "int",
+        "value": "0"
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 7,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 20,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
       "kind": "card_state_changed",
       "card": 0,
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "player_state_changed",
+      "kind": "unseen_card_moved",
       "player": 0,
-      "state": "attacking",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "from": "deck",
+      "to": "hand"
     },
     {
-      "kind": "item_pushed",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_zone",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_zone",
-            "card": 1
+      "kind": "card_moved_into_sight",
+      "card": 34,
+      "player": 0,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
           }
-        ]
-      }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 35,
+      "player": 0,
+      "from": "mana_deck",
+      "to": "mana_zone",
+      "definition": "mana",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 0,
-    "action": "attack",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 0
-      },
-      {
-        "kind": "card",
-        "card": 1
-      }
-    ]
+    "player": 1,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -71,27 +140,7 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [
-      {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_zone",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_zone",
-            "card": 1
-          }
-        ]
-      }
-    ],
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -107,7 +156,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -205,8 +254,8 @@
               27,
               28,
               7,
-              33,
-              34
+              34,
+              35
             ]
           },
           {
@@ -234,7 +283,7 @@
           {
             "kind": "unseen",
             "zone": "deck",
-            "count": 36
+            "count": 35
           },
           {
             "kind": "seen",
@@ -250,7 +299,8 @@
               22,
               23,
               29,
-              30
+              30,
+              33
             ]
           },
           {
@@ -315,7 +365,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -324,6 +374,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -331,7 +388,7 @@
       {
         "card": 1,
         "owner": 1,
-        "definition": "oracle_brisel",
+        "definition": "keeper_odran",
         "state": [
           {
             "state": "tapped",
@@ -345,6 +402,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -375,6 +439,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -403,6 +474,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -433,6 +511,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -462,6 +547,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -490,6 +582,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -535,6 +634,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -548,7 +654,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -563,7 +669,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -624,6 +730,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -653,6 +766,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -681,6 +801,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -771,6 +898,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -799,6 +933,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -829,6 +970,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -857,6 +1005,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -895,7 +1050,7 @@
       {
         "card": 26,
         "owner": 0,
-        "definition": "briar_stag",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -916,6 +1071,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -976,6 +1138,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -1004,6 +1173,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -1041,6 +1217,42 @@
       },
       {
         "card": 33,
+        "owner": 1,
+        "definition": "herald_finch",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "boosts",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 34,
         "owner": 0,
         "definition": "mana",
         "state": [
@@ -1055,7 +1267,7 @@
         "face": "up"
       },
       {
-        "card": 34,
+        "card": 35,
         "owner": 0,
         "definition": "mana",
         "state": [
@@ -1296,7 +1508,7 @@
     {
       "card": 26,
       "field": "power",
-      "value": "4"
+      "value": "3"
     },
     {
       "card": 26,
@@ -1332,111 +1544,22 @@
       "card": 30,
       "field": "counter",
       "value": "1"
+    },
+    {
+      "card": 33,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 33,
+      "field": "power",
+      "value": "2"
+    },
+    {
+      "card": 33,
+      "field": "counter",
+      "value": "2"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "pass",
-      "player": 1
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 29
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 15
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 3
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 30
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 23
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 22
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 21
-        }
-      ]
-    }
-  ]
+  "legal_actions": []
 }

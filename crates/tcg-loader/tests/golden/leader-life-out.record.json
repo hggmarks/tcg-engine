@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 3,
-    "content_hash": "24889b638b33e6c4bd01cff23f834aa1d7d29e0dd5cc5b83b2898693f718899d"
+    "version": 4,
+    "content_hash": "327e96c5bfe0532564678f35863c8e64faf37de0b67a52403e07f8968d7d0b54"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 3,
-    "content_hash": "890d5324cd2547b014c8ee53e3fb33f8ca07e7d5fc6430f175511451449d8235"
+    "ruleset_version": 4,
+    "content_hash": "8bfc6d69eeb4bcc283e3f90593e76b7c98e0d3a827db1e45e834a30d91d81e31"
   },
   "decks": [
     {
@@ -38,7 +38,7 @@
               "count": 2
             },
             {
-              "card": "copper_beetle",
+              "card": "tinker_mole",
               "count": 2
             },
             {
@@ -50,7 +50,7 @@
               "count": 3
             },
             {
-              "card": "briar_stag",
+              "card": "rune_scribe",
               "count": 2
             },
             {
@@ -124,7 +124,7 @@
           "input": "leader",
           "cards": [
             {
-              "card": "oracle_brisel",
+              "card": "keeper_odran",
               "count": 1
             }
           ]
@@ -145,7 +145,7 @@
               "count": 3
             },
             {
-              "card": "copper_beetle",
+              "card": "tinker_mole",
               "count": 2
             },
             {
@@ -158,7 +158,11 @@
             },
             {
               "card": "briar_stag",
-              "count": 3
+              "count": 1
+            },
+            {
+              "card": "rune_scribe",
+              "count": 2
             },
             {
               "card": "quartz_golem",
@@ -510,6 +514,12 @@
       "player": 0,
       "action": "pass_turn",
       "arguments": []
+    },
+    {
+      "kind": "activate",
+      "player": 1,
+      "card": 61,
+      "ability": 0
     },
     {
       "kind": "declared",

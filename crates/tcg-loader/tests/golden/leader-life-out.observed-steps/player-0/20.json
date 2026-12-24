@@ -278,6 +278,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -285,7 +292,7 @@
       {
         "card": 1,
         "owner": 1,
-        "definition": "oracle_brisel",
+        "definition": "keeper_odran",
         "state": [
           {
             "state": "tapped",
@@ -299,6 +306,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -329,6 +343,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -357,6 +378,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -387,6 +415,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -394,7 +429,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "briar_stag",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -415,6 +450,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -444,6 +486,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -497,7 +546,7 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "copper_beetle",
+        "definition": "tinker_mole",
         "state": [
           {
             "state": "tapped",
@@ -518,6 +567,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -608,6 +664,13 @@
               "kind": "int",
               "value": "1"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -636,6 +699,13 @@
             "value": {
               "kind": "int",
               "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           }
         ],
@@ -726,6 +796,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -755,6 +832,13 @@
               "kind": "int",
               "value": "0"
             }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
@@ -776,7 +860,7 @@
     {
       "card": 1,
       "field": "power",
-      "value": "6"
+      "value": "5"
     },
     {
       "card": 1,
@@ -836,7 +920,7 @@
     {
       "card": 5,
       "field": "power",
-      "value": "4"
+      "value": "3"
     },
     {
       "card": 5,
@@ -866,7 +950,7 @@
     {
       "card": 10,
       "field": "power",
-      "value": "2"
+      "value": "1"
     },
     {
       "card": 10,

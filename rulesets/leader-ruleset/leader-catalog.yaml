@@ -1,7 +1,7 @@
 # Starter card catalog for the Leader Ruleset (rulesets/leader-ruleset/leader-ruleset.yaml).
 # Format: rulesets/formats.md. The names are original.
 
-meta: { ruleset: leader, ruleset_version: 3 }
+meta: { ruleset: leader, ruleset_version: 4 }
 
 cards:
   # Leaders: one per Player, starts in the Leader Zone. The `life` of a Leader is the number of cards
@@ -9,6 +9,7 @@ cards:
   #
   # Marshal Veyra: when she attacks, if she has at most 3 cards in her Hand, she draws a card (a when-attacking
   # ability, ADR-0075). Oracle Brisel: +1 power during her own Turn (a continuous Card Effect with `own_turn`).
+  # Keeper Odran: a Main-phase ability, once per Turn (ticket [67], ADR-0076).
   - id: marshal_veyra
     type: leader
     fields: { name: "Marshal Veyra", power: 5, life: 4 }
@@ -21,6 +22,18 @@ cards:
     fields: { name: "Oracle Brisel", power: 5, life: 5 }
     effects:
       - { while: { own_turn: {} }, modify: { field: power, amount: 1 } }
+  # Keeper Odran: once per Turn, in Main, he taps 2 mana cards and his controller draws a card. Once per Turn is the
+  # `if` on `ability_used`, the first step of the `do` that sets it, and the End phase that clears it (ADR-0076).
+  - id: keeper_odran
+    type: leader
+    fields: { name: "Keeper Odran", power: 5, life: 5 }
+    effects:
+      - activated:
+          if: { eq: [ { ref: self.ability_used }, false ] }
+          cost: [ { tap: { zone: mana_zone, count: 2 } } ]
+          do:
+            - set_state: { card: { ref: self }, state: ability_used, value: true }
+            - draw: { player: controller, from: deck, to: hand, count: 1 }
 
   # Creatures, cost 1 to 6, power 1 to 8. `counter` (cost 1-2: 2, cost 3-4: 1, cost 5-6: 0) is what the card adds
   # to the Battle Bonus when it counters from the Hand; `blocker` marks the three creatures that may block
@@ -87,6 +100,28 @@ cards:
     fields: { name: "Banner Squire", cost: 3, power: 2, counter: 1, blocker: false, rush: false }
     effects:
       - { while: { own_turn: {} }, scope: { zone: leader_zone, card_type: leader }, modify: { field: power, amount: 1 } }
+
+  # Creatures with a Main-phase ability (ticket [67], ADR-0076).
+  # Tinker Mole: it taps itself (its cost), and its controller moves a card from the Mana Deck to the Mana Zone. Its tap
+  # limits it to once per Turn, as the untap of the Start phase does, so it has no `ability_used`.
+  - id: tinker_mole
+    type: creature
+    fields: { name: "Tinker Mole", cost: 2, power: 1, counter: 2, blocker: false, rush: false }
+    effects:
+      - activated:
+          cost: [ { tap: { card: { ref: self } } } ]
+          do: [ { draw: { player: controller, from: mana_deck, to: mana_zone, count: 1 } } ]
+  # Rune Scribe: once per Turn, it taps 1 mana card and untaps itself, so it may attack again.
+  - id: rune_scribe
+    type: creature
+    fields: { name: "Rune Scribe", cost: 3, power: 3, counter: 1, blocker: false, rush: false }
+    effects:
+      - activated:
+          if: { eq: [ { ref: self.ability_used }, false ] }
+          cost: [ { tap: { zone: mana_zone, count: 1 } } ]
+          do:
+            - set_state: { card: { ref: self }, state: ability_used, value: true }
+            - set_state: { card: { ref: self }, state: tapped, value: false }
 
   # Mana: the mana card has no fields, so one definition serves the whole mana deck.
   - { id: mana, type: mana, fields: {} }

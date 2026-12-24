@@ -1,6 +1,7 @@
 # Sample deck A for the Leader Ruleset: 1 Leader (life 4), 50 creatures (at most 4 of each), 10 mana.
 # Format: rulesets/formats.md.
 # Version 3 (ADR-0075) swaps two copies each of six creatures for the six creatures with abilities.
+# Version 4 (ADR-0076) swaps two copies of `copper_beetle` for `tinker_mole` and two of `briar_stag` for `rune_scribe`, in place.
 
 inputs:
   - input: leader
@@ -11,10 +12,10 @@ inputs:
       - { card: pebble_imp,    count: 4 }
       - { card: thistle_fox,   count: 2 }
       - { card: dusk_moth,     count: 2 }
-      - { card: copper_beetle, count: 2 }
+      - { card: tinker_mole,    count: 2 }
       - { card: reed_heron,    count: 2 }
       - { card: lantern_newt,  count: 3 }
-      - { card: briar_stag,    count: 2 }
+      - { card: rune_scribe,    count: 2 }
       - { card: quartz_golem,  count: 3 }
       - { card: mist_lynx,     count: 4 }
       - { card: ridge_bear,    count: 2 }

@@ -1,10 +1,11 @@
-# The Leader Ruleset v3 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
-# and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075): the Small Ruleset's game with
-# a Leader that attacks, Life cards, a first Turn without attacks, a one-card first mana move, boosting
-# with mana, blockers and counters in the defender's window, and creature and Leader abilities (on play,
-# when attacking, when K.O.'d, during your Turn) and rush, under original names. Spec:
-# leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 3 }
+# The Leader Ruleset v4 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
+# and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076): the
+# Small Ruleset's game with a Leader that attacks, Life cards, a first Turn without attacks, a one-card
+# first mana move, boosting with mana, blockers and counters in the defender's window, creature and
+# Leader abilities (on play, when attacking, when K.O.'d, during your Turn) and rush, and activated
+# abilities used in Main, once per Turn or not, under original names. Spec: leader-ruleset.md. Format:
+# ../formats.md.
+meta: { id: leader, version: 4 }
 
 parameters:
   players: 2
@@ -36,6 +37,9 @@ card_types:
       - { name: tapped, type: bool, init: false }
       # How many mana cards are attached: it adds to the power in the attack comparison only.
       - { name: boosts, type: int, init: 0 }
+      # Whether the Leader's once-per-Turn ability was used this Turn: the ability's own `if` reads it, its
+      # `do` sets it, and the End phase clears it (ADR-0076).
+      - { name: ability_used, type: bool, init: false }
     effects: true
   - id: creature
     fields:
@@ -52,6 +56,8 @@ card_types:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
       - { name: boosts,          type: int,  init: 0 }
+      # The same as the Leader's `ability_used` (ADR-0076): a creature's once-per-Turn ability.
+      - { name: ability_used,    type: bool, init: false }
     effects: true
   - id: mana
     fields: []
@@ -104,11 +110,17 @@ turn:
             - draw: { player: active, from: deck, to: hand, count: 1 }
             - move: { player: active, from: mana_deck, to: mana_zone, count: 2, position: top }
     - id: main
+      # The Active Player may use the activated abilities of their Leader and of their creatures on the
+      # Field here, while the Stack is empty: each resolves at once (ADR-0076).
+      abilities: true
       actions: [play_creature, boost, attack, pass_turn]
     - id: end
       automatic:
         # The Player's own first Turn is over: they may attack from their next Turn on.
         - set_state: { player: active, state: first_turn_over, value: true }
+        # Their once-per-Turn abilities may be used again on their next Turn (ADR-0076).
+        - set_state: { player: active, zone: leader_zone, state: ability_used, value: false }
+        - set_state: { player: active, zone: field, state: ability_used, value: false }
 
 actions:
   - id: play_creature
