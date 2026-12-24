@@ -81,7 +81,7 @@ cards:
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
-  # Banner Squire: during its controller's Turn, their Leader has +1 power while the squire is in the Field.
+  # Banner Squire: during its owner's Turn, its owner's Leader has +1 power while the squire is in the Field.
   - id: banner_squire
     type: creature
     fields: { name: "Banner Squire", cost: 3, power: 2, counter: 1, blocker: false, rush: false }

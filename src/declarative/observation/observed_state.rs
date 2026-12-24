@@ -122,7 +122,7 @@ pub struct ObservedBoundCard {
 }
 
 /// What put a Stack Item on the Stack, as every Viewer sees it (ADR-0037, ADR-0038). An ability's
-/// card is an Observed Card while the card is in the Active Zone, and `None` once it has left: a
+/// card is an Observed Card while the card is in an Active Zone, and `None` once it has left: a
 /// handle names a card only while the Viewer sees it, as for an Observed Bound Card, so the source
 /// never shows a card that went to a zone the Viewer cannot see.
 #[derive(Debug, Clone, PartialEq, Eq)]

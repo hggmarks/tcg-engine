@@ -31,7 +31,7 @@ use crate::ruleset_definition::{
 /// is paused at (ADR-0033), a Pass, which resolves the top item of the Stack (ADR-0037), or an
 /// Activate, which uses an activated ability (ADR-0038). While a decision is pending only Answers
 /// are Legal. While none is and a Response Window is open, a Pass, the window's Declared Actions
-/// and the Activates of cards in the Active Zone are, if the window allows abilities; with no
+/// and the Activates of cards in any Active Zone are, if the window allows abilities; with no
 /// window open only Declared Actions are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {

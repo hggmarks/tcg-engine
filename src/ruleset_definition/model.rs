@@ -569,7 +569,7 @@ impl Window {
         &self.actions
     }
 
-    /// Whether the activated abilities of cards in the Active Zone may be used while this window is
+    /// Whether the activated abilities of cards in an Active Zone may be used while this window is
     /// open (ADR-0038). The declaration of the window, never a property of an ability.
     pub fn abilities(&self) -> bool {
         self.abilities

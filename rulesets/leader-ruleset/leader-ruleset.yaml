@@ -137,18 +137,18 @@ actions:
       - move: { card: { ref: card }, to: boost_zone }
       - add_state: { card: { ref: host }, state: boosts, amount: 1 }
 
-  # The attacker is an untapped creature of the acting Player that was not played this Turn (or that has
-  # `rush`, ADR-0075), or the acting Player's untapped Leader, and the Player's own first Turn is over. The target is a tapped
-  # creature of an opponent or an opponent's Leader. The cost taps the attacker, even when nothing
-  # else happens, and begins the Battle (`attacking`); the rest is pushed onto the Stack and opens the
-  # window `battle` for the defender (ADR-0074). When it resolves, on the defender's Pass, the
-  # attacker's power is its `power` plus its `boosts` (the Boosted Power) and the target's is its
-  # `power` plus the Battle Bonus. A creature dies when the attacker's Boosted Power is at least that,
-  # and goes to the top of its owner's trash after as many of its owner's Boost Zone cards as its
-  # `boosts` returned to its owner's Mana Zone (tapped); a Leader hit that way sends the top card of
-  # its owner's Life Zone to its owner's Hand, and a hit on an empty Life Zone is a draw from an empty
-  # zone, which loses (`life_out`). The `target` a block rebound is the one compared. The last three
-  # effects clear the Battle, after both branches, whatever the result.
+  # The attacker is an untapped creature of the acting Player that was not played this Turn (or that
+  # has `rush`, ADR-0075), or the acting Player's untapped Leader, and the Player's own first Turn is
+  # over. The target is a tapped creature of an opponent or an opponent's Leader. The cost taps the
+  # attacker, even when nothing else happens, and begins the Battle (`attacking`); the rest is pushed
+  # onto the Stack and opens the window `battle` for the defender (ADR-0074). When it resolves, on the
+  # defender's Pass, the attacker's power is its `power` plus its `boosts` (the Boosted Power) and the
+  # target's is its `power` plus the Battle Bonus. A creature dies when the attacker's Boosted Power
+  # is at least that, and goes to the top of its owner's trash after as many of its owner's Boost Zone
+  # cards as its `boosts` returned to its owner's Mana Zone (tapped); a Leader hit that way sends the
+  # top card of its owner's Life Zone to its owner's Hand, and a hit on an empty Life Zone is a draw
+  # from an empty zone, which loses (`life_out`). The `target` a block rebound is the one compared.
+  # The last three effects clear the Battle, after both branches, whatever the result.
   - id: attack
     params:
       - name: attacker

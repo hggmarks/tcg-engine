@@ -694,7 +694,7 @@ impl<'a> SelfScope<'a> {
     /// The `cost` of an activated ability: the action cost steps, each at its position under `at`,
     /// with only `self` in scope. The Stack is public, so the zone `self` is in once the costs are
     /// paid must be: the `to` of the last `move: self` cost must be `public` (`PushedCardNotPublic`
-    /// at `cost[k].move.to`, ADR-0038). Without a `move`, the Active Zone, which the window
+    /// at `cost[k].move.to`, ADR-0038). Without a `move`, an Active Zone, each of which the window
     /// declaration checks.
     pub(crate) fn check_costs(
         &self,

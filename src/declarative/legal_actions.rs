@@ -32,7 +32,7 @@ impl DeclarativeRuleset {
     /// decision is pending the candidates are the Answers of its Deciding Player, in index order
     /// (ADR-0033); otherwise, while a Response Window is open, they are a Pass and then the
     /// window's Declared Actions and then, if it allows abilities, the Activates of the Player's cards in
-    /// the Active Zone, for the Player with Priority (ADR-0037, ADR-0038); otherwise they are the
+    /// any Active Zone, for the Player with Priority (ADR-0037, ADR-0038, ADR-0075); otherwise they are the
     /// Declared Actions the current phase lists, of the Active Player.
     fn walk(&self, state: &GameState, keep_rejected: bool) -> Vec<(Action, Option<Rejection>)> {
         if state.outcome().is_some() {

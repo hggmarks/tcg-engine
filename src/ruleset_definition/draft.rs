@@ -157,7 +157,7 @@ pub struct WindowDraft {
     pub id: String,
     pub opened_by: Vec<String>,
     pub actions: Vec<String>,
-    /// Whether the activated abilities of cards in the Active Zone may be used while the window is
+    /// Whether the activated abilities of cards in an Active Zone may be used while the window is
     /// open (ADR-0038). `abilities`, default false.
     pub abilities: bool,
 }
