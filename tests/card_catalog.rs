@@ -510,6 +510,7 @@ fn effects_definition() -> RulesetDefinition {
             id: "main".to_string(),
             automatic: None,
             actions: Some(vec!["attack".to_string()]),
+            abilities: false,
         }],
     });
     RulesetDefinition::validate(draft).expect("the effects ruleset draft is valid")

@@ -142,11 +142,13 @@ fn draft_with(
                 id: "start".to_string(),
                 automatic: Some(start),
                 actions: None,
+                abilities: false,
             },
             PhaseDraft {
                 id: "main".to_string(),
                 automatic: None,
                 actions: Some(vec!["pass_turn".to_string()]),
+                abilities: false,
             },
         ],
     });

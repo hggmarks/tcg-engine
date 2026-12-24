@@ -5,7 +5,7 @@
 //! are dealt at setup and seen by nobody, a winning hit moves the top Life card to the Hand, and a
 //! winning hit on an empty Life Zone loses.
 //!
-//! The Leaders of the sample decks are `marshal_veyra` (power 5, life 4, seat 0) and `oracle_brisel`
+//! The Leaders of the sample decks are `marshal_veyra` (power 5, life 4, seat 0) and `keeper_odran`
 //! (power 5, life 5, seat 1). The tests that need a Leader of life 0 or 1 load the real ruleset with
 //! the real catalog plus two test-only Leaders appended to its text, and a sample deck whose Leader
 //! is replaced. A test that needs a card in an opening hand finds the Seed whose Opening Position
@@ -108,7 +108,7 @@ fn with_leaders(leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
     );
     let deck_b = edit(
         DECK_B,
-        "{ card: oracle_brisel, count: 1 }",
+        "{ card: keeper_odran, count: 1 }",
         &format!("{{ card: {}, count: 1 }}", leaders[1]),
     );
     load_with(&catalog, [&deck_a, &deck_b])
@@ -286,7 +286,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 3);
+    assert_eq!(ruleset.definition().meta().version().get(), 4);
     assert_eq!(decks.len(), 2);
 
     let creation = create(&ruleset, &decks, 1);

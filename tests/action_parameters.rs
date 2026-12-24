@@ -101,6 +101,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
             id: "main".to_string(),
             automatic: None,
             actions: Some(vec!["play_creature".to_string(), "pass_turn".to_string()]),
+            abilities: false,
         }],
     });
     draft

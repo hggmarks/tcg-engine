@@ -1331,6 +1331,7 @@ fn automatic_phase(id: &str, steps: Vec<AutomaticStepDraft>) -> PhaseDraft {
         id: id.to_string(),
         automatic: Some(steps),
         actions: None,
+        abilities: false,
     }
 }
 
@@ -1339,6 +1340,7 @@ fn action_phase(id: &str, actions: &[&str]) -> PhaseDraft {
         id: id.to_string(),
         automatic: None,
         actions: Some(actions.iter().map(|action| action.to_string()).collect()),
+        abilities: false,
     }
 }
 
@@ -1613,6 +1615,7 @@ fn a_phase_is_automatic_or_waits_for_actions_and_never_both() {
         id: "main".to_string(),
         automatic: None,
         actions: None,
+        abilities: false,
     };
     assert_eq!(
         error_of(small_ruleset_with_phases(vec![
@@ -1629,6 +1632,7 @@ fn a_phase_is_automatic_or_waits_for_actions_and_never_both() {
         id: "main".to_string(),
         automatic: Some(vec![]),
         actions: Some(vec!["pass_turn".to_string()]),
+        abilities: false,
     };
     assert_eq!(
         error_of(small_ruleset_with_phases(vec![both])),
