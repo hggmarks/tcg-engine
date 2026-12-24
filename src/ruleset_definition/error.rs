@@ -89,6 +89,10 @@ pub enum DefinitionErrorKind {
     /// `actions[study].effects[0].draw.player`: `controller` is the owner of `self`, which only a
     /// Card Effect has.
     ControllerOutsideCardEffect,
+    /// An `own_turn` outside a Card Effect, at the expression's own path, such as
+    /// `actions[study].effects[0].if`: it reads the owner of `self`, which only a Card Effect has
+    /// (ADR-0075).
+    OwnTurnOutsideCardEffect,
     /// The source of a shuffle, a draw or a move (ADR-0013): a zone with `ordered: false`, such as
     /// `setup[0].shuffle.zone` or `turn.phases[start].automatic[2].else[0].draw.from`.
     ZoneNotOrdered { zone: String },
@@ -217,13 +221,22 @@ pub enum DefinitionErrorKind {
     /// the top item's controller", defined for two Players only (ADR-0037); `players` is how many
     /// the ruleset has.
     WindowsNeedTwoPlayers { players: u64 },
+    /// `effects`: the block gives both `active_zone` and `active_zones` (ADR-0075).
+    ActiveZoneFormsBoth,
+    /// `effects`: the block gives neither `active_zone` nor `active_zones` (ADR-0075).
+    ActiveZoneMissing,
+    /// `effects.active_zones`: the list is empty (ADR-0075).
+    ActiveZonesEmpty,
+    /// `effects.active_zones[2]`: the zone is already in the list at an earlier place (ADR-0075).
+    ActiveZoneRepeated { zone: String },
     /// `windows[attack_response].abilities`: a window with `abilities: true` in a ruleset without
     /// `effects.active_zone`, where no Card Effect is ever active, so the flag could never do
     /// anything (ADR-0038).
     AbilitiesWithoutActiveZone,
-    /// `windows[attack_response].abilities`: a window with `abilities: true` in a ruleset whose
-    /// `effects.active_zone` is not `public`. The card of an ability is bound in the Active Zone
-    /// and the Stack is public (ADR-0037, ADR-0038); `zone` is the Active Zone.
+    /// `windows[attack_response].abilities`: a window with `abilities: true` in a ruleset one of
+    /// whose Active Zones is not `public`. The card of an ability is bound in an Active Zone and the
+    /// Stack is public (ADR-0037, ADR-0038); `zone` is the first Active Zone, in the declared
+    /// order, that is not public (ADR-0075).
     AbilitiesActiveZoneNotPublic { zone: String },
     /// At `actions[x].params[p].from_item_below`: only an activated ability's param binds from the
     /// Stack Item below (ADR-0051); an action's param is chosen by the Player.
@@ -370,6 +383,22 @@ impl fmt::Display for DefinitionErrorKind {
                 f,
                 "`controller` is the owner of `self`, which only a Card Effect has"
             ),
+            Self::OwnTurnOutsideCardEffect => write!(
+                f,
+                "`own_turn` is about the owner of `self`, which only a Card Effect has"
+            ),
+            Self::ActiveZoneFormsBoth => write!(
+                f,
+                "`effects` gives both `active_zone` and `active_zones`; give one"
+            ),
+            Self::ActiveZoneMissing => write!(
+                f,
+                "`effects` gives neither `active_zone` nor `active_zones`"
+            ),
+            Self::ActiveZonesEmpty => write!(f, "`active_zones` must list at least one zone"),
+            Self::ActiveZoneRepeated { zone } => {
+                write!(f, "the zone `{zone}` is already an Active Zone")
+            }
             Self::ZoneNotOrdered { zone } => write!(
                 f,
                 "the zone `{zone}` is not ordered, so cards cannot be shuffled or taken from it"
@@ -488,7 +517,7 @@ impl fmt::Display for DefinitionErrorKind {
             ),
             Self::AbilitiesWithoutActiveZone => write!(
                 f,
-                "a window allows abilities, but the ruleset declares no `effects.active_zone`"
+                "a window allows abilities, but the ruleset declares no Active Zone (`effects`)"
             ),
             Self::WindowsNeedTwoPlayers { players } => write!(
                 f,

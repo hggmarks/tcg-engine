@@ -192,7 +192,7 @@ fn battle_ruleset() -> (DeclarativeRuleset, Vec<DeckList>) {
     let mut catalog = CATALOG.to_string();
     for (id, power, counter, blocker) in TEST_CREATURES {
         catalog.push_str(&format!(
-            "  - {{ id: {id}, type: creature, fields: {{ name: \"{id}\", cost: 1, power: {power}, counter: {counter}, blocker: {blocker} }} }}\n"
+            "  - {{ id: {id}, type: creature, fields: {{ name: \"{id}\", cost: 1, power: {power}, counter: {counter}, blocker: {blocker}, rush: false }} }}\n"
         ));
     }
     let text = edit(

@@ -14,9 +14,9 @@ use super::model::{
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
 use crate::ruleset_definition::{
-    CardType, CardTypeId, DefinitionError, DefinitionErrorKind, EffectDraft, ExpressionDraft,
-    FieldName, FieldType, FieldValue, ParamName, ReferenceTarget, RulesetDefinition, SelfScope,
-    ZoneId,
+    ActionId, CardType, CardTypeId, DefinitionError, DefinitionErrorKind, EffectDraft,
+    ExpressionDraft, FieldName, FieldType, FieldValue, ParamName, ReferenceTarget,
+    RulesetDefinition, SelfScope, ZoneId,
 };
 
 fn fail<T>(path: DefinitionPath, kind: CatalogErrorKind) -> Result<T, CatalogError> {
@@ -357,6 +357,70 @@ fn validate_triggered(
                 );
             }
             TriggerMatcher::Enter(zone_id)
+        }
+        TriggerMatcherDraft::Moved { from, to } => {
+            let at = on.key("moved");
+            let declared = |key: &str, id: &String| {
+                let zone_id = ZoneId::new(id);
+                if ruleset.zone(&zone_id).is_none() {
+                    return fail(
+                        at.clone().key(key),
+                        CatalogErrorKind::DanglingReference {
+                            target: ReferenceTarget::Zone,
+                            id: id.clone(),
+                        },
+                    );
+                }
+                Ok(zone_id)
+            };
+            TriggerMatcher::Moved {
+                from: declared("from", from)?,
+                to: declared("to", to)?,
+            }
+        }
+        TriggerMatcherDraft::Pushed { action, param } => {
+            let at = on.key("pushed");
+            let action_id = ActionId::new(action);
+            let Some(declared) = ruleset.action(&action_id) else {
+                return fail(
+                    at.key("action"),
+                    CatalogErrorKind::DanglingReference {
+                        target: ReferenceTarget::Action,
+                        id: action.clone(),
+                    },
+                );
+            };
+            // An Action is pushed when a window lists it in `opened_by` or in `actions`
+            // (ADR-0037); any other never reaches the Stack.
+            let pushed = ruleset.windows().iter().any(|window| {
+                window.opened_by().contains(&action_id) || window.actions().contains(&action_id)
+            });
+            if !pushed {
+                return fail(
+                    at.key("action"),
+                    CatalogErrorKind::TriggerActionNeverPushed {
+                        action: action.clone(),
+                    },
+                );
+            }
+            let param_name = ParamName::new(param);
+            if !declared
+                .params()
+                .iter()
+                .any(|declared| declared.name() == &param_name)
+            {
+                return fail(
+                    at.key("param"),
+                    CatalogErrorKind::UnknownTriggerParam {
+                        action: action.clone(),
+                        param: param.clone(),
+                    },
+                );
+            }
+            TriggerMatcher::Pushed {
+                action: action_id,
+                param: param_name,
+            }
         }
         TriggerMatcherDraft::TurnStart => TriggerMatcher::TurnStart,
         TriggerMatcherDraft::TurnedFaceUp => TriggerMatcher::TurnedFaceUp,

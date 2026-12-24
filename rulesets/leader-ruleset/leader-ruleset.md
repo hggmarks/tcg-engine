@@ -1,8 +1,8 @@
 # Ruleset: Leader
 
-A duel between two Players, each led by a Leader who has Life Cards: a Player plays creatures with mana and attacks with their creatures and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's Hand, and a winning attack on a Leader whose Life Zone is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life Zone, a first Turn without attacks, a one-card first mana move and boosting with mana, written under original names. Version 2 (`meta.version: 2`, ticket [65], ADR-0074) adds blockers and counters in the defender's window to version 1 (ticket [64], ADR-0072 and ADR-0073), which adds boosting to version 0 (ticket [63], ADR-0069). It has no card effects.
+A duel between two Players, each led by a Leader who has Life Cards: a Player plays creatures with mana and attacks with their creatures and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's Hand, and a winning attack on a Leader whose Life Zone is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life Zone, a first Turn without attacks, a one-card first mana move and boosting with mana, written under original names. Version 3 (`meta.version: 3`, ticket [66], ADR-0075) adds creature and Leader abilities and rush to version 2 (ticket [65], ADR-0074), which adds blockers and counters in the defender's window to version 1 (ticket [64], ADR-0072 and ADR-0073), which adds boosting to version 0 (ticket [63], ADR-0069). Only the Leaders and the creatures carry card effects.
 
-This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64] and blockers and counters are ticket [65]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`.
+This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64], blockers and counters are ticket [65] and abilities are ticket [66]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`.
 
 ## Parameters
 
@@ -49,13 +49,13 @@ The **Life Zone** is face-down and unseen by both Players: each Player sees only
 
 | Type | Fields | Instance state | Effects |
 |---|---|---|---|
-| Leader | `name`, `power`, `life` | `tapped`, `boosts` | none |
-| Creature | `name`, `cost`, `power`, `counter`, `blocker` | `tapped`, `recently_played`, `boosts` | none |
+| Leader | `name`, `power`, `life` | `tapped`, `boosts` | allowed (see *Abilities*) |
+| Creature | `name`, `cost`, `power`, `counter`, `blocker`, `rush` | `tapped`, `recently_played`, `boosts` | allowed (see *Abilities*) |
 | Mana | none | `tapped` | none |
 
-`boosts` is an int that starts at 0: how many mana cards are attached to the card (see *Boosting*). `life` of a Leader is the number of cards dealt to its Player's Life Zone at setup (the Setup Count, ADR-0070). `power` of a Leader or a creature is compared in an attack. `cost` is the number of Mana cards a creature taps to be played. `counter` is an int, the **Counter Value** the creature adds to the Battle Bonus when it counters from the Hand: 2 for a creature of cost 1 or 2, 1 for cost 3 or 4 and 0 for cost 5 or 6, and 0 cannot counter. `blocker` is a bool, whether the creature may block: `quartz_golem`, `tide_warden` and `glacier_elk` do. The Leader has no `current_life`: the number of cards in the Life Zone is its life, and no win condition reads the Leader.
+`boosts` is an int that starts at 0: how many mana cards are attached to the card (see *Boosting*). `life` of a Leader is the number of cards dealt to its Player's Life Zone at setup (the Setup Count, ADR-0070). `power` of a Leader or a creature is compared in an attack. `cost` is the number of Mana cards a creature taps to be played. `counter` is an int, the **Counter Value** the creature adds to the Battle Bonus when it counters from the Hand: 2 for a creature of cost 1 or 2, 1 for cost 3 or 4 and 0 for cost 5 or 6, and 0 cannot counter. `blocker` is a bool, whether the creature may block: `quartz_golem`, `tide_warden` and `glacier_elk` do. `rush` is a bool, whether the creature may attack on the Turn it was played: `spark_hound` may (see *Rush*). The Leader has no `current_life`: the number of cards in the Life Zone is its life, and no win condition reads the Leader.
 
-The catalog has two Leaders with different `life`, `marshal_veyra` (power 5, life 4) and `oracle_brisel` (power 5, life 5), and sixteen creatures of cost 1 to 6 and power 1 to 8: some cost 1, so a creature can be played on Turn 1, and the powers span ties with the Leaders' power 5.
+The catalog has two Leaders with different `life`, `marshal_veyra` (power 5, life 4) and `oracle_brisel` (power 5, life 5), and twenty-two creatures of cost 1 to 6 and power 1 to 8, six of them with abilities (see *Abilities*): some cost 1, so a creature can be played on Turn 1, and the powers span ties with the Leaders' power 5.
 
 ## Decks
 
@@ -109,7 +109,7 @@ The Active Player's `first_turn_over` becomes true: they may attack from their n
 
 ### Play Creature
 
-A creature of the acting Player's own Hand. Cost: tap as many untapped cards of the acting Player's own Mana Zone as the creature's `cost`; the Player needs at least that many untapped, otherwise the play is refused (the opponent's mana does not count). The mana tapped is the first untapped cards, in the order they entered the Mana Zone (mana cards are interchangeable, so the engine chooses). A cost of 0 taps nothing. Effect: the creature moves from the Hand to the Field and is recently played until the Start phase of its Player's next Turn, so it cannot attack this Turn.
+A creature of the acting Player's own Hand. Cost: tap as many untapped cards of the acting Player's own Mana Zone as the creature's `cost`; the Player needs at least that many untapped, otherwise the play is refused (the opponent's mana does not count). The mana tapped is the first untapped cards, in the order they entered the Mana Zone (mana cards are interchangeable, so the engine chooses). A cost of 0 taps nothing. Effect: the creature moves from the Hand to the Field and is recently played until the Start phase of its Player's next Turn, so it cannot attack this Turn (unless it has `rush`, see *Rush*).
 
 ### Boost
 
@@ -119,14 +119,14 @@ A mana card of the acting Player's own Mana Zone and a **host**: the acting Play
 
 Listed only when the Active Player's `first_turn_over` is true: no Player attacks on their own first Turn (Turn 1 for Player 0, Turn 2 for Player 1), and this holds for both kinds of attacker below.
 
-- The **attacker** is an untapped creature of the acting Player that was not played this Turn, or the acting Player's untapped Leader.
+- The **attacker** is an untapped creature of the acting Player that was not played this Turn (or that has `rush`, see *Rush*), or the acting Player's untapped Leader.
 - The **target** is a tapped creature of the opponent, or the opponent's Leader. A Leader can always be attacked, tapped or not.
 
-Cost: the attacker taps, even when nothing else happens, and the Player's `attacking` becomes true. The rest of the attack does not happen yet: it is pushed onto the Stack and opens the window `battle` for the defender (see *Battle*), and it **resolves** when the defender passes with the attack on top of the Stack. Then the attack **wins** when the attacker's **boosted power**, its `power` plus its `boosts`, is at least the **defending power**, the target's `power` plus the Battle Bonus (a tie wins; the target's `boosts` are not added). The target is the one the attack names, or the blocker if the attack was blocked. Then:
+Cost: the attacker taps, even when nothing else happens, and the Player's `attacking` becomes true. The rest of the attack does not happen yet: it is pushed onto the Stack and opens the window `battle` for the defender (see *Battle*); the abilities that wake when the attack is declared resolve right after it is pushed (see *Abilities*), before the defender can act, and the attack **resolves** when the defender passes with the attack on top of the Stack. Then the attack **wins** when the attacker's **boosted power**, its `power` plus its `boosts`, is at least the **defending power**, the target's `power` plus the Battle Bonus (a tie wins; the target's `boosts` are not added). The target is the one the attack names, or the blocker if the attack was blocked. Then:
 - a creature target returns as many cards from the top of its owner's Boost Zone to its owner's Mana Zone as its `boosts` (tapped, as they were tapped by the cost; none when `boosts` is 0, and then no card moves and nothing is drawn from an empty Boost Zone), its `boosts` becomes 0, and it goes to the top of its owner's Trash and keeps its instance state there;
 - a Leader target makes its owner draw: the top card of their Life Zone moves to their Hand (the Life Card is moved face-up, so its owner sees it and the other Player sees only that a card moved). "Their" is the target's owner, which with exactly 2 Players is the attack's controller's opponent (`player: opponent`, ADR-0071; the attack resolves in the defender's `Pass`, so the acting Player there is the defender). If the Life Zone is empty the draw finds no card and the owner loses (see *Win Conditions*).
 
-An attack whose attacker's boosted power is below the defending power itself changes nothing but the attacker's tap (its cost) and the Battle states: whatever the result, the last effects of the attack set `battle_bonus` to 0, `blocked` to false and `attacking` to false, in that order.
+An attack whose attacker's boosted power is below the defending power itself changes nothing, when it resolves, but the attacker's tap (its cost) and the Battle states (a when-attacking draw may already have happened when the attack was declared): whatever the result, the last effects of the attack set `battle_bonus` to 0, `blocked` to false and `attacking` to false, in that order.
 
 ### Block
 
@@ -145,11 +145,11 @@ Ends the Turn: the Active Player's End phase runs, then the next Player in seat 
 In this order, both for the Player whose zone was found empty (`loser: owner`):
 
 1. `life_out`: a draw from an empty Life Zone, which a winning attack on a Leader with no Life Card left makes. A Life Zone that is at 0 is not a loss by itself: the Player loses by the hit that finds it empty, so a Leader of `life` 4 is taken by five winning hits.
-2. `deck_out`: a draw from an empty Deck, which the Start phase makes.
+2. `deck_out`: a draw from an empty Deck, which the Start phase makes, or a draw by an ability (`herald_finch` on play, `raider_wolf` or `marshal_veyra` when attacking).
 
-The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves), the Game enters Main, and only then, at the end of the transition, the win conditions are checked and the Game ends. The Game ends at once: no action is accepted afterwards.
+The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves), the Game enters Main, and only then, at the end of the transition, the win conditions are checked and the Game ends. A draw by an ability finding the Deck empty ends the Game the same way, at the end of the transition that ran the ability. The Game ends at once: no action is accepted afterwards.
 
-**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead); a draw from the Life Zone happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Start phase. So no transition holds both, and each holds one Player's loss at most.
+**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead), and in the abilities that draw a card for their controller when it is the Active Player who acts (an on-play ability in their own `play_creature`, a when-attacking ability in their own `attack`; the abilities of the other Player draw from the Deck only when they enter the Field or attack, which only the Active Player does); a draw from the Life Zone happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Start phase and no ability draws from the Deck in it (a when K.O.'d ability draws from the Mana Deck, whose empty zone is no loss). So no transition holds both, and each holds one Player's loss at most.
 
 ## Battle
 
@@ -162,19 +162,39 @@ An attack opens the Response Window `battle` for its defender (ADR-0037, ADR-007
 
 Outside an attack no window is open: the Stack is empty and `Pass` is not listed.
 
+## Abilities
+
+Card effects act in two Active Zones, the Leader Zone and the Field, in that order (ADR-0075): a Leader's or a creature's continuous and triggered effects are active from either, and from no other zone. The shipped abilities are original and use the moments below.
+
+| Moment | When it happens | Where the card is | Shipped by |
+|---|---|---|---|
+| **On play** | the creature enters the Field (`enter: field`) | the Field | `herald_finch` draws a card; `ash_viper` defeats an opponent's creature of power 3 or less that its controller chooses (nothing is asked when none qualifies), as an attack defeats it: its boosted cards return tapped to its owner's Mana Zone, its `boosts` become 0, and it goes to the Trash |
+| **When attacking** | its card is declared as an attacker, so in the attack's own transition, after the cost and before the defender's window | the Leader Zone or the Field | `marshal_veyra` draws a card if she has at most 3 cards in her Hand; `raider_wolf` draws a card |
+| **When K.O.'d** | the card moves from the Field to the Trash, whether a battle or an effect moved it | the Trash (wherever the card is when the move is scanned) | `grave_beetle`: its controller moves a card from the top of the Mana Deck to the Mana Zone (nothing happens when the Mana Deck is empty, and that is no loss) |
+| **During your Turn** | the effect is active while it is its owner's Turn and its carrier is in an Active Zone | the Leader Zone or the Field | `oracle_brisel` has +1 power; `banner_squire` gives its controller's Leader +1 power |
+
+Order. A when-attacking ability resolves in the transition of the attack, before the defender holds Priority, so the defender sees its effects; a block does not wake it (a block pushes the `block` item, and the Rebind that makes the blocker the target pushes nothing). A when-K.O.'d ability resolves after the effects that defeated the card have run to their end: in a battle, after the attack's comparison, the return of its boosted cards, the move to the Trash and the clearing of the Battle, all in the defender's Pass; in an effect, after the effect's own Events, in the same transition. A card that moves from the Hand to the Trash (a counter, a discard) is not K.O.'d.
+
+**During your Turn** reads the Turn: it holds while a Turn is in progress and the Active Player is the card's owner. It is a derived read, never a Player state. A modifier reads base values only, so `banner_squire` and `oracle_brisel` add to the power an attack compares (the attacker's Turn is its owner's, so a Leader that attacks has the bonus; a target never does).
+
+## Rush
+
+A creature with `rush` may attack on the Turn it was played. It never attacks on its owner's own first Turn (Turn 1 for Player 0, Turn 2 for Player 1): no Player attacks before their own first Turn is over, for any attacker. Rush changes nothing else: it must be untapped.
+
 ## Boosting
 
 A boost is a mana card moved to the Boost Zone and counted on a host (the **Boost** action). Each card attached gives the host **+1 power**: the number is fixed at 1 (ADR-0073; powers are 1 to 8 and there is no multiplication, so no catalog field carries it). The power is read in the attack comparison only, as the **boosted power** of the attacker (the defending power adds the Battle Bonus, not a boost). The attacker is always the Active Player's and the target never is, so a boost counts **during its owner's Turn only**: a boosted target is hit by its base `power`, and the boost of an attacker disappears at its owner's next Start. It is not a Field Modifier: no card carries it and `modify.amount` stays an integer.
 
-The attached cards are the Boost Zone's cards and the hosts hold only a count, `boosts`: which card is attached to which host is not kept, and the Boost Zone of a Player holds as many cards as the `boosts` of their Leader and creatures on the Field add up to. Two things return the cards to their owner's Mana Zone:
+The attached cards are the Boost Zone's cards and the hosts hold only a count, `boosts`: which card is attached to which host is not kept, and the Boost Zone of a Player holds as many cards as the `boosts` of their Leader and creatures on the Field add up to. Three things return the cards to their owner's Mana Zone:
 - **The owner's Start**: all of them, untapped, before the untap step, with every host's `boosts` set to 0.
 - **A defeated host**: a creature defeated by an attack returns as many cards from the top of its owner's Boost Zone as its `boosts`, tapped (they were tapped by the cost), at the moment it is defeated, with its `boosts` set to 0 before it moves to the Trash. They are the top cards, whichever host they were counted on.
+- **A host defeated by an effect**: a creature that `ash_viper` defeats returns its cards the same way, tapped, with its `boosts` set to 0 before it moves to the Trash.
 
 A Leader is never removed from the Leader Zone, so a Leader's boosts return only at its owner's Start.
 
 ## Not yet
 
-Creature abilities, "when attacking" and several Active Zones are ticket [66] of Phase K, activated abilities [67]. The attacker responding to a block or a counter, counter event cards and windows opened by anything but an attack are not planned in version 2. An attack that cannot resolve (a Fizzle) would leave the Battle set: no rule of the Leader Ruleset moves a card of the Opening Item, so it cannot happen yet, and `docs/adr/open-items.md` carries it for [66]. Boosting during the opponent's Turn and moving attached cards between hosts are not planned. A revealed Life Card's effect, events and non-creature cards, a field limit and a mulligan are deferred past Phase K.
+Activated abilities in Main and once per Turn are ticket [67] of Phase K. Double hit, a hit that trashes the Life Card, a revealed Life Card's effect and abilities of mana cards are not planned. The attacker responding to a block or a counter, counter event cards and windows opened by anything but an attack are not planned in version 3. An attack that cannot resolve (a Fizzle) would leave the Battle set: no rule of the Leader Ruleset moves a card of the Opening Item while the window is open (no ability is usable in `battle`, the when-attacking abilities only draw, a when K.O.'d ability runs after the item resolved and a counter moves an unbound card), so it cannot happen, and `docs/adr/open-items.md` carries it for the first ticket whose catalog lets a bound card leave while the window is open. Boosting during the opponent's Turn and moving attached cards between hosts are not planned. A revealed Life Card's effect, events and non-creature cards, a field limit and a mulligan are deferred past Phase K.
 
 ## Glossary: Leader Ruleset
 
@@ -187,6 +207,9 @@ Creature abilities, "when attacking" and several Active Zones are ticket [66] of
 - **Boost Zone**: the public, ordered zone of the mana cards attached to a Player's hosts.
 - **Host**: any Leader of a Player, or creature of a Player on the Field, that a Boost can target, with attached cards or not; it counts them in `boosts`.
 - **Boosted power**: an attacker's `power` plus its `boosts`, read in the attack comparison.
+- **Active Zones**: the Leader Zone and the Field, where card effects act (ADR-0075).
+- **On play**, **When attacking**, **When K.O.'d**, **During your Turn**: the moments of abilities (see *Abilities*).
+- **Rush**: the keyword `rush` of a creature, which lets it attack on the Turn it was played.
 - **Battle**: the three Player states `attacking`, `blocked` and `battle_bonus` of an attacking Player, from the attack's cost to its resolution.
 - **Battle Bonus**: the counter values added to the defending card since it last changed, `battle_bonus`; the defending power is the target's `power` plus it.
 - **Blocker**: a creature with `blocker` true, which a defender may block an attack with.

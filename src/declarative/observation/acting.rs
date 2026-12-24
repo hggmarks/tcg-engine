@@ -31,7 +31,7 @@ pub enum ObservedAction {
     /// The Player with Priority passes.
     Pass { player: PlayerId },
     /// The Player with Priority uses the activated ability of `card`, an Observed Card (it is in
-    /// the Active Zone the Viewer sees), at Ability Index `ability` (ADR-0038).
+    /// an Active Zone the Viewer sees), at Ability Index `ability` (ADR-0038).
     Activate {
         player: PlayerId,
         card: ObservedCard,
@@ -147,7 +147,7 @@ impl DeclarativeRuleset {
                     listed.push((Run::Fixed, Vec::new(), ObservedAction::Pass { player }));
                     continue;
                 }
-                // The card is in the Active Zone, which the Viewer must see to hold a handle for
+                // The card is in an Active Zone, which the Viewer must see to hold a handle for
                 // it; a missing one is an inconsistency, not a leak.
                 Action::Activate {
                     player,

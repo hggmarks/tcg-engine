@@ -1,9 +1,10 @@
-# The Leader Ruleset v2 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
-# and ADR-0073; v2 is ticket [65], ADR-0074): the Small Ruleset's game with a Leader that attacks, Life
-# cards, a first Turn without attacks, a one-card first mana move, boosting with mana, and blockers and
-# counters in the defender's window, under original names. Spec: leader-ruleset.md. Format:
-# ../formats.md.
-meta: { id: leader, version: 2 }
+# The Leader Ruleset v3 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
+# and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075): the Small Ruleset's game with
+# a Leader that attacks, Life cards, a first Turn without attacks, a one-card first mana move, boosting
+# with mana, blockers and counters in the defender's window, and creature and Leader abilities (on play,
+# when attacking, when K.O.'d, during your Turn) and rush, under original names. Spec:
+# leader-ruleset.md. Format: ../formats.md.
+meta: { id: leader, version: 3 }
 
 parameters:
   players: 2
@@ -35,21 +36,23 @@ card_types:
       - { name: tapped, type: bool, init: false }
       # How many mana cards are attached: it adds to the power in the attack comparison only.
       - { name: boosts, type: int, init: 0 }
-    effects: false
+    effects: true
   - id: creature
     fields:
       - { name: name,  type: text }
       - { name: cost,  type: int }
       - { name: power, type: int }
       # `counter`: the value a card adds to the Battle Bonus when it counters from the Hand (0 cannot).
-      # `blocker`: whether the creature may block an attack (ADR-0074).
+      # `blocker`: whether the creature may block an attack (ADR-0074). `rush`: whether the creature may
+      # attack on the Turn it was played, never on its owner's own first Turn (ADR-0075).
       - { name: counter, type: int }
       - { name: blocker, type: bool }
+      - { name: rush,    type: bool }
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
       - { name: boosts,          type: int,  init: 0 }
-    effects: false
+    effects: true
   - id: mana
     fields: []
     instance_state:
@@ -134,18 +137,18 @@ actions:
       - move: { card: { ref: card }, to: boost_zone }
       - add_state: { card: { ref: host }, state: boosts, amount: 1 }
 
-  # The attacker is an untapped creature of the acting Player that was not played this Turn, or the
-  # acting Player's untapped Leader, and the Player's own first Turn is over. The target is a tapped
-  # creature of an opponent or an opponent's Leader. The cost taps the attacker, even when nothing
-  # else happens, and begins the Battle (`attacking`); the rest is pushed onto the Stack and opens the
-  # window `battle` for the defender (ADR-0074). When it resolves, on the defender's Pass, the
-  # attacker's power is its `power` plus its `boosts` (the Boosted Power) and the target's is its
-  # `power` plus the Battle Bonus. A creature dies when the attacker's Boosted Power is at least that,
-  # and goes to the top of its owner's trash after as many of its owner's Boost Zone cards as its
-  # `boosts` returned to its owner's Mana Zone (tapped); a Leader hit that way sends the top card of
-  # its owner's Life Zone to its owner's Hand, and a hit on an empty Life Zone is a draw from an empty
-  # zone, which loses (`life_out`). The `target` a block rebound is the one compared. The last three
-  # effects clear the Battle, after both branches, whatever the result.
+  # The attacker is an untapped creature of the acting Player that was not played this Turn (or that
+  # has `rush`, ADR-0075), or the acting Player's untapped Leader, and the Player's own first Turn is
+  # over. The target is a tapped creature of an opponent or an opponent's Leader. The cost taps the
+  # attacker, even when nothing else happens, and begins the Battle (`attacking`); the rest is pushed
+  # onto the Stack and opens the window `battle` for the defender (ADR-0074). When it resolves, on the
+  # defender's Pass, the attacker's power is its `power` plus its `boosts` (the Boosted Power) and the
+  # target's is its `power` plus the Battle Bonus. A creature dies when the attacker's Boosted Power
+  # is at least that, and goes to the top of its owner's trash after as many of its owner's Boost Zone
+  # cards as its `boosts` returned to its owner's Mana Zone (tapped); a Leader hit that way sends the
+  # top card of its owner's Life Zone to its owner's Hand, and a hit on an empty Life Zone is a draw
+  # from an empty zone, which loses (`life_out`). The `target` a block rebound is the one compared.
+  # The last three effects clear the Battle, after both branches, whatever the result.
   - id: attack
     params:
       - name: attacker
@@ -155,7 +158,15 @@ actions:
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ ref: attacker.rush }, false] }
                 - { eq: [{ ref: attacker.recently_played }, false] }
+                - { eq: [{ ref: player.first_turn_over, player: active }, true] }
+          - zone: field
+            card_type: creature
+            where:
+              and:
+                - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ ref: attacker.rush }, true] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
           - zone: leader_zone
             card_type: leader
@@ -235,8 +246,11 @@ windows:
 
 # A Player loses by drawing from an empty Life Zone (a hit on a Leader whose Life Zone is empty) or
 # from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is
-# the Start phase of an `end_turn` transition, a Life Zone draw is the resolution of an `attack`, in
-# the Pass of its defender, which runs no Start phase, so no transition ends the Game as a draw.
+# the Start phase of an `end_turn` transition or an ability of the Player who acts (a when-attacking
+# draw in their own `attack`, an on-play draw in their own `play_creature`), a Life Zone draw is the
+# resolution of an `attack`, in the Pass of its defender, and no ability draws from the deck in a
+# Pass (a when-K.O.'d ability draws from the mana deck, which has no win condition), so no
+# transition ends the Game as a draw.
 win_conditions:
   - id: life_out
     when: { draw_from_empty: life }
@@ -244,3 +258,8 @@ win_conditions:
   - id: deck_out
     when: { draw_from_empty: deck }
     loser: owner
+
+# Card Effects act in the Leader Zone and in the Field, the two Active Zones, in this order (ADR-0075):
+# a Leader's and a creature's continuous and triggered effects are active from either.
+effects:
+  active_zones: [leader_zone, field]

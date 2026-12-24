@@ -836,36 +836,204 @@ fn controller_outside_a_card_effect_is_rejected_in_an_action() {
     );
 }
 
-#[test]
-fn the_active_zone_of_card_effects_must_be_a_declared_zone() {
+/// A draft of the Small structure whose `effects` block is `active_zone` and `active_zones` as given.
+fn draft_with_active_zones(
+    active_zone: Option<&str>,
+    active_zones: Option<&[&str]>,
+) -> tcg_engine::ruleset_definition::RulesetDraft {
     let mut draft = small_draft();
-    assert_eq!(
-        RulesetDefinition::validate(draft.clone())
-            .expect("valid")
-            .effects_active_zone(),
-        None
-    );
     draft.effects = Some(EffectsDraft {
-        active_zone: "field".to_string(),
+        active_zone: active_zone.map(str::to_string),
+        active_zones: active_zones
+            .map(|zones| zones.iter().map(|zone| (*zone).to_string()).collect()),
     });
+    draft
+}
+
+fn zone_ids(ids: &[&str]) -> Vec<ZoneId> {
+    ids.iter().map(|id| ZoneId::new(*id)).collect()
+}
+
+/// The first error of a draft, with its path.
+fn definition_error_of(draft: tcg_engine::ruleset_definition::RulesetDraft) -> DefinitionError {
+    match RulesetDefinition::validate(draft) {
+        Err(error) => error,
+        Ok(_) => panic!("the draft is valid, an error was expected"),
+    }
+}
+
+#[test]
+fn an_effects_block_declares_several_active_zones() {
+    let definition = RulesetDefinition::validate(draft_with_active_zones(
+        None,
+        Some(&["leader_zone", "field"]),
+    ))
+    .expect("valid");
+    // In the order the block declares them, which is the scan order of ADR-0075.
     assert_eq!(
-        RulesetDefinition::validate(draft.clone())
-            .expect("valid")
-            .effects_active_zone(),
-        Some(&ZoneId::new("field"))
+        definition.effects_active_zones(),
+        zone_ids(&["leader_zone", "field"]).as_slice()
     );
-    draft.effects = Some(EffectsDraft {
-        active_zone: "battlefield".to_string(),
-    });
+    assert!(definition.is_effects_active_zone(&ZoneId::new("leader_zone")));
+    assert!(definition.is_effects_active_zone(&ZoneId::new("field")));
+    assert!(!definition.is_effects_active_zone(&ZoneId::new("hand")));
+
+    // A ruleset without an `effects` block has no Active Zone.
+    let none = RulesetDefinition::validate(small_draft()).expect("valid");
+    assert_eq!(none.effects_active_zones(), &[] as &[ZoneId]);
+    assert!(!none.is_effects_active_zone(&ZoneId::new("field")));
+}
+
+#[test]
+fn the_one_zone_form_still_loads_as_one_active_zone() {
+    let definition =
+        RulesetDefinition::validate(draft_with_active_zones(Some("field"), None)).expect("valid");
     assert_eq!(
-        RulesetDefinition::validate(draft),
-        Err(DefinitionError {
+        definition.effects_active_zones(),
+        zone_ids(&["field"]).as_slice()
+    );
+    assert!(definition.is_effects_active_zone(&ZoneId::new("field")));
+    assert!(!definition.is_effects_active_zone(&ZoneId::new("leader_zone")));
+}
+
+#[test]
+fn both_active_zone_forms_in_one_effects_block_are_refused() {
+    assert_eq!(
+        definition_error_of(draft_with_active_zones(Some("field"), Some(&["field"]))),
+        DefinitionError {
+            path: path().key("effects"),
+            kind: DefinitionErrorKind::ActiveZoneFormsBoth,
+        }
+    );
+}
+
+#[test]
+fn an_effects_block_with_neither_active_zone_form_is_refused() {
+    assert_eq!(
+        definition_error_of(draft_with_active_zones(None, None)),
+        DefinitionError {
+            path: path().key("effects"),
+            kind: DefinitionErrorKind::ActiveZoneMissing,
+        }
+    );
+}
+
+#[test]
+fn an_empty_list_of_active_zones_is_refused() {
+    assert_eq!(
+        definition_error_of(draft_with_active_zones(None, Some(&[]))),
+        DefinitionError {
+            path: path().key("effects").key("active_zones"),
+            kind: DefinitionErrorKind::ActiveZonesEmpty,
+        }
+    );
+}
+
+#[test]
+fn a_repeated_active_zone_is_refused_at_its_second_place() {
+    assert_eq!(
+        definition_error_of(draft_with_active_zones(
+            None,
+            Some(&["field", "leader_zone", "field"])
+        )),
+        DefinitionError {
+            path: path().key("effects").key("active_zones").index(2),
+            kind: DefinitionErrorKind::ActiveZoneRepeated {
+                zone: "field".to_string(),
+            },
+        }
+    );
+}
+
+#[test]
+fn an_active_zone_must_be_a_declared_zone_in_either_form() {
+    assert_eq!(
+        definition_error_of(draft_with_active_zones(Some("battlefield"), None)),
+        DefinitionError {
             path: path().key("effects").key("active_zone"),
             kind: DefinitionErrorKind::DanglingReference {
                 target: ReferenceTarget::Zone,
                 id: "battlefield".to_string(),
             },
-        })
+        }
+    );
+    assert_eq!(
+        definition_error_of(draft_with_active_zones(
+            None,
+            Some(&["leader_zone", "battlefield"])
+        )),
+        DefinitionError {
+            path: path().key("effects").key("active_zones").index(1),
+            kind: DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::Zone,
+                id: "battlefield".to_string(),
+            },
+        }
+    );
+}
+
+#[test]
+fn own_turn_outside_a_card_effect_is_rejected_in_an_action() {
+    let mut draft = small_draft();
+    draft.actions.push(ActionDraft {
+        id: "study".to_string(),
+        params: vec![],
+        cost: vec![],
+        effects: vec![EffectDraft::If {
+            condition: ExpressionDraft::OwnTurn,
+            then: vec![],
+            otherwise: vec![],
+        }],
+    });
+    assert_eq!(
+        definition_error_of(draft),
+        DefinitionError {
+            path: path()
+                .key("actions")
+                .id("study")
+                .key("effects")
+                .index(0)
+                .key("if"),
+            kind: DefinitionErrorKind::OwnTurnOutsideCardEffect,
+        }
+    );
+}
+
+#[test]
+fn own_turn_is_a_bool_in_the_while_and_the_if_of_a_card_effect() {
+    let mut definition_draft = small_draft();
+    definition_draft.card_types[1].effects = true;
+    definition_draft.effects = Some(EffectsDraft {
+        active_zone: None,
+        active_zones: Some(vec!["field".to_string()]),
+    });
+    let definition = RulesetDefinition::validate(definition_draft).expect("valid");
+
+    let mut during_your_turn = continuous();
+    during_your_turn.while_condition = Some(ExpressionDraft::OwnTurn);
+    let mut triggered_on_your_turn = triggered();
+    triggered_on_your_turn.condition = Some(ExpressionDraft::OwnTurn);
+    for effect in [during_your_turn, triggered_on_your_turn] {
+        let catalog =
+            CardCatalog::validate(&definition, catalog_of(vec![goblin_with(vec![effect])]))
+                .expect("`own_turn` is a bool a Card Effect may test");
+        assert_eq!(catalog.cards().len(), 1);
+    }
+
+    // A bool, not an int: it cannot be added.
+    let mut not_an_int = continuous();
+    not_an_int.while_condition = Some(ExpressionDraft::Gt(
+        Box::new(ExpressionDraft::OwnTurn),
+        Box::new(ExpressionDraft::Literal(int(0))),
+    ));
+    let error = error_of(&definition, vec![not_an_int]);
+    assert!(
+        matches!(
+            error.kind,
+            CatalogErrorKind::InvalidCardEffect { ref error }
+                if matches!(**error, DefinitionErrorKind::ExpressionTypeMismatch { .. })
+        ),
+        "{error:?}"
     );
 }
 

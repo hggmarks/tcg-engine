@@ -136,13 +136,31 @@ struct ScopeDto {
 #[serde(deny_unknown_fields)]
 struct EmptyDto {}
 
-/// The value of `on`: a single-key map, `{ enter: <zone> }`, `{ turn_start: {} }` or `{ turned_face_up: {} }`. The key of any
+/// The value of `on`: a single-key map, `{ enter: <zone> }`, `{ moved: { from, to } }`, `{ pushed: { action, param } }`, `{ turn_start: {} }` or `{ turned_face_up: {} }`. The key of any
 /// other matcher is kept, so that the engine rejects it and a code frontend gets the same error.
 enum MatcherDto {
     Enter(String),
     TurnStart,
     TurnedFaceUp,
+    Moved(MovedDto),
+    Pushed(PushedDto),
     Other(String),
+}
+
+/// `moved: { from, to }` (ADR-0075).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MovedDto {
+    from: String,
+    to: String,
+}
+
+/// `pushed: { action, param }` (ADR-0075).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PushedDto {
+    action: String,
+    param: String,
 }
 
 impl<'de> Deserialize<'de> for MatcherDto {
@@ -170,6 +188,8 @@ impl<'de> Deserialize<'de> for MatcherDto {
                         let EmptyDto {} = map.next_value()?;
                         MatcherDto::TurnedFaceUp
                     }
+                    "moved" => MatcherDto::Moved(map.next_value()?),
+                    "pushed" => MatcherDto::Pushed(map.next_value()?),
                     _ => {
                         map.next_value::<IgnoredAny>()?;
                         MatcherDto::Other(key)
@@ -193,6 +213,14 @@ impl CardEffectDto {
                 MatcherDto::Enter(zone) => TriggerMatcherDraft::Enter(zone),
                 MatcherDto::TurnStart => TriggerMatcherDraft::TurnStart,
                 MatcherDto::TurnedFaceUp => TriggerMatcherDraft::TurnedFaceUp,
+                MatcherDto::Moved(moved) => TriggerMatcherDraft::Moved {
+                    from: moved.from,
+                    to: moved.to,
+                },
+                MatcherDto::Pushed(pushed) => TriggerMatcherDraft::Pushed {
+                    action: pushed.action,
+                    param: pushed.param,
+                },
                 MatcherDto::Other(key) => TriggerMatcherDraft::Other(key),
             }),
             condition: self.condition.map(ExpressionDto::into_draft),

@@ -102,6 +102,13 @@ fn evaluate(
         Expression::FirstTurn => Ok(FieldValue::Bool(
             state.turn_number() == Some(TurnNumber::FIRST),
         )),
+        // No Turn in progress means no Active Player: false (ADR-0075).
+        Expression::OwnTurn => {
+            let owner = selected_player(state, bound, Selected::Controller)?;
+            Ok(FieldValue::Bool(
+                state.turn_number().is_some() && state.active_player() == owner,
+            ))
+        }
         Expression::Eq(left, right) => {
             let left = evaluate(ruleset, state, bound, left, mode)?;
             let right = evaluate(ruleset, state, bound, right, mode)?;

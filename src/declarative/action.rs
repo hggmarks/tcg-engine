@@ -31,7 +31,7 @@ use crate::ruleset_definition::{
 /// is paused at (ADR-0033), a Pass, which resolves the top item of the Stack (ADR-0037), or an
 /// Activate, which uses an activated ability (ADR-0038). While a decision is pending only Answers
 /// are Legal. While none is and a Response Window is open, a Pass, the window's Declared Actions
-/// and the Activates of cards in the Active Zone are, if the window allows abilities; with no
+/// and the Activates of cards in any Active Zone are, if the window allows abilities; with no
 /// window open only Declared Actions are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -611,7 +611,7 @@ impl DeclarativeRuleset {
     /// An Activate: uses the activated ability of `card` at Ability Index `ability` for `player`,
     /// who has Priority (ADR-0038, ADR-0051). The checks run in this order: a window is open, it
     /// allows abilities, the card exists, the index is an activated effect, the Player owns the
-    /// card, the card is in the Active Zone, the ability `if` holds, each ability param finds its
+    /// card, the card is in an Active Zone, the ability `if` holds, each ability param finds its
     /// card below, then each cost in order. A face-down card turns face-up first; the costs are
     /// paid with `self` bound to the card; then the ability is pushed as a Stack Item that binds
     /// `self` and the params, each in the zone it is in once the costs were paid; then the
@@ -643,14 +643,20 @@ impl DeclarativeRuleset {
                 owner: instance.owner(),
             });
         }
-        let Some(active) = self.definition().effects_active_zone() else {
+        // The ability is usable from any Active Zone; from another zone the rejection names the
+        // first one declared (ADR-0075).
+        let active_zones = self.definition().effects_active_zones();
+        let Some(first) = active_zones.first() else {
             return Err(Rejection::CardDataMismatch { card });
         };
-        if state.zone_of(card) != Some(active) {
+        if !state
+            .zone_of(card)
+            .is_some_and(|zone| self.definition().is_effects_active_zone(zone))
+        {
             return Err(Rejection::CardNotInZone {
                 param: this,
                 card,
-                zone: active.clone(),
+                zone: first.clone(),
             });
         }
 

@@ -22,6 +22,7 @@ use super::decision::{Answer, BoundName, DecisionKind, PausedResolution, QueuedT
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
+use super::stack::StackSource;
 use super::state::{CardInstance, CardInstanceId, GameState};
 use crate::card_catalog::{CardEffect, TriggerMatcher, TriggeredCardEffect};
 use crate::player::PlayerId;
@@ -222,23 +223,29 @@ fn woken_by(
 }
 
 /// A cheap test that keeps the scan of every card from reading catalogs for Events that no matcher
-/// reads: only a card that moved (`enter`), a card that was turned (`turned_face_up`) and the cards
-/// of the Player whose Turn began (`turn_start`) can be woken. A matcher that reads other Events
+/// reads: only a card that moved (`enter`, `moved`), a card that was turned (`turned_face_up`), a card
+/// bound by a pushed item (`pushed`) and the cards of the Player whose Turn began (`turn_start`) can
+/// be woken. A matcher that reads other Events
 /// must widen this.
 fn could_wake(event: &Event, instance: &CardInstance) -> bool {
     match event {
         Event::CardMoved { card, .. } | Event::CardTurned { card, .. } => *card == instance.id(),
         Event::TurnBegan { player, .. } => *player == instance.owner(),
+        Event::ItemPushed { item } => item.bound.iter().any(|bound| bound.card == instance.id()),
         _ => false,
     }
 }
 
 /// Whether `event` wakes a trigger with this matcher on `instance`. Without an Active Zone no
 /// trigger is eligible. `enter` matches `CardMoved` only, arriving in the matcher's own zone
-/// whichever zone that is; `turned_face_up` matches the card's own `CardTurned` to `up` only,
+/// whichever zone that is; `moved` matches the card's own `CardMoved` from the matcher's `from` to
+/// its `to`, wherever the card is when the Event is scanned, so a card defeated by an attack wakes
+/// from the Trash (ADR-0075); `turned_face_up` matches the card's own `CardTurned` to `up` only,
 /// wherever the card is when the Event is scanned, so a monster turned up and destroyed by the same
 /// attack still wakes (never a `CardMoved`, which lands face-up, nor a turn to `down`);
-/// `turn_start` matches only while the card is in the Active Zone.
+/// `turn_start` matches only while the card is in an Active Zone; `pushed` matches an `ItemPushed`
+/// whose source is the matcher's Action and which binds the card to the matcher's param, only
+/// while the card is in an Active Zone (so never an `OpeningItemRebound`, ADR-0075).
 fn matches(
     ruleset: &DeclarativeRuleset,
     execution: &Execution,
@@ -246,8 +253,15 @@ fn matches(
     instance: &CardInstance,
     matcher: &TriggerMatcher,
 ) -> bool {
-    let Some(active) = ruleset.definition().effects_active_zone() else {
+    let definition = ruleset.definition();
+    if definition.effects_active_zones().is_empty() {
         return false;
+    }
+    let in_active_zone = || {
+        execution
+            .state
+            .zone_of(instance.id())
+            .is_some_and(|zone| definition.is_effects_active_zone(zone))
     };
     match (matcher, event) {
         (TriggerMatcher::Enter(zone), Event::CardMoved { card, to, .. }) => {
@@ -257,7 +271,24 @@ fn matches(
             *card == instance.id() && *face == Face::Up
         }
         (TriggerMatcher::TurnStart, Event::TurnBegan { player, .. }) => {
-            *player == instance.owner() && execution.state.zone_of(instance.id()) == Some(active)
+            *player == instance.owner() && in_active_zone()
+        }
+        (
+            TriggerMatcher::Moved { from, to },
+            Event::CardMoved {
+                card,
+                from: moved_from,
+                to: moved_to,
+                ..
+            },
+        ) => *card == instance.id() && moved_from == from && moved_to == to,
+        (TriggerMatcher::Pushed { action, param }, Event::ItemPushed { item }) => {
+            matches!(&item.source, StackSource::Action(pushed) if pushed == action)
+                && item
+                    .bound
+                    .iter()
+                    .any(|bound| &bound.param == param && bound.card == instance.id())
+                && in_active_zone()
         }
         _ => false,
     }

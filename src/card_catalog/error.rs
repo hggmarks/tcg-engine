@@ -59,7 +59,14 @@ pub enum CatalogErrorKind {
     EmptyDo,
     /// `cards[goblin].effects[0].modify`: a continuous Card Effect without `modify`.
     MissingModify,
-    /// `cards[goblin].effects[0].on`: only `enter`, `turn_start` and `turned_face_up` exist.
+    /// `cards[goblin].effects[0].on.pushed.param` (ADR-0075): the action the matcher names has no
+    /// param of that name.
+    UnknownTriggerParam { action: String, param: String },
+    /// `cards[goblin].effects[0].on.pushed.action` (ADR-0075): no window lists the action in
+    /// `opened_by` or in `actions`, so it is never pushed and the trigger would never fire.
+    TriggerActionNeverPushed { action: String },
+    /// `cards[goblin].effects[0].on`: only `enter`, `moved`, `pushed`, `turn_start` and
+    /// `turned_face_up` exist.
     UnknownTriggerMatcher { matcher: String },
     /// `cards[goblin].effects[0].modify.field`: the card type declares no field of that name (an
     /// instance state is not a field).
@@ -142,7 +149,15 @@ impl fmt::Display for CatalogErrorKind {
             Self::MissingModify => write!(f, "a continuous Card Effect needs a `modify`"),
             Self::UnknownTriggerMatcher { matcher } => write!(
                 f,
-                "`{matcher}` is not a trigger matcher; they are `enter`, `turn_start` and `turned_face_up`"
+                "`{matcher}` is not a trigger matcher; they are `enter`, `moved`, `pushed`, `turn_start` and `turned_face_up`"
+            ),
+            Self::UnknownTriggerParam { action, param } => write!(
+                f,
+                "the action `{action}` has no param `{param}`"
+            ),
+            Self::TriggerActionNeverPushed { action } => write!(
+                f,
+                "no window pushes the action `{action}`: the trigger would never fire"
             ),
             Self::UnknownModifyField { field } => {
                 write!(f, "the card type has no field named `{field}`")
