@@ -1,5 +1,7 @@
 # Blockers and counters: the battle window and the Rebind effect
 
+Amended by ADR-0076: the Leader Ruleset is v4, with activated abilities used in Main, and its out-of-scope "activated abilities in Main ([67])" is done; no ability is usable in the window `battle`, so the open item of a Fizzling attack stays open (marked where the clause stands; the open item is not decided).
+
 Amended by ADR-0075: the Leader Ruleset is v3, with creature abilities; the Golden Game, the longest Game, the Observation Subset and the test time are re-measured over v3, and the open item of a Fizzling attack stays open (marked where the clauses stand; the open item is not decided).
 
 Amends ADR-0037 (a Stack Item's bound cards can change after the push, and the Event list gains the Rebind Event), ADR-0029 (its table of observed Events), ADR-0031 (the Relabelling renames the cards of the item Events), ADR-0069 (the Leader Ruleset is v2, and blockers and counters are done), ADR-0073 (the attack comparison, the Golden Game, the coverage table, the longest Game and the Observation Subset are re-measured over v2) and ADR-0058 (the Test-Time Budget is raised from 145 s to 175 s, with the reason). Builds on ADR-0051 (the Player selectors of a responder), ADR-0041 (Player state), ADR-0048 (the Stack is public), ADR-0053 (the Observation Subset). Ticket [65] (#168) of the Phase K roadmap #164. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
@@ -64,6 +66,6 @@ Every count but the last is at least 1. No Game is drawn; the longest has 394 Ac
 - ADR-0073: "730 each of `life_cards_moved_to_a_hand_unseen`"
 - ADR-0069: "a draw from the Life Zone only by a winning `attack`, for the defender alone, which runs no Start phase"
 
-**Out of scope, by design.** The attacker responding to a block or a counter; counter event cards; "when attacking" and creature abilities ([66]) *(Amended by ADR-0075: done in v3)*; windows opened by anything but an attack; activated abilities in Main ([67]); a general "battle ends" hook; a duration for the Battle Bonus; a Player selector for a responder; what clears the Battle when an attack Fizzles.
+**Out of scope, by design.** The attacker responding to a block or a counter; counter event cards; "when attacking" and creature abilities ([66]) *(Amended by ADR-0075: done in v3)*; windows opened by anything but an attack; activated abilities in Main ([67]) *(Amended by ADR-0076: done in v4)*; a general "battle ends" hook; a duration for the Battle Bonus; a Player selector for a responder; what clears the Battle when an attack Fizzles.
 
 **Status**: accepted

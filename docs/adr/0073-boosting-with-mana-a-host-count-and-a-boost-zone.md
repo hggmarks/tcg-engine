@@ -1,5 +1,7 @@
 # Boosting with mana: a host count and a Boost Zone
 
+Amended by ADR-0076: the Leader Ruleset is v4, with activated abilities used in Main, which finishes the creature-abilities item of its out-of-scope list (marked where the clause stands).
+
 Amended by ADR-0075: the Leader Ruleset is v3, with creature abilities and several Active Zones; the longest Game and the table are re-measured over v3 (marked where the clauses stand).
 
 Amended by ADR-0074: the Leader Ruleset is v2, whose attack resolves in the defender's Pass and compares the boosted power with the target's `power` plus the Battle Bonus; the Golden Game, the coverage table, the longest Game and the Observation Subset are re-measured over v2 (marked where each stands).
@@ -62,6 +64,6 @@ Every count but the last is at least 1. No Game is drawn; the longest has 239 Ac
 - ADR-0069: "701 `life_cards_moved_to_a_hand_unseen` and 701 `life_cards_moved_into_sight`"
 - ADR-0069: "Games of at most 156 Actions"
 
-**Out of scope, by design.** Blockers and the counter step ([65]) *(Amended by ADR-0074: done in v2)*; creature abilities ([66], [67]) *(Amended by ADR-0075: [66] is done in v3)*; boosting in the opponent's Turn; moving attached cards between hosts; a boost Field Modifier or an Expression `modify.amount`; multiplication; Expression counts in setup or automatic steps; several Active Zones *(Amended by ADR-0075: done in v3)*; and a rule that says which attached card belongs to which Host.
+**Out of scope, by design.** Blockers and the counter step ([65]) *(Amended by ADR-0074: done in v2)*; creature abilities ([66], [67]) *(Amended by ADR-0075: [66] is done in v3)* *(Amended by ADR-0076: [67] is done in v4)*; boosting in the opponent's Turn; moving attached cards between hosts; a boost Field Modifier or an Expression `modify.amount`; multiplication; Expression counts in setup or automatic steps; several Active Zones *(Amended by ADR-0075: done in v3)*; and a rule that says which attached card belongs to which Host.
 
 **Status**: accepted

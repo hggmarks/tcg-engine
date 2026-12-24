@@ -1,5 +1,7 @@
 # The Leader Ruleset and the Duel's freeze
 
+Amended by ADR-0076: the Leader Ruleset is v4, with activated abilities used in Main, and its out-of-scope "activated abilities ([67])" is done (marked where the clause stands).
+
 Amended by ADR-0075: the Leader Ruleset is v3, with creature abilities and several Active Zones; the Golden Game, the longest Game and the Observation Subset are re-measured over v3 (marked where the clauses stand).
 
 Amended by ADR-0074: the Leader Ruleset is v2, with blockers and counters; every attack opens a window and resolves in the defender's Pass (marked where the clauses stand).
@@ -56,6 +58,6 @@ Every count of the list but the last is at least 1. No Game is drawn, the longes
 - ADR-0041: "`CLAUDE.md`'s Definition of Done names the Duel Ruleset as the one where rule decisions are mirrored"
 - ADR-0058: "so the budget is **125 s**"
 
-**Out of scope, by design.** *(Amended by ADR-0073: boosting is done in v1.)* *(Amended by ADR-0074: blockers and counters are done in v2.)* Boosting ([64]), blockers and counters ([65]), creature abilities, several Active Zones and the `effects` block ([66]) *(Amended by ADR-0075: done in v3)*, activated abilities ([67]); a revealed Life card's effect; events and non-creature cards; a field limit; a mulligan; moving the WASM check page off the Duel; any change to the frozen rulesets; Setup Counts in automatic steps; and expressions in setup beyond the Setup Count.
+**Out of scope, by design.** *(Amended by ADR-0073: boosting is done in v1.)* *(Amended by ADR-0074: blockers and counters are done in v2.)* Boosting ([64]), blockers and counters ([65]), creature abilities, several Active Zones and the `effects` block ([66]) *(Amended by ADR-0075: done in v3)*, activated abilities ([67]) *(Amended by ADR-0076: done in v4)*; a revealed Life card's effect; events and non-creature cards; a field limit; a mulligan; moving the WASM check page off the Duel; any change to the frozen rulesets; Setup Counts in automatic steps; and expressions in setup beyond the Setup Count.
 
 **Status**: accepted
