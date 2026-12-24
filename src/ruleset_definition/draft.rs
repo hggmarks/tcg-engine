@@ -247,14 +247,14 @@ pub struct RefDraft(pub String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CostDraft {
+    /// `tap: { zone: <zone>, count: <int Expression> }`; the count is an Expression as the `count`
+    /// of a `draw` is (ADR-0076, after ADR-0072).
     Tap {
         zone: String,
-        count: RefDraft,
+        count: ExpressionDraft,
     },
     /// `tap: { card: { ref: <param> } }`.
-    TapCard {
-        card: RefDraft,
-    },
+    TapCard { card: RefDraft },
     /// `move: { card: { ref: <param> }, to: <zone>, face?: up | down }`.
     Move {
         card: RefDraft,
@@ -262,10 +262,7 @@ pub enum CostDraft {
         face: Option<String>,
     },
     /// `turn: { card: { ref: <param> }, face: up | down }` (ADR-0047).
-    Turn {
-        card: RefDraft,
-        face: String,
-    },
+    Turn { card: RefDraft, face: String },
     /// `set_state: { player, state, value }` (ADR-0041).
     SetPlayerState {
         player: String,
@@ -374,6 +371,9 @@ pub struct PhaseDraft {
     pub automatic: Option<Vec<AutomaticStepDraft>>,
     /// The ids of the actions the Active Player may take in this phase.
     pub actions: Option<Vec<String>>,
+    /// Whether the Active Player may use the activated abilities of their cards in an Active Zone
+    /// in this action phase while the Stack is empty (ADR-0076). `abilities`, default false.
+    pub abilities: bool,
 }
 
 /// An unvalidated step of an automatic phase. `player` is a Player Selector (`each` or `active`),

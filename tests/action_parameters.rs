@@ -15,6 +15,7 @@ use tcg_engine::ruleset_definition::{
     ParamDraft, ParamName, ParamOwner, ParametersDraft, PhaseDraft, RefDraft, ReferenceTarget,
     RulesetDefinition, RulesetDraft, StateName, TurnDraft, Visibility, ZoneDraft, ZoneId,
 };
+use tcg_engine::ruleset_definition::{Expression, ExpressionDraft};
 
 fn bool_state(name: &str) -> InstanceStateDraft {
     InstanceStateDraft {
@@ -74,7 +75,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
         }],
         cost: vec![CostDraft::Tap {
             zone: "mana_zone".to_string(),
-            count: RefDraft(count.to_string()),
+            count: ExpressionDraft::Ref(RefDraft(count.to_string())),
         }],
         effects: vec![
             EffectDraft::Move {
@@ -131,6 +132,9 @@ fn a_code_frontend_builds_an_action_with_params_cost_and_effects() {
         panic!("one tap cost expected, got {:?}", play.costs());
     };
     assert_eq!(zone, &ZoneId::new("mana_zone"));
+    let Expression::Value(count) = count.expression() else {
+        panic!("the count is a ref, got {:?}", count.expression());
+    };
     assert_eq!(count.param(), &ParamName::new("card"));
     // `cost` is a field of the creature, resolved when the definition is validated.
     assert_eq!(count.value(), &CardValue::Field(FieldName::new("cost")));
@@ -165,6 +169,9 @@ fn a_ref_to_an_instance_state_resolves_to_a_state() {
         .expect("play_creature is declared");
     let [Cost::Tap { count, .. }] = play.costs() else {
         panic!("one tap cost expected, got {:?}", play.costs());
+    };
+    let Expression::Value(count) = count.expression() else {
+        panic!("the count is a ref, got {:?}", count.expression());
     };
     assert_eq!(count.value(), &CardValue::State(StateName::new("price")));
 }

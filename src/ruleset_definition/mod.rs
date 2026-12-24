@@ -67,6 +67,6 @@ pub use model::{
     Meta, Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind,
     PlayerCount, PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId,
     PlayerStateSchema, PlayerTarget, Position, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupCount, SetupStep, StateName, TurnStructure, ValueRef, Visibility, WinCondition,
+    SetupCount, SetupStep, StateName, TapCount, TurnStructure, ValueRef, Visibility, WinCondition,
     WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
 };

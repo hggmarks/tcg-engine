@@ -10,7 +10,7 @@ use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarge
 use super::model::{
     Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, Expression, FieldName,
     FieldType, FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector,
-    PlayerStateSchema, PlayerTarget, ValueRef, Zone, ZoneCount, ZoneId,
+    PlayerStateSchema, PlayerTarget, TapCount, ValueRef, Zone, ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -176,40 +176,6 @@ pub(super) fn validate_card_ref(
             )
         }
     }
-}
-
-/// A ref that must be a value of type `expected`: `{ ref: <param>.<name> }`.
-pub(super) fn validate_value_ref(
-    reference: &RefDraft,
-    expected: FieldType,
-    refs: &Refs<'_>,
-    at: DefinitionPath,
-) -> Result<ValueRef, DefinitionError> {
-    let parsed = parse_ref(reference, &at)?;
-    let param = find_param(refs, parsed.param, &at)?;
-    let Some(name) = parsed.name else {
-        return fail(
-            at,
-            DefinitionErrorKind::ReferenceTypeMismatch {
-                expected: RefType::Value(expected),
-                found: RefType::Card,
-            },
-        );
-    };
-    let (value, found) = resolve_name(refs, param, name, &at)?;
-    if found != expected {
-        return fail(
-            at,
-            DefinitionErrorKind::ReferenceTypeMismatch {
-                expected: RefType::Value(expected),
-                found: RefType::Value(found),
-            },
-        );
-    }
-    Ok(ValueRef {
-        param: param.name.clone(),
-        value,
-    })
 }
 
 /// What `name` is on every possible card type of `param`: a field or an instance state, and its
@@ -642,6 +608,22 @@ pub(super) fn check_draw_count(
     }
     let amount = check_amount(draft, refs, at)?;
     Ok(DrawCount(amount.expression().clone()))
+}
+
+/// The `count` of a `tap: { zone, count }` cost (ADR-0076): any Expression that is an int, as a draw's
+/// `count` is (ADR-0072), and an int literal below 1 is `InvalidCount`. `at` is its path.
+pub(super) fn check_tap_count(
+    draft: &ExpressionDraft,
+    refs: &Refs<'_>,
+    at: DefinitionPath,
+) -> Result<TapCount, DefinitionError> {
+    if let ExpressionDraft::Literal(FieldValue::Int(value)) = draft {
+        if *value < 1 {
+            return fail(at, DefinitionErrorKind::InvalidCount);
+        }
+    }
+    let amount = check_amount(draft, refs, at)?;
+    Ok(TapCount(amount.expression().clone()))
 }
 
 /// The amount of an `add_state` in a setup or an automatic step: an int literal, nothing binds a

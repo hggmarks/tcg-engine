@@ -739,7 +739,7 @@ struct RawTapDto {
     #[serde(default, deserialize_with = "some")]
     zone: Option<String>,
     #[serde(default, deserialize_with = "some")]
-    count: Option<RefDto>,
+    count: Option<ExpressionDto>,
     #[serde(default, deserialize_with = "some")]
     card: Option<RefDto>,
 }
@@ -750,7 +750,7 @@ impl<'de> Deserialize<'de> for TapDto {
         let cost = match (raw.zone, raw.count, raw.card) {
             (Some(zone), Some(count), None) => CostDraft::Tap {
                 zone,
-                count: RefDraft(count.reference),
+                count: count.into_draft(),
             },
             (None, None, Some(card)) => CostDraft::TapCard {
                 card: RefDraft(card.reference),
@@ -984,6 +984,10 @@ struct PhaseDto {
     automatic: Option<Vec<AutomaticStepDto>>,
     #[serde(default, deserialize_with = "some")]
     actions: Option<Vec<String>>,
+    /// Whether the Active Player may use activated abilities in this action phase while the Stack
+    /// is empty (ADR-0076); an unquoted bool.
+    #[serde(default, deserialize_with = "scalar::strict_bool")]
+    abilities: bool,
 }
 
 /// The condition of an `if` step: a single-key map `{ <condition>: {} }`.
@@ -1482,6 +1486,7 @@ impl PhaseDto {
             id: self.id,
             automatic: self.automatic.map(AutomaticStepDto::into_drafts),
             actions: self.actions,
+            abilities: self.abilities,
         }
     }
 }

@@ -1,6 +1,8 @@
 //! Listing the Legal Actions of the declarative Ruleset (ADR-0018, ADR-0033, ADR-0037).
 
-use super::action::{current_action_phase, Action, Argument, Rejection};
+use super::action::{
+    current_action_phase, current_phase_allows_abilities, Action, Argument, Rejection,
+};
 use super::arguments;
 use super::creation::DeclarativeRuleset;
 use super::decision::Answer;
@@ -33,7 +35,8 @@ impl DeclarativeRuleset {
     /// (ADR-0033); otherwise, while a Response Window is open, they are a Pass and then the
     /// window's Declared Actions and then, if it allows abilities, the Activates of the Player's cards in
     /// any Active Zone, for the Player with Priority (ADR-0037, ADR-0038, ADR-0075); otherwise they are the
-    /// Declared Actions the current phase lists, of the Active Player.
+    /// Declared Actions the current phase lists, of the Active Player, and then, if the action phase allows
+    /// abilities, the Activates of the Active Player's cards in any Active Zone, the Phase Activates (ADR-0076).
     fn walk(&self, state: &GameState, keep_rejected: bool) -> Vec<(Action, Option<Rejection>)> {
         if state.outcome().is_some() {
             return Vec::new();
@@ -74,7 +77,11 @@ impl DeclarativeRuleset {
             let Some(listed) = current_action_phase(self, state) else {
                 return Vec::new();
             };
-            (listed, state.active_player(), false)
+            (
+                listed,
+                state.active_player(),
+                current_phase_allows_abilities(self, state),
+            )
         };
         for id in listed {
             let Some(declared) = self.definition().action(id) else {
@@ -88,8 +95,9 @@ impl DeclarativeRuleset {
                 });
             }
         }
-        // Then, in a window that allows abilities, the activated abilities of the actor's cards in
-        // any Active Zone, in ascending Card Instance Id, then Ability Index (ADR-0038, ADR-0075).
+        // Then, in a window or an action phase that allows abilities, the activated abilities of the
+        // actor's cards in any Active Zone, in ascending Card Instance Id, then Ability Index
+        // (ADR-0038, ADR-0075, ADR-0076).
         if abilities {
             let mut mine: Vec<CardInstanceId> = state
                 .cards()

@@ -32,7 +32,9 @@ use crate::ruleset_definition::{
 /// Activate, which uses an activated ability (ADR-0038). While a decision is pending only Answers
 /// are Legal. While none is and a Response Window is open, a Pass, the window's Declared Actions
 /// and the Activates of cards in any Active Zone are, if the window allows abilities; with no
-/// window open only Declared Actions are.
+/// window open the phase's Declared Actions are, then, if the action phase allows abilities
+/// (`abilities: true`), the Activates of the Active Player's cards in any Active Zone, a Phase
+/// Activate (ADR-0076).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     /// `player` takes the declared action `action`, with one argument for each of its params, in
@@ -47,8 +49,11 @@ pub enum Action {
     Answer { player: PlayerId, answer: Answer },
     /// `player`, who has Priority, passes: the top item of the Stack resolves, or Fizzles.
     Pass { player: PlayerId },
-    /// `player`, who has Priority, uses the activated ability of `card` at Ability Index `ability`
-    /// (ADR-0038): its cost is paid at once and its effects are pushed as a Stack Item.
+    /// `player` uses the activated ability of `card` at Ability Index `ability` (ADR-0038). In an
+    /// open Response Window, `player` has Priority: the cost is paid at once and the effects are
+    /// pushed as a Stack Item. With no window open and the Stack empty, in an action phase that
+    /// allows abilities, `player` is the Active Player and the Activate is a Phase Activate: the
+    /// cost is paid and the effects resolve at once, nothing is pushed (ADR-0076).
     Activate {
         player: PlayerId,
         card: CardInstanceId,
@@ -109,8 +114,8 @@ pub enum Rejection {
     ActionNotInWindow { action: ActionId },
     /// An Activate while a decision is pending: only an Answer is accepted (ADR-0038).
     ActivateWhileDecisionPending,
-    /// An Activate, but no Response Window is open: the Stack is empty, which includes the Action
-    /// phase (ADR-0038).
+    /// An Activate, but no Response Window is open and the current phase is not an action phase
+    /// that allows abilities (ADR-0038, ADR-0076): there is no place for the ability to be used.
     ActivateWithoutWindow,
     /// An Activate in the open Response Window `window`, whose declaration does not have
     /// `abilities: true` (ADR-0038).
@@ -453,6 +458,23 @@ impl fmt::Display for Rejection {
 
 impl std::error::Error for Rejection {}
 
+/// Whether the current phase is an action phase with `abilities: true` (ADR-0076): the Active
+/// Player may take a Phase Activate while the Stack is empty. False with no `turn`, no current
+/// phase, a phase the definition does not know or an automatic one.
+pub(super) fn current_phase_allows_abilities(
+    ruleset: &DeclarativeRuleset,
+    state: &GameState,
+) -> bool {
+    let Some(current) = state.phase() else {
+        return false;
+    };
+    ruleset
+        .definition()
+        .turn()
+        .and_then(|turn| turn.phases().iter().find(|phase| phase.id() == current))
+        .is_some_and(|phase| phase.abilities() && matches!(phase.kind(), PhaseKind::Actions(_)))
+}
+
 /// The actions the current phase lists, or `None` when the Game has no `turn`, no current phase,
 /// a phase the definition does not know or one that is automatic.
 pub(super) fn current_action_phase<'a>(
@@ -601,21 +623,25 @@ impl DeclarativeRuleset {
     /// The Response Window that is open: the one whose `opened_by` holds the source of the bottom
     /// item of the Stack. `None` when the Stack is empty. Derived, never stored (ADR-0037).
     pub(super) fn open_window(&self, state: &GameState) -> Option<&Window> {
-        // An ability is never at the bottom: it can only be used inside a window. Never a panic.
+        // An ability is never at the bottom: a Phase Activate pushes nothing and one in a window is
+        // above the item that opened it. Never a panic.
         let StackSource::Action(opener) = &state.stack().first()?.source else {
             return None;
         };
         self.definition().window_opened_by(opener)
     }
 
-    /// An Activate: uses the activated ability of `card` at Ability Index `ability` for `player`,
-    /// who has Priority (ADR-0038, ADR-0051). The checks run in this order: a window is open, it
-    /// allows abilities, the card exists, the index is an activated effect, the Player owns the
+    /// An Activate: uses the activated ability of `card` at Ability Index `ability` for `player`
+    /// (ADR-0038, ADR-0051, ADR-0076). The checks run in this order: a window is open and allows
+    /// abilities, or no window is open, the Stack is empty and the current phase allows abilities
+    /// (a Phase Activate); the card exists, the index is an activated effect, the Player owns the
     /// card, the card is in an Active Zone, the ability `if` holds, each ability param finds its
-    /// card below, then each cost in order. A face-down card turns face-up first; the costs are
-    /// paid with `self` bound to the card; then the ability is pushed as a Stack Item that binds
-    /// `self` and the params, each in the zone it is in once the costs were paid; then the
-    /// triggers the Events woke resolve.
+    /// card below (never, in a Phase Activate: the Stack is empty), then each cost in order. A
+    /// face-down card turns face-up first; the costs are paid with `self` bound to the card. In a
+    /// window the ability is then pushed as a Stack Item that binds `self` and the params, each in
+    /// the zone it is in once the costs were paid; in a Phase Activate its `do` runs at once with
+    /// `self` bound, nothing is pushed and nothing Fizzles. Then the triggers the Events woke
+    /// resolve.
     fn activate(
         &self,
         state: &GameState,
@@ -623,14 +649,20 @@ impl DeclarativeRuleset {
         card: CardInstanceId,
         ability: u32,
     ) -> Result<Transition<GameState, Event>, Rejection> {
-        let Some(window) = self.open_window(state) else {
-            return Err(Rejection::ActivateWithoutWindow);
+        // A window is open: it must allow abilities. None is: a Phase Activate, only with the Stack
+        // empty (a Stack with no window cannot happen) in an action phase that allows abilities.
+        let in_window = match self.open_window(state) {
+            Some(window) if !window.abilities() => {
+                return Err(Rejection::AbilitiesNotInWindow {
+                    window: window.id().clone(),
+                });
+            }
+            Some(_) => true,
+            None if state.stack().is_empty() && current_phase_allows_abilities(self, state) => {
+                false
+            }
+            None => return Err(Rejection::ActivateWithoutWindow),
         };
-        if !window.abilities() {
-            return Err(Rejection::AbilitiesNotInWindow {
-                window: window.id().clone(),
-            });
-        }
         let this = ParamName::new("self");
         let Some(instance) = state.card(card) else {
             return Err(Rejection::UnknownCard { param: this, card });
@@ -715,14 +747,23 @@ impl DeclarativeRuleset {
                 left: false,
             });
         }
-        let item = StackItem {
-            controller: player,
-            source: StackSource::Ability { card, ability },
-            bound: cards,
-        };
-        execution
-            .apply(Event::ItemPushed { item })
-            .map_err(Rejection::EventRejected)?;
+        if in_window {
+            let item = StackItem {
+                controller: player,
+                source: StackSource::Ability { card, ability },
+                bound: cards,
+            };
+            execution
+                .apply(Event::ItemPushed { item })
+                .map_err(Rejection::EventRejected)?;
+        } else {
+            // A Phase Activate resolves at once, like a Declared Action that opens no window
+            // (ADR-0076): the `do` runs with `self` bound, even when a cost moved `self`.
+            let bound = BoundCards::of_item(&cards, player);
+            for effect in activated.body() {
+                action_effects::run(self, &mut execution, &bound, effect)?;
+            }
+        }
         let paused = triggers::resolve(self, &mut execution)?;
         self.finish(execution, paused)
     }

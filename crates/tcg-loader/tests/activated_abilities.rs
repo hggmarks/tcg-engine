@@ -35,6 +35,7 @@ use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
+use tcg_engine::ruleset_definition::Expression;
 use tcg_engine::ruleset_definition::{
     ActionId, CardValue, Cost, DefinitionError, DefinitionErrorKind, Effect, FieldName, FieldType,
     FieldValue, ParamName, ReferenceTarget, RulesetDefinition, StateName, WindowId, ZoneId,
@@ -1252,6 +1253,9 @@ fn the_real_response_files_declare_the_hare_and_the_ability_window() {
         panic!("its cost taps mana, got {:?}", ability.costs());
     };
     assert_eq!(tapped_zone.as_str(), "mana_zone");
+    let Expression::Value(count) = count.expression() else {
+        panic!("the count is a ref, got {:?}", count.expression());
+    };
     assert_eq!(count.param(), &ParamName::new("self"));
     assert_eq!(count.value(), &CardValue::Field(FieldName::new("cost")));
     let [Effect::Move { card, to, .. }] = ability.body() else {
