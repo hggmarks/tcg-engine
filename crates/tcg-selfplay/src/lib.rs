@@ -3,7 +3,8 @@
 //! This crate uses only the public API of `tcg-engine`, and `tcg-wire` to write a Game Record as
 //! Wire Format JSON in a Failure Report (ADR-0057). It plays whole Games with the Uniform
 //! Random Policy, checks the engine's invariants after every transition, and verifies Game
-//! Records. The engine core has no knowledge of it.
+//! Records. It also checks Liveness within a bound of Actions (ADR-0077). The engine core has no
+//! knowledge of it.
 
 mod harness;
 mod invariants;

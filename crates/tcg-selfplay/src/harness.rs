@@ -83,7 +83,8 @@ pub enum FailureKind {
     InvariantViolated(Vec<InvariantViolation>),
     /// The Game had not ended after `max_steps` accepted Actions (the Step Cap).
     StepCapReached { max_steps: usize },
-    /// The Game had not ended and the Ruleset listed no Legal Action.
+    /// The Game had not ended and the Ruleset listed no Legal Action (for
+    /// [`crate::check_liveness`], none of the Deciding Player).
     NoLegalAction,
     /// An Action the Ruleset listed as legal was rejected.
     LegalActionRejected {
@@ -96,7 +97,8 @@ pub enum FailureKind {
     Replay(ReplayError),
 }
 
-/// A failure of self-play or of record verification. It carries what is needed to reproduce it.
+/// A failure of self-play, of the Liveness Check or of record verification. It carries what is
+/// needed to reproduce it.
 /// The functions return it boxed: it is large, and `Result`'s error type should not be.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelfPlayFailure {
@@ -142,7 +144,7 @@ impl std::fmt::Display for SelfPlayFailure {
     }
 }
 
-fn failure(record: GameRecord, kind: FailureKind) -> Box<SelfPlayFailure> {
+pub(crate) fn failure(record: GameRecord, kind: FailureKind) -> Box<SelfPlayFailure> {
     Box::new(SelfPlayFailure {
         seed: record.seed(),
         action_index: record.actions().len().checked_sub(1),

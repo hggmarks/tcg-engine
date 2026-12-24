@@ -156,7 +156,7 @@ struct Placement {
     listed_by_the_window: bool,
 }
 
-/// The Leader Ruleset v2 with the action `lunge`, named by the lists `placement` says.
+/// The Leader Ruleset with the action `lunge`, named by the lists `placement` says.
 fn placed(placement: Placement) -> String {
     let mut yaml = edit(
         LEADER_RULESET,
