@@ -7,6 +7,9 @@
 //! 4000 `life_points` and `summoned: false`; the round-trip tests add the `life_out` win condition
 //! of step 2 and start the Players at 700.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameRecord,
     GameState, ObservedEvent, ObservedGameState, Viewer,
@@ -79,6 +82,7 @@ fn game_of(ruleset_yaml: &str) -> (DeclarativeRuleset, GameCreation) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

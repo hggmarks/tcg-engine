@@ -14,6 +14,9 @@
 //!
 //! The Event Traces are asserted whole, as literals read off the rules of the ticket.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, Argument, BoundCard, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
@@ -266,7 +269,7 @@ fn fixture(leaders: [&str; 2], abilities: bool) -> (DeclarativeRuleset, Vec<Deck
         .iter()
         .map(|(id, count)| format!("      - {{ card: {id}, count: {count} }}\n"))
         .collect();
-    let decks = leaders
+    let decks: Vec<DeckList> = leaders
         .iter()
         .map(|leader| {
             let yaml = format!(
@@ -285,6 +288,7 @@ fn fixture(leaders: [&str; 2], abilities: bool) -> (DeclarativeRuleset, Vec<Deck
                 .expect("the test deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 

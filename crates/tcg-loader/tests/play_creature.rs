@@ -7,6 +7,9 @@
 //! of this one. Code-built drafts and the Display of the new Rejections are tested in the engine
 //! crate (`tests/action_parameters.rs`).
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
@@ -187,6 +190,7 @@ fn decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
 }
 
 fn opening(ruleset: &DeclarativeRuleset) -> GameState {
+    liveness::assert_live(ruleset, &decks(ruleset));
     ruleset
         .create_game(&decks(ruleset), Seed(SEED))
         .expect("the sample decks create a game")

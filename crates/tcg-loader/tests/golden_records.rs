@@ -27,6 +27,9 @@ mod small_deck_out_script;
 #[path = "common/scripts/small_leader_kill.rs"]
 mod small_leader_kill_script;
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use played::{decks, play_game, render, render_with_header, GoldenGame, Played};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, DeclarativeRuleset, GameRecord};
@@ -137,6 +140,7 @@ fn aura_combat_case() -> Case {
             .expect("the test deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let opening = ruleset
         .create_game(&decks, Seed(aura_combat_script::SEED))
         .expect("the test decks create a game")

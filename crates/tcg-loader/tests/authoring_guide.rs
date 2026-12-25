@@ -1,6 +1,9 @@
 //! Acceptance test for ticket #26: the examples of `rulesets/authoring-guide.md` load. Each example
 //! is a fenced `yaml` block directly after a marker line such as `<!-- guide-example: ruleset -->`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::declarative::{Action, DeclarativeRuleset};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -57,6 +60,7 @@ fn the_authoring_guide_examples_load_and_create_a_game() {
     let players = usize::try_from(ruleset.definition().parameters().player_count().get())
         .expect("the player count fits");
     let decks = vec![deck; players];
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the examples create a game");

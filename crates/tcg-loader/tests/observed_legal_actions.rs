@@ -11,6 +11,9 @@
 //! The oracles are computed here from `legal_actions`, `transition` and the Observer's mapping
 //! (`observed_card`, `card_instance`); no test reads an expectation from the code under test.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState,
@@ -90,6 +93,7 @@ fn decks(ruleset: &DeclarativeRuleset, yamls: [&str; 2]) -> Vec<DeckList> {
 }
 
 fn create(ruleset: &DeclarativeRuleset, yamls: [&str; 2], seed: u64) -> GameCreation {
+    liveness::assert_live(ruleset, &decks(ruleset, yamls));
     ruleset
         .create_game(&decks(ruleset, yamls), Seed(seed))
         .expect("the sample decks create a game")

@@ -23,6 +23,9 @@
 //! cost could never dodge the attack that targets it. `CardAlreadyTapped` is covered by the
 //! test-only `juggler`, whose second ability taps the card.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CardEffect, CardId, CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -447,6 +450,7 @@ impl Scene {
 }
 
 fn arrange(ruleset: &DeclarativeRuleset, decks: &[DeckList], target_definition: &str) -> Scene {
+    liveness::assert_live(ruleset, decks);
     let creation = ruleset
         .create_game(decks, Seed(SEED))
         .expect("the decks create a game");
@@ -1292,6 +1296,7 @@ fn scripted_game(
     decks: &[DeckList],
     seed: u64,
 ) -> (GameRecord, Vec<Vec<Event>>, GameState) {
+    liveness::assert_live(ruleset, decks);
     let mut record = GameRecord::new(ruleset, decks, Seed(seed));
     let mut state = ruleset
         .create_game(decks, Seed(seed))

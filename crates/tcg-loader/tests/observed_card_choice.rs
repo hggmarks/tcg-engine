@@ -9,6 +9,9 @@
 //! appended to the catalog text. Games are driven Event by Event through one Observer per Viewer,
 //! so an arrangement is made of Events both Observers follow.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event, GameState,
@@ -136,6 +139,7 @@ impl Game {
     /// Seed 1's opening, followed by both Viewers.
     fn new() -> Game {
         let ruleset = ruleset();
+        liveness::assert_live(&ruleset, &decks(&ruleset));
         let creation = ruleset
             .create_game(&decks(&ruleset), Seed(1))
             .expect("the test decks create a game");

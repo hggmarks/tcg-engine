@@ -1201,7 +1201,7 @@ fn a_registry_row_names_the_test_files_it_cites() {
 /// the registry names that read a source or doc text. The check below asserts that the checks it
 /// detects are these and no others, so it cannot pass for finding nothing (the lesson of PR #155)
 /// and a new check is added here on purpose.
-const KNOWN_SOURCE_TEXT_CHECKS: [&str; 22] = [
+const KNOWN_SOURCE_TEXT_CHECKS: [&str; 23] = [
     "every_amended_adr_carries_its_back_link",
     "every_back_link_is_named_in_its_amenders_amends_sentence",
     "every_existing_adr_keeps_the_text_of_its_lines",
@@ -1224,6 +1224,7 @@ const KNOWN_SOURCE_TEXT_CHECKS: [&str; 22] = [
     "the_bindings_name_no_javascript_value_beyond_strings",
     "every_adr_leaving_an_implemented_guardrail_out_of_scope_carries_its_back_link",
     "every_adr_from_the_cutoff_with_an_amends_sentence_lists_its_amended_phrases",
+    "every_loader_test_file_that_creates_a_game_checks_liveness",
 ];
 
 #[test]
@@ -1531,12 +1532,13 @@ fn test_directory_files() -> Vec<String> {
 /// that cites the file. The other test files of the repository are acceptance tests whose tests
 /// mostly belong to no guardrail (`crates/tcg-wasm/tests/local_game.rs`, `bindings.rs`), and a row
 /// that cites one names the two or three tests that it guards.
-const OWNED_TEST_FILES: [&str; 5] = [
+const OWNED_TEST_FILES: [&str; 6] = [
     "tests/adr_back_links.rs",
     "tests/adr_open_items.rs",
     "tests/adr_restatements.rs",
     "tests/guardrail_registry.rs",
     "crates/tcg-loader/tests/wire_error_order.rs",
+    "tests/liveness_calls.rs",
 ];
 
 #[test]

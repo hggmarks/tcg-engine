@@ -11,6 +11,9 @@
 //! is replaced. A test that needs a card in an opening hand finds the Seed whose Opening Position
 //! holds it, and asserts that it does.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Loss,
@@ -82,13 +85,14 @@ fn load_with(catalog: &str, decks: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckLi
     let definition = load_ruleset_definition(RULESET).expect("the Leader Ruleset loads");
     let catalog = load_card_catalog(&definition, catalog).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
-    let decks = decks
+    let decks: Vec<DeckList> = decks
         .iter()
         .map(|yaml| {
             load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
                 .expect("the sample deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 
@@ -847,13 +851,14 @@ fn with_short_decks(size: u32, leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<D
     let catalog = format!("{CATALOG}{TEST_LEADERS}");
     let catalog = load_card_catalog(&definition, &catalog).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
-    let decks = leaders
+    let decks: Vec<DeckList> = leaders
         .iter()
         .map(|leader| {
             load_deck_list(ruleset.definition(), ruleset.catalog(), &deck(leader))
                 .expect("the short deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 

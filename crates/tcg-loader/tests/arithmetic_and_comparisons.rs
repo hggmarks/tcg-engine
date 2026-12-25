@@ -9,6 +9,9 @@
 //! the ruleset text, as `probe_game` and `gate_game` say. Seat 0 opens with the cards 5, 4 and 3 in
 //! hand, all `alpha`. The Duel Ruleset's combat is tested in `duel_ruleset.rs`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Loss,
     Rejection,
@@ -71,6 +74,7 @@ fn game_of(ruleset_yaml: &str) -> (DeclarativeRuleset, GameCreation) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

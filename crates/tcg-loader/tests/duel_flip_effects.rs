@@ -13,6 +13,9 @@
 //! under test are the real ones. The `turned_face_up` matcher is also run on the fixture ruleset
 //! `fixtures/flip-ruleset.yaml`, whose actions turn a card both ways.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::declarative::{
     Action, Answer, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event, GameState,
     ObservedAction, ObservedAnswer, ObservedCard, ObservedPendingDecision, Observer, TakenArgument,
@@ -477,6 +480,7 @@ fn turned_face_up_does_not_fire_on_a_face_down_turn() {
                 .expect("the fixture deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let mut state = ruleset
         .create_game(&decks, Seed(0))
         .expect("the decks create a game")
@@ -548,6 +552,7 @@ fn turned_face_up_does_not_fire_without_an_active_zone() {
                 .expect("the fixture deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let state = ruleset
         .create_game(&decks, Seed(0))
         .expect("the decks create a game")

@@ -8,6 +8,9 @@
 //! Leader-kill script with the Small sample decks into the same Event Traces. The Effects snapshot
 //! changes only by the ignored test `regenerate_golden_snapshot`, never by a normal run (ADR-0017).
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{
     CardEffectDraft, CatalogError, CatalogErrorKind, ModifyDraft, ScopeDraft, TriggerMatcherDraft,
 };
@@ -604,6 +607,7 @@ fn play_catalog_card(id: &str) -> Result<Vec<Event>, tcg_engine::declarative::Re
     let ruleset = effects();
     let deck = load_deck_list(ruleset.definition(), ruleset.catalog(), EFFECT_CARDS_DECK)
         .expect("the deck is legal");
+    liveness::assert_live(&ruleset, &[deck.clone(), deck.clone()]);
     let mut state = ruleset
         .create_game(&[deck.clone(), deck], Seed(1))
         .expect("the decks create a game")

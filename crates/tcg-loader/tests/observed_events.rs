@@ -11,6 +11,9 @@
 //! The oracles are written here: expected Observed Events are literals read off the Events of the
 //! real traces (printed once with `Debug`, then pinned), never computed by the code under test.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -132,6 +135,7 @@ fn decks(ruleset: &DeclarativeRuleset, yamls: [&str; 2]) -> Vec<DeckList> {
 }
 
 fn create(ruleset: &DeclarativeRuleset, yamls: [&str; 2], seed: u64) -> GameCreation {
+    liveness::assert_live(ruleset, &decks(ruleset, yamls));
     ruleset
         .create_game(&decks(ruleset, yamls), Seed(seed))
         .expect("the decks create a game")

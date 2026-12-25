@@ -15,6 +15,9 @@
 //! card (the one name in scope is `self`), and a Leader carries no Card Effect. The win-check test
 //! therefore uses `deck_out`, the outcome a trigger can cause.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CardCatalog, CardEffect, TriggerMatcher};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -186,7 +189,7 @@ fn probe(extra: &str, cards: &[&str]) -> (DeclarativeRuleset, Vec<DeckList>) {
     let catalog = load_card_catalog(&definition, &catalog_yaml).expect("the probe catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
     let specials: Vec<(&str, u32)> = cards.iter().map(|&card| (card, 4)).collect();
-    let decks = ["lead_a", "lead_b"]
+    let decks: Vec<DeckList> = ["lead_a", "lead_b"]
         .iter()
         .map(|leader| {
             load_deck_list(
@@ -197,6 +200,7 @@ fn probe(extra: &str, cards: &[&str]) -> (DeclarativeRuleset, Vec<DeckList>) {
             .expect("the probe deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     (ruleset, decks)
 }
 
@@ -207,7 +211,9 @@ fn definition() -> RulesetDefinition {
 fn ruleset() -> DeclarativeRuleset {
     let definition = definition();
     let catalog = load_card_catalog(&definition, &catalog_yaml()).expect("the test catalog loads");
-    DeclarativeRuleset::new(definition, catalog)
+    let ruleset = DeclarativeRuleset::new(definition, catalog);
+    liveness::assert_live(&ruleset, &decks(&ruleset));
+    ruleset
 }
 
 fn decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
@@ -850,6 +856,7 @@ fn without_an_effects_block_no_trigger_is_eligible() {
     let catalog = load_card_catalog(&without, &catalog_yaml()).expect("the test catalog loads");
     let ruleset = DeclarativeRuleset::new(without, catalog);
 
+    liveness::assert_live(&ruleset, &decks(&ruleset));
     let (seed, lantern) = seed_with_in_hand(&ruleset, "lantern_bearer");
     let state = opening(&ruleset, seed);
     assert_eq!(

@@ -10,6 +10,9 @@
 //! says. A Player opens with the hand `envoy`, `herald`, `steward` (drawn in that order); the nine
 //! `pawn` are left for the Life Zone.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -96,7 +99,11 @@ fn create(
     chiefs: [&str; 2],
 ) -> Result<GameCreation, GameCreationError> {
     let decks = [deck_of(ruleset, chiefs[0]), deck_of(ruleset, chiefs[1])];
-    ruleset.create_game(&decks, Seed(1))
+    let created = ruleset.create_game(&decks, Seed(1));
+    if created.is_ok() {
+        liveness::assert_live(ruleset, &decks);
+    }
+    created
 }
 
 fn created(chiefs: [&str; 2]) -> (DeclarativeRuleset, GameCreation) {

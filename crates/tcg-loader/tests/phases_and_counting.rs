@@ -8,6 +8,9 @@
 //! seat 0 holds the cards 5, 4, 3 and seat 1 the cards 11, 10, 9. The Duel Ruleset's own rules are
 //! tested in `duel_ruleset.rs`.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState,
@@ -84,6 +87,7 @@ fn game_of(ruleset_yaml: &str, deck: &str) -> (DeclarativeRuleset, GameCreation)
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

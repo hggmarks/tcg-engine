@@ -11,6 +11,9 @@
 //! Observers as part of the trace they fold from the Empty GameState, so both Viewers know the
 //! arranged cards.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState,
@@ -166,6 +169,7 @@ impl Arranged {
 }
 
 fn arranged(ruleset: &DeclarativeRuleset) -> Arranged {
+    liveness::assert_live(ruleset, &decks(ruleset));
     let creation = ruleset
         .create_game(&decks(ruleset), Seed(SEED))
         .expect("the decks create a game");

@@ -8,6 +8,9 @@
 //! `life_points` and `summoned: false`, and each opens with the hand `tithe_unit` (card 5),
 //! `tithe_unit` (4), `plain_unit` (3) for seat 0 and cards 11, 10, 9 for seat 1.
 
+#[path = "common/liveness.rs"]
+mod liveness;
+
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::declarative::{
     Action, ApplyError, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
@@ -114,6 +117,7 @@ fn created(ruleset: &DeclarativeRuleset) -> GameCreation {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(ruleset, &decks);
     ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game")
@@ -1261,6 +1265,7 @@ fn amounts_game_of(ruleset_yaml: &str) -> (DeclarativeRuleset, GameCreation) {
                 .expect("the deck is legal")
         })
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
@@ -1818,6 +1823,7 @@ fn a_card_effect_reads_player_state_in_an_if() {
     let decks: Vec<_> = (0..2)
         .map(|_| load_deck_list(ruleset.definition(), ruleset.catalog(), &deck).expect("legal"))
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let opening = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game")
@@ -1924,6 +1930,7 @@ fn game_with_card(
     let decks: Vec<_> = (0..2)
         .map(|_| load_deck_list(ruleset.definition(), ruleset.catalog(), &deck).expect("legal"))
         .collect();
+    liveness::assert_live(&ruleset, &decks);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
