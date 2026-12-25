@@ -101,7 +101,8 @@ ready_to_merge_with_a_cleanup_heading_is_pending() {
   local heading body
   for heading in '## Non-blocking' '### Non-blocking suggestions' \
     "## Non-blocking: the self-play time budget's margin on CI" '## Cleanups' \
-    '### non-blocking suggestions' '# CLEANUP' '###### Cleanup before the merge' $'##\tNon-Blocking'; do
+    '### non-blocking suggestions' '# CLEANUP' '###### Cleanup before the merge' $'##\tNon-Blocking' \
+    '   ## Non-blocking'; do
     body=$(lines '**READY TO MERGE**' '' "$heading" '- A name.' '' "$READY")
     run "$body"
     expect 0 "$LISTS_CLEANUPS"
@@ -120,7 +121,8 @@ a_bullet_about_non_blocking_items_is_not_a_heading() {
   local line
   for line in '- **Non-blocking 1: fixed.**' 'Non-blocking: none.' '**Cleanups**' \
     '##Non-blocking' '####### Non-blocking' '## Earlier non-blocking items, all fixed' \
-    '## Blocking' 'See the ## Non-blocking heading of the first review.'; do
+    '## Blocking' 'See the ## Non-blocking heading of the first review.' \
+    '    ## Non-blocking'; do
     run "$(lines '**READY TO MERGE**' '' "$line" '' "$READY")"
     expect 0 "$SUCCESS"
   done
@@ -232,6 +234,24 @@ an_unreadable_marker_after_a_ready_is_pending() {
   done
 }
 
+a_comment_line_that_is_not_base64_exits_2() {
+  local bad
+  # Skipping such a line would leave the READY before it green. A character outside the alphabet,
+  # and a text cut short.
+  for bad in 'not base64!' 'YWJjZ'; do
+    comments "$READY"
+    printf '%s\n' "$bad" >>"$tmp/comments"
+    call "$HEAD_SHA" "$tmp/comments"
+    expect 2 "error: line 2 of $tmp/comments is not base64"
+
+    # Also when a readable verdict follows it.
+    printf '%s' "$READY" | base64 -w0 >>"$tmp/comments"
+    printf '\n' >>"$tmp/comments"
+    call "$HEAD_SHA" "$tmp/comments"
+    expect 2 "error: line 2 of $tmp/comments is not base64"
+  done
+}
+
 wrong_use_exits_2() {
   comments "$READY"
 
@@ -265,6 +285,7 @@ fixtures=(
   changes_needed_at_the_head_is_failure
   a_verdict_for_another_head_is_pending
   an_unreadable_marker_after_a_ready_is_pending
+  a_comment_line_that_is_not_base64_exits_2
   wrong_use_exits_2
 )
 
