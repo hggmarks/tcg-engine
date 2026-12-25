@@ -5,9 +5,10 @@
 //! The check reads source text. Its threat model is an honest mistake, a new test file or a moved
 //! call, and not code written to defeat it. A file creates a Game, for this check, when it holds
 //! one of the calls of `CREATING_CALLS`, and no other: a new helper that creates or replays a Game,
-//! in `tests/common/` or in `tcg-selfplay`, must be added to that list, and that stays in review
-//! (as does a call written as a path, `DeclarativeRuleset::create_game`). It sees that a file calls
-//! `assert_live`, and not that every ruleset of the file reaches the call: that stays in review too.
+//! in `tests/common/` or in `tcg-selfplay`, must be added to that list, and that stays in review.
+//! Nor does it see the two engine methods written as paths, `DeclarativeRuleset::create_game(` and
+//! `DeclarativeRuleset::replay(`. It sees that a file calls `assert_live`, and not that every
+//! ruleset of the file reaches the call: that stays in review too.
 
 use std::fs;
 use std::path::Path;
