@@ -130,7 +130,7 @@ The last line needs Node and `wasm-bindgen-cli` at the pinned version (`crates/t
 - The current roadmap is the single open issue labelled `roadmap`, one per phase; tickets are its sub-issues, taken in `[nn]` order once unblocked.
 - One branch `ticket/<n>-<slug>` and one PR containing `Closes #<n>` per ticket.
 - Stop and ask: when an ambiguity the ticket does not cover would change game rules or a public contract, do not invent a rule. Comment the question, the options and a recommendation on the ticket, add the `needs-info` label, and stop.
-- A PR is merged only when its `review-verdict` status is green: the last review comment ends with `<!-- review-verdict: READY TO MERGE @ <head sha> -->` for its current head. Nothing is pushed to a merged branch; a late fix goes in a follow-up PR.
+- A PR is merged only when its `review-verdict` status is green (`.github/scripts/review-verdict.sh`, ADR-0079; a `READY AFTER CLEANUPS` verdict is not). Nothing is pushed to a merged branch; a late fix goes in a follow-up PR.
 
 ## Guardrails: every repeated mistake becomes a check
 
