@@ -102,13 +102,18 @@ ready_to_merge_with_a_cleanup_heading_is_pending() {
   for heading in '## Non-blocking' '### Non-blocking suggestions' \
     "## Non-blocking: the self-play time budget's margin on CI" '## Cleanups' \
     '### non-blocking suggestions' '# CLEANUP' '###### Cleanup before the merge' $'##\tNon-Blocking' \
-    '   ## Non-blocking'; do
+    '   ## Non-blocking' '##  Non-blocking' '## **Non-blocking**' '## Non blocking' '## Nonblocking' \
+    '## Clean-ups' '## Clean up'; do
     body=$(lines '**READY TO MERGE**' '' "$heading" '- A name.' '' "$READY")
     run "$body"
     expect 0 "$LISTS_CLEANUPS"
     run "${body//$'\n'/$'\r\n'}"
     expect 0 "$LISTS_CLEANUPS"
   done
+
+  # After a line that ends in a backslash.
+  run "$(lines 'A path ends in \' '## Non-blocking' "$READY")"
+  expect 0 "$LISTS_CLEANUPS"
 
   # On the first line, and on the last line, after the marker.
   run "$(lines '## Non-blocking' '- A name.' "$READY")"
@@ -225,7 +230,15 @@ an_unreadable_marker_after_a_ready_is_pending() {
     "$(marker 'CHANGES NEEDED' "${HEAD_SHA^^}")" \
     "<!-- review-verdict: CHANGES NEEDED @ $HEAD_SHA" \
     "<!-- review-verdict:CHANGES NEEDED @ $HEAD_SHA -->" \
-    '<!-- review-verdict: -->'; do
+    '<!-- review-verdict: -->' \
+    "<!--review-verdict: CHANGES NEEDED @ $HEAD_SHA -->" \
+    "<!--  review-verdict: CHANGES NEEDED @ $HEAD_SHA -->" \
+    $'<!--\n'"review-verdict: CHANGES NEEDED @ $HEAD_SHA -->" \
+    "<!-- review-verdict : CHANGES NEEDED @ $HEAD_SHA -->" \
+    "<!-- Review-Verdict: CHANGES NEEDED @ $HEAD_SHA -->" \
+    "<!-- review verdict: CHANGES NEEDED @ $HEAD_SHA -->" \
+    "<!-- review_verdict: CHANGES NEEDED @ $HEAD_SHA -->" \
+    "<!-- reviewverdict: CHANGES NEEDED @ $HEAD_SHA -->"; do
     run "$READY" "$bad"
     expect 0 "$UNREADABLE"
 
