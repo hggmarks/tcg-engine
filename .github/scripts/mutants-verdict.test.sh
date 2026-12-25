@@ -92,10 +92,12 @@ a_surviving_mutant_allowed_with_a_reason_passes() {
 
 an_allowed_mutant_without_a_reason_fails() {
   local line
-  # Nothing after the name, a separator with nothing after it, blanks only, and the pasted line
-  # whose placeholder was not replaced.
+  # Nothing after the name, a separator with nothing after it, blanks only, the pasted line whose
+  # placeholder was not replaced, a text that no ` — ` introduces, and a reason that the rendered
+  # PR does not show.
   for line in "- \`$REBIND\`" "$(entry "$REBIND" '')" "$(entry "$REBIND" '   ')" \
-    "$(entry "$REBIND" '<reason>')"; do
+    "$(entry "$REBIND" '<reason>')" "- \`$REBIND\` - equivalent" "- \`$REBIND\` equivalent" \
+    "$(entry "$REBIND" '<!-- -->')" "$(entry "$REBIND" '<!-- equivalent --> ')"; do
     run "$(lines "$REBIND")" "$(lines '## Allowed mutants' "$line")"
     expect 1 "$NO_REASON $REBIND"
 
@@ -113,6 +115,37 @@ an_entry_outside_the_section_does_not_allow() {
 
   run "$(lines "$REBIND")" "$(lines '## Summary' "$(entry "$REBIND" 'equivalent')")"
   expect 1 "$UNALLOWED" "$(entry "$REBIND" '<reason>')"
+}
+
+an_entry_inside_an_html_comment_does_not_allow() {
+  local listed
+  listed=$(entry "$REBIND" '<reason>')
+
+  # On one line.
+  run "$(lines "$REBIND")" "$(lines '## Allowed mutants' "<!-- $(entry "$REBIND" 'equivalent') -->")"
+  expect 1 "$UNALLOWED" "$listed"
+
+  # On lines of their own, with LF and with CRLF line ends.
+  local body
+  body=$(lines '## Allowed mutants' '<!--' "$(entry "$REBIND" 'equivalent')" '-->')
+  run "$(lines "$REBIND")" "$body"
+  expect 1 "$UNALLOWED" "$listed"
+  run "$(lines "$REBIND")" "${body//$'\n'/$'\r\n'}"
+  expect 1 "$UNALLOWED" "$listed"
+
+  # A comment that is never closed hides what follows it.
+  run "$(lines "$REBIND")" "$(lines '## Allowed mutants' '<!--' "$(entry "$REBIND" 'equivalent')")"
+  expect 1 "$UNALLOWED" "$listed"
+
+  # A section heading inside a comment is no heading.
+  run "$(lines "$REBIND")" "$(lines '<!--' '## Allowed mutants' '-->' "$(entry "$REBIND" 'equivalent')")"
+  expect 1 "$UNALLOWED" "$listed"
+
+  # What stands outside the comments still counts, between two of them and after a heading that
+  # one of them holds.
+  run "$(lines "$REBIND")" "$(lines '<!-- template -->' '## Allowed mutants' '<!--' '## Old' '-->' \
+    "$(entry "$REBIND" 'equivalent <!-- note -->')" '<!-- end -->')"
+  expect 0 'mutants-verdict: passed, 1 surviving mutant(s), all allowed by the PR body'
 }
 
 an_entry_at_another_line_does_not_allow() {
@@ -161,6 +194,7 @@ fixtures=(
   a_surviving_mutant_allowed_with_a_reason_passes
   an_allowed_mutant_without_a_reason_fails
   an_entry_outside_the_section_does_not_allow
+  an_entry_inside_an_html_comment_does_not_allow
   an_entry_at_another_line_does_not_allow
   an_entry_matching_no_survivor_is_a_warning
   no_surviving_mutant_passes_with_any_body

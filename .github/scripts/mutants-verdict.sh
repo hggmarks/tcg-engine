@@ -5,6 +5,8 @@
 # The PR body allows a mutant in its section "## Allowed mutants", which runs to the next "## "
 # heading, with one line for each:
 #   - `<the line of missed.txt, exactly>` — <reason>
+# What an HTML comment holds is not read: the rendered PR does not show it, so it allows nothing
+# and is no reason.
 # Exit: 0 passed, 1 a survivor is not allowed or has no reason, 2 a missing file or wrong use.
 # Its fixtures are mutants-verdict.test.sh.
 set -euo pipefail
@@ -27,9 +29,23 @@ while IFS= read -r line || [ -n "$line" ]; do
   if [ -n "$line" ]; then survivors+=("$line"); fi
 done <"$1"
 
+# The body without its HTML comments. A comment that is never closed hides the rest of the body.
+body=$(cat "$2")
+visible=''
+while [[ $body == *'<!--'* ]]; do
+  visible+=${body%%'<!--'*}
+  body=${body#*'<!--'}
+  if [[ $body == *'-->'* ]]; then
+    body=${body#*'-->'}
+  else
+    body=''
+  fi
+done
+visible+=$body
+
 entries=()
 in_section=0
-while IFS= read -r line || [ -n "$line" ]; do
+while IFS= read -r line; do
   line=${line%$'\r'}
   if [[ $line == '## '* ]]; then
     in_section=0
@@ -37,7 +53,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   elif [ "$in_section" -eq 1 ] && [[ $line == '- `'* ]]; then
     entries+=("$line")
   fi
-done <"$2"
+done <<<"$visible"
 
 # Every comparison below quotes the mutant's name, so it is compared as a fixed string: the names
 # hold `||`, `*`, `<` and `[..]`.

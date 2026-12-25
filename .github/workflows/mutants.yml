@@ -59,7 +59,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: missed-${{ matrix.group }}-${{ matrix.shard }}
-          path: mutants.out/missed.txt
+          # Both lists, at the root of the artifact; each is empty when it has nothing to name.
+          path: |
+            mutants.out/missed.txt
+            mutants.out/timeout.txt
           if-no-files-found: error
           overwrite: true
 
@@ -79,23 +82,26 @@ jobs:
             echo "error: the mutants job ended with '$SHARDS', so not every mutant was tested; see its shards"
             exit 1
           fi
-      - name: Test the verdict and baseline scripts
+      - name: Test the scripts
         run: |
-          bash .github/scripts/mutants-verdict.test.sh
+          bash .github/scripts/mutants.test.sh
           bash .github/scripts/mutants-baseline.test.sh
+          bash .github/scripts/mutants-verdict.test.sh
       - uses: actions/download-artifact@v4
         with:
           pattern: missed-*
           path: missed
-      - name: Collect the surviving mutants of every shard
+      - name: Collect the surviving and timed-out mutants of every shard
         run: |
           set -euo pipefail
           shards=(core-0 core-1 core-2 core-3 wasm-0 wasm-1 selfplay-0 selfplay-1)
           for shard in "${shards[@]}"; do
-            if [ ! -f "missed/missed-$shard/missed.txt" ]; then
-              echo "error: the artifact missed-$shard is missing"
-              exit 1
-            fi
+            for list in missed.txt timeout.txt; do
+              if [ ! -f "missed/missed-$shard/$list" ]; then
+                echo "error: the artifact missed-$shard is missing, or lacks $list"
+                exit 1
+              fi
+            done
           done
           artifacts=(missed/*)
           if [ "${#artifacts[@]}" -ne "${#shards[@]}" ]; then
@@ -104,6 +110,11 @@ jobs:
           fi
           awk 1 missed/*/missed.txt >"$RUNNER_TEMP/missed.txt"
           cat "$RUNNER_TEMP/missed.txt"
+          # A timeout counts as caught and fails nothing; many of them say the check is not
+          # seeing, so they are shown here and not only in the shard logs.
+          awk 1 missed/*/timeout.txt >"$RUNNER_TEMP/timeout.txt"
+          echo "Timed-out mutants, counted as caught: $(wc -l <"$RUNNER_TEMP/timeout.txt")"
+          cat "$RUNNER_TEMP/timeout.txt"
       # The body as it is now, not as the event carried it, so that a rerun sees an edit. It is
       # read into a file and never expanded into a script.
       - name: Judge the surviving mutants against the PR body
