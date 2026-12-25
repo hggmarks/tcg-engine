@@ -9,7 +9,8 @@
 # repository's owner, members or collaborators count. The result is a commit status named
 # `review-verdict` on the PR head: success, pending (no verdict for this head, or cleanups to push)
 # or failure (CHANGES NEEDED for this head). A new push makes it pending again. The rules are
-# `.github/scripts/review-verdict.sh`; a run that fails posts no status.
+# `.github/scripts/review-verdict.sh`. A run that fails posts the status `error`. The job is named
+# apart from the status: the check to require is the commit status.
 name: review-verdict
 
 on:
@@ -18,6 +19,12 @@ on:
   issue_comment:
     types: [created, edited, deleted]
 
+# One run at a time for a PR: each reads the comments when it starts, so the last to run posts the
+# current verdict.
+concurrency:
+  group: review-verdict-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   statuses: write
@@ -25,7 +32,7 @@ permissions:
   issues: read
 
 jobs:
-  review-verdict:
+  post-review-verdict:
     if: github.event_name == 'pull_request' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     steps:
@@ -48,3 +55,17 @@ jobs:
           desc=${verdict#* }
           echo "$state: $desc"
           gh api "repos/$REPO/statuses/$head" -f state="$state" -f context=review-verdict -f description="$desc" > /dev/null
+      # A run that fails must not leave an earlier green standing.
+      - name: Mark the PR head when the run failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        # A comment event carries no head, so it is fetched.
+        run: |
+          set -euo pipefail
+          head=$EVENT_HEAD
+          if [ -z "$head" ]; then head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha); fi
+          gh api "repos/$REPO/statuses/$head" -f state=error -f context=review-verdict -f description="The review-verdict run failed; see its log" > /dev/null
