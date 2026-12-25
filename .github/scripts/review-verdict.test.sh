@@ -218,6 +218,7 @@ an_unreadable_marker_after_a_ready_is_pending() {
   for bad in \
     "$(marker 'READY TO MERG' "$HEAD_SHA")" \
     "$(marker 'CHANGE NEEDED' "$HEAD_SHA")" \
+    "$(marker 'NOT READY TO MERGE' "$HEAD_SHA")" \
     "$(marker 'ready to merge' "$HEAD_SHA")" \
     "$(marker 'CHANGES NEEDED' "$HEAD7")" \
     "$(marker 'CHANGES NEEDED' "${HEAD_SHA}0")" \
