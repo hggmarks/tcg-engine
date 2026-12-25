@@ -54,3 +54,25 @@ opt-level = 2
 
 [profile.test.package.serde_json]
 opt-level = 2
+
+# Mutation testing of the diff (guardrail #179, ADR-0078): the profile of the `core` group of
+# .github/scripts/mutants.sh. Each mutant rebuilds the crates of the workspace, and the tests that
+# run for a core mutant take seconds, so these crates are built unoptimised and without debug
+# info. The profile inherits `test`, whose other overrides stay (serde_json at 2);
+# tcg-selfplay is here as a dev-dependency of the loader.
+[profile.mutants]
+inherits = "test"
+debug = 0
+overflow-checks = true
+
+[profile.mutants.package.tcg-engine]
+opt-level = 0
+
+[profile.mutants.package.tcg-loader]
+opt-level = 0
+
+[profile.mutants.package.tcg-wire]
+opt-level = 0
+
+[profile.mutants.package.tcg-selfplay]
+opt-level = 0

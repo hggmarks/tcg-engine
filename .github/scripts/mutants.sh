@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Mutation testing of the diff (guardrail #179, ADR-0078), for one group of crates: runs
+# `cargo mutants` on the mutants of the sources that HEAD changes since its merge base with
+# origin/main. Used by .github/workflows/mutants.yml and by hand:
+#   .github/scripts/mutants.sh <core|wasm|selfplay> [extra cargo-mutants args]
+#   .github/scripts/mutants.sh <core|wasm|selfplay> --changed    # only list the changed sources
+# By hand it mutates a copy of the tree; CI passes --in-place.
+#
+# A run that ends with exit 0 leaves mutants.out/missed.txt, one surviving mutant on each line,
+# empty when there is none. Surviving mutants do not fail this script (mutants-verdict.sh decides);
+# anything that kept the mutants from being tested does, a red baseline included, and then there
+# is no missed.txt. A mutant that runs into the timeout counts as caught.
+set -euo pipefail
+
+group=${1:-}
+case $group in
+  core)
+    # The tests of the three crates run for a mutant of any of them; not those of selfplay and
+    # wasm (ADR-0078).
+    packages=(tcg-engine tcg-loader tcg-wire)
+    sources=(':(glob)src/**/*.rs' ':(glob)crates/tcg-loader/src/**/*.rs' ':(glob)crates/tcg-wire/src/**/*.rs')
+    profile=(--profile mutants)
+    ;;
+  wasm)
+    packages=(tcg-wasm)
+    sources=(':(glob)crates/tcg-wasm/src/**/*.rs')
+    profile=()
+    ;;
+  selfplay)
+    packages=(tcg-selfplay)
+    sources=(':(glob)crates/tcg-selfplay/src/**/*.rs')
+    profile=()
+    ;;
+  *)
+    echo "usage: mutants.sh <core|wasm|selfplay> [extra cargo-mutants args]" >&2
+    exit 2
+    ;;
+esac
+shift
+
+cd "$(git rev-parse --show-toplevel)"
+
+# A crate that no group names would never be mutated.
+for crate in crates/*/; do
+  case $crate in
+    crates/tcg-loader/ | crates/tcg-wire/ | crates/tcg-wasm/ | crates/tcg-selfplay/) ;;
+    *)
+      echo "error: $crate is in no group of .github/scripts/mutants.sh" >&2
+      exit 2
+      ;;
+  esac
+done
+
+base=$(git merge-base HEAD origin/main)
+
+if [ "${1:-}" = --changed ]; then
+  git diff --name-only "$base" HEAD -- "${sources[@]}"
+  exit 0
+fi
+
+# --in-diff reads line numbers: a tree that differs from HEAD would silently match no mutant.
+if [ -n "$(git status --porcelain --untracked-files=all -- "${sources[@]}")" ]; then
+  echo "error: the sources of group $group differ from HEAD; commit them first" >&2
+  exit 2
+fi
+
+rm -f mutants.out/missed.txt
+no_survivor() {
+  mkdir -p mutants.out
+  : >mutants.out/missed.txt
+}
+
+diff_file=$(mktemp)
+trap 'rm -f "$diff_file"' EXIT
+git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" HEAD -- "${sources[@]}" >"$diff_file"
+if [ ! -s "$diff_file" ]; then
+  echo "group $group: no changed source since $base, so no mutant"
+  no_survivor
+  exit 0
+fi
+
+args=(--in-diff "$diff_file" --output . "${profile[@]}")
+for package in "${packages[@]}"; do
+  args+=(--package "$package" --test-package "$package")
+done
+# Tests read .git (tests/adr_back_links.rs), so a copy of the tree needs it.
+in_place=0
+for argument in "$@"; do
+  if [ "$argument" = --in-place ]; then in_place=1; fi
+done
+if [ "$in_place" -eq 0 ]; then args+=(--copy-vcs=true); fi
+
+# Never --baseline skip: a test that is already red would "catch" every mutant.
+code=0
+cargo mutants "${args[@]}" "$@" || code=$?
+
+# 0: every mutant caught, or none; 2: some survived; 3: some timed out.
+case $code in
+  0 | 2 | 3) ;;
+  *)
+    rm -f mutants.out/missed.txt
+    echo "error: cargo mutants exited $code, so the mutants of group $group were not tested (4: the tests fail without any mutant)" >&2
+    exit "$code"
+    ;;
+esac
+# cargo-mutants writes no file when the diff holds no mutant.
+if [ ! -f mutants.out/missed.txt ]; then
+  if [ "$code" -ne 0 ]; then
+    echo "error: cargo mutants exited $code and wrote no mutants.out/missed.txt" >&2
+    exit 1
+  fi
+  no_survivor
+fi
+echo "group $group: $(wc -l <mutants.out/missed.txt) surviving mutant(s), listed in mutants.out/missed.txt"
