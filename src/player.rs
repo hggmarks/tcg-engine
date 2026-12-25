@@ -89,3 +89,8 @@ impl PlayerOrder {
             .copied()
     }
 }
+
+/// Trial of guardrail #179: no test reads it.
+pub fn trial_of_179(seats: u32) -> bool {
+    seats > 1
+}
