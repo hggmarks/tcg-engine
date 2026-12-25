@@ -61,6 +61,13 @@ a_surviving_mutant_without_an_entry_fails() {
   # Only the survivor without an entry is listed.
   run "$(lines "$FACE" "$HASH" "$STAR")" "$(lines '## Allowed mutants' "$(entry "$HASH" 'equivalent')")"
   expect 1 "$UNALLOWED" "$(entry "$FACE" '<reason>')" "$(entry "$STAR" '<reason>')"
+
+  # A missed.txt whose last line has no newline: the last survivor is still reported.
+  printf '%s\n%s' "$REBIND" "$FACE" >"$tmp/missed.txt"
+  printf '' >"$tmp/body.md"
+  output=$(bash "$verdict" "$tmp/missed.txt" "$tmp/body.md" 2>&1)
+  status=$?
+  expect 1 "$UNALLOWED" "$(entry "$REBIND" '<reason>')" "$(entry "$FACE" '<reason>')"
 }
 
 a_surviving_mutant_allowed_with_a_reason_passes() {
