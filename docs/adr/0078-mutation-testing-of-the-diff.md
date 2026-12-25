@@ -1,0 +1,36 @@
+# Mutation testing of the diff
+
+Guardrail #179, from PR #177 (ticket [65]): `a_rebind_in_an_action_that_also_opens_a_window_is_rejected_at_the_effect` passed with the clause it names (`|| opens` in `check_rebinds`) removed, because another check rejected its fixture first. Nothing but a reviewer checked that removing a check fails a test.
+
+**The check.** In CI, `cargo mutants --in-diff` (cargo-mutants 27.1.0, pinned) runs on the sources a PR changes since its merge base with `origin/main`, `src/` and `crates/*/src/` only. A mutant that no test fails on survives, and a survivor fails the PR unless the PR body allows it with a reason. It is a check of layer 4 and **not part of the local gate**: its time grows with the diff. `.github/scripts/mutants.sh` runs the same thing by hand, on a copy of the tree (with `.git`, which tests read); CI mutates its checkout in place. It refuses a tree whose sources differ from HEAD, since a diff that does not match the tree silently matches no mutant.
+
+**The baseline always runs.** The tests run unmutated first, and a red baseline fails the job. With `--baseline skip`, a test that is already red "catches" every mutant: at commit 870e289 (PR #177, just before its fix), `replace || with && in check_rebinds`, and the removal of `|| opens` by hand, failed only `golden_records`, which was already red there without any mutant: the mutant survives, and a run that skipped the baseline would have called it caught. The script also keeps "no mutant" apart from "the tool failed": it leaves a `missed.txt`, empty when there is no mutant, only after cargo-mutants ended with 0, 2 (survivors) or 3 (timeouts), and each CI shard uploads it only then.
+
+**The baseline runs what each mutant runs.** cargo-mutants 27.1.0 runs its baseline on the packages that hold mutants, whatever `--test-package` or `--test-workspace` name, so the script also names the group's crates with `--cargo-arg=--package=<crate>`, which reaches every build and test call. Measured without it, with mutants in the engine only: the baseline ran the engine's tests alone, a red test of the loader was not seen red, and the timeout, five times that short run (28 s), was shorter than the tests of the three crates, so all 5 surviving mutants of an untested function were reported as timeouts and the verdict passed. With it, the same run reports 5 survivors, and a red loader test ends it with exit 4 and no `missed.txt`. An upgrade of cargo-mutants has to repeat both runs.
+
+**Three groups**, each a set of CI shards. `core` (4 shards) mutates `tcg-engine`, `tcg-loader` and `tcg-wire` and runs the tests of those three, under the Cargo profile `mutants`. `wasm` (2) and `selfplay` (2) each mutate and test their own crate, under the test profile. The tests of `tcg-selfplay` and `tcg-wasm` do not run for a core mutant: the `selfplay` binary takes 186 s and `local_game` 54 s against about 10 s of running for the engine and the loader, and a core mutant that only self-play kills has no rule test, so it is reported. A crate under `crates/` that no group names fails the script. The `mutants-verdict` job needs every shard and every one of the eight artifacts, runs the verdict's fixtures, and reads the PR body as it is then, so that `gh run rerun <run-id> --failed` after an edit of the body reruns only that job.
+
+**The `mutants` profile** inherits `test`, with `debug = 0` and `opt-level = 0` for `tcg-engine`, `tcg-loader`, `tcg-wire` and `tcg-selfplay` (a dev-dependency of the loader): each mutant rebuilds them, and optimising costs more than the tests save. `serde_json` stays at 2 by inheritance and overflow checks stay on. The test profile of ADR-0058 is unchanged. `wasm` and `selfplay` keep it, because their tests are too slow unoptimised.
+
+**The allow list is the PR body**, in a section `## Allowed mutants` up to the next `## ` heading, one line each: ``- `<the line of missed.txt, exactly>` — <reason>``. The line and the column are part of the name, so an entry does not outlive an edit that moves the mutant. An entry without a reason, the printed placeholder `<reason>` included, fails; an entry that matches no survivor is a warning. The list is in the PR because it is about that diff, and a reviewer reads it there; no file in the tree collects exceptions. The verdict is `.github/scripts/mutants-verdict.sh`, text in and exit code out, and its fixtures are `.github/scripts/mutants-verdict.test.sh`.
+
+**Measured** (12 cores, cargo-mutants 27.1.0). Mutants of the diff of past PRs: #182 5 (all `tcg-selfplay`), #181 34, #180 82, #177 42 (1 in `tcg-selfplay`), #176 13, #173 33, #158 33 (all `tcg-wasm`), #153 10 (8 in `tcg-wasm`), PRs that change only docs or tests 0. A core mutant costs a rebuild of about 9 s and about 7 s of running tests in a warm tree, some rebuilds about 40 s in total; a survivor runs the whole test command, about 40 s.
+
+**False positives, measured.** The 34 mutants of PR #181, at its final head: 24 caught, 10 unviable, **no survivor** and no timeout, in 10 min with 3 jobs.
+
+**On CI** (`ubuntu-latest`), from a throwaway draft PR #183 with one untested function in the sources of each group, closed and its branch deleted (https://github.com/hggmarks/tcg-engine/actions/runs/51822298241): the 15 survivors, 5 in each group, were reported and the verdict failed; after they were allowed in the PR body, `gh run rerun --failed` ran `mutants-verdict` alone and it passed. Installing cargo-mutants took about 1 min (the first run of a shard's cache). The shards took 3 min (`core`, 1 or 2 mutants), 4 and 6 min (`wasm`, 2 and 3) and 9 and 11 min (`selfplay`, 2 and 3). A surviving mutant cost about 45 s in `core` and `wasm` and 140 s in `selfplay`, so by these figures the diffs measured above fit a shard's 30 minutes (PR #180's 82 core mutants are 21 per shard); a diff with more than about 20 mutants in `tcg-selfplay` does not, and one with about 35 runs into the job's limit of 45 minutes.
+
+**Limits.**
+- cargo-mutants makes only its own mutants: it replaces bodies, operators, match arms and guards. A `current_phase_allows_abilities` that accepts any phase with abilities (PR #181; the reviewer judged it out of reach) and a missing check of the last GameState (PR #182) are not mutants of it, and it swaps no two statements, which the tables of ADR-0057 cover.
+- It mutates no test file, so a fixture without an assertion is seen only through the source it covers.
+- It asks that **some** test fails. A weak test stays weak beside another test that kills the same mutant.
+- A mutant whose tests run into the timeout (five times the baseline, at least 20 s) counts as caught. The script prints how many did.
+- A source-text test (ADR-0065) reads the mutated file, so it can catch a mutant by its shape, not by behaviour.
+
+**Conflicts.** None. ADR-0057 rejected `cargo mutants` as the check of the order of a first-error-wins chain, and that stays: its tables are that check.
+
+**Amended phrases.** none
+
+**Out of scope, by design.** Mutation testing of the whole tree or of test files, new tests for mutants that survive in code no PR changes, and a change of the branch protection that makes `mutants-verdict` required, which is the repository owner's.
+
+**Status**: accepted

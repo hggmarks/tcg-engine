@@ -113,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' >"$RUNNER_TEMP/body.md"
-          if ! bash .github/scripts/mutants-verdict.sh "$RUNNER_TEMP/missed.txt" "$RUNNER_TEMP/body.md"; then
+          if ! bash .github/scripts/mutants-verdict.sh "$RUNNER_TEMP/missed.txt" "$RUNNER_TEMP/body.md" 2>&1; then
             echo "After editing the PR body, rerun only this job: gh run rerun $RUN_ID --failed -R $REPO"
             exit 1
           fi
