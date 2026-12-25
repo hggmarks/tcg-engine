@@ -46,6 +46,13 @@ shift
 
 cd "$(git rev-parse --show-toplevel)"
 
+# Nothing of an earlier run may stand for this one, whatever stops this one.
+discard() { rm -f mutants.out/missed.txt mutants.out/timeout.txt; }
+if [ "${1:-}" != --changed ]; then
+  discard
+  rm -f mutants.out/log/baseline.log
+fi
+
 # A crate that no group names would never be mutated.
 for crate in crates/*/; do
   case $crate in
@@ -82,10 +89,6 @@ if [ -n "$skips" ]; then
   exit 2
 fi
 
-# Nothing of an earlier run may stand for this one.
-discard() { rm -f mutants.out/missed.txt mutants.out/timeout.txt; }
-discard
-rm -f mutants.out/log/baseline.log
 no_survivor() {
   mkdir -p mutants.out
   : >mutants.out/missed.txt

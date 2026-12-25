@@ -220,6 +220,14 @@ nothing_of_an_earlier_run_stands_for_this_one() {
   mutants core
   expect_exit 6
   expect_no_lists
+
+  # Nor is anything left by a run that stops before cargo.
+  fresh
+  mutants core
+  echo 'pub fn three() {}' >>"$work/src/lib.rs"
+  mutants core
+  expect_exit 2
+  expect_no_lists
 }
 
 a_dirty_source_tree_fails() {
