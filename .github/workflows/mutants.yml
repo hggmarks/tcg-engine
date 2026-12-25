@@ -79,8 +79,10 @@ jobs:
             echo "error: the mutants job ended with '$SHARDS', so not every mutant was tested; see its shards"
             exit 1
           fi
-      - name: Test the verdict script
-        run: bash .github/scripts/mutants-verdict.test.sh
+      - name: Test the verdict and baseline scripts
+        run: |
+          bash .github/scripts/mutants-verdict.test.sh
+          bash .github/scripts/mutants-baseline.test.sh
       - uses: actions/download-artifact@v4
         with:
           pattern: missed-*

@@ -6,6 +6,9 @@
 #   .github/scripts/mutants.sh <core|wasm|selfplay> --changed    # only list the changed sources
 # By hand it mutates a copy of the tree; CI passes --in-place.
 #
+# Where mutants were tested, the baseline log must show that the tests of every crate of the group
+# ran (mutants-baseline.sh).
+#
 # A run that ends with exit 0 leaves mutants.out/missed.txt, one surviving mutant on each line,
 # empty when there is none. Surviving mutants do not fail this script (mutants-verdict.sh decides);
 # anything that kept the mutants from being tested does, a red baseline included, and then there
@@ -64,7 +67,8 @@ if [ -n "$(git status --porcelain --untracked-files=all -- "${sources[@]}")" ]; 
   exit 2
 fi
 
-rm -f mutants.out/missed.txt
+# Nothing of an earlier run may stand for this one.
+rm -f mutants.out/missed.txt mutants.out/log/baseline.log
 no_survivor() {
   mkdir -p mutants.out
   : >mutants.out/missed.txt
@@ -94,6 +98,15 @@ for argument in "$@"; do
 done
 if [ "$in_place" -eq 0 ]; then args+=(--copy-vcs=true); fi
 
+# No mutant (a diff with none, or a shard with none) is what the listing says, before anything runs:
+# afterwards, a run without a baseline log would look the same as one that tested nothing.
+listed=$(cargo mutants --list "${args[@]}" "$@")
+if [ -z "$listed" ]; then
+  echo "group $group: no mutant in the diff for this run"
+  no_survivor
+  exit 0
+fi
+
 # Never --baseline skip: a test that is already red would "catch" every mutant.
 code=0
 cargo mutants "${args[@]}" "$@" || code=$?
@@ -107,13 +120,15 @@ case $code in
     exit "$code"
     ;;
 esac
-# cargo-mutants writes no file when the diff holds no mutant.
+# Exit 0 of cargo-mutants says nothing of what the baseline ran.
+if ! bash .github/scripts/mutants-baseline.sh mutants.out/log/baseline.log "${packages[@]}"; then
+  rm -f mutants.out/missed.txt
+  echo "error: the baseline of group $group did not run the tests of all its crates, so its result cannot be trusted (ADR-0078)" >&2
+  exit 1
+fi
 if [ ! -f mutants.out/missed.txt ]; then
-  if [ "$code" -ne 0 ]; then
-    echo "error: cargo mutants exited $code and wrote no mutants.out/missed.txt" >&2
-    exit 1
-  fi
-  no_survivor
+  echo "error: cargo mutants exited $code and wrote no mutants.out/missed.txt" >&2
+  exit 1
 fi
 timed_out=0
 if [ "$code" -ne 0 ] && [ -f mutants.out/timeout.txt ]; then timed_out=$(wc -l <mutants.out/timeout.txt); fi
