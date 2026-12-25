@@ -293,6 +293,12 @@ a_copy_of_the_tree_keeps_git_and_in_place_takes_none() {
   fresh
   mutants core --in-place
   [[ $(cat "$stub/calls") != *--copy-vcs* ]] || fail "--copy-vcs with --in-place"
+
+  # The extra arguments reach the listing and the run.
+  fresh
+  mutants core --in-place --shard 1/4
+  [ "$(grep -c -- ' --in-place --shard 1/4' "$stub/calls")" = 2 ] ||
+    fail "a call lacks the extra arguments: $(cat "$stub/calls")"
 }
 
 # .cargo/mutants.toml can exclude mutants (`exclude_re`) and lengthen the timeout.
@@ -335,6 +341,17 @@ a_source_that_skips_a_mutant_fails_naming_its_line() {
   commit_file src/player.rs '// Kills the mutants of `two`; use the mutants job to see them.'
   mutants core
   expect_exit 0
+
+  # A search that fails is not a search that found nothing.
+  fresh
+  printf '#!/usr/bin/env bash\nif [ "$1" = grep ]; then exit 128; fi\nexec "%s" "$@"\n' \
+    "$(command -v git)" >"$tmp/bin/git"
+  chmod +x "$tmp/bin/git"
+  mutants core
+  rm "$tmp/bin/git"
+  expect_exit 1
+  expect_no_lists
+  [ "$(calls)" = 0 ] || fail "cargo was called"
 }
 
 changed_lists_the_changed_sources_of_the_group() {
@@ -343,6 +360,19 @@ changed_lists_the_changed_sources_of_the_group() {
   expect_exit 0
   [ "$output" = 'crates/tcg-wasm/src/lib.rs' ] || fail "expected the wasm source alone"
   [ "$(calls)" = 0 ] || fail "cargo was called"
+
+  # Against the merge base: neither the tip of origin/main, which has moved on, nor the last commit.
+  fresh
+  (cd "$work" && git_quietly reset --hard HEAD~1)
+  commit_file crates/tcg-wasm/src/first.rs 'pub fn first() {}'
+  commit_file src/second.rs 'pub fn second() {}'
+  echo 'pub fn moved() {}' >>"$origin/crates/tcg-wasm/src/lib.rs"
+  (cd "$origin" && git_quietly commit -am moved)
+  (cd "$work" && git_quietly fetch origin)
+  (cd "$origin" && git_quietly reset --hard HEAD~1)
+  mutants wasm --changed
+  expect_exit 0
+  [ "$output" = 'crates/tcg-wasm/src/first.rs' ] || fail "expected the branch's wasm source alone"
 }
 
 fixtures=(

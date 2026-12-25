@@ -20,6 +20,7 @@ NONE_SURVIVED='mutants-verdict: passed, no surviving mutant'
 UNALLOWED='error: surviving mutants that the PR body does not allow. Add a test that fails on each, or paste its line under "## Allowed mutants" with a reason:'
 NO_REASON='error: allowed mutant without a reason:'
 STALE='warning: allowed mutant did not survive:'
+UNCLOSED='warning: an HTML comment in the PR body is never closed; the rest of the body is ignored'
 
 # The entry of the PR body for one mutant.
 entry() { printf -- '- `%s` — %s' "$1" "$2"; }
@@ -133,9 +134,13 @@ an_entry_inside_an_html_comment_does_not_allow() {
   run "$(lines "$REBIND")" "${body//$'\n'/$'\r\n'}"
   expect 1 "$UNALLOWED" "$listed"
 
-  # A comment that is never closed hides what follows it.
+  # A comment that is never closed hides what follows it, and a warning says so.
   run "$(lines "$REBIND")" "$(lines '## Allowed mutants' '<!--' "$(entry "$REBIND" 'equivalent')")"
-  expect 1 "$UNALLOWED" "$listed"
+  expect 1 "$UNCLOSED" "$UNALLOWED" "$listed"
+
+  # Also when what stands before it passes.
+  run "$(lines "$REBIND")" "$(lines '## Allowed mutants' "$(entry "$REBIND" 'equivalent')" '<!--')"
+  expect 0 "$UNCLOSED" 'mutants-verdict: passed, 1 surviving mutant(s), all allowed by the PR body'
 
   # A section heading inside a comment is no heading.
   run "$(lines "$REBIND")" "$(lines '<!--' '## Allowed mutants' '-->' "$(entry "$REBIND" 'equivalent')")"

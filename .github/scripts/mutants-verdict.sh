@@ -38,6 +38,7 @@ while [[ $body == *'<!--'* ]]; do
   if [[ $body == *'-->'* ]]; then
     body=${body#*'-->'}
   else
+    echo "warning: an HTML comment in the PR body is never closed; the rest of the body is ignored" >&2
     body=''
   fi
 done
