@@ -1,6 +1,6 @@
 //! The Liveness Check over the rulesets the loader tests build (guardrail #178, ADR-0077). A test
 //! file includes it with `#[path = "common/liveness.rs"] mod liveness;` and calls [`assert_live`]
-//! where it creates a Game; `tests/liveness_calls.rs` checks that each such file does.
+//! where it creates or replays a Game; `tests/liveness_calls.rs` checks that each such file does.
 
 use std::ops::Range;
 

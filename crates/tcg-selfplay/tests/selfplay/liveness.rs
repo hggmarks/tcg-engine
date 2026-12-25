@@ -46,6 +46,18 @@ fn a_ruleset_whose_deciding_player_has_no_legal_action_is_not_live() {
 
     // The same call gives the same failure.
     assert_eq!(check(), failure);
+
+    // The GameState the bound ends on is checked too: `steps` Actions reach the stuck one, and a
+    // bound of one fewer ends before it.
+    let steps = failure.record.actions().len();
+    assert_eq!(
+        check_liveness(&ruleset, &decks, Seed(0), steps),
+        Err(failure.clone())
+    );
+    let short = steps
+        .checked_sub(1)
+        .expect("the Game gets stuck after an Action");
+    assert_eq!(check_liveness(&ruleset, &decks, Seed(0), short), Ok(()));
 }
 
 #[test]
