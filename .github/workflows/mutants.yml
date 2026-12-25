@@ -1,0 +1,132 @@
+# Mutation testing of the diff (guardrail #179, ADR-0078): `cargo mutants` on the mutants of the
+# sources a PR changes. A surviving mutant fails the job `mutants-verdict` unless the PR body
+# allows it in its section "## Allowed mutants" (.github/scripts/mutants-verdict.sh). It is not
+# part of the local gate. After editing the PR body only: gh run rerun <run-id> --failed
+name: mutants
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: mutants-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mutants:
+    name: mutants (${{ matrix.group }} ${{ matrix.shard }}/${{ matrix.shards }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # Each entry is an artifact that `mutants-verdict` asks for by name: change both together.
+      matrix:
+        include:
+          - { group: core, shard: 0, shards: 4 }
+          - { group: core, shard: 1, shards: 4 }
+          - { group: core, shard: 2, shards: 4 }
+          - { group: core, shard: 3, shards: 4 }
+          - { group: wasm, shard: 0, shards: 2 }
+          - { group: wasm, shard: 1, shards: 2 }
+          - { group: selfplay, shard: 0, shards: 2 }
+          - { group: selfplay, shard: 1, shards: 2 }
+    steps:
+      # The whole history: the diff is taken against the merge base with origin/main, and
+      # tests/adr_back_links.rs reads it too.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A group without a changed source has no mutant: it installs and builds nothing.
+      - name: List the changed sources of the group
+        id: diff
+        run: |
+          changed=$(bash .github/scripts/mutants.sh ${{ matrix.group }} --changed)
+          echo "$changed"
+          if [ -n "$changed" ]; then echo "any=true" >>"$GITHUB_OUTPUT"; fi
+      - uses: Swatinem/rust-cache@v2
+        if: steps.diff.outputs.any == 'true'
+      - name: Install the pinned cargo-mutants
+        if: steps.diff.outputs.any == 'true'
+        run: cargo install cargo-mutants --version =27.1.0 --locked
+      - name: Test the mutants of the diff
+        run: >
+          bash .github/scripts/mutants.sh ${{ matrix.group }} --in-place
+          --shard ${{ matrix.shard }}/${{ matrix.shards }} --sharding round-robin
+      # Only after a run that tested its mutants: a failed shard uploads nothing.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: missed-${{ matrix.group }}-${{ matrix.shard }}
+          # Both lists, at the root of the artifact; each is empty when it has nothing to name.
+          path: |
+            mutants.out/missed.txt
+            mutants.out/timeout.txt
+          if-no-files-found: error
+          overwrite: true
+
+  mutants-verdict:
+    needs: mutants
+    # Also when a shard failed: a skipped required check would count as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require every shard to have passed
+        env:
+          SHARDS: ${{ needs.mutants.result }}
+        run: |
+          if [ "$SHARDS" != success ]; then
+            echo "error: the mutants job ended with '$SHARDS', so not every mutant was tested; see its shards"
+            exit 1
+          fi
+      - name: Test the scripts
+        run: |
+          bash .github/scripts/mutants.test.sh
+          bash .github/scripts/mutants-baseline.test.sh
+          bash .github/scripts/mutants-verdict.test.sh
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: missed-*
+          path: missed
+      - name: Collect the surviving and timed-out mutants of every shard
+        run: |
+          set -euo pipefail
+          shards=(core-0 core-1 core-2 core-3 wasm-0 wasm-1 selfplay-0 selfplay-1)
+          for shard in "${shards[@]}"; do
+            for list in missed.txt timeout.txt; do
+              if [ ! -f "missed/missed-$shard/$list" ]; then
+                echo "error: the artifact missed-$shard is missing, or lacks $list"
+                exit 1
+              fi
+            done
+          done
+          artifacts=(missed/*)
+          if [ "${#artifacts[@]}" -ne "${#shards[@]}" ]; then
+            echo "error: expected ${#shards[@]} artifacts, found: ${artifacts[*]}"
+            exit 1
+          fi
+          awk 1 missed/*/missed.txt >"$RUNNER_TEMP/missed.txt"
+          cat "$RUNNER_TEMP/missed.txt"
+          # A timeout counts as caught and fails nothing; many of them say the check is not
+          # seeing, so they are shown here and not only in the shard logs.
+          awk 1 missed/*/timeout.txt >"$RUNNER_TEMP/timeout.txt"
+          echo "Timed-out mutants, counted as caught: $(wc -l <"$RUNNER_TEMP/timeout.txt")"
+          cat "$RUNNER_TEMP/timeout.txt"
+      # The body as it is now, not as the event carried it, so that a rerun sees an edit. It is
+      # read into a file and never expanded into a script.
+      - name: Judge the surviving mutants against the PR body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' >"$RUNNER_TEMP/body.md"
+          if ! bash .github/scripts/mutants-verdict.sh "$RUNNER_TEMP/missed.txt" "$RUNNER_TEMP/body.md" 2>&1; then
+            echo "After editing the PR body, rerun only this job: gh run rerun $RUN_ID --failed -R $REPO"
+            exit 1
+          fi
