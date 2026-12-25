@@ -80,8 +80,12 @@ if [ ! -s "$diff_file" ]; then
 fi
 
 args=(--in-diff "$diff_file" --output . "${profile[@]}")
+# --package says what is mutated, --cargo-arg what every build and test run names, the baseline's
+# included. cargo-mutants 27.1.0 runs the baseline on the packages that hold mutants only, whatever
+# --test-package or --test-workspace say: a red test of another crate would then "catch" every
+# mutant, and the timeout, taken from that shorter run, would count every survivor as caught.
 for package in "${packages[@]}"; do
-  args+=(--package "$package" --test-package "$package")
+  args+=(--package "$package" --cargo-arg="--package=$package")
 done
 # Tests read .git (tests/adr_back_links.rs), so a copy of the tree needs it.
 in_place=0
@@ -111,4 +115,6 @@ if [ ! -f mutants.out/missed.txt ]; then
   fi
   no_survivor
 fi
-echo "group $group: $(wc -l <mutants.out/missed.txt) surviving mutant(s), listed in mutants.out/missed.txt"
+timed_out=0
+if [ "$code" -ne 0 ] && [ -f mutants.out/timeout.txt ]; then timed_out=$(wc -l <mutants.out/timeout.txt); fi
+echo "group $group: $(wc -l <mutants.out/missed.txt) surviving mutant(s), listed in mutants.out/missed.txt, and $timed_out timed out"
