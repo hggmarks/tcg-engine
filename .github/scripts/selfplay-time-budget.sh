@@ -15,6 +15,10 @@ set -euo pipefail
 
 budget_file="crates/tcg-selfplay/tests/selfplay-time-budget.txt"
 reference_workload="target/debug/examples/reference_workload"
+# The test threads of the binary, more than a runner's cores: a test thread blocks on a Seed Range
+# that another thread is computing, and with a thread per core the core it sat on would be idle. A
+# fixed number also keeps how the binary is run the same on a runner with another core count.
+selfplay_test_threads=16
 
 # judge <budget-file> <measured-ms> <reference-ms>: prints the times against the budget. Exit code 1
 # when the normalised time is over the budget, 2 when an input is no number it can judge.
@@ -78,7 +82,7 @@ fi
 
 timed reference
 before=$elapsed_ms
-timed cargo test -p tcg-selfplay --test selfplay
+timed cargo test -p tcg-selfplay --test selfplay -- --test-threads="$selfplay_test_threads"
 measured=$((elapsed_ms + 1))
 timed reference
 after=$elapsed_ms
