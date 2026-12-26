@@ -522,6 +522,30 @@ fn a_once_per_turn_ability_used_twice_in_a_turn_is_rejected() {
 }
 
 #[test]
+fn once_per_turn_is_counted_for_each_card() {
+    let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
+    let mut game = Game::new(&ruleset, &decks, false);
+    game.add_mana(0, 1);
+    let first = game.bring("rune_scribe", 0, "field");
+    let second = game.bring("rune_scribe", 0, "field");
+    assert_ne!(first, second);
+
+    // The use of the first copy is no use of the second, which pays and resolves in the same Turn.
+    game.act(activate(0, first, 0));
+    assert_eq!(
+        game.value_of(second, "ability_used"),
+        FieldValue::Bool(false)
+    );
+    game.act(activate(0, second, 0));
+    for card in [first, second] {
+        game.assert_rejected(
+            &activate(0, card, 0),
+            Rejection::AbilityConditionNotMet { card, ability: 0 },
+        );
+    }
+}
+
+#[test]
 fn a_once_per_turn_ability_is_usable_again_on_its_controllers_next_turn() {
     let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
     let mut game = Game::new(&ruleset, &decks, false);

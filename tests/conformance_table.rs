@@ -4,7 +4,9 @@
 //! The table has the columns Section, Rule, Status, Ticket and the tests or the reason. Each rule of
 //! its shape is a pure function of the table's text that returns one line per failure, and each has
 //! a fixture here on a literal text. What the check cannot see stays in review: that the named test
-//! shows what the row says, and that no section that states a rule of play is missing.
+//! shows what the row says, and that no section that states a rule of play is missing. The table is
+//! not checked to be complete: `numbering_gaps` sees a number skipped between siblings, never a
+//! missing last one.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -231,7 +233,10 @@ fn sections_without_a_row(table: &str) -> BTreeSet<Vec<u32>> {
 
 /// The sections that are neither in the table nor listed as without a row: a number missing among
 /// its siblings, or a chapter of 1 to 11 without a row. A section that has a row and is also listed
-/// is a failure too.
+/// is a failure too. A row does not cover a number missing among its own subsections once one of
+/// them has a row or a place in the list. A missing **last** sibling is not seen, and nor is a
+/// section whose subsections are all absent: the table's text does not say how many there are, so
+/// that no section is missing stays in review.
 fn numbering_gaps(table: &str) -> Vec<String> {
     let listed = sections_without_a_row(table);
     let with_a_row: BTreeSet<Vec<u32>> = rows(table)
@@ -270,10 +275,9 @@ fn numbering_gaps(table: &str) -> Vec<String> {
         for number in 1..=last {
             let mut child = parent.to_vec();
             child.push(number);
-            let covered = listed.contains(&child)
-                || with_a_row
-                    .iter()
-                    .any(|row| row.starts_with(&child) || child.starts_with(row));
+            let covered = with_a_row
+                .union(&listed)
+                .any(|section| section.starts_with(&child));
             if !covered {
                 let failure = format!("{}: no row, and not listed as without one", name(&child));
                 failures.insert(child, failure);
@@ -341,7 +345,7 @@ fn the_conformance_table_of_the_leader_ruleset_is_well_formed() {
     .concat();
     assert!(failures.is_empty(), "{TABLE}:\n{}", failures.join("\n"));
     let rows = rows(&table);
-    assert_eq!(rows.len(), 261, "the rows of {TABLE}");
+    assert_eq!(rows.len(), 283, "the rows of {TABLE}");
     assert!(
         rows.iter().any(|(_, cells)| {
             cells.first().is_some_and(|section| section == "11-1-1")
@@ -496,8 +500,9 @@ fn an_earlier_ignored_test() {}
 
 #[test]
 fn a_gap_in_the_conformance_sections_is_named() {
-    // Chapters 1 to 11 with one row each but chapter 7. A row covers its children (2-1 covers
-    // 2-1-2) and its parents (3-1-1 covers 3-1).
+    // Chapters 1 to 11 with one row each but chapter 7. A row covers its parents (3-1-1 covers
+    // 3-1) and stands for its subsections only while none of them has a row or a place in the
+    // list: 2-1-2 asks for 2-1-1, 6-1-1 and 6-1-3 for 6-1-2, and the listed 9-1-2 for 9-1-1.
     let table = "\
 | 1-1 | a rule | deferred | [70] #189 | |
 | 1-3 | a rule | deferred | [70] #189 | |
@@ -508,6 +513,8 @@ fn a_gap_in_the_conformance_sections_is_named() {
 | 4-2 | a rule | deferred | [70] #189 | |
 | 5-1 | a rule | deferred | [70] #189 | |
 | 6-1 | a rule | deferred | [70] #189 | |
+| 6-1-1 | a rule | deferred | [70] #189 | |
+| 6-1-3 | a rule | deferred | [70] #189 | |
 | 8-1-1 | a rule | deferred | [70] #189 | |
 | 8-1-3 | a rule | deferred | [70] #189 | |
 | 9-1 | a rule | deferred | [70] #189 | |
@@ -516,7 +523,7 @@ fn a_gap_in_the_conformance_sections_is_named() {
 
 **Sections without a row.** These only define a word:
 4-1, 5-1,
-6-2.
+6-2, 9-1-2.
 
 A later paragraph may name 1-2 without listing it.
 ";
@@ -524,9 +531,12 @@ A later paragraph may name 1-2 without listing it.
         numbering_gaps(table),
         [
             "1-2: no row, and not listed as without one",
+            "2-1-1: no row, and not listed as without one",
             "5-1: has a row and is listed as without one",
+            "6-1-2: no row, and not listed as without one",
             "chapter 7 has no row",
             "8-1-2: no row, and not listed as without one",
+            "9-1-1: no row, and not listed as without one",
         ]
     );
 }
