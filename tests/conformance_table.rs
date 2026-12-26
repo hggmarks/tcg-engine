@@ -6,6 +6,7 @@
 //! a fixture here on a literal text. What the check cannot see stays in review: that the named test
 //! shows what the row says, and that no section that states a rule of play is missing.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -37,34 +38,249 @@ fn rows(table: &str) -> Vec<(usize, Vec<String>)> {
         .collect()
 }
 
+const STATUSES: [&str; 3] = ["done", "different on purpose", "deferred"];
+
+const AFTER_THIS_PHASE: &str = "after this phase";
+
+/// The start of the paragraph that lists the sections left out of the table.
+const WITHOUT_A_ROW: &str = "**Sections without a row.**";
+
+/// The chapters of the rules: each has at least one row.
+const CHAPTERS: std::ops::RangeInclusive<u32> = 1..=11;
+
+/// The numbers of a section such as `8-1-3`: two or more, separated by `-`.
+fn section_numbers(text: &str) -> Option<Vec<u32>> {
+    let numbers: Option<Vec<u32>> = text
+        .split('-')
+        .map(|number| {
+            number
+                .bytes()
+                .all(|byte| byte.is_ascii_digit())
+                .then(|| number.parse().ok())
+                .flatten()
+        })
+        .collect();
+    numbers.filter(|numbers| numbers.len() >= 2)
+}
+
+/// Whether `text` is a roadmap ticket, `[nn] #n`.
+fn is_ticket(text: &str) -> bool {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    text.strip_prefix('[')
+        .and_then(|rest| rest.split_once("] #"))
+        .is_some_and(|(ticket, issue)| digits(ticket) && digits(issue))
+}
+
+/// The tests of the last cell of a `done` row, as (file stem, test name): one or more
+/// `` `file_stem::test_name` ``, separated by `, `.
+fn named_tests(cell: &str) -> Option<Vec<(&str, &str)>> {
+    let word = |part: &str| {
+        !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    };
+    cell.split(", ")
+        .map(|part| {
+            let (stem, name) = part
+                .strip_prefix('`')?
+                .strip_suffix('`')?
+                .split_once("::")?;
+            (word(stem) && word(name)).then_some((stem, name))
+        })
+        .collect()
+}
+
 /// What is wrong with the shape of the rows: the number of cells, the section, the rule, the
 /// ticket, and the last cell by status.
-fn malformed_rows(_table: &str) -> Vec<String> {
-    Vec::new()
+fn malformed_rows(table: &str) -> Vec<String> {
+    let mut failures = Vec::new();
+    for (line, cells) in rows(table) {
+        let [section, rule, status, ticket, last] = cells.as_slice() else {
+            failures.push(format!(
+                "line {line}: 5 cells expected, found {}",
+                cells.len()
+            ));
+            continue;
+        };
+        if section_numbers(section).is_none() {
+            failures.push(format!("line {line}: `{section}` is not a section number"));
+            continue;
+        }
+        if rule.is_empty() {
+            failures.push(format!("{section}: the rule is empty"));
+        }
+        if ticket == AFTER_THIS_PHASE {
+            if status != "deferred" {
+                failures.push(format!(
+                    "{section}: only a deferred row may be {AFTER_THIS_PHASE}"
+                ));
+            }
+        } else if !is_ticket(ticket) {
+            failures.push(format!("{section}: `{ticket}` is not a ticket"));
+        }
+        match status.as_str() {
+            "done" if named_tests(last).is_none() => failures.push(format!(
+                "{section}: a done row names backticked `file_stem::test_name`, separated by `, `"
+            )),
+            "different on purpose" if last.is_empty() => {
+                failures.push(format!(
+                    "{section}: a row different on purpose gives its reason"
+                ));
+            }
+            "deferred" if !last.is_empty() => {
+                failures.push(format!("{section}: a deferred row has an empty last cell"));
+            }
+            _ => {}
+        }
+    }
+    failures
 }
 
 /// The rows whose status is none of `done`, `different on purpose` and `deferred`.
-fn unknown_statuses(_table: &str) -> Vec<String> {
-    Vec::new()
+fn unknown_statuses(table: &str) -> Vec<String> {
+    rows(table)
+        .iter()
+        .filter_map(|(_, cells)| {
+            let [section, _, status, _, _] = cells.as_slice() else {
+                return None;
+            };
+            (!STATUSES.contains(&status.as_str()))
+                .then(|| format!("{section}: unknown status `{status}`"))
+        })
+        .collect()
 }
 
 /// The sections that more than one row has.
-fn duplicate_sections(_table: &str) -> Vec<String> {
-    Vec::new()
+fn duplicate_sections(table: &str) -> Vec<String> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for (_, cells) in rows(table) {
+        if let Some(section) = cells.first() {
+            *counts.entry(section.clone()).or_default() += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(section, count)| format!("{section}: the section has {count} rows"))
+        .collect()
+}
+
+/// The names of the `#[test]` functions of a test file that are not `#[ignore]`d.
+fn running_tests(source: &str) -> Vec<&str> {
+    let mut tests = Vec::new();
+    let mut attributes: Vec<&str> = Vec::new();
+    for line in source.lines().map(str::trim) {
+        if line.starts_with("#[") {
+            attributes.push(line);
+        } else if !line.starts_with("//") {
+            let runs = attributes.contains(&"#[test]")
+                && !attributes.iter().any(|a| a.starts_with("#[ignore"));
+            let name = line
+                .strip_prefix("pub ")
+                .unwrap_or(line)
+                .strip_prefix("fn ")
+                .and_then(|rest| rest.split('(').next());
+            if runs {
+                tests.extend(name);
+            }
+            attributes.clear();
+        }
+    }
+    tests
 }
 
 /// Each `file_stem::test_name` of a `done` row that is no `#[test]` that runs in the file of that
-/// stem.
-/// `tests` holds each test file as its stem and its source.
-fn missing_tests(_table: &str, _tests: &[(String, String)]) -> Vec<String> {
-    Vec::new()
+/// stem. `tests` holds each test file as its stem and its source.
+fn missing_tests(table: &str, tests: &[(String, String)]) -> Vec<String> {
+    let mut failures = Vec::new();
+    for (_, cells) in rows(table) {
+        let [section, _, status, _, last] = cells.as_slice() else {
+            continue;
+        };
+        if status != "done" {
+            continue;
+        }
+        for (stem, name) in named_tests(last).unwrap_or_default() {
+            let files: Vec<&String> = tests
+                .iter()
+                .filter(|(other, _)| other == stem)
+                .map(|(_, source)| source)
+                .collect();
+            match files.as_slice() {
+                [source] if running_tests(source).contains(&name) => {}
+                [] | [_] => {
+                    failures.push(format!("{section}: `{stem}::{name}` is no test that runs"))
+                }
+                _ => failures.push(format!(
+                    "{section}: more than one test file has the stem `{stem}`"
+                )),
+            }
+        }
+    }
+    failures
+}
+
+/// The sections that the paragraph `**Sections without a row.**` lists.
+fn sections_without_a_row(table: &str) -> BTreeSet<Vec<u32>> {
+    table
+        .lines()
+        .skip_while(|line| !line.starts_with(WITHOUT_A_ROW))
+        .take_while(|line| !line.trim().is_empty())
+        .flat_map(|line| line.split([',', ' ']))
+        .filter_map(|word| section_numbers(word.trim_end_matches('.')))
+        .collect()
 }
 
 /// The sections that are neither in the table nor listed as without a row: a number missing among
 /// its siblings, or a chapter of 1 to 11 without a row. A section that has a row and is also listed
 /// is a failure too.
-fn numbering_gaps(_table: &str) -> Vec<String> {
-    Vec::new()
+fn numbering_gaps(table: &str) -> Vec<String> {
+    let listed = sections_without_a_row(table);
+    let with_a_row: BTreeSet<Vec<u32>> = rows(table)
+        .iter()
+        .filter_map(|(_, cells)| section_numbers(cells.first()?))
+        .collect();
+    let name = |section: &[u32]| {
+        let numbers: Vec<String> = section.iter().map(u32::to_string).collect();
+        numbers.join("-")
+    };
+    // By section, so that the failures are in the order of the rules.
+    let mut failures: BTreeMap<Vec<u32>, String> = BTreeMap::new();
+    for section in listed.intersection(&with_a_row) {
+        let failure = format!("{}: has a row and is listed as without one", name(section));
+        failures.insert(section.clone(), failure);
+    }
+    for chapter in CHAPTERS {
+        if !with_a_row
+            .iter()
+            .any(|section| section.first() == Some(&chapter))
+        {
+            failures.insert(vec![chapter], format!("chapter {chapter} has no row"));
+        }
+    }
+    // The highest number among the children of each section.
+    let mut last_child: BTreeMap<&[u32], u32> = BTreeMap::new();
+    for section in with_a_row.union(&listed) {
+        for depth in 1..section.len() {
+            if let (Some(parent), Some(&child)) = (section.get(..depth), section.get(depth)) {
+                let last = last_child.entry(parent).or_default();
+                *last = (*last).max(child);
+            }
+        }
+    }
+    for (parent, last) in last_child {
+        for number in 1..=last {
+            let mut child = parent.to_vec();
+            child.push(number);
+            let covered = listed.contains(&child)
+                || with_a_row
+                    .iter()
+                    .any(|row| row.starts_with(&child) || child.starts_with(row));
+            if !covered {
+                let failure = format!("{}: no row, and not listed as without one", name(&child));
+                failures.insert(child, failure);
+            }
+        }
+    }
+    failures.into_values().collect()
 }
 
 fn repository() -> &'static Path {
