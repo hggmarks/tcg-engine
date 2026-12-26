@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      # The rules of the `review-verdict` status, on literal comments (guardrail #175, ADR-0079).
+      - name: Fixtures of the review verdict
+        run: bash .github/scripts/review-verdict.test.sh
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Clippy with warnings denied
