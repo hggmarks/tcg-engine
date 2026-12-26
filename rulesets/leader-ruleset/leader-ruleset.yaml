@@ -37,9 +37,10 @@ card_types:
       - { name: life,  type: int }
     instance_state:
       - { name: tapped, type: bool, init: false }
-      # How many DON!! cards are given to it, which its owner's Refresh Phase reads to return them; and
-      # the power they add, 1,000 each, to the attack comparison only. The two change together, so
-      # `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
+      # How many DON!! cards are given to it, which a K.O. (the attack, `ash_viper`) reads to return
+      # them and its owner's Refresh Phase resets; and the power they add, 1,000 each, to the attack
+      # comparison only. The two change together, so `given_don_power` is 1000 times `given_don_count`
+      # (ADR-0081: there is no multiplication).
       - { name: given_don_count, type: int, init: 0 }
       - { name: given_don_power, type: int, init: 0 }
       # Whether the Leader's [Once Per Turn] ability was used this Turn: the ability's own `if` reads

@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67] and [70], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
@@ -132,8 +132,8 @@ struct LeaderUse {
     /// base plus the attacker's `given_don_power`) is at least the target's: a given DON!! card that
     /// decided the comparison.
     given_don_decided_attacks: usize,
-    /// `attack` Actions that defeated a Character with `given_don_count` above 0: its given DON!!
-    /// cards returned to its owner's cost area.
+    /// `attack` Actions that defeated a Character with `given_don_power` above 0: it had given DON!!
+    /// cards, which returned to its owner's cost area.
     hosts_with_given_don_defeated: usize,
     /// `CardMoved` Events from `given_don` to the cost area in a `pass_turn`: a given DON!! card
     /// returned in its owner's Refresh Phase.

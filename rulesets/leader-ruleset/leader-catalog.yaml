@@ -106,7 +106,7 @@ cards:
 
   # Characters with an [Activate: Main] ability (ticket [67], ADR-0076).
   # Tinker Mole: it rests itself (its cost), and its controller moves a card from the DON!! deck to the cost area. Its
-  # rest limits it to once per Turn, as the untap of the Refresh Phase does, so it has no `ability_used`.
+  # rest limits it to once between two Refresh Phases, which set it active, so it has no `ability_used`.
   - id: tinker_mole
     type: character
     fields: { name: "Tinker Mole", cost: 2, power: 1000, counter: 2000, blocker: false, rush: false }
