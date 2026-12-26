@@ -1,12 +1,14 @@
 # Self-play harness and engine invariants
 
+Amended by ADR-0080: the Response, Duel and Leader Observation Subsets are played in Seed Ranges (marked where the clause stands).
+
 Amended by ADR-0060: the Uniform Random Policy has a second user, the Local Game of `tcg-wasm`, which draws once per decision of every seat, the Human Seat's included (marked where it stands).
 
 Amended by ADR-0037: self-play also runs the Response Ruleset.
 
 Amended by ADR-0059: the Uniform Random Policy and `POLICY_STREAM` live in the engine crate (`tcg_engine::policy`), not in `tcg-selfplay`, which uses them (marked where they stand).
 
-Amended by ADR-0039: self-play on the Response Ruleset runs the 1,000 pinned Seeds with every Invariant and observation check *(Amended by ADR-0053: under `Checks::EngineOnly`, the nine engine Invariants; the three observation Invariants run under `Checks::On` over the Seeds `0..100` of each ruleset, one test per ruleset)*, and has a Self-Play Pin of its own (`response-self-play-seeds-0-1000.digest`), so there are three pins *(Amended by ADR-0045: four)*.
+Amended by ADR-0039: self-play on the Response Ruleset runs the 1,000 pinned Seeds with every Invariant and observation check *(Amended by ADR-0053: under `Checks::EngineOnly`, the nine engine Invariants; the three observation Invariants run under `Checks::On` over the Seeds `0..100` of each ruleset, one test per ruleset *(Amended by ADR-0080: the Response, Duel and Leader subsets are each four Seed Ranges and a joining test)*)*, and has a Self-Play Pin of its own (`response-self-play-seeds-0-1000.digest`), so there are three pins *(Amended by ADR-0045: four)*.
 
 Amended by ADR-0045: self-play on the Duel Ruleset runs the 1,000 pinned Seeds with every Invariant and observation check *(Amended by ADR-0053: the same)*, and has a Self-Play Pin of its own (`duel-self-play-seeds-0-1000.digest`), so there are four pins.
 

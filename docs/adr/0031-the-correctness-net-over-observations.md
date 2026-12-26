@@ -1,5 +1,7 @@
 # The correctness net over Observations
 
+Amended by ADR-0080: the leak check copies less, and the test profile builds these crates at level 3 (marked where the clauses stand); the incremental Relabelled Game stays open.
+
 Amended by ADR-0074: the Relabelling also renames the card of an `OpeningItemRebound` (marked below).
 
 Amended by ADR-0056: the Observed Step is defined and built by the engine, not by this crate, and has a Wire Format (marked below).
@@ -61,9 +63,9 @@ The harness of ADR-0020 and ADR-0026 now also checks what each Viewer observes (
 
 *(Amended by ADR-0039: the Response Ruleset's row is in ADR-0039's table.)* *(Amended by ADR-0045: the Duel Ruleset's row is in ADR-0045's table; amended by ADR-0052: all four rows are measured again in one run, with the Duel Ruleset v6, in ADR-0052's table.)*
 
-Observing every Viewer at every step costs about 8 times the nine engine checks, the O(steps squared) Relabelled Game. It is a self-play and CI cost, never an engine cost; it is not optimised here (an incremental Relabelled Game is a later ticket if a measurement asks for it).
+Observing every Viewer at every step costs about 8 times the nine engine checks, the O(steps squared) Relabelled Game. It is a self-play and CI cost, never an engine cost; it is not optimised here (an incremental Relabelled Game is a later ticket if a measurement asks for it). *(Amended by ADR-0080: the harness now folds the Hidden Cards step by step and moves the relabelled Events instead of copying the Event list, with the same draws and a fresh Relabelled Game at every step; the incremental Relabelled Game is still not taken.)*
 
-**The test profile.** With the observation checks on, the debug `cargo test --workspace` went from 2 min 37 s to about 9 min, nearly all of it the two 1,000-seed tests. `Cargo.toml` gains `[profile.test.package.tcg-engine]` and `[profile.test.package.tcg-selfplay]` with `opt-level = 2`: only the optimisation level of those two crates, and only under `cargo test`. `overflow-checks = true` stays on at the profile level and still applies to them, and there is still no float and no `unsafe`, so nothing about determinism changes. Measured: the debug `cargo test --workspace` takes 3 min 6 s with the override (compile included), against 2 min 37 s before the observation checks, and the `selfplay` test binary 94 s instead of 532 s. A probe under `cargo test` confirmed that an `u8` addition still panics with overflow in `tcg-selfplay`.
+**The test profile.** With the observation checks on, the debug `cargo test --workspace` went from 2 min 37 s to about 9 min, nearly all of it the two 1,000-seed tests. `Cargo.toml` gains `[profile.test.package.tcg-engine]` and `[profile.test.package.tcg-selfplay]` with `opt-level = 2` *(Amended by ADR-0080: `opt-level = 3` and `codegen-units = 1`)*: only the optimisation level of those two crates, and only under `cargo test`. `overflow-checks = true` stays on at the profile level and still applies to them, and there is still no float and no `unsafe`, so nothing about determinism changes. Measured: the debug `cargo test --workspace` takes 3 min 6 s with the override (compile included), against 2 min 37 s before the observation checks, and the `selfplay` test binary 94 s instead of 532 s. A probe under `cargo test` confirmed that an `u8` addition still panics with overflow in `tcg-selfplay`.
 
 **Conflicts.** ADR-0020's "at most one violation per Invariant" becomes per (Invariant, Viewer), and its `Checks` gain `EngineOnly` (marked there). ADR-0026's "with checks on, self-play lists through it" also holds for `EngineOnly` (marked there). ADR-0028's Known limit is answered above (marked there). No other ADR changes.
 
