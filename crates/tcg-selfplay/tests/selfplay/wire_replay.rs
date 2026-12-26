@@ -18,7 +18,7 @@ use tcg_selfplay::{self_play, verify_record, Checks};
 use tcg_wire::{read_game_record, write_game_record};
 
 use crate::common::{decks, effects, effects_decks, leader, leader_decks, small, MAX_STEPS};
-use crate::seed_range::{assert_ranges_cover_once, SeedRangeCache, PARTS};
+use crate::seed_range::{assert_ranges_cover_once, every_range, SeedRangeCache};
 
 /// The Seeds replayed from the wire: `0..REPLAYED_SEEDS`.
 const REPLAYED_SEEDS: u64 = 100;
@@ -106,6 +106,6 @@ fn leader_records_read_from_json_replay_with_verify_record_over_seeds_75_to_100(
 #[test]
 fn leader_records_read_from_json_replay_with_verify_record_over_seeds_0_to_100() {
     assert_ranges_cover_once(REPLAYED_SEEDS);
-    let replayed: u64 = (0..PARTS).map(|part| *leader_range(part)).sum();
+    let replayed: u64 = every_range(leader_range).into_iter().sum();
     assert_eq!(replayed, REPLAYED_SEEDS, "the Games replayed");
 }

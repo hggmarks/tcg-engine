@@ -30,7 +30,7 @@ use crate::common::{
     MAX_STEPS, SMALL_CATALOG, SMALL_RULESET,
 };
 use crate::seed_range::{
-    assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
+    assert_ranges_cover_once, every_range, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
 };
 
 /// The Seeds of the Effects self-play pin: `0..PINNED_SEEDS`.
@@ -636,7 +636,7 @@ fn the_effects_seed_ranges_cover_seeds_0_to_1000_once() {
 /// once per process, by whichever test reaches it first.
 #[test]
 fn effects_self_play_covers_every_effect_use_and_matches_the_pin_over_1000_seeds() {
-    let plays: Vec<&SeedRangePlay<EffectsCoverage>> = (0..PARTS).map(seed_range).collect();
+    let plays: Vec<&SeedRangePlay<EffectsCoverage>> = every_range(seed_range);
     for (part, play) in plays.iter().enumerate() {
         assert!(
             play.failures.is_empty(),

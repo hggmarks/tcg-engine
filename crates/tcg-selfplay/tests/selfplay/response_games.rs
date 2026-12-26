@@ -17,7 +17,7 @@ use crate::common::{
     RESPONSE_CATALOG, RESPONSE_DECK_A, RESPONSE_DECK_B, RESPONSE_RULESET,
 };
 use crate::seed_range::{
-    assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
+    assert_ranges_cover_once, every_range, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
 };
 
 /// The Seeds of the Response Self-Play Pin: `0..PINNED_SEEDS`.
@@ -289,7 +289,7 @@ fn the_response_seed_ranges_cover_seeds_0_to_1000_once() {
 /// only once per process, by whichever test reaches it first.
 #[test]
 fn response_self_play_covers_every_response_use_and_matches_the_pin_over_1000_seeds() {
-    let plays: Vec<&SeedRangePlay<ResponseUse>> = (0..PARTS).map(seed_range).collect();
+    let plays: Vec<&SeedRangePlay<ResponseUse>> = every_range(seed_range);
     for (part, play) in plays.iter().enumerate() {
         assert!(
             play.failures.is_empty(),

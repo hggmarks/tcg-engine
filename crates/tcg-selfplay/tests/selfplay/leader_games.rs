@@ -24,7 +24,7 @@ use crate::common::{
     LEADER_DECK_A, LEADER_DECK_B, MAX_STEPS,
 };
 use crate::seed_range::{
-    assert_ranges_cover_once, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
+    assert_ranges_cover_once, every_range, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
 };
 use tcg_loader::load_deck_list;
 
@@ -728,7 +728,7 @@ fn the_leader_seed_ranges_cover_seeds_0_to_1000_once() {
 /// through the same cache as the part tests (ADR-0040), so each range is played once per process.
 #[test]
 fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds() {
-    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = (0..PARTS).map(seed_range).collect();
+    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
     for (part, play) in plays.iter().enumerate() {
         assert!(
             play.failures.is_empty(),
@@ -914,7 +914,7 @@ fn regenerate_leader_self_play_digests() {
 /// to lose, and the two of them together, by a script.
 #[test]
 fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
-    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = (0..PARTS).map(seed_range).collect();
+    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
     let both: usize = plays
         .iter()
         .map(|play| play.used.transitions_with_both_draws)

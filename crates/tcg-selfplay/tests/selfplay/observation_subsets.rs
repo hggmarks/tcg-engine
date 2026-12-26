@@ -42,7 +42,7 @@ use crate::common::{
     decks, duel, duel_decks, effects, effects_decks, leader, leader_decks, response,
     response_decks, small, MAX_STEPS,
 };
-use crate::seed_range::{assert_ranges_cover_once, SeedRangeCache, PARTS};
+use crate::seed_range::{assert_ranges_cover_once, every_range, SeedRangeCache};
 
 /// The Seeds of the Small subset: `0..SMALL_OBSERVED_SEEDS`. See ADR-0053 for why this many.
 const SMALL_OBSERVED_SEEDS: u64 = 100;
@@ -244,8 +244,7 @@ fn joined<U: Default + Copy + AddAssign>(
     range: fn(usize) -> &'static SubsetRange<U>,
 ) -> SubsetRange<U> {
     let mut all = SubsetRange::<U>::default();
-    for part in 0..PARTS {
-        let (failures, used, wire) = range(part);
+    for (failures, used, wire) in every_range(range) {
         all.0.extend(failures.iter().cloned());
         all.1 += *used;
         all.2 += *wire;

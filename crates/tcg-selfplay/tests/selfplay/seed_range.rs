@@ -70,6 +70,16 @@ impl<P> SeedRangeCache<P> {
     }
 }
 
+/// Every Seed Range of one joining test, asked for from the last to the first and returned in Seed
+/// order. The range tests start from the first range on other threads, and a test thread blocks on
+/// a range that another thread is computing: a joining test that asked in the same order would
+/// wait for them.
+pub fn every_range<P>(range: impl FnMut(usize) -> P) -> Vec<P> {
+    let mut parts: Vec<P> = (0..PARTS).rev().map(range).collect();
+    parts.reverse();
+    parts
+}
+
 /// The ranges cover `0..total` once, in order, none empty: the property the joining tests of each
 /// ruleset assert for its pinned Seeds.
 pub fn assert_ranges_cover_once(total: u64) {
@@ -95,6 +105,21 @@ fn the_seed_ranges_partition_total_seeds_evenly() {
     assert_eq!(seeds_of_range(1000, 0), 0..250);
     assert_eq!(seeds_of_range(1000, 3), 750..1000);
     assert_ranges_cover_once(1000);
+}
+
+#[test]
+fn a_joining_test_asks_for_the_seed_ranges_last_to_first_and_reads_them_in_seed_order() {
+    let mut asked = Vec::new();
+    let parts = every_range(|part| {
+        asked.push(part);
+        part * 10
+    });
+    assert_eq!(asked, [3, 2, 1, 0], "the order the ranges are asked for");
+    assert_eq!(
+        parts,
+        [0, 10, 20, 30],
+        "the order the joining test reads them"
+    );
 }
 
 #[test]
