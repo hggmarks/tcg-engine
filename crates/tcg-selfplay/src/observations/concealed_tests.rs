@@ -12,7 +12,8 @@ use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset_definition::{CardTypeId, Face, ZoneId};
 
 use super::tests::{
-    created, events_and_action, first_difference, id, moved, played, set, steps_under_test,
+    created, events_and_action, first_difference, hidden_by_both, id, moved, played, set,
+    steps_under_test,
 };
 use super::{check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents};
 use crate::invariants::Invariant;
@@ -50,7 +51,7 @@ fn a_concealed_card_is_a_hidden_card_of_the_opponent_only() {
             creation: creation.clone(),
             traces,
         };
-        hidden_cards(&ruleset, viewer(seat), &events)
+        hidden_by_both(&ruleset, viewer(seat), &events)
     };
 
     // Before any trace: each Player sees its own hand and the public zone.
@@ -194,7 +195,7 @@ fn the_relabelling_shuffles_hidden_definitions_within_their_card_type() {
                     &ruleset,
                     viewer,
                     &game.creation.empty,
-                    &relabelled.events,
+                    relabelled.events,
                     relabelled.action.as_ref(),
                 )
                 .expect("a Relabelling of the Hidden Cards applies");
@@ -221,7 +222,7 @@ fn observations_ignore_hidden_cards_compares_observed_legal_actions() {
         for step in steps_under_test(&game) {
             let (events, action) = events_and_action(&game, step);
             let at = step.map_or(0, |index| index + 1);
-            let observed = replay_observed_step(&ruleset, viewer, empty, &events, action)
+            let observed = replay_observed_step(&ruleset, viewer, empty, events.clone(), action)
                 .expect("the Game replays from the Empty GameState");
 
             // The Observed Step holds the Viewer's Observed Legal Actions at the end of the step.
@@ -246,7 +247,7 @@ fn observations_ignore_hidden_cards_compares_observed_legal_actions() {
                     &ruleset,
                     viewer,
                     empty,
-                    &relabelled.events,
+                    relabelled.events,
                     relabelled.action.as_ref(),
                 )
                 .expect("a Relabelling of the Hidden Cards applies");
