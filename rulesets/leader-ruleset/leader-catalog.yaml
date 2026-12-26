@@ -1,127 +1,130 @@
 # Starter card catalog for the Leader Ruleset (rulesets/leader-ruleset/leader-ruleset.yaml).
-# Format: rulesets/formats.md. The names are original.
+# Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
+# the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 4 }
+meta: { ruleset: leader, ruleset_version: 5 }
 
 cards:
-  # Leaders: one per Player, starts in the Leader Zone. The `life` of a Leader is the number of cards
-  # dealt to its Life Zone at setup.
+  # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
+  # dealt to its Life area at setup.
   #
-  # Marshal Veyra: when she attacks, if she has at most 3 cards in her Hand, she draws a card (a when-attacking
-  # ability, ADR-0075). Oracle Brisel: +1 power during her own Turn (a continuous Card Effect with `own_turn`).
-  # Keeper Odran: a Main-phase ability, once per Turn (ticket [67], ADR-0076).
+  # Marshal Veyra: [When Attacking], if she has at most 3 cards in her Hand, she draws a card (ADR-0075).
+  # Oracle Brisel: [Your Turn] +1000 power (a continuous Card Effect with `own_turn`).
+  # Keeper Odran: [Activate: Main] [Once Per Turn] (ticket [67], ADR-0076).
   - id: marshal_veyra
     type: leader
-    fields: { name: "Marshal Veyra", power: 5, life: 4 }
+    fields: { name: "Marshal Veyra", power: 5000, life: 4 }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         if: { lte: [ { count: { zone: hand, player: controller } }, 3 ] }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
   - id: oracle_brisel
     type: leader
-    fields: { name: "Oracle Brisel", power: 5, life: 5 }
+    fields: { name: "Oracle Brisel", power: 5000, life: 5 }
     effects:
-      - { while: { own_turn: {} }, modify: { field: power, amount: 1 } }
-  # Keeper Odran: once per Turn, in Main, he taps 2 mana cards and his controller draws a card. Once per Turn is the
-  # `if` on `ability_used`, the first step of the `do` that sets it, and the End phase that clears it (ADR-0076).
+      - { while: { own_turn: {} }, modify: { field: power, amount: 1000 } }
+  # Keeper Odran: once per Turn, in the Main Phase, he rests 2 DON!! cards and his controller draws a card. Once per
+  # Turn is the `if` on `ability_used`, the first step of the `do` that sets it, and the End Phase that clears it
+  # (ADR-0076).
   - id: keeper_odran
     type: leader
-    fields: { name: "Keeper Odran", power: 5, life: 5 }
+    fields: { name: "Keeper Odran", power: 5000, life: 5 }
     effects:
       - activated:
           if: { eq: [ { ref: self.ability_used }, false ] }
-          cost: [ { tap: { zone: mana_zone, count: 2 } } ]
+          cost: [ { tap: { zone: cost_area, count: 2 } } ]
           do:
             - set_state: { card: { ref: self }, state: ability_used, value: true }
             - draw: { player: controller, from: deck, to: hand, count: 1 }
 
-  # Creatures, cost 1 to 6, power 1 to 8. `counter` (cost 1-2: 2, cost 3-4: 1, cost 5-6: 0) is what the card adds
-  # to the Battle Bonus when it counters from the Hand; `blocker` marks the three creatures that may block
-  # (ADR-0074).
-  - { id: pebble_imp,    type: creature, fields: { name: "Pebble Imp",    cost: 1, power: 1, counter: 2, blocker: false, rush: false } }
-  - { id: thistle_fox,   type: creature, fields: { name: "Thistle Fox",   cost: 1, power: 2, counter: 2, blocker: false, rush: false } }
-  - { id: dusk_moth,     type: creature, fields: { name: "Dusk Moth",     cost: 1, power: 3, counter: 2, blocker: false, rush: false } }
-  - { id: copper_beetle, type: creature, fields: { name: "Copper Beetle", cost: 2, power: 2, counter: 2, blocker: false, rush: false } }
-  - { id: reed_heron,    type: creature, fields: { name: "Reed Heron",    cost: 2, power: 3, counter: 2, blocker: false, rush: false } }
-  - { id: lantern_newt,  type: creature, fields: { name: "Lantern Newt",  cost: 2, power: 4, counter: 2, blocker: false, rush: false } }
-  - { id: briar_stag,    type: creature, fields: { name: "Briar Stag",    cost: 3, power: 4, counter: 1, blocker: false, rush: false } }
-  - { id: quartz_golem,  type: creature, fields: { name: "Quartz Golem",  cost: 3, power: 3, counter: 1, blocker: true, rush: false } }
-  - { id: mist_lynx,     type: creature, fields: { name: "Mist Lynx",     cost: 3, power: 5, counter: 1, blocker: false, rush: false } }
-  - { id: ridge_bear,    type: creature, fields: { name: "Ridge Bear",    cost: 4, power: 5, counter: 1, blocker: false, rush: false } }
-  - { id: tide_warden,   type: creature, fields: { name: "Tide Warden",   cost: 4, power: 4, counter: 1, blocker: true, rush: false } }
-  - { id: ember_ox,      type: creature, fields: { name: "Ember Ox",      cost: 4, power: 6, counter: 1, blocker: false, rush: false } }
-  - { id: cinder_wyrm,   type: creature, fields: { name: "Cinder Wyrm",   cost: 5, power: 6, counter: 0, blocker: false, rush: false } }
-  - { id: glacier_elk,   type: creature, fields: { name: "Glacier Elk",   cost: 5, power: 5, counter: 0, blocker: true, rush: false } }
-  - { id: thunder_roc,   type: creature, fields: { name: "Thunder Roc",   cost: 6, power: 7, counter: 0, blocker: false, rush: false } }
-  - { id: hollow_titan,  type: creature, fields: { name: "Hollow Titan",  cost: 6, power: 8, counter: 0, blocker: false, rush: false } }
+  # Characters, cost 1 to 6, power 1000 to 8000. `counter` (cost 1-2: 2000, cost 3-4: 1000, cost 5-6: 0) is what
+  # the card adds to the Battle Bonus when it counters from the Hand; `blocker` marks the three Characters with
+  # [Blocker] (ADR-0074).
+  - { id: pebble_imp,    type: character, fields: { name: "Pebble Imp",    cost: 1, power: 1000, counter: 2000, blocker: false, rush: false } }
+  - { id: thistle_fox,   type: character, fields: { name: "Thistle Fox",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: false } }
+  - { id: dusk_moth,     type: character, fields: { name: "Dusk Moth",     cost: 1, power: 3000, counter: 2000, blocker: false, rush: false } }
+  - { id: copper_beetle, type: character, fields: { name: "Copper Beetle", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false } }
+  - { id: reed_heron,    type: character, fields: { name: "Reed Heron",    cost: 2, power: 3000, counter: 2000, blocker: false, rush: false } }
+  - { id: lantern_newt,  type: character, fields: { name: "Lantern Newt",  cost: 2, power: 4000, counter: 2000, blocker: false, rush: false } }
+  - { id: briar_stag,    type: character, fields: { name: "Briar Stag",    cost: 3, power: 4000, counter: 1000, blocker: false, rush: false } }
+  - { id: quartz_golem,  type: character, fields: { name: "Quartz Golem",  cost: 3, power: 3000, counter: 1000, blocker: true, rush: false } }
+  - { id: mist_lynx,     type: character, fields: { name: "Mist Lynx",     cost: 3, power: 5000, counter: 1000, blocker: false, rush: false } }
+  - { id: ridge_bear,    type: character, fields: { name: "Ridge Bear",    cost: 4, power: 5000, counter: 1000, blocker: false, rush: false } }
+  - { id: tide_warden,   type: character, fields: { name: "Tide Warden",   cost: 4, power: 4000, counter: 1000, blocker: true, rush: false } }
+  - { id: ember_ox,      type: character, fields: { name: "Ember Ox",      cost: 4, power: 6000, counter: 1000, blocker: false, rush: false } }
+  - { id: cinder_wyrm,   type: character, fields: { name: "Cinder Wyrm",   cost: 5, power: 6000, counter: 0, blocker: false, rush: false } }
+  - { id: glacier_elk,   type: character, fields: { name: "Glacier Elk",   cost: 5, power: 5000, counter: 0, blocker: true, rush: false } }
+  - { id: thunder_roc,   type: character, fields: { name: "Thunder Roc",   cost: 6, power: 7000, counter: 0, blocker: false, rush: false } }
+  - { id: hollow_titan,  type: character, fields: { name: "Hollow Titan",  cost: 6, power: 8000, counter: 0, blocker: false, rush: false } }
 
-  # Creatures with abilities (ticket [66], ADR-0075), and one with rush. `rush` lets a creature attack on the
+  # Characters with abilities (ticket [66], ADR-0075), and one with [Rush]. `rush` lets a Character attack on the
   # Turn it was played, never on its owner's own first Turn.
-  # Spark Hound: rush.
-  - { id: spark_hound,   type: creature, fields: { name: "Spark Hound",   cost: 1, power: 2, counter: 2, blocker: false, rush: true } }
-  # Herald Finch: on play, its controller draws a card.
+  # Spark Hound: [Rush].
+  - { id: spark_hound,   type: character, fields: { name: "Spark Hound",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: true } }
+  # Herald Finch: [On Play], its controller draws a card.
   - id: herald_finch
-    type: creature
-    fields: { name: "Herald Finch", cost: 2, power: 2, counter: 2, blocker: false, rush: false }
+    type: character
+    fields: { name: "Herald Finch", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false }
     effects:
-      - on: { enter: field }
+      - on: { enter: character_area }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
-  # Ash Viper: on play, its controller chooses a creature of an opponent's Field with power 3 or less, which is defeated
-  # as an attack defeats it: its boosted cards return to its owner's Mana Zone, tapped, its boosts become 0, and it goes
-  # to the Trash. Nothing is asked when no creature qualifies.
+  # Ash Viper: [On Play], its controller chooses a Character of an opponent with 3000 power or less, which is K.O.'d as
+  # an attack K.O.'s it: its given DON!! cards return to its owner's cost area, rested, it counts none, and it goes to
+  # the Trash. Nothing is asked when no Character qualifies.
   - id: ash_viper
-    type: creature
-    fields: { name: "Ash Viper", cost: 3, power: 3, counter: 1, blocker: false, rush: false }
+    type: character
+    fields: { name: "Ash Viper", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false }
     effects:
-      - on: { enter: field }
+      - on: { enter: character_area }
         do:
-          - choose_card: { name: victim, decider: controller, zone: field, card_type: creature, owner: opponent, where: { lte: [ { ref: victim.power }, 3 ] } }
-          - draw: { player: opponent, from: boost_zone, to: mana_zone, count: { ref: victim.boosts } }
-          - set_state: { card: { ref: victim }, state: boosts, value: 0 }
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: victim.power }, 3000 ] } }
+          - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
+          - set_state: { card: { ref: victim }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: victim }, state: given_don_power, value: 0 }
           - move: { card: { ref: victim }, to: trash }
-  # Grave Beetle: when K.O.'d, from the Field to the Trash by a battle or an effect, its controller moves a card from the
-  # Mana Deck to the Mana Zone. It fires from the Trash; a counter from the Hand does not fire it.
+  # Grave Beetle: [On K.O.], from the Character area to the Trash by a battle or an effect, its controller moves a card
+  # from the DON!! deck to the cost area. It fires from the Trash; a counter from the Hand does not fire it.
   - id: grave_beetle
-    type: creature
-    fields: { name: "Grave Beetle", cost: 2, power: 3, counter: 2, blocker: false, rush: false }
+    type: character
+    fields: { name: "Grave Beetle", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false }
     effects:
-      - on: { moved: { from: field, to: trash } }
-        do: [ { draw: { player: controller, from: mana_deck, to: mana_zone, count: 1 } } ]
-  # Raider Wolf: when it attacks, its controller draws a card.
+      - on: { moved: { from: character_area, to: trash } }
+        do: [ { draw: { player: controller, from: don_deck, to: cost_area, count: 1 } } ]
+  # Raider Wolf: [When Attacking], its controller draws a card.
   - id: raider_wolf
-    type: creature
-    fields: { name: "Raider Wolf", cost: 4, power: 5, counter: 1, blocker: false, rush: false }
+    type: character
+    fields: { name: "Raider Wolf", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
-  # Banner Squire: during its owner's Turn, its owner's Leader has +1 power while the squire is in the Field.
+  # Banner Squire: [Your Turn], its owner's Leader has +1000 power while the squire is in the Character area.
   - id: banner_squire
-    type: creature
-    fields: { name: "Banner Squire", cost: 3, power: 2, counter: 1, blocker: false, rush: false }
+    type: character
+    fields: { name: "Banner Squire", cost: 3, power: 2000, counter: 1000, blocker: false, rush: false }
     effects:
-      - { while: { own_turn: {} }, scope: { zone: leader_zone, card_type: leader }, modify: { field: power, amount: 1 } }
+      - { while: { own_turn: {} }, scope: { zone: leader_area, card_type: leader }, modify: { field: power, amount: 1000 } }
 
-  # Creatures with a Main-phase ability (ticket [67], ADR-0076).
-  # Tinker Mole: it taps itself (its cost), and its controller moves a card from the Mana Deck to the Mana Zone. Its tap
-  # limits it to once per Turn, as the untap of the Start phase does, so it has no `ability_used`.
+  # Characters with an [Activate: Main] ability (ticket [67], ADR-0076).
+  # Tinker Mole: it rests itself (its cost), and its controller moves a card from the DON!! deck to the cost area. Its
+  # rest limits it to once per Turn, as the untap of the Refresh Phase does, so it has no `ability_used`.
   - id: tinker_mole
-    type: creature
-    fields: { name: "Tinker Mole", cost: 2, power: 1, counter: 2, blocker: false, rush: false }
+    type: character
+    fields: { name: "Tinker Mole", cost: 2, power: 1000, counter: 2000, blocker: false, rush: false }
     effects:
       - activated:
           cost: [ { tap: { card: { ref: self } } } ]
-          do: [ { draw: { player: controller, from: mana_deck, to: mana_zone, count: 1 } } ]
-  # Rune Scribe: once per Turn, it taps 1 mana card and untaps itself, so it may attack again.
+          do: [ { draw: { player: controller, from: don_deck, to: cost_area, count: 1 } } ]
+  # Rune Scribe: [Once Per Turn], it rests 1 DON!! card and sets itself active, so it may attack again.
   - id: rune_scribe
-    type: creature
-    fields: { name: "Rune Scribe", cost: 3, power: 3, counter: 1, blocker: false, rush: false }
+    type: character
+    fields: { name: "Rune Scribe", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false }
     effects:
       - activated:
           if: { eq: [ { ref: self.ability_used }, false ] }
-          cost: [ { tap: { zone: mana_zone, count: 1 } } ]
+          cost: [ { tap: { zone: cost_area, count: 1 } } ]
           do:
             - set_state: { card: { ref: self }, state: ability_used, value: true }
             - set_state: { card: { ref: self }, state: tapped, value: false }
 
-  # Mana: the mana card has no fields, so one definition serves the whole mana deck.
-  - { id: mana, type: mana, fields: {} }
+  # DON!!: the DON!! card has no fields, so one definition serves the whole DON!! deck.
+  - { id: don, type: don, fields: {} }

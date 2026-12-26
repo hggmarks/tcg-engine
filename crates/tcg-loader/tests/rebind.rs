@@ -3,7 +3,7 @@
 //! the Response Window) by `card`.
 //!
 //! Load checks: three typed errors at the effect (`RebindOutsideWindowAction`, `RebindParamNotInOpener`
-//! at `.rebind.param`, `RebindCardTypeMismatch` at `.rebind.card`), each on the real Leader Ruleset v2
+//! at `.rebind.param`, `RebindCardTypeMismatch` at `.rebind.card`), each on the real Leader Ruleset
 //! edited as text, one edit per error; a Card Effect is the same error wrapped in a catalog error.
 //! Applying: `GameState::apply` of `OpeningItemRebound` on a Stack the real Response Ruleset builds,
 //! with its errors (`StackEmpty`, `RebindParamNotBound`, `CardNotInZone`) and the state unchanged on
@@ -76,15 +76,15 @@ fn definition_error(yaml: &str) -> DefinitionError {
     }
 }
 
-/// `block`'s one effect, as the Leader Ruleset v2 writes it.
+/// `block`'s one effect, as the Leader Ruleset writes it.
 const BLOCK_REBIND: &str = "{ rebind: { param: target, card: { ref: blocker } } }";
 
-/// The first effect of `attack` in the Leader Ruleset v2: an `if` on the target's card type.
+/// The first effect of `attack` in the Leader Ruleset: an `if` on the target's card type.
 const ATTACK_FIRST_EFFECT: &str =
-    "    effects:\n      - if:\n          is_card_type: [{ ref: target }, creature]\n";
+    "    effects:\n      - if:\n          is_card_type: [{ ref: target }, character]\n";
 
-/// An Action that opens the window `battle` too, in the Leader Ruleset v2 text edited: it takes
-/// `striker`, taps it, and binds `target_param` (one text line, or none).
+/// An Action that opens the window `battle` too, in the Leader Ruleset text edited: it takes
+/// `striker`, rests it, and binds `target_param` (one text line, or none).
 fn with_second_opener(target_param: &str) -> String {
     let yaml = edit(
         LEADER_RULESET,
@@ -93,14 +93,14 @@ fn with_second_opener(target_param: &str) -> String {
     );
     let yaml = edit(
         &yaml,
-        "actions: [play_creature, boost, attack, pass_turn]",
-        "actions: [play_creature, boost, attack, lunge, pass_turn]",
+        "actions: [play_character, give_don, attack, pass_turn]",
+        "actions: [play_character, give_don, attack, lunge, pass_turn]",
     );
     edit(
         &yaml,
         "  - id: pass_turn\n",
         &format!(
-            "  - id: lunge\n    params:\n      - {{ name: striker, zone: field, card_type: creature }}\n{target_param}    cost:\n      - tap: {{ card: {{ ref: striker }} }}\n    effects: []\n  - id: pass_turn\n"
+            "  - id: lunge\n    params:\n      - {{ name: striker, zone: character_area, card_type: character }}\n{target_param}    cost:\n      - tap: {{ card: {{ ref: striker }} }}\n    effects: []\n  - id: pass_turn\n"
         ),
     )
 }
@@ -109,7 +109,7 @@ fn with_second_opener(target_param: &str) -> String {
 
 #[test]
 fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
-    // In an action no window lists: `play_creature`, whose effects are `move` and `set_state`.
+    // In an action no window lists: `play_character`, whose effects are `move` and `set_state`.
     let yaml = edit(
         LEADER_RULESET,
         "      - set_state: { card: { ref: card }, state: recently_played, value: true }\n",
@@ -121,7 +121,7 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
         error.path,
         path()
             .key("actions")
-            .id("play_creature")
+            .id("play_character")
             .key("effects")
             .index(2)
             .key("rebind")
@@ -132,7 +132,7 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
     let yaml = edit(
         LEADER_RULESET,
         ATTACK_FIRST_EFFECT,
-        "    effects:\n      - rebind: { param: target, card: { ref: attacker } }\n      - if:\n          is_card_type: [{ ref: target }, creature]\n",
+        "    effects:\n      - rebind: { param: target, card: { ref: attacker } }\n      - if:\n          is_card_type: [{ ref: target }, character]\n",
     );
     let error = definition_error(&yaml);
     assert_eq!(error.kind, DefinitionErrorKind::RebindOutsideWindowAction);
@@ -161,13 +161,13 @@ fn placed(placement: Placement) -> String {
     let mut yaml = edit(
         LEADER_RULESET,
         "  - id: pass_turn\n",
-        "  - id: lunge\n    params:\n      - { name: striker, zone: field, card_type: creature }\n      - { name: target, zone: field, card_type: creature, owner: opponent }\n    cost:\n      - tap: { card: { ref: striker } }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
+        "  - id: lunge\n    params:\n      - { name: striker, zone: character_area, card_type: character }\n      - { name: target, zone: character_area, card_type: character, owner: opponent }\n    cost:\n      - tap: { card: { ref: striker } }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
     );
     if placement.in_the_main_phase {
         yaml = edit(
             &yaml,
-            "actions: [play_creature, boost, attack, pass_turn]",
-            "actions: [play_creature, boost, attack, lunge, pass_turn]",
+            "actions: [play_character, give_don, attack, pass_turn]",
+            "actions: [play_character, give_don, attack, lunge, pass_turn]",
         );
     }
     if placement.opens_the_window {
@@ -202,13 +202,13 @@ fn shove_ruleset() -> String {
     );
     let yaml = edit(
         &yaml,
-        "actions: [play_creature, boost, attack, pass_turn]",
-        "actions: [play_creature, boost, attack, shove, pass_turn]",
+        "actions: [play_character, give_don, attack, pass_turn]",
+        "actions: [play_character, give_don, attack, shove, pass_turn]",
     );
     edit(
         &yaml,
         "  - id: pass_turn\n",
-        "  - id: shove\n    params:\n      - { name: striker, zone: field, card_type: creature }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
+        "  - id: shove\n    params:\n      - { name: striker, zone: character_area, card_type: character }\n    effects: [ { rebind: { param: target, card: { ref: striker } } } ]\n  - id: pass_turn\n",
     )
 }
 
@@ -373,16 +373,16 @@ fn a_rebind_of_a_param_some_opener_does_not_bind_is_rejected_at_the_param() {
 
 #[test]
 fn a_rebind_to_a_card_type_the_openers_param_may_not_take_is_rejected_at_the_card() {
-    // `lunge` binds a `target` that is a Leader only; `block`'s `blocker` is a creature, which the
+    // `lunge` binds a `target` that is a Leader only; `block`'s `blocker` is a Character, which the
     // `target` of `attack` may take and the one of `lunge` may not.
     let yaml = with_second_opener(
-        "      - { name: target, zone: leader_zone, card_type: leader, owner: opponent }\n",
+        "      - { name: target, zone: leader_area, card_type: leader, owner: opponent }\n",
     );
     let error = definition_error(&yaml);
     assert_eq!(
         error.kind,
         DefinitionErrorKind::RebindCardTypeMismatch {
-            card_type: "creature".to_string(),
+            card_type: "character".to_string(),
             param: "target".to_string(),
             action: "lunge".to_string(),
         }
@@ -400,9 +400,9 @@ fn a_rebind_to_a_card_type_the_openers_param_may_not_take_is_rejected_at_the_car
 
     // The same second opener with a `target` the blocker's type fits loads.
     let fits = with_second_opener(
-        "      - { name: target, zone: field, card_type: creature, owner: opponent }\n",
+        "      - { name: target, zone: character_area, card_type: character, owner: opponent }\n",
     );
-    load_ruleset_definition(&fits).expect("a second opener whose target takes a creature loads");
+    load_ruleset_definition(&fits).expect("a second opener whose target takes a Character loads");
 }
 
 // ---- applying

@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 4,
-    "content_hash": "855d644d79fca8bac075dfc139115e128a6493d9337a69a286beb407a99556ba"
+    "version": 5,
+    "content_hash": "1aaef6ce95bcbdf05e32c3f596cc7d7d334cb9dc40421b9515316f70830c0d80"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 4,
-    "content_hash": "8bfc6d69eeb4bcc283e3f90593e76b7c98e0d3a827db1e45e834a30d91d81e31"
+    "ruleset_version": 5,
+    "content_hash": "33e9ee706f1e5ac15618dfccf9cdc8e12e8534f0f6fe5f0d8e52ea4485354ac8"
   },
   "decks": [
     {
@@ -108,10 +108,10 @@
           ]
         },
         {
-          "input": "mana_deck",
+          "input": "don_deck",
           "cards": [
             {
-              "card": "mana",
+              "card": "don",
               "count": 10
             }
           ]
@@ -223,10 +223,10 @@
           ]
         },
         {
-          "input": "mana_deck",
+          "input": "don_deck",
           "cards": [
             {
-              "card": "mana",
+              "card": "don",
               "count": 10
             }
           ]
@@ -270,7 +270,7 @@
     {
       "kind": "declared",
       "player": 0,
-      "action": "play_creature",
+      "action": "play_character",
       "arguments": [
         {
           "kind": "card",
@@ -287,7 +287,7 @@
     {
       "kind": "declared",
       "player": 1,
-      "action": "play_creature",
+      "action": "play_character",
       "arguments": [
         {
           "kind": "card",
@@ -304,7 +304,7 @@
     {
       "kind": "declared",
       "player": 0,
-      "action": "play_creature",
+      "action": "play_character",
       "arguments": [
         {
           "kind": "card",
@@ -359,7 +359,7 @@
     {
       "kind": "declared",
       "player": 1,
-      "action": "play_creature",
+      "action": "play_character",
       "arguments": [
         {
           "kind": "card",
@@ -404,7 +404,7 @@
     {
       "kind": "declared",
       "player": 1,
-      "action": "boost",
+      "action": "give_don",
       "arguments": [
         {
           "kind": "card",
@@ -425,7 +425,7 @@
     {
       "kind": "declared",
       "player": 0,
-      "action": "boost",
+      "action": "give_don",
       "arguments": [
         {
           "kind": "card",

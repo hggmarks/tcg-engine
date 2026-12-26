@@ -559,7 +559,13 @@ fn given_don_failure(
     let count = tcg_engine::ruleset_definition::StateName::new("given_don_count");
     let power = tcg_engine::ruleset_definition::StateName::new("given_don_power");
     for card in state.cards() {
-        let definition = ruleset.catalog().card(card.definition())?;
+        // A card the catalog does not hold fails the check: it cannot be judged.
+        let Some(definition) = ruleset.catalog().card(card.definition()) else {
+            return Some(format!(
+                "{}: no Card Definition in the catalog",
+                card.definition().as_str()
+            ));
+        };
         if definition.card_type().as_str() == "don" {
             continue;
         }
@@ -590,14 +596,19 @@ fn given_don_failure(
                 player.0
             ));
         };
-        let sum: i64 = leader
-            .into_iter()
-            .chain(characters)
-            .filter_map(|host| match state.card(host)?.state_value(&count)? {
-                FieldValue::Int(count) => Some(*count),
-                _ => None,
-            })
-            .sum();
+        let mut sum: i64 = 0;
+        for host in leader.into_iter().chain(characters) {
+            // A host without the state fails the check: it is never counted as 0.
+            match state.card(host).and_then(|card| card.state_value(&count)) {
+                Some(FieldValue::Int(given)) => sum += given,
+                other => {
+                    return Some(format!(
+                        "Player {}: the host {host:?} has the `given_don_count` {other:?}",
+                        player.0
+                    ));
+                }
+            }
+        }
         let held = i64::try_from(given.len()).ok();
         if held != Some(sum) {
             return Some(format!(

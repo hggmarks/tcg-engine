@@ -1,8 +1,8 @@
 # Ruleset: Leader
 
-A duel between two Players, each led by a Leader who has Life Cards: a Player plays creatures with mana and attacks with their creatures and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's Hand, and a winning attack on a Leader whose Life Zone is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life Zone, a first Turn without attacks, a one-card first mana move and boosting with mana, written under original names. Version 4 (`meta.version: 4`, ticket [67], ADR-0076) adds activated abilities used in Main, once per Turn or not, to version 3 (ticket [66], ADR-0075), which adds creature and Leader abilities and rush to version 2 (ticket [65], ADR-0074), which adds blockers and counters in the defender's window to version 1 (ticket [64], ADR-0072 and ADR-0073), which adds boosting to version 0 (ticket [63], ADR-0069). Only the Leaders and the creatures carry card effects.
+A duel between two Players, each led by a Leader who has Life Cards: a Player plays Characters with DON!! cards and attacks with their Characters and their Leader. A winning attack on a Leader sends the top Life Card of its Player to that Player's hand, and a winning attack on a Leader whose Life area is empty makes its Player lose. It is the Small Ruleset's game with a Leader that attacks, a Life area, a first Turn without attacks, one DON!! card on the first Turn and DON!! cards given to a Leader or a Character, in the terms and numbers of the game it follows, with our own card names. Version 5 (`meta.version: 5`, ticket [70], ADR-0081) takes those terms, multiplies power and counter by 1,000 and splits the old start of a Turn into the Refresh, Draw and DON!! Phases; no rule of play changes from version 4 (ticket [67], ADR-0076), which adds [Activate: Main] abilities, once per Turn or not, to version 3 (ticket [66], ADR-0075), which adds Character and Leader abilities and [Rush] to version 2 (ticket [65], ADR-0074), which adds blockers and counters in the defender's window to version 1 (ticket [64], ADR-0072 and ADR-0073), which adds giving DON!! cards to version 0 (ticket [63], ADR-0069). Only the Leaders and the Characters carry card effects.
 
-This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); boosting is ticket [64], blockers and counters are ticket [65], abilities are ticket [66] and abilities used in Main are ticket [67]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`. How far it follows the rules it is written after is listed section by section in `conformance.md`.
+This is the ruleset where rule decisions are mirrored from Phase K's ticket [63] (ADR-0069); given DON!! cards are ticket [64], blockers and counters are ticket [65], abilities are ticket [66], abilities used in the Main Phase are ticket [67] and the terms and numbers are ticket [70]. The Duel Ruleset is frozen since ticket [63]. The encoding is `leader-ruleset.yaml`, the cards are in `leader-catalog.yaml` and two sample decks are in `decks/`. Formats: `../formats.md`. How far it follows the rules it is written after is listed section by section in `conformance.md`.
 
 ## Parameters
 
@@ -12,7 +12,9 @@ This is the ruleset where rule decisions are mirrored from Phase K's ticket [63]
 | Starting player | Player 0 |
 | Starting hand size | 5 |
 | Hand size limit | No limit |
-| Mana cards | 10 per Player |
+| DON!! cards | 10 per Player |
+
+A card is **rested** or **active**: the instance state `tapped` means rested, and an active card is one whose `tapped` is false. The ids say `don` where the prose says DON!!.
 
 ## Player state
 
@@ -20,7 +22,7 @@ Each Player holds four values (ADR-0041), public:
 
 | Name | Type | Starts at | Meaning |
 |---|---|---|---|
-| `first_turn_over` | bool | false | Whether the Player's own first Turn is over. It is set when that Turn's End phase runs, and no Player attacks before it is. It is the Player's own first Turn (Turn 1 for Player 0, Turn 2 for Player 1): the Game's Turn 1 alone is `first_turn`, which cannot say this. |
+| `first_turn_over` | bool | false | Whether the Player's own first Turn is over. It is set when that Turn's End Phase runs, and no Player attacks before it is. It is the Player's own first Turn (Turn 1 for Player 0, Turn 2 for Player 1): the Game's Turn 1 alone is `first_turn`, which cannot say this. |
 | `attacking` | bool | false | Whether the Player's attack is in its window (see *Battle*). |
 | `blocked` | bool | false | Whether that attack was blocked. |
 | `battle_bonus` | int | 0 | The counter values added to the defending card since it last changed (see *Battle*). |
@@ -35,27 +37,27 @@ Per Player:
 |---|---|---|
 | Deck | Hidden for everyone | Yes (the top card is the last card; cards are drawn from the top) |
 | Hand | Visible to its owner only | No |
-| Field | Public | No |
+| Character area (`character_area`) | Public | No |
 | Trash | Public | Yes (the top card is the last card put there) |
-| Mana Deck | Hidden for everyone | Yes (cards are moved from the top) |
-| Mana Zone | Public | No |
-| Leader Zone | Public | No |
-| Life Zone | Hidden for everyone | Yes (the top card is the last card dealt) |
-| Boost Zone | Public | Yes (the top card is the last card boosted) |
+| DON!! deck (`don_deck`) | Hidden for everyone | Yes (cards are moved from the top) |
+| Cost area (`cost_area`) | Public | No |
+| Leader area (`leader_area`) | Public | No |
+| Life area (`life_area`) | Hidden for everyone | Yes (the top card is the last card dealt) |
+| Given DON!! cards (`given_don`) | Public | Yes (the top card is the last card given) |
 
-The **Life Zone** is face-down and unseen by both Players: each Player sees only how many cards it holds, and the identity of a card enters their sight when it is moved to its owner's Hand by a hit. Its cards are the Life Cards. A face-down move must go into a public zone (ADR-0047), and a Life Card must be seen by nobody, so the zone is hidden, not public, and nothing is moved into it face-down.
+The **Life area** is face-down and unseen by both Players: each Player sees only how many cards it holds, and the identity of a card enters their sight when it is moved to its owner's Hand by a hit. Its cards are the Life Cards. A face-down move must go into a public zone (ADR-0047), and a Life Card must be seen by nobody, so the zone is hidden, not public, and nothing is moved into it face-down.
 
 ## Cards
 
 | Type | Fields | Instance state | Effects |
 |---|---|---|---|
-| Leader | `name`, `power`, `life` | `tapped`, `boosts`, `ability_used` | allowed (see *Abilities*) |
-| Creature | `name`, `cost`, `power`, `counter`, `blocker`, `rush` | `tapped`, `recently_played`, `boosts`, `ability_used` | allowed (see *Abilities*) |
-| Mana | none | `tapped` | none |
+| Leader (`leader`) | `name`, `power`, `life` | `tapped`, `given_don_count`, `given_don_power`, `ability_used` | allowed (see *Abilities*) |
+| Character (`character`) | `name`, `cost`, `power`, `counter`, `blocker`, `rush` | `tapped`, `recently_played`, `given_don_count`, `given_don_power`, `ability_used` | allowed (see *Abilities*) |
+| DON!! card (`don`) | none | `tapped` | none |
 
-`boosts` is an int that starts at 0: how many mana cards are attached to the card (see *Boosting*). `ability_used` is a bool that starts at false: whether the card's once-per-Turn ability was used this Turn (see *Abilities*). Instance state does not reset when a card changes zone, and no rule of this ruleset returns a card from the Field to the Hand, so a creature's `ability_used` is true in the Trash if it died after using its ability, and no rule reads it there. `life` of a Leader is the number of cards dealt to its Player's Life Zone at setup (the Setup Count, ADR-0070). `power` of a Leader or a creature is compared in an attack. `cost` is the number of Mana cards a creature taps to be played. `counter` is an int, the **Counter Value** the creature adds to the Battle Bonus when it counters from the Hand: 2 for a creature of cost 1 or 2, 1 for cost 3 or 4 and 0 for cost 5 or 6, and 0 cannot counter. `blocker` is a bool, whether the creature may block: `quartz_golem`, `tide_warden` and `glacier_elk` do. `rush` is a bool, whether the creature may attack on the Turn it was played: `spark_hound` may (see *Rush*). The Leader has no `current_life`: the number of cards in the Life Zone is its life, and no win condition reads the Leader.
+`given_don_count` is an int that starts at 0: how many DON!! cards are given to the card (see *Given DON!! cards*). `given_don_power` is an int that starts at 0: the power they add, 1,000 each, always 1,000 times the count. `ability_used` is a bool that starts at false: whether the card's once-per-Turn ability was used this Turn (see *Abilities*). Instance state does not reset when a card changes zone, and no rule of this ruleset returns a card from the Character area to the hand, so a Character's `ability_used` is true in the trash if it died after using its ability, and no rule reads it there. `life` of a Leader is the number of cards dealt to its Player's Life area at setup (the Setup Count, ADR-0070). `power` of a Leader or a Character is compared in an attack. `cost` is the number of DON!! cards a Character rests to be played. `counter` is an int, the **Counter Value** the Character adds to the Battle Bonus when it counters from the hand: 2000 for a Character of cost 1 or 2, 1000 for cost 3 or 4 and 0 for cost 5 or 6, and 0 cannot counter. `blocker` is a bool, whether the Character has [Blocker]: `quartz_golem`, `tide_warden` and `glacier_elk` do. `rush` is a bool, whether the Character may attack on the Turn it was played: `spark_hound` may (see *[Rush]*). The Leader has no `current_life`: the number of cards in the Life area is its life, and no win condition reads the Leader.
 
-The catalog has three Leaders, `marshal_veyra` (power 5, life 4), `oracle_brisel` (power 5, life 5) and `keeper_odran` (power 5, life 5), and twenty-four creatures of cost 1 to 6 and power 1 to 8, eight of them with abilities (see *Abilities*): some cost 1, so a creature can be played on Turn 1, and the powers span ties with the Leaders' power 5.
+The catalog has three Leaders, `marshal_veyra` (power 5000, life 4), `oracle_brisel` (power 5000, life 5) and `keeper_odran` (power 5000, life 5), and twenty-four Characters of cost 1 to 6 and power 1000 to 8000, eight of them with abilities (see *Abilities*): some cost 1, so a Character can be played on Turn 1, and the powers span ties with the Leaders' power 5000.
 
 ## Decks
 
@@ -64,107 +66,113 @@ Each Deck List has three inputs:
 | Input | Cards | Size | Copies |
 |---|---|---|---|
 | `leader` | Leader | 1 | one card |
-| `main_deck` | creatures | 50 | at most 4 of each |
-| `mana_deck` | mana | 10 | any |
+| `main_deck` | Characters | 50 | at most 4 of each |
+| `don_deck` | DON!! cards | 10 | any |
 
 Deck A holds `marshal_veyra` and is Player 0's; deck B holds `keeper_odran` and is Player 1's. Each deck holds two `tinker_mole` and two `rune_scribe`.
 
 ## Game Inputs
 
-Each Player provides exactly one Leader, a main deck of 50 creatures and a mana deck of 10 mana cards. The Leader starts in the Leader Zone, the main deck in the Deck, the mana cards in the Mana Deck. Nothing starts in the other zones.
+Each Player provides exactly one Leader, a main deck of 50 Characters and a DON!! deck of 10 DON!! cards. The Leader starts in the Leader area, the main deck in the Deck, the DON!! cards in the DON!! deck. Nothing starts in the other zones.
 
 ## Setup
 
 Before the first Turn, in this order. Each step runs for both Players, Player 0 first and then Player 1, before the next step starts:
 
-1. **Placement.** Each Player's cards are placed in their zones: the Leader in the Leader Zone, the 50 main deck cards in the Deck and the 10 mana cards in the Mana Deck. Cards are placed in the order of the Deck List, one after another, so the first card listed ends at the bottom.
-2. **Shuffle.** Each Player's Deck is shuffled with the Game's seeded random state. The Mana Deck is **not** shuffled.
-3. **Draw.** Each Player draws 5 cards from the top of the Deck into the Hand (Player 0 draws all 5, then Player 1 draws all 5). The top of the Deck is its last card.
-4. **Life.** Each Player has as many cards dealt, one at a time, from the top of the Deck to the Life Zone as their Leader has `life`: the Setup Count (see *Glossary*). The Leaders have different `life`, so the Life Zones differ in size. A count of 0 deals nothing; a Deck with fewer cards than the count fails Game creation, as any setup draw from an empty zone does.
+1. **Placement.** Each Player's cards are placed in their zones: the Leader in the Leader area, the 50 main deck cards in the Deck and the 10 DON!! cards in the DON!! deck. Cards are placed in the order of the Deck List, one after another, so the first card listed ends at the bottom.
+2. **Shuffle.** Each Player's Deck is shuffled with the Game's seeded random state. The DON!! deck is **not** shuffled.
+3. **Draw.** Each Player draws 5 cards from the top of the Deck into the hand (Player 0 draws all 5, then Player 1 draws all 5). The top of the Deck is its last card.
+4. **Life.** Each Player has as many cards dealt, one at a time, from the top of the Deck to the Life area as their Leader has `life`: the Setup Count (see *Glossary*). The Leaders have different `life`, so the Life areas differ in size. A count of 0 deals nothing; a Deck with fewer cards than the count fails Game creation, as any setup draw from an empty zone does.
 
 Player 0 then takes the first Turn.
 
 ## Turn
 
-A Turn has three phases, in order: Start, Main and End. Player 0's first Turn begins as soon as setup ends. Turns are numbered from 1.
+A Turn has five phases, in order: Refresh, Draw, DON!!, Main and End. Player 0's first Turn begins as soon as setup ends. Turns are numbered from 1. The first three are automatic and run, in this order, what one Start phase ran before version 5 (ADR-0081).
 
-### 1. Start (automatic)
+### 1. Refresh Phase (automatic)
 
-1. Return the Active Player's Boost Zone: every card in it moves to their Mana Zone, top first (the step moves up to 10 cards, the size of the `mana_deck` input, so it moves all there are), and `boosts` becomes 0 on their cards on the Field and in the Leader Zone.
-2. Untap the Active Player's cards in the Mana Zone, on the Field and in the Leader Zone (a card that has no `tapped` state is not affected). The cards returned by step 1 are in the Mana Zone, so they are untapped here.
-3. Clear `recently_played` on the Active Player's cards on the Field.
-4. On the Game's first Turn, Turn 1, and only then, the Active Player moves 1 card from the top of their Mana Deck to their Mana Zone and does not draw. On every other Turn they draw 1 card from the top of the Deck to the Hand, and then move 2 cards from the top of the Mana Deck to the Mana Zone, one at a time. Player 1 therefore draws on Turn 2 and Player 0 on Turn 3.
-   - If the Deck is empty, nothing is drawn and the Player is considered to have needed to draw from an empty deck (see *Win Conditions*); the rest of the Start phase still runs.
-   - If the Mana Deck has fewer cards than it should move, the cards that are there move (a Mana Deck of 1 card still moves its last card); when it is empty nothing moves, the Mana Zone does not grow, and an empty Mana Deck never makes a Player lose. Each Player has 10 mana cards: Player 0 moves 1 on Turn 1 and 2 on each of Turns 3, 5, 7 and 9, so its tenth and last mana card moves on Turn 11 (one card); Player 1 moves 2 on each of Turns 2, 4, 6, 8 and 10, so its Mana Deck is empty after Turn 10. Each then has 10 mana cards, in the Mana Zone or the Boost Zone, for the rest of the Game.
+1. Return the Active Player's given DON!! cards: every card in that zone moves to their cost area, top first (the step moves up to 10 cards, the size of the `don_deck` input, so it moves all there are), and `given_don_count` and `given_don_power` become 0 on their cards in the Character area and then in the Leader area.
+2. Set the Active Player's cards in the cost area, in the Character area and in the Leader area active (a card that has no `tapped` state is not affected). The cards returned by step 1 are in the cost area, so they become active here.
+3. Clear `recently_played` on the Active Player's cards in the Character area.
 
-### 2. Main
+### 2. Draw Phase (automatic)
 
-The Active Player may take Play Creature, Boost and Attack actions and use the activated abilities of their Leader and their creatures on the Field (see *Activate*), in any order, and Pass Turn, which ends Main and is the only way to leave it. Only the Active Player acts in Main, except in the window of their own attack, where only the defender responds and the attacker's only Action is the Pass that resolves each response (see *Battle*).
+On the Game's first Turn, Turn 1, and only then, nothing is drawn. On every other Turn the Active Player draws 1 card from the top of the Deck to the hand. Player 1 therefore draws on Turn 2 and Player 0 on Turn 3.
+- If the Deck is empty, nothing is drawn and the Player is considered to have needed to draw from an empty deck (see *Win Conditions*); the Turn goes on to the DON!! Phase and Main.
 
-### 3. End (automatic)
+### 3. DON!! Phase (automatic)
 
-The Active Player's `first_turn_over` becomes true: they may attack from their next Turn on. Their `ability_used` becomes false on their Leader and on their creatures on the Field, so their once-per-Turn abilities may be used again on their next Turn.
+On the Game's first Turn the Active Player moves 1 card from the top of their DON!! deck to their cost area. On every other Turn they move 2 cards, one at a time. If the DON!! deck has fewer cards than it should move, the cards that are there move (a DON!! deck of 1 card still moves its last card); when it is empty nothing moves, the cost area does not grow, and an empty DON!! deck never makes a Player lose. Each Player has 10 DON!! cards: Player 0 moves 1 on Turn 1 and 2 on each of Turns 3, 5, 7 and 9, so its tenth and last DON!! card moves on Turn 11 (one card); Player 1 moves 2 on each of Turns 2, 4, 6, 8 and 10, so its DON!! deck is empty after Turn 10. Each then has 10 DON!! cards, in the cost area or given, for the rest of the Game.
+
+### 4. Main Phase
+
+The Active Player may take Play Character, Give DON!! and Attack actions and use the [Activate: Main] abilities of their Leader and their Characters in the Character area (see *Activate*), in any order, and Pass Turn, which ends the Main Phase and is the only way to leave it. Only the Active Player acts in the Main Phase, except in the window of their own attack, where only the defender responds and the attacker's only Action is the Pass that resolves each response (see *Battle*).
+
+### 5. End Phase (automatic)
+
+The Active Player's `first_turn_over` becomes true: they may attack from their next Turn on. Their `ability_used` becomes false on their Leader and on their Characters in the Character area, so their [Once Per Turn] abilities may be used again on their next Turn.
 
 ## Actions
 
-### Play Creature
+### Play Character
 
-A creature of the acting Player's own Hand. Cost: tap as many untapped cards of the acting Player's own Mana Zone as the creature's `cost`; the Player needs at least that many untapped, otherwise the play is refused (the opponent's mana does not count). The mana tapped is the first untapped cards, in the order they entered the Mana Zone (mana cards are interchangeable, so the engine chooses). A cost of 0 taps nothing. Effect: the creature moves from the Hand to the Field and is recently played until the Start phase of its Player's next Turn, so it cannot attack this Turn (unless it has `rush`, see *Rush*).
+A Character of the acting Player's own hand. Cost: rest as many active cards of the acting Player's own cost area as the Character's `cost`; the Player needs at least that many active, otherwise the play is refused (the opponent's DON!! cards do not count). The DON!! cards rested are the first active cards, in the order they entered the cost area (DON!! cards are interchangeable, so the engine chooses). A cost of 0 rests nothing. Effect: the Character moves from the hand to the Character area and is recently played until the Refresh Phase of its Player's next Turn, so it cannot attack this Turn (unless it has `rush`, see *[Rush]*).
 
-### Boost
+### Give DON!!
 
-A mana card of the acting Player's own Mana Zone and a **host**: the acting Player's own Leader, or one of their own creatures on the Field. Cost: tap the mana card, which must be untapped. Effect: the mana card moves from the Mana Zone to the acting Player's Boost Zone, and the host's `boosts` goes up by 1. The Action may be taken any number of times in Main, one mana card each. It is rejected, with the GameState unchanged, for a tapped mana card, a mana card of the opponent or not in the Mana Zone, a host that is not the acting Player's Leader or creature on the Field, and a Player who is not the Active Player. See *Boosting*.
+A DON!! card of the acting Player's own cost area and a **host**: the acting Player's own Leader, or one of their own Characters in the Character area. Cost: rest the DON!! card, which must be active. Effect: the DON!! card moves from the cost area to the acting Player's given DON!! cards, the host's `given_don_count` goes up by 1 and its `given_don_power` by 1,000. The Action (`give_don`) may be taken any number of times in the Main Phase, one DON!! card each. It is rejected, with the GameState unchanged, for a rested DON!! card, a DON!! card of the opponent or not in the cost area, a host that is not the acting Player's Leader or Character in the Character area, and a Player who is not the Active Player. See *Given DON!! cards*.
 
 ### Attack
 
 Listed only when the Active Player's `first_turn_over` is true: no Player attacks on their own first Turn (Turn 1 for Player 0, Turn 2 for Player 1), and this holds for both kinds of attacker below.
 
-- The **attacker** is an untapped creature of the acting Player that was not played this Turn (or that has `rush`, see *Rush*), or the acting Player's untapped Leader.
-- The **target** is a tapped creature of the opponent, or the opponent's Leader. A Leader can always be attacked, tapped or not.
+- The **attacker** is an active Character of the acting Player that was not played this Turn (or that has `rush`, see *[Rush]*), or the acting Player's active Leader.
+- The **target** is a rested Character of the opponent, or the opponent's Leader. A Leader can always be attacked, rested or not.
 
-Cost: the attacker taps, even when nothing else happens, and the Player's `attacking` becomes true. The rest of the attack does not happen yet: it is pushed onto the Stack and opens the window `battle` for the defender (see *Battle*); the abilities that wake when the attack is declared resolve right after it is pushed (see *Abilities*), before the defender can act, and the attack **resolves** when the defender passes with the attack on top of the Stack. Then the attack **wins** when the attacker's **boosted power**, its `power` plus its `boosts`, is at least the **defending power**, the target's `power` plus the Battle Bonus (a tie wins; the target's `boosts` are not added). The target is the one the attack names, or the blocker if the attack was blocked. Then:
-- a creature target returns as many cards from the top of its owner's Boost Zone to its owner's Mana Zone as its `boosts` (tapped, as they were tapped by the cost; none when `boosts` is 0, and then no card moves and nothing is drawn from an empty Boost Zone), its `boosts` becomes 0, and it goes to the top of its owner's Trash and keeps its instance state there;
-- a Leader target makes its owner draw: the top card of their Life Zone moves to their Hand (the Life Card is moved face-up, so its owner sees it and the other Player sees only that a card moved). "Their" is the target's owner, which with exactly 2 Players is the attack's controller's opponent (`player: opponent`, ADR-0071; the attack resolves in the defender's `Pass`, so the acting Player there is the defender). If the Life Zone is empty the draw finds no card and the owner loses (see *Win Conditions*).
+Cost: the attacker rests, even when nothing else happens, and the Player's `attacking` becomes true. The rest of the attack does not happen yet: it is pushed onto the Stack and opens the window `battle` for the defender (see *Battle*); the abilities that wake when the attack is declared resolve right after it is pushed (see *Abilities*), before the defender can act, and the attack **resolves** when the defender passes with the attack on top of the Stack. Then the attack **wins** when the attacker's **attack power**, its `power` plus its `given_don_power`, is at least the **defending power**, the target's `power` plus the Battle Bonus (a tie wins; the target's given DON!! cards are not added). The target is the one the attack names, or the blocker if the attack was blocked. Then:
+- a Character target is **K.O.'d**: as many cards from the top of its owner's given DON!! cards as its `given_don_count` return to its owner's cost area (rested, as they were rested by the cost; none when `given_don_count` is 0, and then no card moves and nothing is drawn from an empty zone), its `given_don_count` and `given_don_power` become 0, and it goes to the top of its owner's trash and keeps its instance state there;
+- a Leader target makes its owner draw: the top card of their Life area moves to their hand (the Life Card is moved face-up, so its owner sees it and the other Player sees only that a card moved). "Their" is the target's owner, which with exactly 2 Players is the attack's controller's opponent (`player: opponent`, ADR-0071; the attack resolves in the defender's `Pass`, so the acting Player there is the defender). If the Life area is empty the draw finds no card and the owner loses (see *Win Conditions*).
 
-An attack whose attacker's boosted power is below the defending power itself changes nothing, when it resolves, but the attacker's tap (its cost) and the Battle states (a when-attacking draw may already have happened when the attack was declared): whatever the result, the last effects of the attack set `battle_bonus` to 0, `blocked` to false and `attacking` to false, in that order.
+An attack whose attacker's attack power is below the defending power itself changes nothing, when it resolves, but the attacker's resting (its cost) and the Battle states (a [When Attacking] draw may already have happened when the attack was declared): whatever the result, the last effects of the attack set `battle_bonus` to 0, `blocked` to false and `attacking` to false, in that order.
 
 ### Block
 
-A creature of the acting Player's own Field that is a `blocker`, in the window of an attack of the opponent, once per Battle: the Player's opponent has `attacking` true and that opponent's `blocked` (the attacker's, the Player who holds the Battle) is false, which only the defender of an attack in its window satisfies (a second block, a creature that is not a `blocker` and the attacker are rejected, with the GameState unchanged). Cost: the blocker taps, which must be untapped, and `blocked` becomes true. Effect, when the item resolves: the blocker becomes the target of the attack (the Rebind effect, ADR-0074), and `battle_bonus` becomes 0, so a counter applies to the defending card of the moment it is played.
+A Character of the acting Player's own Character area that has [Blocker], in the window of an attack of the opponent, once per Battle: the Player's opponent has `attacking` true and that opponent's `blocked` (the attacker's, the Player who holds the Battle) is false, which only the defender of an attack in its window satisfies (a second block, a Character without [Blocker] and the attacker are rejected, with the GameState unchanged). Cost: the blocker rests, which must be active, and `blocked` becomes true. Effect, when the item resolves: the blocker becomes the target of the attack (the Rebind effect, ADR-0074), and `battle_bonus` becomes 0, so a counter applies to the defending card of the moment it is played.
 
 ### Counter
 
-A creature of the acting Player's own Hand with a `counter` above 0, in the window of an attack of the opponent, any number of times. Cost: the card moves to the top of its owner's Trash, which is public, so the Stack shows it. Effect, when the item resolves: `battle_bonus` goes up by the card's `counter`. It is rejected, with the GameState unchanged, for a card with `counter` 0, a card not in the Hand and the attacker.
+A Character of the acting Player's own hand with a `counter` above 0, in the window of an attack of the opponent, any number of times. Cost: the card moves to the top of its owner's trash, which is public, so the Stack shows it. Effect, when the item resolves: `battle_bonus` goes up by the card's `counter`. It is rejected, with the GameState unchanged, for a card with `counter` 0, a card not in the hand and the attacker.
 
 ### Activate
 
-The Active Player uses an activated ability of their Leader or of one of their creatures on the Field, in Main, while the Stack is empty, with `Action::Activate { player, card, ability }` (ADR-0076): a **Phase Activate**. The phase `main` declares `abilities: true`; no other phase and no window does, so an Activate is rejected in the window `battle` (`AbilitiesNotInWindow`), in the Start and End phases (no Player acts there) and by the other Player (`NotDecidingPlayer`). The ability must exist (`NotAnActivatedAbility`), the card must be the acting Player's own (`NotCardOwner`) and in the Leader Zone or the Field (`CardNotInZone`, naming the Leader Zone, otherwise), in this order. The ability's `if` must hold (`AbilityConditionNotMet`), then its cost is paid in order (`CardAlreadyTapped`, `NotEnoughUntappedCards`), and the rejection of any of them changes nothing and has no Events.
+The Active Player uses an [Activate: Main] ability of their Leader or of one of their Characters in the Character area, in the Main Phase, while the Stack is empty, with `Action::Activate { player, card, ability }` (ADR-0076): a **Phase Activate**. The phase `main` declares `abilities: true`; no other phase and no window does, so an Activate is rejected in the window `battle` (`AbilitiesNotInWindow`), in the Refresh, Draw, DON!! and End Phases (no Player acts there) and by the other Player (`NotDecidingPlayer`). The ability must exist (`NotAnActivatedAbility`), the card must be the acting Player's own (`NotCardOwner`) and in the Leader area or the Character area (`CardNotInZone`, naming the Leader area, otherwise), in this order. The ability's `if` must hold (`AbilityConditionNotMet`), then its cost is paid in order (`CardAlreadyTapped`, `NotEnoughUntappedCards`), and the rejection of any of them changes nothing and has no Events.
 
-A Phase Activate **resolves at once**, in its own transition: the cost Events, then the ability's effects with the card as `self`, then the triggers they wake, then the win conditions. Nothing is pushed on the Stack, no window opens, Priority is not set, and the ability does not Fizzle, even if a cost moved its card. The Active Player is still in Main afterwards and may take another action.
+A Phase Activate **resolves at once**, in its own transition: the cost Events, then the ability's effects with the card as `self`, then the triggers they wake, then the win conditions. Nothing is pushed on the Stack, no window opens, Priority is not set, and the ability does not Fizzle, even if a cost moved its card. The Active Player is still in the Main Phase afterwards and may take another action.
 
-**Once per Turn** is the ability's own rule, not the engine's: it reads the card's `ability_used`, its first effect sets it to true, and the End phase sets it back to false for the Active Player's Leader and creatures on the Field, so the card's controller may use it again on their next Turn (`AbilityConditionNotMet` for a second use in a Turn). An ability without that state is limited by its cost alone.
+**[Once Per Turn]** is the ability's own rule, not the engine's: it reads the card's `ability_used`, its first effect sets it to true, and the End Phase sets it back to false for the Active Player's Leader and Characters in the Character area, so the card's controller may use it again on their next Turn (`AbilityConditionNotMet` for a second use in a Turn). An ability without that state is limited by its cost alone.
 
 The shipped abilities:
-- `keeper_odran` (Leader), once per Turn: the cost taps 2 untapped cards of the Mana Zone, and the Player draws 1 card from the Deck to the Hand.
-- `tinker_mole` (creature, not once per Turn): the cost taps the mole itself, and the Player moves 1 card from the top of the Mana Deck to the Mana Zone, so it is limited to once between two untaps, as the Start phase untaps it. With the Mana Deck empty the cost is still paid and nothing moves (the transition records `DrawFromEmptyZone`); that is no loss.
-- `rune_scribe` (creature), once per Turn: the cost taps 1 untapped card of the Mana Zone, and the scribe untaps itself, so it may attack again this Turn (untapping does not lift the rule that a creature played this Turn does not attack, unless it has `rush`).
+- `keeper_odran` (Leader), [Once Per Turn]: the cost rests 2 active cards of the cost area, and the Player draws 1 card from the Deck to the hand.
+- `tinker_mole` (Character, not once per Turn): the cost rests the mole itself, and the Player moves 1 card from the top of the DON!! deck to the cost area, so it is limited to once between two Refresh Phases, which set it active. With the DON!! deck empty the cost is still paid and nothing moves (the transition records `DrawFromEmptyZone`); that is no loss.
+- `rune_scribe` (Character), [Once Per Turn]: the cost rests 1 active card of the cost area, and the scribe sets itself active, so it may attack again this Turn (being active does not lift the rule that a Character played this Turn does not attack, unless it has `rush`).
 
-The Legal Actions of Main are the Declared Actions, then the Activates of the Active Player's cards in the Leader Zone and the Field that `transition` accepts, in ascending Card Instance Id and then Ability Index. An ability that is used up, whose cost taps its own card while that card is tapped (`tinker_mole`) or whose cost cannot be paid is not listed.
+The Legal Actions of the Main Phase are the Declared Actions, then the Activates of the Active Player's cards in the Leader area and the Character area that `transition` accepts, in ascending Card Instance Id and then Ability Index. An ability that is used up, whose cost rests its own card while that card is rested (`tinker_mole`) or whose cost cannot be paid is not listed.
 
 ### Pass Turn
 
-Ends the Turn: the Active Player's End phase runs, then the next Player in seat order begins their Turn, and their Start phase begins at once, in the same transition, so the Game always waits in the Active Player's Main until it ends, except in a Battle window, which is inside that Main and where the Player with Priority decides (the defender Blocks, Counters or Passes; after a response the attacker decides its Pass).
+Ends the Turn: the Active Player's End Phase runs, then the next Player in seat order begins their Turn, and their Refresh, Draw and DON!! Phases run at once, in the same transition, so the Game always waits in the Active Player's Main Phase until it ends, except in a Battle window, which is inside that Main Phase and where the Player with Priority decides (the defender Blocks, Counters or Passes; after a response the attacker decides its Pass).
 
 ## Win Conditions
 
 In this order, both for the Player whose zone was found empty (`loser: owner`):
 
-1. `life_out`: a draw from an empty Life Zone, which a winning attack on a Leader with no Life Card left makes. A Life Zone that is at 0 is not a loss by itself: the Player loses by the hit that finds it empty, so a Leader of `life` 4 is taken by five winning hits.
-2. `deck_out`: a draw from an empty Deck, which the Start phase makes, or a draw by an ability (`herald_finch` on play, `raider_wolf` or `marshal_veyra` when attacking, `keeper_odran` in Main).
+1. `life_out`: a draw from an empty Life area, which a winning attack on a Leader with no Life Card left makes. A Life area that is at 0 is not a loss by itself: the Player loses by the hit that finds it empty, so a Leader of `life` 4 is taken by five winning hits.
+2. `deck_out`: a draw from an empty Deck, which the Draw Phase makes, or a draw by an ability (`herald_finch` [On Play], `raider_wolf` or `marshal_veyra` [When Attacking], `keeper_odran` [Activate: Main]).
 
-The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Start phase finds the Deck empty, that Turn's Start phase still finishes (its mana moves), the Game enters Main, and only then, at the end of the transition, the win conditions are checked and the Game ends. A draw by an ability finding the Deck empty ends the Game the same way, at the end of the transition that ran the ability. The Game ends at once: no action is accepted afterwards.
+The win conditions are checked after every action and at the end of Game creation, once per transition and after everything the transition runs, including the automatic phases it triggers. For example, if passing the Turn begins a Turn whose Draw Phase finds the Deck empty, the DON!! Phase still runs (the DON!! cards move), the Game enters the Main Phase, and only then, at the end of the transition, the win conditions are checked and the Game ends. A draw by an ability finding the Deck empty ends the Game the same way, at the end of the transition that ran the ability. The Game ends at once: no action is accepted afterwards.
 
-**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Start phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead), and in the abilities that draw a card for their controller when it is the Active Player who acts (an on-play ability in their own `play_creature`, a when-attacking ability in their own `attack`, `keeper_odran` in their own Phase Activate; the abilities of the other Player draw from the Deck only when they enter the Field, attack or are used in Main, which only the Active Player does); a draw from the Life Zone happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Start phase and no ability draws from the Deck in it (a when K.O.'d ability and `tinker_mole` draw from the Mana Deck, whose empty zone is no loss). So no transition holds both, and each holds one Player's loss at most.
+**No Game is drawn.** A drawn Game needs two Players to lose in one transition. A draw from the Deck happens only in the Draw Phase, which an `end_turn` transition runs for its new Active Player alone (the starting Player does not draw on Turn 1, and a setup draw from an empty zone fails creation instead), and in the abilities that draw a card for their controller when it is the Active Player who acts (an [On Play] ability in their own `play_character`, a [When Attacking] ability in their own `attack`, `keeper_odran` in their own Phase Activate; the abilities of the other Player draw from the Deck only when they enter the Character area, attack or are used in the Main Phase, which only the Active Player does); a draw from the Life area happens only when an `attack` resolves, in the Pass of its defender, for the defender alone, and a Pass runs no Draw Phase and no ability draws from the Deck in it (an [On K.O.] ability and `tinker_mole` draw from the DON!! deck, whose empty zone is no loss). So no transition holds both, and each holds one Player's loss at most.
 
 ## Battle
 
@@ -179,60 +187,60 @@ Outside an attack no window is open: the Stack is empty and `Pass` is not listed
 
 ## Abilities
 
-Card effects act in two Active Zones, the Leader Zone and the Field, in that order (ADR-0075): a Leader's or a creature's continuous, triggered and activated effects are active from either, and from no other zone. The shipped abilities are original and use the moments below.
+Card effects act in two Active Zones, the Leader area and the Character area, in that order (ADR-0075): a Leader's or a Character's continuous, triggered and activated effects are active from either, and from no other zone. The shipped abilities are our own and use the moments below.
 
 | Moment | When it happens | Where the card is | Shipped by |
 |---|---|---|---|
-| **On play** | the creature enters the Field (`enter: field`) | the Field | `herald_finch` draws a card; `ash_viper` defeats an opponent's creature of power 3 or less that its controller chooses (nothing is asked when none qualifies), as an attack defeats it: its boosted cards return tapped to its owner's Mana Zone, its `boosts` become 0, and it goes to the Trash |
-| **When attacking** | its card is declared as an attacker, so in the attack's own transition, after the cost and before the defender's window | the Leader Zone or the Field | `marshal_veyra` draws a card if she has at most 3 cards in her Hand; `raider_wolf` draws a card |
-| **When K.O.'d** | the card moves from the Field to the Trash, whether a battle or an effect moved it | the Trash (wherever the card is when the move is scanned) | `grave_beetle`: its controller moves a card from the top of the Mana Deck to the Mana Zone (nothing happens when the Mana Deck is empty, and that is no loss) |
-| **During your Turn** | the effect is active while it is its owner's Turn and its carrier is in an Active Zone | the Leader Zone or the Field | `oracle_brisel` has +1 power; `banner_squire` gives its controller's Leader +1 power |
-| **In Main** | the Active Player uses it (see *Activate*), at once | the Leader Zone or the Field | `keeper_odran` (once per Turn), `tinker_mole`, `rune_scribe` (once per Turn) |
+| **[On Play]** | the Character enters the Character area (`enter: character_area`) | the Character area | `herald_finch` draws a card; `ash_viper` K.O.s an opponent's Character of power 3000 or less that its controller chooses (nothing is asked when none qualifies), as an attack K.O.s it: its given DON!! cards return rested to its owner's cost area, its `given_don_count` and `given_don_power` become 0, and it goes to the trash |
+| **[When Attacking]** | its card is declared as an attacker, so in the attack's own transition, after the cost and before the defender's window | the Leader area or the Character area | `marshal_veyra` draws a card if she has at most 3 cards in her hand; `raider_wolf` draws a card |
+| **[On K.O.]** | the card moves from the Character area to the trash, whether a battle or an effect moved it | the trash (wherever the card is when the move is scanned) | `grave_beetle`: its controller moves a card from the top of the DON!! deck to the cost area (nothing happens when the DON!! deck is empty, and that is no loss) |
+| **[Your Turn]** | the effect is active while it is its owner's Turn and its carrier is in an Active Zone | the Leader area or the Character area | `oracle_brisel` has +1000 power; `banner_squire` gives its controller's Leader +1000 power |
+| **[Activate: Main]** | the Active Player uses it (see *Activate*), at once | the Leader area or the Character area | `keeper_odran` ([Once Per Turn]), `tinker_mole`, `rune_scribe` ([Once Per Turn]) |
 
-Order. A when-attacking ability resolves in the transition of the attack, before the defender holds Priority, so the defender sees its effects; a block does not wake it (a block pushes the `block` item, and the Rebind that makes the blocker the target pushes nothing). A when-K.O.'d ability resolves after the effects that defeated the card have run to their end: in a battle, after the attack's comparison, the return of its boosted cards, the move to the Trash and the clearing of the Battle, all in the defender's Pass; in an effect, after the effect's own Events, in the same transition. A card that moves from the Hand to the Trash (a counter, a discard) is not K.O.'d.
+Order. A [When Attacking] ability resolves in the transition of the attack, before the defender holds Priority, so the defender sees its effects; a block does not wake it (a block pushes the `block` item, and the Rebind that makes the blocker the target pushes nothing). An [On K.O.] ability resolves after the effects that K.O.'d the card have run to their end: in a battle, after the attack's comparison, the return of its given DON!! cards, the move to the trash and the clearing of the Battle, all in the defender's Pass; in an effect, after the effect's own Events, in the same transition. A card that moves from the hand to the trash (a counter, a discard) is not K.O.'d.
 
-**During your Turn** reads the Turn: it holds while a Turn is in progress and the Active Player is the card's owner. It is a derived read, never a Player state. A modifier reads base values only, so `banner_squire` and `oracle_brisel` add to the power an attack compares (the attacker's Turn is its owner's, so a Leader that attacks has the bonus; a target never does).
+**[Your Turn]** reads the Turn: it holds while a Turn is in progress and the Active Player is the card's owner. It is a derived read, never a Player state. A modifier reads base values only, so `banner_squire` and `oracle_brisel` add to the power an attack compares (the attacker's Turn is its owner's, so a Leader that attacks has the bonus; a target never does).
 
-## Rush
+## [Rush]
 
-A creature with `rush` may attack on the Turn it was played. It never attacks on its owner's own first Turn (Turn 1 for Player 0, Turn 2 for Player 1): no Player attacks before their own first Turn is over, for any attacker. Rush changes nothing else: it must be untapped.
+A Character with [Rush] (`rush`) may attack on the Turn it was played. It never attacks on its owner's own first Turn (Turn 1 for Player 0, Turn 2 for Player 1): no Player attacks before their own first Turn is over, for any attacker. Rush changes nothing else: it must be active.
 
-## Boosting
+## Given DON!! cards
 
-A boost is a mana card moved to the Boost Zone and counted on a host (the **Boost** action). Each card attached gives the host **+1 power**: the number is fixed at 1 (ADR-0073; powers are 1 to 8 and there is no multiplication, so no catalog field carries it). The power is read in the attack comparison only, as the **boosted power** of the attacker (the defending power adds the Battle Bonus, not a boost). The attacker is always the Active Player's and the target never is, so a boost counts **during its owner's Turn only**: a boosted target is hit by its base `power`, and the boost of an attacker disappears at its owner's next Start. It is not a Field Modifier: no card carries it and `modify.amount` stays an integer.
+A given DON!! card is a DON!! card moved to its Player's given DON!! cards and counted on a host (the **Give DON!!** action). Each card given adds **1,000 power** to the host: the number is fixed (ADR-0073, ADR-0081). The expression language has `add` and `sub` and no multiplication, so the host keeps two int states that change together: `given_don_count`, which the return of the cards reads, and `given_don_power`, 1,000 times the count, which the attack comparison adds. The power is read in the attack comparison only, as the **attack power** of the attacker (the defending power adds the Battle Bonus, not a DON!! card). The attacker is always the Active Player's and the target never is, so a given DON!! card counts **during its owner's Turn only**: a target with given DON!! cards is hit by its base `power`, and those of an attacker go back at its owner's next Refresh Phase. It is not a Field Modifier: no card carries it and `modify.amount` stays an integer.
 
-The attached cards are the Boost Zone's cards and the hosts hold only a count, `boosts`: which card is attached to which host is not kept, and the Boost Zone of a Player holds as many cards as the `boosts` of their Leader and creatures on the Field add up to. Three things return the cards to their owner's Mana Zone:
-- **The owner's Start**: all of them, untapped, before the untap step, with every host's `boosts` set to 0.
-- **A defeated host**: a creature defeated by an attack returns as many cards from the top of its owner's Boost Zone as its `boosts`, tapped (they were tapped by the cost), at the moment it is defeated, with its `boosts` set to 0 before it moves to the Trash. They are the top cards, whichever host they were counted on.
-- **A host defeated by an effect**: a creature that `ash_viper` defeats returns its cards the same way, tapped, with its `boosts` set to 0 before it moves to the Trash.
+The given cards are the cards of the given DON!! zone and the hosts hold only a count: which card was given to which host is not kept, and the given DON!! cards of a Player are as many as the `given_don_count` of their Leader and Characters in the Character area add up to. Three things return the cards to their owner's cost area:
+- **The owner's Refresh Phase**: all of them, active, before the step that sets the cards active, with every host's `given_don_count` and `given_don_power` set to 0.
+- **A K.O.'d host**: a Character defeated by an attack returns as many cards from the top of its owner's given DON!! cards as its `given_don_count`, rested (they were rested by the cost), at the moment it is defeated, with both states set to 0 before it moves to the trash. They are the top cards, whichever host they were given to.
+- **A host K.O.'d by an effect**: a Character that `ash_viper` K.O.s returns its cards the same way, rested, with both states set to 0 before it moves to the trash.
 
-A Leader is never removed from the Leader Zone, so a Leader's boosts return only at its owner's Start.
+A Leader is never removed from the Leader area, so a Leader's given DON!! cards return only at its owner's Refresh Phase.
 
 ## Not yet
 
-The rules this ruleset does not have yet are the `deferred` rows of the [conformance table](conformance.md), each with the roadmap ticket that brings it or `after this phase`. Among them: a hit of two damage and a hit that trashes the Life Card ([74]), a revealed Life Card's effect ([77]), Event cards, counter events included ([76]), Stage cards and the limit of creatures on the Field ([73]) and a redraw of the opening hand ([78]).
+The rules this ruleset does not have yet are the `deferred` rows of the [conformance table](conformance.md), each with the roadmap ticket that brings it or `after this phase`. Among them: a hit of two damage and a hit that trashes the Life Card ([74]), a revealed Life Card's [Trigger] ([77]), Event cards, counter events included ([76]), Stage cards and the limit of Characters in the Character area ([73]) and a redraw of the opening hand ([78]).
 
-Activated abilities in the opponent's Turn, in a window or of a card that is neither a Leader nor a creature (except a Stage card's, which come with [73]), and a once-per-Turn ability in a window (it would need a cost on the card's own state: a window's ability goes on the Stack and its effects run later), are not planned, and nor are abilities of mana cards. The attacker responding to a block or a counter and windows opened by anything but an attack are not planned in version 4. An attack that cannot resolve (a Fizzle) would leave the Battle set: no rule of the Leader Ruleset moves a card of the Opening Item while the window is open (no ability is usable in `battle` (the window has no `abilities`, and a Phase Activate needs an empty Stack), the when-attacking abilities only draw, a when K.O.'d ability runs after the item resolved and a counter moves an unbound card), so it cannot happen, and `docs/adr/open-items.md` carries it for the first ticket whose catalog lets a bound card leave while the window is open. Boosting during the opponent's Turn and moving attached cards between hosts are not planned.
+Activated abilities in the opponent's Turn, in a window or of a card that is neither a Leader nor a Character (except a Stage card's, which come with [73]), and a [Once Per Turn] ability in a window (it would need a cost on the card's own state: a window's ability goes on the Stack and its effects run later), are not planned, and nor are abilities of DON!! cards. The attacker responding to a block or a counter and windows opened by anything but an attack are not planned in version 5. An attack that cannot resolve (a Fizzle) would leave the Battle set: no rule of the Leader Ruleset moves a card of the Opening Item while the window is open (no ability is usable in `battle` (the window has no `abilities`, and a Phase Activate needs an empty Stack), the [When Attacking] abilities only draw, an [On K.O.] ability runs after the item resolved and a counter moves an unbound card), so it cannot happen, and `docs/adr/open-items.md` carries it for the first ticket whose catalog lets a bound card leave while the window is open. Giving DON!! cards during the opponent's Turn and moving given cards between hosts are not planned.
 
 ## Glossary: Leader Ruleset
 
-- **Leader**: the card that leads a Player. It attacks like a creature, and a winning attack on it moves a Life Card.
-- **Life Zone**: the hidden zone of a Player's Life Cards, dealt at setup by the Leader's `life`.
-- **Life Card**: a card of a Life Zone.
+- **Leader**: the card that leads a Player. It attacks like a Character, and a winning attack on it moves a Life Card.
+- **Life area**: the hidden zone of a Player's Life Cards, dealt at setup by the Leader's `life`.
+- **Life Card**: a card of a Life area.
 - **Setup Count**: the `count` of a setup draw that is not a literal; here the `life` of the Player's one Leader. The general definition is in `CONTEXT.md` (ADR-0070).
-- **Mana**: the cards of the Mana Zone, tapped to pay a creature's `cost` or to boost.
-- **Boost**: the action that moves an untapped mana card to the Boost Zone and counts it on a host.
-- **Boost Zone**: the public, ordered zone of the mana cards attached to a Player's hosts.
-- **Host**: any Leader of a Player, or creature of a Player on the Field, that a Boost can target, with attached cards or not; it counts them in `boosts`.
-- **Boosted power**: an attacker's `power` plus its `boosts`, read in the attack comparison.
-- **Active Zones**: the Leader Zone and the Field, where card effects act (ADR-0075).
-- **On play**, **When attacking**, **When K.O.'d**, **During your Turn**, **In Main**: the moments of abilities (see *Abilities*).
-- **Phase Activate**: an `Activate` taken by the Active Player in Main, with the Stack empty, that resolves at once and pushes nothing (ADR-0076). The general definition is in `CONTEXT.md`.
-- **Once-per-Turn Ability**: an ability that cannot be used a second time in a Turn: its `if` reads the card's `ability_used`, its `do` sets it, and the End phase clears it (ADR-0076). The general definition is in `CONTEXT.md`.
-- **Rush**: the keyword `rush` of a creature, which lets it attack on the Turn it was played.
+- **DON!! card**: a card of the DON!! deck or the cost area, rested to pay a Character's `cost` or given to a host.
+- **Give DON!!**: the action that moves an active DON!! card to the given DON!! cards and counts it on a host.
+- **Given DON!! cards**: the public, ordered zone of the DON!! cards given to a Player's hosts.
+- **Host**: any Leader of a Player, or Character of a Player in the Character area, that can be given a DON!! card, with given cards or not; it counts them in `given_don_count`.
+- **Attack power**: an attacker's `power` plus its `given_don_power`, read in the attack comparison.
+- **Active Zones**: the Leader area and the Character area, where card effects act (ADR-0075).
+- **[On Play]**, **[When Attacking]**, **[On K.O.]**, **[Your Turn]**, **[Activate: Main]**: the moments of abilities (see *Abilities*).
+- **Phase Activate**: an `Activate` taken by the Active Player in the Main Phase, with the Stack empty, that resolves at once and pushes nothing (ADR-0076). The general definition is in `CONTEXT.md`.
+- **Once-per-Turn Ability** ([Once Per Turn]): an ability that cannot be used a second time in a Turn: its `if` reads the card's `ability_used`, its `do` sets it, and the End Phase clears it (ADR-0076). The general definition is in `CONTEXT.md`.
+- **[Rush]**: the keyword `rush` of a Character, which lets it attack on the Turn it was played.
 - **Battle**: the three Player states `attacking`, `blocked` and `battle_bonus` of an attacking Player, from the attack's cost to its resolution.
 - **Battle Bonus**: the counter values added to the defending card since it last changed, `battle_bonus`; the defending power is the target's `power` plus it.
-- **Blocker**: a creature with `blocker` true, which a defender may block an attack with.
-- **Counter**, **Counter Value**: the action that trashes a creature of the defender's Hand to add its `counter` to the Battle Bonus; the `counter` field of a creature.
+- **[Blocker]**: a Character with `blocker` true, which a defender may block an attack with.
+- **Counter**, **Counter Value**: the action that trashes a Character of the defender's hand to add its `counter` to the Battle Bonus; the `counter` field of a Character.
 - **Opening Item**: the bottom item of the Stack, the one the attack pushed, whose target a Block rebinds. The general definition is in `CONTEXT.md` (ADR-0074).
-- **Draw Count**: the `count` of a `draw` effect, an int Expression (`{ ref: target.boosts }` returns a defeated host's cards). The general definition is in `CONTEXT.md` (ADR-0072).
+- **Draw Count**: the `count` of a `draw` effect, an int Expression (`{ ref: target.given_don_count }` returns a K.O.'d host's cards). The general definition is in `CONTEXT.md` (ADR-0072).

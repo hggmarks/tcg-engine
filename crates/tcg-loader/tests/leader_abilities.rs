@@ -1,16 +1,16 @@
-//! Acceptance tests for ticket [66] (#169, ADR-0075): creature abilities in the Leader Ruleset v3
-//! (`rulesets/leader-ruleset/`). The Leader Zone and the Field are its two Active Zones. The
-//! abilities: on play (`enter`), when attacking (`pushed` on the attack's `attacker`), when K.O.'d
-//! (`moved` from the Field to the Trash, resolving wherever the card is), continuous during its
-//! owner's Turn (`own_turn`) and rush (a creature field `rush` that lets a creature attack on its
-//! Turn of play, never on its owner's own first Turn).
+//! Acceptance tests for ticket [66] (#169, ADR-0075), in the terms and numbers of ticket [70]
+//! (ADR-0081): Character abilities in the Leader Ruleset (`rulesets/leader-ruleset/`). The Leader
+//! area and the Character area are its two Active Zones. The abilities: [On Play] (`enter`), [When
+//! Attacking] (`pushed` on the attack's `attacker`), [On K.O.] (`moved` from the Character area to the
+//! Trash, resolving wherever the card is), continuous [Your Turn] (`own_turn`) and [Rush] (a Character
+//! field `rush` that lets a Character attack on its Turn of play, never on its owner's own first Turn).
 //!
 //! The tests load the real ruleset with the real catalog plus test-only cards appended to its text
-//! (`TEST_CARDS`), both seats playing a 50-card main deck made of the real new creatures and the
+//! (`TEST_CARDS`), both seats playing a 50-card main deck made of the real new Characters and the
 //! test ones (the ruleset text edited to allow 50 copies). A scene is arranged by applying Events to
 //! the GameState, as an arrangement is not a transition and wakes no trigger: the hands are put
 //! back in the deck and each test brings the cards it needs into the zones it needs. Turn 1, seat 0
-//! acts, with one untapped mana card.
+//! acts, with one active DON!! card.
 //!
 //! The Event Traces are asserted whole, as literals read off the rules of the ticket.
 
@@ -35,24 +35,25 @@ const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-cata
 
 /// The cards only these tests need, appended to the real catalog.
 ///
-/// - `bright_leader`: a Leader that adds 2 to its own power while it is in an Active Zone.
-/// - `proud_leader`: a Leader that adds 1 to its own power during its owner's Turn.
-/// - `sage_leader` and `sage`: a Leader and a creature with an activated ability that draws a card.
-/// - `bright_imp`: a creature that adds 2 to its own power.
-/// - `aura_imp`: a creature that adds 1 to the power of the creatures of its owner's Field.
+/// - `bright_leader`: a Leader that adds 2000 to its own power while it is in an Active Zone.
+/// - `proud_leader`: a Leader that adds 1000 to its own power during its owner's Turn.
+/// - `sage_leader` and `sage`: a Leader and a Character with an activated ability that draws a card.
+/// - `bright_imp`: a Character that adds 2000 to its own power.
+/// - `aura_imp`: a Character that adds 1000 to the power of the Characters of its owner's Character
+///   area.
 /// - `sentinel`: a blocker that draws a card for its controller when an attack is pushed with it as
 ///   the `target`.
 const TEST_CARDS: &str = "
-  - { id: bright_leader, type: leader, fields: { name: \"Bright Leader\", power: 5, life: 4 }, effects: [ { while: true, modify: { field: power, amount: 2 } } ] }
-  - { id: proud_leader, type: leader, fields: { name: \"Proud Leader\", power: 5, life: 4 }, effects: [ { while: { own_turn: {} }, modify: { field: power, amount: 1 } } ] }
-  - { id: sage_leader, type: leader, fields: { name: \"Sage Leader\", power: 5, life: 4 }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
-  - { id: bright_imp, type: creature, fields: { name: \"Bright Imp\", cost: 1, power: 1, counter: 0, blocker: false, rush: false }, effects: [ { while: true, modify: { field: power, amount: 2 } } ] }
-  - { id: aura_imp, type: creature, fields: { name: \"Aura Imp\", cost: 1, power: 1, counter: 0, blocker: false, rush: false }, effects: [ { while: true, scope: { zone: field, card_type: creature }, modify: { field: power, amount: 1 } } ] }
-  - { id: sage, type: creature, fields: { name: \"Sage\", cost: 1, power: 1, counter: 0, blocker: false, rush: false }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
-  - { id: sentinel, type: creature, fields: { name: \"Sentinel\", cost: 1, power: 3, counter: 0, blocker: true, rush: false }, effects: [ { on: { pushed: { action: attack, param: target } }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ]  }
+  - { id: bright_leader, type: leader, fields: { name: \"Bright Leader\", power: 5000, life: 4 }, effects: [ { while: true, modify: { field: power, amount: 2000 } } ] }
+  - { id: proud_leader, type: leader, fields: { name: \"Proud Leader\", power: 5000, life: 4 }, effects: [ { while: { own_turn: {} }, modify: { field: power, amount: 1000 } } ] }
+  - { id: sage_leader, type: leader, fields: { name: \"Sage Leader\", power: 5000, life: 4 }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
+  - { id: bright_imp, type: character, fields: { name: \"Bright Imp\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false }, effects: [ { while: true, modify: { field: power, amount: 2000 } } ] }
+  - { id: aura_imp, type: character, fields: { name: \"Aura Imp\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false }, effects: [ { while: true, scope: { zone: character_area, card_type: character }, modify: { field: power, amount: 1000 } } ] }
+  - { id: sage, type: character, fields: { name: \"Sage\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
+  - { id: sentinel, type: character, fields: { name: \"Sentinel\", cost: 1, power: 3000, counter: 0, blocker: true, rush: false }, effects: [ { on: { pushed: { action: attack, param: target } }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ]  }
 ";
 
-/// How many of each creature a main deck holds: 50 cards in all.
+/// How many of each character a main deck holds: 50 cards in all.
 const DECK_COUNTS: [(&str, u32); 12] = [
     ("spark_hound", 4),
     ("herald_finch", 4),
@@ -97,7 +98,7 @@ fn declared(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
 }
 
 fn play(seat: u32, card: CardInstanceId) -> Action {
-    declared(seat, "play_creature", &[card])
+    declared(seat, "play_character", &[card])
 }
 
 fn attack(seat: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -201,7 +202,7 @@ fn block_item(seat: u32, blocker: CardInstanceId) -> StackItem {
     StackItem {
         controller: p(seat),
         source: StackSource::Action(ActionId::new("block")),
-        bound: vec![bound("blocker", blocker, "field")],
+        bound: vec![bound("blocker", blocker, "character_area")],
     }
 }
 
@@ -234,7 +235,7 @@ fn rebound(blocker: CardInstanceId) -> Event {
     Event::OpeningItemRebound {
         param: ParamName::new("target"),
         card: blocker,
-        zone: zone("field"),
+        zone: zone("character_area"),
     }
 }
 
@@ -258,7 +259,7 @@ fn ruleset_text(abilities: bool) -> String {
 }
 
 /// The real Leader Ruleset with the test cards in its catalog, and a legal Deck List per seat: the
-/// given Leader, the 50-card test main deck and the 10 mana cards.
+/// given Leader, the 50-card test main deck and the 10 DON!! cards.
 fn fixture(leaders: [&str; 2], abilities: bool) -> (DeclarativeRuleset, Vec<DeckList>) {
     let definition =
         load_ruleset_definition(&ruleset_text(abilities)).expect("the Leader Ruleset loads");
@@ -279,9 +280,9 @@ fn fixture(leaders: [&str; 2], abilities: bool) -> (DeclarativeRuleset, Vec<Deck
       - {{ card: {leader}, count: 1 }}
   - input: main_deck
     cards:
-{main_deck}  - input: mana_deck
+{main_deck}  - input: don_deck
     cards:
-      - {{ card: mana, count: 10 }}
+      - {{ card: don, count: 10 }}
 "
             );
             load_deck_list(ruleset.definition(), ruleset.catalog(), &yaml)
@@ -292,8 +293,8 @@ fn fixture(leaders: [&str; 2], abilities: bool) -> (DeclarativeRuleset, Vec<Deck
     (ruleset, decks)
 }
 
-/// The two real Leaders: `marshal_veyra` for seat 0 (when attacking: draw), `oracle_brisel` for seat 1
-/// (+1 power during her own Turn).
+/// The two real Leaders: `marshal_veyra` for seat 0 ([When Attacking]: draw), `oracle_brisel` for seat 1
+/// ([Your Turn] +1000 power).
 const REAL_LEADERS: [&str; 2] = ["marshal_veyra", "oracle_brisel"];
 
 /// A Game in progress: its GameState and every Event since the Empty GameState, which an Observer
@@ -368,27 +369,29 @@ impl<'a> Game<'a> {
         self.bring_from(definition, seat, "deck", to)
     }
 
-    /// Moves `count` more mana cards of `seat` from the Mana Deck to the Mana Zone.
-    fn add_mana(&mut self, seat: u32, count: usize) {
+    /// Moves `count` more DON!! cards of `seat` from the DON!! deck to the cost area.
+    fn add_don(&mut self, seat: u32, count: usize) {
         for _ in 0..count {
             let card = *self
-                .zone(seat, "mana_deck")
+                .zone(seat, "don_deck")
                 .last()
-                .expect("the Mana Deck has a card");
-            self.arrange(vec![moved(card, seat, "mana_deck", "mana_zone")]);
+                .expect("the DON!! deck has a card");
+            self.arrange(vec![moved(card, seat, "don_deck", "cost_area")]);
         }
     }
 
-    /// Boosts `host` of `seat` once, as the Boost action leaves the scene: a mana card of the Mana
-    /// Deck in the Boost Zone, and `boosts` 1 on the host. Returns that mana card.
-    fn boost_once(&mut self, seat: u32, host: CardInstanceId) -> CardInstanceId {
+    /// Gives `host` of `seat` one DON!! card, as the `give_don` Action leaves the scene: a card of the
+    /// DON!! deck among the given DON!! cards, and the host counting 1 and adding 1000. Returns that
+    /// card.
+    fn give_once(&mut self, seat: u32, host: CardInstanceId) -> CardInstanceId {
         let card = *self
-            .zone(seat, "mana_deck")
+            .zone(seat, "don_deck")
             .last()
-            .expect("the Mana Deck has a card");
+            .expect("the DON!! deck has a card");
         self.arrange(vec![
-            moved(card, seat, "mana_deck", "boost_zone"),
-            state_became(host, "boosts", FieldValue::Int(1)),
+            moved(card, seat, "don_deck", "given_don"),
+            state_became(host, "given_don_count", FieldValue::Int(1)),
+            state_became(host, "given_don_power", FieldValue::Int(1000)),
         ]);
         card
     }
@@ -431,7 +434,7 @@ impl<'a> Game<'a> {
     }
 
     fn leader(&self, seat: u32) -> CardInstanceId {
-        self.zone(seat, "leader_zone")[0]
+        self.zone(seat, "leader_area")[0]
     }
 
     fn legal(&self) -> Vec<Action> {
@@ -473,23 +476,23 @@ fn derived_power(
 // ---- on play
 
 #[test]
-fn an_on_play_ability_draws_when_the_creature_enters_the_field() {
+fn an_on_play_ability_draws_when_the_character_enters_the_character_area() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
     let finch = game.bring("herald_finch", 0, "hand");
-    game.add_mana(0, 1);
-    let mana = game.zone(0, "mana_zone");
-    assert_eq!(mana.len(), 2);
+    game.add_don(0, 1);
+    let don = game.zone(0, "cost_area");
+    assert_eq!(don.len(), 2);
     let drawn = game.top(0, "deck");
 
-    // The cost taps the 2 mana cards, the play moves the finch and marks it, and the trigger the move
+    // The cost rests the 2 DON!! cards, the play moves the finch and marks it, and the trigger the move
     // woke draws one card for its controller.
     assert_eq!(
         game.act(play(0, finch)),
         vec![
-            tapped(mana[0]),
-            tapped(mana[1]),
-            moved(finch, 0, "hand", "field"),
+            tapped(don[0]),
+            tapped(don[1]),
+            moved(finch, 0, "hand", "character_area"),
             state_became(finch, "recently_played", FieldValue::Bool(true)),
             moved(drawn, 0, "deck", "hand"),
         ]
@@ -505,7 +508,7 @@ fn a_when_attacking_ability_resolves_before_the_defender_has_priority() {
     let mut game = Game::new(&ruleset, &decks, true);
     let (veyra, brisel) = (game.leader(0), game.leader(1));
     let drawn = game.top(0, "deck");
-    let life_top = game.top(1, "life");
+    let life_top = game.top(1, "life_area");
     let control = game.clone();
 
     // Marshal Veyra attacks with at most 3 cards in her hand (here 0): the cost Events, the push of
@@ -516,7 +519,7 @@ fn a_when_attacking_ability_resolves_before_the_defender_has_priority() {
         vec![
             tapped(veyra),
             battle_became(0, "attacking", FieldValue::Bool(true)),
-            pushed(attack_item(0, veyra, "leader_zone", brisel, "leader_zone")),
+            pushed(attack_item(0, veyra, "leader_area", brisel, "leader_area")),
             moved(drawn, 0, "deck", "hand"),
         ]
     );
@@ -526,12 +529,12 @@ fn a_when_attacking_ability_resolves_before_the_defender_has_priority() {
     assert_eq!(game.state.deciding_player(), p(1));
     assert_eq!(game.legal(), vec![pass(1)]);
 
-    // The Pass that resolves the attack fires nothing more: 5 against 5 is a hit on the Leader.
+    // The Pass that resolves the attack fires nothing more: 5000 against 5000 is a hit on the Leader.
     assert_eq!(
         game.act(pass(1)),
         vec![
-            resolved(attack_item(0, veyra, "leader_zone", brisel, "leader_zone")),
-            moved(life_top, 1, "life", "hand"),
+            resolved(attack_item(0, veyra, "leader_area", brisel, "leader_area")),
+            moved(life_top, 1, "life_area", "hand"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -555,17 +558,17 @@ fn a_when_attacking_ability_resolves_before_the_defender_has_priority() {
         vec![
             tapped(veyra),
             battle_became(0, "attacking", FieldValue::Bool(true)),
-            pushed(attack_item(0, veyra, "leader_zone", brisel, "leader_zone")),
+            pushed(attack_item(0, veyra, "leader_area", brisel, "leader_area")),
         ],
         "a false `if` emits nothing"
     );
 }
 
 #[test]
-fn a_creature_with_a_when_attacking_ability_draws_when_it_attacks() {
+fn a_character_with_a_when_attacking_ability_draws_when_it_attacks() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
-    let wolf = game.bring("raider_wolf", 0, "field");
+    let wolf = game.bring("raider_wolf", 0, "character_area");
     let brisel = game.leader(1);
     let drawn = game.top(0, "deck");
 
@@ -574,7 +577,13 @@ fn a_creature_with_a_when_attacking_ability_draws_when_it_attacks() {
         vec![
             tapped(wolf),
             battle_became(0, "attacking", FieldValue::Bool(true)),
-            pushed(attack_item(0, wolf, "field", brisel, "leader_zone")),
+            pushed(attack_item(
+                0,
+                wolf,
+                "character_area",
+                brisel,
+                "leader_area"
+            )),
             moved(drawn, 0, "deck", "hand"),
         ]
     );
@@ -585,8 +594,8 @@ fn a_creature_with_a_when_attacking_ability_draws_when_it_attacks() {
 fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
-    let hound = game.bring("spark_hound", 0, "field");
-    let sentinel = game.bring("sentinel", 1, "field");
+    let hound = game.bring("spark_hound", 0, "character_area");
+    let sentinel = game.bring("sentinel", 1, "character_area");
     let brisel = game.leader(1);
     let hand_before = game.zone(1, "hand");
 
@@ -596,7 +605,13 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
         vec![
             tapped(hound),
             battle_became(0, "attacking", FieldValue::Bool(true)),
-            pushed(attack_item(0, hound, "field", brisel, "leader_zone")),
+            pushed(attack_item(
+                0,
+                hound,
+                "character_area",
+                brisel,
+                "leader_area"
+            )),
         ]
     );
     // It blocks: the push of the `block` item binds `blocker`, and the attacker's Pass rebinds the
@@ -613,11 +628,17 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
         game.act(pass(0)),
         vec![resolved(block_item(1, sentinel)), rebound(sentinel)]
     );
-    // 2 against 3: the blocker holds.
+    // 2000 against 3000: the blocker holds.
     assert_eq!(
         game.act(pass(1)),
         vec![
-            resolved(attack_item(0, hound, "field", sentinel, "field")),
+            resolved(attack_item(
+                0,
+                hound,
+                "character_area",
+                sentinel,
+                "character_area"
+            )),
             battle_became(0, "blocked", FieldValue::Bool(false)),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
@@ -627,8 +648,8 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
     // The control: the sentinel is the `target` of the pushed attack, so its trigger fires, for its
     // controller.
     let mut direct = Game::new(&ruleset, &decks, true);
-    let hound = direct.bring("spark_hound", 0, "field");
-    let sentinel = direct.bring("sentinel", 1, "field");
+    let hound = direct.bring("spark_hound", 0, "character_area");
+    let sentinel = direct.bring("sentinel", 1, "character_area");
     direct.tap(sentinel);
     let drawn = direct.top(1, "deck");
     assert_eq!(
@@ -636,7 +657,13 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
         vec![
             tapped(hound),
             battle_became(0, "attacking", FieldValue::Bool(true)),
-            pushed(attack_item(0, hound, "field", sentinel, "field")),
+            pushed(attack_item(
+                0,
+                hound,
+                "character_area",
+                sentinel,
+                "character_area"
+            )),
             moved(drawn, 1, "deck", "hand"),
         ]
     );
@@ -648,29 +675,30 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
 fn a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
-    let ox = game.bring("ember_ox", 0, "field");
-    let beetle = game.bring("grave_beetle", 1, "field");
+    let ox = game.bring("ember_ox", 0, "character_area");
+    let beetle = game.bring("grave_beetle", 1, "character_area");
     game.tap(beetle);
-    // The beetle carries one boost: a mana card of seat 1 in its Boost Zone.
-    let boost = game.boost_once(1, beetle);
-    let drawn = game.top(1, "mana_deck");
-    let mana_before = game.zone(1, "mana_zone");
+    // The beetle has one given DON!! card of seat 1.
+    let given = game.give_once(1, beetle);
+    let drawn = game.top(1, "don_deck");
+    let don_before = game.zone(1, "cost_area");
 
     game.act(attack(0, ox, beetle));
-    let item = attack_item(0, ox, "field", beetle, "field");
+    let item = attack_item(0, ox, "character_area", beetle, "character_area");
     // The order of the Pass: the item resolves, the effects of the attack run to their end (the
-    // boost returns, the beetle is defeated, the Battle clears), and only then the trigger the move
-    // woke resolves, from the Trash: the beetle's controller moves a mana card from the Mana Deck
-    // to the Mana Zone.
+    // given DON!! card returns, the beetle is K.O.'d, the Battle clears), and only then the trigger
+    // the move woke resolves, from the Trash: the beetle's controller moves a DON!! card from the
+    // DON!! deck to the cost area.
     assert_eq!(
         game.act(pass(1)),
         vec![
             resolved(item),
-            moved(boost, 1, "boost_zone", "mana_zone"),
-            state_became(beetle, "boosts", FieldValue::Int(0)),
-            moved(beetle, 1, "field", "trash"),
+            moved(given, 1, "given_don", "cost_area"),
+            state_became(beetle, "given_don_count", FieldValue::Int(0)),
+            state_became(beetle, "given_don_power", FieldValue::Int(0)),
+            moved(beetle, 1, "character_area", "trash"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
-            moved(drawn, 1, "mana_deck", "mana_zone"),
+            moved(drawn, 1, "don_deck", "cost_area"),
         ]
     );
     assert_eq!(
@@ -678,10 +706,10 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o() {
         vec![beetle],
         "`self` is in the Trash"
     );
-    let mut mana_after = mana_before;
-    mana_after.extend([boost, drawn]);
-    assert_eq!(game.zone(1, "mana_zone"), mana_after);
-    assert!(game.zone(1, "boost_zone").is_empty());
+    let mut don_after = don_before;
+    don_after.extend([given, drawn]);
+    assert_eq!(game.zone(1, "cost_area"), don_after);
+    assert!(game.zone(1, "given_don").is_empty());
     assert!(game.state.stack().is_empty());
     assert_eq!(game.state.deciding_player(), p(0));
 }
@@ -691,16 +719,16 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
     let viper = game.bring("ash_viper", 0, "hand");
-    game.add_mana(0, 2);
-    let paid = game.zone(0, "mana_zone");
+    game.add_don(0, 2);
+    let paid = game.zone(0, "cost_area");
     assert_eq!(paid.len(), 3);
-    let beetle = game.bring("grave_beetle", 1, "field");
-    let big = game.bring("ember_ox", 1, "field");
-    let boost = game.boost_once(1, beetle);
-    let drawn = game.top(1, "mana_deck");
+    let beetle = game.bring("grave_beetle", 1, "character_area");
+    let big = game.bring("ember_ox", 1, "character_area");
+    let given = game.give_once(1, beetle);
+    let drawn = game.top(1, "don_deck");
 
-    // Playing the viper (cost 3) asks its controller to choose one creature of the opponent's Field
-    // with power 3 or less: the beetle, not the ox (6).
+    // Playing the viper (cost 3) asks its controller to choose one Character of the opponent with 3000
+    // power or less: the beetle, not the ox (6000).
     let events = game.act(play(0, viper));
     assert_eq!(
         events[..5],
@@ -708,7 +736,7 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o() {
             tapped(paid[0]),
             tapped(paid[1]),
             tapped(paid[2]),
-            moved(viper, 0, "hand", "field"),
+            moved(viper, 0, "hand", "character_area"),
             state_became(viper, "recently_played", FieldValue::Bool(true)),
         ]
     );
@@ -722,8 +750,8 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o() {
     assert_eq!(events.len(), 6);
     assert_eq!(game.legal(), vec![answer(0, beetle)]);
 
-    // The Answer defeats the beetle exactly as an attack does (boosts returned, then the move), and
-    // its trigger resolves in the Answer's own trace, from the Trash.
+    // The Answer K.O.'s the beetle exactly as an attack does (given DON!! cards returned, then the
+    // move), and its trigger resolves in the Answer's own trace, from the Trash.
     assert_eq!(
         game.act(answer(0, beetle)),
         vec![
@@ -731,28 +759,33 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o() {
                 player: p(0),
                 answer: Answer::Card(beetle),
             },
-            moved(boost, 1, "boost_zone", "mana_zone"),
-            state_became(beetle, "boosts", FieldValue::Int(0)),
-            moved(beetle, 1, "field", "trash"),
-            moved(drawn, 1, "mana_deck", "mana_zone"),
+            moved(given, 1, "given_don", "cost_area"),
+            state_became(beetle, "given_don_count", FieldValue::Int(0)),
+            state_became(beetle, "given_don_power", FieldValue::Int(0)),
+            moved(beetle, 1, "character_area", "trash"),
+            moved(drawn, 1, "don_deck", "cost_area"),
         ]
     );
     assert_eq!(game.zone(1, "trash"), vec![beetle]);
-    assert_eq!(game.zone(1, "field"), vec![big]);
-    // The Boost Zone invariant (ADR-0073): its cards are as many as the `boosts` of the hosts.
-    assert!(game.zone(1, "boost_zone").is_empty());
+    assert_eq!(game.zone(1, "character_area"), vec![big]);
+    // The invariant of given DON!! cards (ADR-0073): as many as the `given_don_count` of the hosts,
+    // and each host's `given_don_power` is 1000 for each.
+    assert!(game.zone(1, "given_don").is_empty());
     for seat in 0..2 {
         for host in game
-            .zone(seat, "field")
+            .zone(seat, "character_area")
             .into_iter()
-            .chain(game.zone(seat, "leader_zone"))
+            .chain(game.zone(seat, "leader_area"))
         {
-            assert_eq!(
-                game.state
-                    .card(host)
-                    .and_then(|card| card.state_value(&StateName::new("boosts"))),
-                Some(&FieldValue::Int(0))
-            );
+            for name in ["given_don_count", "given_don_power"] {
+                assert_eq!(
+                    game.state
+                        .card(host)
+                        .and_then(|card| card.state_value(&StateName::new(name))),
+                    Some(&FieldValue::Int(0)),
+                    "{name}"
+                );
+            }
         }
     }
 }
@@ -761,15 +794,15 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o() {
 fn a_counter_from_the_hand_does_not_fire_a_when_ko_d_ability() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
-    let hound = game.bring("spark_hound", 0, "field");
+    let hound = game.bring("spark_hound", 0, "character_area");
     let beetle = game.bring("grave_beetle", 1, "hand");
     let brisel = game.leader(1);
-    let mana_before = game.zone(1, "mana_zone");
-    let mana_deck_before = game.zone(1, "mana_deck");
+    let don_before = game.zone(1, "cost_area");
+    let don_deck_before = game.zone(1, "don_deck");
     game.act(attack(0, hound, brisel));
 
-    // Hand to Trash is a `CardMoved`, but not from the Field: the beetle's `moved: { from: field,
-    // to: trash }` does not match.
+    // Hand to Trash is a `CardMoved`, but not from the Character area: the beetle's
+    // `moved: { from: character_area, to: trash }` does not match.
     assert_eq!(
         game.act(counter(1, beetle)),
         vec![
@@ -781,11 +814,11 @@ fn a_counter_from_the_hand_does_not_fire_a_when_ko_d_ability() {
         game.act(pass(0)),
         vec![
             resolved(counter_item(1, beetle)),
-            battle_became(0, "battle_bonus", FieldValue::Int(2)),
+            battle_became(0, "battle_bonus", FieldValue::Int(2000)),
         ]
     );
-    assert_eq!(game.zone(1, "mana_zone"), mana_before);
-    assert_eq!(game.zone(1, "mana_deck"), mana_deck_before);
+    assert_eq!(game.zone(1, "cost_area"), don_before);
+    assert_eq!(game.zone(1, "don_deck"), don_deck_before);
 }
 
 // ---- during your Turn
@@ -795,59 +828,69 @@ fn a_during_your_turn_effect_is_active_on_its_owners_turn_only() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     let mut game = Game::new(&ruleset, &decks, true);
     let (veyra, brisel) = (game.leader(0), game.leader(1));
-    let squire = game.bring("banner_squire", 0, "field");
+    let squire = game.bring("banner_squire", 0, "character_area");
 
-    // Turn 1, seat 0's: the squire adds 1 to its owner's Leader, Brisel's own-Turn bonus is off.
-    assert_eq!(game.power_of(0, veyra), 6);
-    assert_eq!(game.power_of(0, brisel), 5);
+    // Turn 1, seat 0's: the squire adds 1000 to its owner's Leader, Brisel's [Your Turn] is off.
+    assert_eq!(game.power_of(0, veyra), 6000);
+    assert_eq!(game.power_of(0, brisel), 5000);
     assert_eq!(
         game.power_of(1, veyra),
-        6,
+        6000,
         "the other Viewer reads the same"
     );
 
     // The squire in the Hand, or in the Trash, is in no Active Zone: no bonus.
     for outside in ["hand", "trash"] {
         let mut away = game.clone();
-        away.arrange(vec![moved(squire, 0, "field", outside)]);
-        assert_eq!(away.power_of(0, veyra), 5, "the squire is in the {outside}");
+        away.arrange(vec![moved(squire, 0, "character_area", outside)]);
+        assert_eq!(
+            away.power_of(0, veyra),
+            5000,
+            "the squire is in the {outside}"
+        );
     }
 
-    // Turn 2, seat 1's: Brisel adds 1 to her own power, and the squire (seat 0's) does not.
+    // Turn 2, seat 1's: Brisel adds 1000 to her own power, and the squire (seat 0's) does not.
     game.act(pass_turn(0));
     assert_eq!(game.state.active_player(), p(1));
-    assert_eq!(game.power_of(0, brisel), 6);
-    assert_eq!(game.power_of(0, veyra), 5);
+    assert_eq!(game.power_of(0, brisel), 6000);
+    assert_eq!(game.power_of(0, veyra), 5000);
 
     // Turn 3, seat 0's again.
     game.act(pass_turn(1));
-    assert_eq!(game.power_of(1, brisel), 5);
-    assert_eq!(game.power_of(1, veyra), 6);
+    assert_eq!(game.power_of(1, brisel), 5000);
+    assert_eq!(game.power_of(1, veyra), 6000);
 }
 
 #[test]
 fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_only() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
 
-    // Turn 1: a `raider_wolf` (5) hits Brisel (5, her bonus is off on this Turn): a tie wins.
+    // Turn 1: a `raider_wolf` (5000) hits Brisel (5000, her bonus is off on this Turn): a tie wins.
     let mut game = Game::new(&ruleset, &decks, true);
-    let wolf = game.bring("raider_wolf", 0, "field");
+    let wolf = game.bring("raider_wolf", 0, "character_area");
     let brisel = game.leader(1);
-    let life_top = game.top(1, "life");
+    let life_top = game.top(1, "life_area");
     game.act(attack(0, wolf, brisel));
     assert_eq!(
         game.act(pass(1)),
         vec![
-            resolved(attack_item(0, wolf, "field", brisel, "leader_zone")),
-            moved(life_top, 1, "life", "hand"),
+            resolved(attack_item(
+                0,
+                wolf,
+                "character_area",
+                brisel,
+                "leader_area"
+            )),
+            moved(life_top, 1, "life_area", "hand"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
 
-    // Turn 2: Brisel (6 on her own Turn) defeats a tapped `ember_ox` (6) on seat 0's Field: a tie
-    // wins, which 5 would not.
+    // Turn 2: Brisel (6000 on her own Turn) K.O.'s a rested `ember_ox` (6000) of seat 0: a tie wins,
+    // which 5000 would not.
     let mut game = Game::new(&ruleset, &decks, true);
-    let ox = game.bring("ember_ox", 0, "field");
+    let ox = game.bring("ember_ox", 0, "character_area");
     game.tap(ox);
     let brisel = game.leader(1);
     game.act(pass_turn(0));
@@ -855,28 +898,28 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
     assert_eq!(
         game.act(pass(0)),
         vec![
-            resolved(attack_item(1, brisel, "leader_zone", ox, "field")),
-            moved(ox, 0, "field", "trash"),
+            resolved(attack_item(1, brisel, "leader_area", ox, "character_area")),
+            moved(ox, 0, "character_area", "trash"),
             battle_became(1, "attacking", FieldValue::Bool(false)),
         ]
     );
 
-    // Turn 1 with a `banner_squire` on the Field: Veyra (5 + 1) defeats a tapped `ember_ox` (6) of
-    // seat 1; without the squire she does not.
+    // Turn 1 with a `banner_squire` in the Character area: Veyra (5000 + 1000) K.O.'s a rested
+    // `ember_ox` (6000) of seat 1; without the squire she does not.
     let mut with_squire = Game::new(&ruleset, &decks, true);
-    let squire = with_squire.bring("banner_squire", 0, "field");
+    let squire = with_squire.bring("banner_squire", 0, "character_area");
     let veyra = with_squire.leader(0);
-    let ox = with_squire.bring("ember_ox", 1, "field");
+    let ox = with_squire.bring("ember_ox", 1, "character_area");
     with_squire.tap(ox);
     let mut without = with_squire.clone();
-    without.arrange(vec![moved(squire, 0, "field", "trash")]);
+    without.arrange(vec![moved(squire, 0, "character_area", "trash")]);
 
     with_squire.act(attack(0, veyra, ox));
     assert_eq!(
         with_squire.act(pass(1)),
         vec![
-            resolved(attack_item(0, veyra, "leader_zone", ox, "field")),
-            moved(ox, 1, "field", "trash"),
+            resolved(attack_item(0, veyra, "leader_area", ox, "character_area")),
+            moved(ox, 1, "character_area", "trash"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -884,10 +927,10 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
     assert_eq!(
         without.act(pass(1)),
         vec![
-            resolved(attack_item(0, veyra, "leader_zone", ox, "field")),
+            resolved(attack_item(0, veyra, "leader_area", ox, "character_area")),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ],
-        "5 against 6 changes nothing"
+        "5000 against 6000 changes nothing"
     );
 }
 
@@ -925,7 +968,7 @@ fn own_turn_is_false_while_there_is_no_active_player() {
             0,
             proud
         ),
-        5
+        5000
     );
     assert_eq!(
         derived_power(
@@ -936,7 +979,7 @@ fn own_turn_is_false_while_there_is_no_active_player() {
             0,
             proud
         ),
-        6
+        6000
     );
 }
 
@@ -954,7 +997,7 @@ fn game_at_turn<'a>(ruleset: &'a DeclarativeRuleset, decks: &[DeckList], turn: u
 }
 
 #[test]
-fn a_rush_creature_attacks_on_the_turn_it_was_played() {
+fn a_rush_character_attacks_on_the_turn_it_was_played() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     for (turn, seat) in [(3, 0), (4, 1)] {
         let mut game = game_at_turn(&ruleset, &decks, turn);
@@ -963,15 +1006,15 @@ fn a_rush_creature_attacks_on_the_turn_it_was_played() {
         let hound = game.bring("spark_hound", seat, "hand");
         let imp = game.bring("pebble_imp", seat, "hand");
         let target = game.leader(other);
-        assert!(game.zone(seat, "mana_zone").len() >= 2);
+        assert!(game.zone(seat, "cost_area").len() >= 2);
 
         game.act(play(seat, hound));
         game.act(play(seat, imp));
 
-        // The rush creature is a listed attacker the Turn it was played, and its attack is accepted.
+        // The rush character is a listed attacker the Turn it was played, and its attack is accepted.
         let listed = game.legal();
         assert!(listed.contains(&attack(seat, hound, target)), "{listed:?}");
-        // A creature without rush played the same Turn is not, and its attack is refused with the
+        // A character without rush played the same Turn is not, and its attack is refused with the
         // GameState untouched.
         assert!(!listed.contains(&attack(seat, imp, target)));
         game.assert_rejected(
@@ -987,14 +1030,20 @@ fn a_rush_creature_attacks_on_the_turn_it_was_played() {
             [
                 tapped(hound),
                 battle_became(seat, "attacking", FieldValue::Bool(true)),
-                pushed(attack_item(seat, hound, "field", target, "leader_zone")),
+                pushed(attack_item(
+                    seat,
+                    hound,
+                    "character_area",
+                    target,
+                    "leader_area"
+                )),
             ]
         );
     }
 }
 
 #[test]
-fn a_rush_creature_never_attacks_on_its_owners_first_turn() {
+fn a_rush_character_never_attacks_on_its_owners_first_turn() {
     let (ruleset, decks) = fixture(REAL_LEADERS, false);
     // Turn 1 is seat 0's own first Turn, Turn 2 is seat 1's.
     for (turn, seat) in [(1, 0), (2, 1)] {
@@ -1004,9 +1053,10 @@ fn a_rush_creature_never_attacks_on_its_owners_first_turn() {
         let target = game.leader(other);
         let leader = game.leader(seat);
         let hound = game.bring("spark_hound", seat, "hand");
-        // A rush creature already on the Field, untapped and not recently played, is refused as well.
-        let veteran = game.bring("spark_hound", seat, "field");
-        game.add_mana(seat, 1);
+        // A [Rush] Character already in the Character area, active and not recently played, is refused
+        // as well.
+        let veteran = game.bring("spark_hound", seat, "character_area");
+        game.add_don(seat, 1);
         game.act(play(seat, hound));
 
         let no_attacker = |card| Rejection::NoAlternativeMatched {
@@ -1038,18 +1088,18 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
     let (ruleset, decks) = fixture(["bright_leader", "oracle_brisel"], false);
     let mut game = Game::new(&ruleset, &decks, true);
 
-    // A modifier on its own card (+2 power): the Leader, which starts in the Leader Zone, read in
-    // each zone it is moved to. The two Active Zones add 2; the Hand, the Trash and the Mana Zone,
+    // A modifier on its own card (+2000 power): the Leader, which starts in the Leader area, read in
+    // each zone it is moved to. The two Active Zones add 2000; the Hand, the Trash and the cost area,
     // which no ruleset effect names, do not.
     let leader = game.leader(0);
-    let mut at = "leader_zone";
+    let mut at = "leader_area";
     for (to, expected) in [
-        ("leader_zone", 7),
-        ("field", 7),
-        ("hand", 5),
-        ("trash", 5),
-        ("mana_zone", 5),
-        ("leader_zone", 7),
+        ("leader_area", 7000),
+        ("character_area", 7000),
+        ("hand", 5000),
+        ("trash", 5000),
+        ("cost_area", 5000),
+        ("leader_area", 7000),
     ] {
         if to != at {
             game.arrange(vec![moved(leader, 0, at, to)]);
@@ -1062,15 +1112,15 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
         );
     }
 
-    // The same for a creature (power 1, +2).
+    // The same for a Character (power 1000, +2000).
     let imp = game.bring("bright_imp", 0, "hand");
     let mut at = "hand";
     for (to, expected) in [
-        ("hand", 1),
-        ("field", 3),
-        ("leader_zone", 3),
-        ("trash", 1),
-        ("field", 3),
+        ("hand", 1000),
+        ("character_area", 3000),
+        ("leader_area", 3000),
+        ("trash", 1000),
+        ("character_area", 3000),
     ] {
         if to != at {
             game.arrange(vec![moved(imp, 0, at, to)]);
@@ -1079,17 +1129,17 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
         assert_eq!(game.power_of(0, imp), expected, "the imp is in `{to}`");
     }
 
-    // A modifier over a set (+1 power to the creatures of the Field of its owner): its carrier
+    // A modifier over a set (+1000 power to the Characters of its owner's Character area): its carrier
     // reaches the target from either Active Zone, and from none other.
-    let hound = game.bring("spark_hound", 0, "field");
+    let hound = game.bring("spark_hound", 0, "character_area");
     let aura = game.bring("aura_imp", 0, "hand");
     let mut at = "hand";
     for (to, expected) in [
-        ("hand", 2),
-        ("field", 3),
-        ("leader_zone", 3),
-        ("trash", 2),
-        ("mana_zone", 2),
+        ("hand", 2000),
+        ("character_area", 3000),
+        ("leader_area", 3000),
+        ("trash", 2000),
+        ("cost_area", 2000),
     ] {
         if to != at {
             game.arrange(vec![moved(aura, 0, at, to)]);
@@ -1107,18 +1157,18 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
 fn an_activated_ability_is_usable_from_every_active_zone() {
     let (ruleset, decks) = fixture(["marshal_veyra", "sage_leader"], true);
     let mut game = Game::new(&ruleset, &decks, true);
-    let hound = game.bring("spark_hound", 0, "field");
+    let hound = game.bring("spark_hound", 0, "character_area");
     let sage_leader = game.leader(1);
-    let sage_field = game.bring("sage", 1, "field");
+    let sage_character = game.bring("sage", 1, "character_area");
     let sage_hand = game.bring("sage", 1, "hand");
     let sage_trash = game.bring("sage", 1, "trash");
     game.act(attack(0, hound, sage_leader));
 
-    // The defender holds Priority: its abilities in the Leader Zone and in the Field are Legal
+    // The defender holds Priority: its abilities in the Leader area and in the Character area are Legal
     // Actions, those of the Hand and the Trash are not.
     let legal = game.legal();
     assert!(legal.contains(&activate(1, sage_leader, 0)), "{legal:?}");
-    assert!(legal.contains(&activate(1, sage_field, 0)), "{legal:?}");
+    assert!(legal.contains(&activate(1, sage_character, 0)), "{legal:?}");
     assert!(!legal.contains(&activate(1, sage_hand, 0)));
     assert!(!legal.contains(&activate(1, sage_trash, 0)));
 
@@ -1130,13 +1180,16 @@ fn an_activated_ability_is_usable_from_every_active_zone() {
             Rejection::CardNotInZone {
                 param: ParamName::new("self"),
                 card,
-                zone: zone("leader_zone"),
+                zone: zone("leader_area"),
             },
         );
     }
 
     // From each Active Zone the ability is pushed, the attacker's Pass resolves it.
-    for (card, from_zone) in [(sage_leader, "leader_zone"), (sage_field, "field")] {
+    for (card, from_zone) in [
+        (sage_leader, "leader_area"),
+        (sage_character, "character_area"),
+    ] {
         let mut branch = game.clone();
         let drawn = branch.top(1, "deck");
         assert_eq!(

@@ -46,7 +46,7 @@
       "card": 4,
       "player": 1,
       "from": "hand",
-      "to": "field"
+      "to": "character_area"
     },
     {
       "kind": "card_state_changed",
@@ -61,7 +61,7 @@
   "taken": {
     "kind": "declared",
     "player": 1,
-    "action": "play_creature",
+    "action": "play_character",
     "arguments": [
       {
         "kind": "card",
@@ -164,7 +164,7 @@
           },
           {
             "kind": "seen",
-            "zone": "field",
+            "zone": "character_area",
             "cards": [
               14
             ]
@@ -176,12 +176,12 @@
           },
           {
             "kind": "unseen",
-            "zone": "mana_deck",
+            "zone": "don_deck",
             "count": 7
           },
           {
             "kind": "seen",
-            "zone": "mana_zone",
+            "zone": "cost_area",
             "cards": [
               7,
               11,
@@ -190,19 +190,19 @@
           },
           {
             "kind": "seen",
-            "zone": "leader_zone",
+            "zone": "leader_area",
             "cards": [
               0
             ]
           },
           {
             "kind": "unseen",
-            "zone": "life",
+            "zone": "life_area",
             "count": 4
           },
           {
             "kind": "seen",
-            "zone": "boost_zone",
+            "zone": "given_don",
             "cards": []
           }
         ]
@@ -230,7 +230,7 @@
           },
           {
             "kind": "seen",
-            "zone": "field",
+            "zone": "character_area",
             "cards": [
               4
             ]
@@ -242,12 +242,12 @@
           },
           {
             "kind": "unseen",
-            "zone": "mana_deck",
+            "zone": "don_deck",
             "count": 6
           },
           {
             "kind": "seen",
-            "zone": "mana_zone",
+            "zone": "cost_area",
             "cards": [
               9,
               10,
@@ -257,19 +257,19 @@
           },
           {
             "kind": "seen",
-            "zone": "leader_zone",
+            "zone": "leader_area",
             "cards": [
               1
             ]
           },
           {
             "kind": "unseen",
-            "zone": "life",
+            "zone": "life_area",
             "count": 4
           },
           {
             "kind": "seen",
-            "zone": "boost_zone",
+            "zone": "given_don",
             "cards": []
           }
         ]
@@ -289,7 +289,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -318,7 +325,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -354,7 +368,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -390,7 +411,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -426,7 +454,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -462,7 +497,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -498,7 +540,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -517,7 +566,7 @@
       {
         "card": 7,
         "owner": 0,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -549,7 +598,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -568,7 +624,7 @@
       {
         "card": 9,
         "owner": 1,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -583,7 +639,7 @@
       {
         "card": 10,
         "owner": 1,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -598,7 +654,7 @@
       {
         "card": 11,
         "owner": 0,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -613,7 +669,7 @@
       {
         "card": 12,
         "owner": 0,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -645,7 +701,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -681,7 +744,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -717,7 +787,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -736,7 +813,7 @@
       {
         "card": 16,
         "owner": 1,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -751,7 +828,7 @@
       {
         "card": 17,
         "owner": 1,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -770,7 +847,7 @@
     {
       "card": 0,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 0,
@@ -780,7 +857,7 @@
     {
       "card": 1,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 1,
@@ -795,12 +872,12 @@
     {
       "card": 2,
       "field": "power",
-      "value": "2"
+      "value": "2000"
     },
     {
       "card": 2,
       "field": "counter",
-      "value": "2"
+      "value": "2000"
     },
     {
       "card": 3,
@@ -810,12 +887,12 @@
     {
       "card": 3,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 3,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     },
     {
       "card": 4,
@@ -825,12 +902,12 @@
     {
       "card": 4,
       "field": "power",
-      "value": "6"
+      "value": "6000"
     },
     {
       "card": 4,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     },
     {
       "card": 5,
@@ -840,12 +917,12 @@
     {
       "card": 5,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 5,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     },
     {
       "card": 6,
@@ -855,7 +932,7 @@
     {
       "card": 6,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 6,
@@ -870,7 +947,7 @@
     {
       "card": 8,
       "field": "power",
-      "value": "8"
+      "value": "8000"
     },
     {
       "card": 8,
@@ -885,7 +962,7 @@
     {
       "card": 13,
       "field": "power",
-      "value": "7"
+      "value": "7000"
     },
     {
       "card": 13,
@@ -900,12 +977,12 @@
     {
       "card": 14,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 14,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     },
     {
       "card": 15,
@@ -915,12 +992,12 @@
     {
       "card": 15,
       "field": "power",
-      "value": "4"
+      "value": "4000"
     },
     {
       "card": 15,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     }
   ],
   "legal_actions": [

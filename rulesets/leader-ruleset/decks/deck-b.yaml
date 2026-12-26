@@ -1,6 +1,7 @@
-# Sample deck B for the Leader Ruleset: 1 Leader (life 5), 50 creatures (at most 4 of each), 10 mana.
+# Sample deck B for the Leader Ruleset: 1 Leader (life 5), 50 Characters (at most 4 of each), 10 DON!! cards.
 # Format: rulesets/formats.md.
-# Version 3 (ADR-0075) swaps two copies each of six creatures for the six creatures with abilities.
+# Version 5 (ADR-0081) renames the DON!! deck and the DON!! card; no card or count changes.
+# Version 3 (ADR-0075) swaps two copies each of six cards for the six Characters with abilities.
 # Version 4 (ADR-0076) swaps the Leader for `keeper_odran` (life 5 as before), two copies of `copper_beetle` for
 # `tinker_mole` and two of the three `briar_stag` for `rune_scribe`, in place.
 
@@ -32,6 +33,6 @@ inputs:
       - { card: ash_viper,     count: 2 }
       - { card: raider_wolf,   count: 2 }
       - { card: banner_squire, count: 2 }
-  - input: mana_deck
+  - input: don_deck
     cards:
-      - { card: mana, count: 10 }
+      - { card: don, count: 10 }
