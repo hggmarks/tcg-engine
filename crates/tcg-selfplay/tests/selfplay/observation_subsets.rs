@@ -16,7 +16,13 @@
 //! read, ticket #140, ADR-0058): the same Observed Steps the hidden cards check built, handed over
 //! by `self_play_observed`, so no Game is played twice for it.
 //!
+//! The Response, Duel and Leader subsets are played in `PARTS` Seed Ranges (ticket #188,
+//! ADR-0080), one test each, so that they run side by side: the test over Seeds `0..100` joins them
+//! and asserts the same counts as before.
+//!
 //! Everything runs on the real rulesets, catalogs and sample decks.
+
+use std::ops::{AddAssign, Range};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -36,6 +42,7 @@ use crate::common::{
     decks, duel, duel_decks, effects, effects_decks, leader, leader_decks, response,
     response_decks, small, MAX_STEPS,
 };
+use crate::seed_range::{assert_ranges_cover_once, SeedRangeCache, PARTS};
 
 /// The Seeds of the Small subset: `0..SMALL_OBSERVED_SEEDS`. See ADR-0053 for why this many.
 const SMALL_OBSERVED_SEEDS: u64 = 100;
@@ -137,6 +144,14 @@ struct WireRoundTrips {
     expected_steps: usize,
 }
 
+impl AddAssign for WireRoundTrips {
+    fn add_assign(&mut self, other: Self) {
+        self.steps += other.steps;
+        self.actions += other.actions;
+        self.expected_steps += other.expected_steps;
+    }
+}
+
 /// The line of the first thing wrong with the round trip of an Observed Step, or `None`: it is
 /// written and read back as an equal value (one write, one read, a value comparison). The bytes
 /// are pinned on the golden Observed Steps (ADR-0056), not on every step of a Game (ADR-0058).
@@ -173,20 +188,20 @@ fn observed_actions_round_trip_failures(step: &ObservedStep) -> (usize, Vec<Stri
     (step.legal_actions.len(), failures)
 }
 
-/// Plays Seeds `0..seeds` under `Checks::On` and sums `count` over the Games. Each Observed Step
+/// Plays `seeds` under `Checks::On` and sums `count` over the Games. Each Observed Step
 /// the Game hands over, and each Observed Legal Action in it, is written and read back over the
 /// Wire Format. A Game that fails a check is a failure line, never a panic, so the test reports
 /// every Seed; so is a round trip that fails.
 fn play_observed_subset<U: Default>(
     ruleset: &DeclarativeRuleset,
     decks: &[DeckList],
-    seeds: u64,
+    seeds: Range<u64>,
     mut count: impl FnMut(&DeclarativeRuleset, &SelfPlayGame, &mut U),
 ) -> (Vec<String>, U, WireRoundTrips) {
     let mut failures = Vec::new();
     let mut used = U::default();
     let mut wire = WireRoundTrips::default();
-    for seed in 0..seeds {
+    for seed in seeds {
         let mut each_step = |step: &ObservedStep| {
             wire.steps += 1;
             failures.extend(
@@ -210,6 +225,32 @@ fn play_observed_subset<U: Default>(
         }
     }
     (failures, used, wire)
+}
+
+/// What one Seed Range of a subset gave: its failures, its coverage counts and its round trips.
+type SubsetRange<U> = (Vec<String>, U, WireRoundTrips);
+
+/// Asserts that no Game of one Seed Range of a subset failed a check or a round trip, and that every
+/// step went over the wire. The coverage counts are of the whole subset, so the joining test asserts
+/// them.
+fn assert_subset_range_holds<U>(ruleset: &str, range: &SubsetRange<U>) {
+    let (failures, _, wire) = range;
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_round_tripped_every_step(ruleset, *wire);
+}
+
+/// The `PARTS` Seed Ranges of a subset as one: the failures in Seed order, the counts summed.
+fn joined<U: Default + Copy + AddAssign>(
+    range: fn(usize) -> &'static SubsetRange<U>,
+) -> SubsetRange<U> {
+    let mut all = SubsetRange::<U>::default();
+    for part in 0..PARTS {
+        let (failures, used, wire) = range(part);
+        all.0.extend(failures.iter().cloned());
+        all.1 += *used;
+        all.2 += *wire;
+    }
+    all
 }
 
 /// Asserts that every Viewer's every step went over the wire, and that there was something to say:
@@ -272,7 +313,7 @@ fn small_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
     let ruleset = small();
     let decks = decks(&ruleset);
     let (failures, used, wire): (_, SmallObservationCoverage, _) =
-        play_observed_subset(&ruleset, &decks, SMALL_OBSERVED_SEEDS, small_coverage);
+        play_observed_subset(&ruleset, &decks, 0..SMALL_OBSERVED_SEEDS, small_coverage);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_round_tripped_every_step("Small", wire);
     assert_each_at_least_one(
@@ -330,8 +371,12 @@ fn effects_coverage(
 fn effects_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
     let ruleset = effects();
     let decks = effects_decks(&ruleset);
-    let (failures, used, wire): (_, EffectsObservationCoverage, _) =
-        play_observed_subset(&ruleset, &decks, EFFECTS_OBSERVED_SEEDS, effects_coverage);
+    let (failures, used, wire): (_, EffectsObservationCoverage, _) = play_observed_subset(
+        &ruleset,
+        &decks,
+        0..EFFECTS_OBSERVED_SEEDS,
+        effects_coverage,
+    );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_round_tripped_every_step("Effects", wire);
     assert_each_at_least_one(
@@ -363,6 +408,13 @@ struct ResponseObservationCoverage {
     fizzles: usize,
 }
 
+impl AddAssign for ResponseObservationCoverage {
+    fn add_assign(&mut self, other: Self) {
+        self.stack_items_pushed += other.stack_items_pushed;
+        self.fizzles += other.fizzles;
+    }
+}
+
 fn response_coverage(
     ruleset: &DeclarativeRuleset,
     game: &SelfPlayGame,
@@ -379,12 +431,41 @@ fn response_coverage(
     });
 }
 
+static RESPONSE_RANGES: SeedRangeCache<SubsetRange<ResponseObservationCoverage>> =
+    SeedRangeCache::new(RESPONSE_OBSERVED_SEEDS);
+
+fn response_range(part: usize) -> &'static SubsetRange<ResponseObservationCoverage> {
+    RESPONSE_RANGES.get(part, |seeds| {
+        let ruleset = response();
+        let decks = response_decks(&ruleset);
+        play_observed_subset(&ruleset, &decks, seeds, response_coverage)
+    })
+}
+
+#[test]
+fn response_self_play_keeps_every_observation_invariant_over_seeds_0_to_25() {
+    assert_subset_range_holds("Response", response_range(0));
+}
+
+#[test]
+fn response_self_play_keeps_every_observation_invariant_over_seeds_25_to_50() {
+    assert_subset_range_holds("Response", response_range(1));
+}
+
+#[test]
+fn response_self_play_keeps_every_observation_invariant_over_seeds_50_to_75() {
+    assert_subset_range_holds("Response", response_range(2));
+}
+
+#[test]
+fn response_self_play_keeps_every_observation_invariant_over_seeds_75_to_100() {
+    assert_subset_range_holds("Response", response_range(3));
+}
+
 #[test]
 fn response_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
-    let ruleset = response();
-    let decks = response_decks(&ruleset);
-    let (failures, used, wire): (_, ResponseObservationCoverage, _) =
-        play_observed_subset(&ruleset, &decks, RESPONSE_OBSERVED_SEEDS, response_coverage);
+    assert_ranges_cover_once(RESPONSE_OBSERVED_SEEDS);
+    let (failures, used, wire) = joined(response_range);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_round_tripped_every_step("Response", wire);
     assert_each_at_least_one(
@@ -421,6 +502,15 @@ struct DuelObservationCoverage {
     /// The face-down cards among the Candidates of the Card Choices asked, counted at each
     /// `DecisionPending` of a Card Choice from the Answers that are Legal Actions then.
     face_down_card_choice_candidates: usize,
+}
+
+impl AddAssign for DuelObservationCoverage {
+    fn add_assign(&mut self, other: Self) {
+        self.concealed_cards_observed += other.concealed_cards_observed;
+        self.concealed_cards_turned_face_up += other.concealed_cards_turned_face_up;
+        self.face_down_traps_activated += other.face_down_traps_activated;
+        self.face_down_card_choice_candidates += other.face_down_card_choice_candidates;
+    }
 }
 
 fn duel_coverage(
@@ -468,12 +558,41 @@ fn duel_coverage(
     });
 }
 
+static DUEL_RANGES: SeedRangeCache<SubsetRange<DuelObservationCoverage>> =
+    SeedRangeCache::new(DUEL_OBSERVED_SEEDS);
+
+fn duel_range(part: usize) -> &'static SubsetRange<DuelObservationCoverage> {
+    DUEL_RANGES.get(part, |seeds| {
+        let ruleset = duel();
+        let decks = duel_decks(&ruleset);
+        play_observed_subset(&ruleset, &decks, seeds, duel_coverage)
+    })
+}
+
+#[test]
+fn duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_25() {
+    assert_subset_range_holds("Duel", duel_range(0));
+}
+
+#[test]
+fn duel_self_play_keeps_every_observation_invariant_over_seeds_25_to_50() {
+    assert_subset_range_holds("Duel", duel_range(1));
+}
+
+#[test]
+fn duel_self_play_keeps_every_observation_invariant_over_seeds_50_to_75() {
+    assert_subset_range_holds("Duel", duel_range(2));
+}
+
+#[test]
+fn duel_self_play_keeps_every_observation_invariant_over_seeds_75_to_100() {
+    assert_subset_range_holds("Duel", duel_range(3));
+}
+
 #[test]
 fn duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
-    let ruleset = duel();
-    let decks = duel_decks(&ruleset);
-    let (failures, used, wire): (_, DuelObservationCoverage, _) =
-        play_observed_subset(&ruleset, &decks, DUEL_OBSERVED_SEEDS, duel_coverage);
+    assert_ranges_cover_once(DUEL_OBSERVED_SEEDS);
+    let (failures, used, wire) = joined(duel_range);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_round_tripped_every_step("Duel", wire);
     assert_each_at_least_one(
@@ -522,6 +641,14 @@ struct LeaderObservationCoverage {
     life_cards_moved_into_sight: usize,
 }
 
+impl AddAssign for LeaderObservationCoverage {
+    fn add_assign(&mut self, other: Self) {
+        self.life_cards_dealt_unseen += other.life_cards_dealt_unseen;
+        self.life_cards_moved_to_a_hand_unseen += other.life_cards_moved_to_a_hand_unseen;
+        self.life_cards_moved_into_sight += other.life_cards_moved_into_sight;
+    }
+}
+
 fn leader_coverage(
     ruleset: &DeclarativeRuleset,
     game: &SelfPlayGame,
@@ -546,12 +673,41 @@ fn leader_coverage(
     });
 }
 
+static LEADER_RANGES: SeedRangeCache<SubsetRange<LeaderObservationCoverage>> =
+    SeedRangeCache::new(LEADER_OBSERVED_SEEDS);
+
+fn leader_range(part: usize) -> &'static SubsetRange<LeaderObservationCoverage> {
+    LEADER_RANGES.get(part, |seeds| {
+        let ruleset = leader();
+        let decks = leader_decks(&ruleset);
+        play_observed_subset(&ruleset, &decks, seeds, leader_coverage)
+    })
+}
+
+#[test]
+fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_25() {
+    assert_subset_range_holds("Leader", leader_range(0));
+}
+
+#[test]
+fn leader_self_play_keeps_every_observation_invariant_over_seeds_25_to_50() {
+    assert_subset_range_holds("Leader", leader_range(1));
+}
+
+#[test]
+fn leader_self_play_keeps_every_observation_invariant_over_seeds_50_to_75() {
+    assert_subset_range_holds("Leader", leader_range(2));
+}
+
+#[test]
+fn leader_self_play_keeps_every_observation_invariant_over_seeds_75_to_100() {
+    assert_subset_range_holds("Leader", leader_range(3));
+}
+
 #[test]
 fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
-    let ruleset = leader();
-    let decks = leader_decks(&ruleset);
-    let (failures, used, wire): (_, LeaderObservationCoverage, _) =
-        play_observed_subset(&ruleset, &decks, LEADER_OBSERVED_SEEDS, leader_coverage);
+    assert_ranges_cover_once(LEADER_OBSERVED_SEEDS);
+    let (failures, used, wire) = joined(leader_range);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert_round_tripped_every_step("Leader", wire);
     assert_each_at_least_one(

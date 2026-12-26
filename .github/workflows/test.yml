@@ -38,6 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The budget's arithmetic and decision, on given numbers (ticket #188, ADR-0080).
+      - name: Fixtures of the test-time budget
+        run: bash .github/scripts/selfplay-time-budget.test.sh
       - uses: Swatinem/rust-cache@v2
       - name: Build the selfplay test binary
         run: cargo test -p tcg-selfplay --test selfplay --no-run

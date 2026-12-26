@@ -10,9 +10,12 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset_definition::{ActionId, ZoneId};
 
-use super::{check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents};
+use super::{
+    check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents,
+    HiddenCardsFold,
+};
 use crate::invariants::Invariant;
-use crate::test_support::{effects, independent_fold, player_state, viewer};
+use crate::test_support::{duel, effects, independent_fold, leader, player_state, viewer};
 use crate::{self_play, Checks, SelfPlayGame};
 
 const MAX_STEPS: usize = 1_000;
@@ -930,4 +933,43 @@ fn the_observation_checks_name_a_player_state_that_differs() {
         "{}",
         violations[0].detail
     );
+}
+
+/// Ticket #188, ADR-0080: the Hidden Cards followed one trace at a time are the Hidden Cards
+/// computed from every Event of the Game so far, at every step and for both Viewers.
+#[test]
+fn the_hidden_cards_followed_step_by_step_equal_the_ones_computed_from_every_event() {
+    for (name, (ruleset, decks)) in [("Leader", leader()), ("Duel", duel())] {
+        // How often a step revealed a card: a fold that never changes would prove little.
+        let mut reveals = 0;
+        for seed in 0..3 {
+            let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::Off)
+                .expect("the Game is played");
+            for seat in 0..2 {
+                let viewer = viewer(seat);
+                let (mut events, _) = events_and_action(&game, None);
+                let mut followed = HiddenCardsFold::new(viewer);
+                followed.follow(&ruleset, &events.creation);
+                let mut expected = hidden_cards(&ruleset, viewer, &events);
+                assert_eq!(
+                    followed.hidden(),
+                    expected,
+                    "{name} seed {seed} Viewer {seat}, the Opening Position"
+                );
+                for (step, trace) in game.traces.iter().enumerate() {
+                    events.traces.push(trace.events().to_vec());
+                    followed.follow(&ruleset, trace.events());
+                    let next = hidden_cards(&ruleset, viewer, &events);
+                    assert_eq!(
+                        followed.hidden(),
+                        next,
+                        "{name} seed {seed} Viewer {seat}, step {step}"
+                    );
+                    reveals += usize::from(next != expected);
+                    expected = next;
+                }
+            }
+        }
+        assert!(reveals > 0, "no step of the {name} Games revealed a card");
+    }
 }

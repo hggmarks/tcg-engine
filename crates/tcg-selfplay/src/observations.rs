@@ -171,6 +171,23 @@ pub(crate) fn hidden_cards(
     created.difference(&revealed).copied().collect()
 }
 
+/// The Hidden Cards of one Viewer followed step by step (ticket #188). Stub: it follows nothing yet.
+#[cfg(test)]
+pub(crate) struct HiddenCardsFold;
+
+#[cfg(test)]
+impl HiddenCardsFold {
+    pub(crate) fn new(_viewer: Viewer) -> Self {
+        HiddenCardsFold
+    }
+
+    pub(crate) fn follow(&mut self, _ruleset: &DeclarativeRuleset, _events: &[Event]) {}
+
+    pub(crate) fn hidden(&self) -> BTreeSet<CardInstanceId> {
+        BTreeSet::new()
+    }
+}
+
 /// One of the places a `CardCreated` can be: a list of Events and a position in it.
 type At = (usize, usize);
 
