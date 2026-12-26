@@ -591,7 +591,7 @@ fn draws_from_empty(events: &[Event], zone: &str) -> bool {
 
 /// What the Games of one Leader Seed Range gave beyond the shared `SeedRangePlay`: the coverage
 /// counts, the drawn Games, the Losses by reason and the transitions that would end in a draw.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone)]
 struct LeaderRangeUse {
     /// The coverage counts of the range's Games, summed.
     counts: LeaderUse,
@@ -602,6 +602,51 @@ struct LeaderRangeUse {
     /// The transitions (creation included) that hold a draw from an empty `deck` and a draw from an
     /// empty `life` at once: the only way a Game of this ruleset could be drawn.
     transitions_with_both_draws: usize,
+    /// How each Game of the range ended, in Seed order.
+    outcomes: Vec<GameOutcome>,
+}
+
+/// How one Game ended: nothing in it depends on a name or a number of the ruleset.
+#[derive(Debug, Clone)]
+struct GameOutcome {
+    seed: u64,
+    winners: Vec<u32>,
+    loss_reasons: Vec<String>,
+    actions: usize,
+}
+
+impl GameOutcome {
+    fn of(seed: u64, game: &SelfPlayGame) -> Self {
+        let outcome = game.state.outcome();
+        Self {
+            seed,
+            winners: outcome
+                .map(|outcome| outcome.winners().iter().map(|player| player.0).collect())
+                .unwrap_or_default(),
+            loss_reasons: outcome
+                .map(|outcome| {
+                    outcome
+                        .losses()
+                        .iter()
+                        .map(|loss| loss.reason.as_str().to_string())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            actions: game.record.actions().len(),
+        }
+    }
+
+    /// The line `seed winner loss-reasons action-count`.
+    fn line(&self) -> String {
+        let winners: Vec<String> = self.winners.iter().map(u32::to_string).collect();
+        format!(
+            "{} {} {} {}\n",
+            self.seed,
+            winners.join(","),
+            self.loss_reasons.join(","),
+            self.actions
+        )
+    }
 }
 
 /// Plays every Seed of the Seed Range `seeds` under `Checks::EngineOnly` (the nine engine
@@ -624,6 +669,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.failures
                     .extend(record_round_trip_failure(&ruleset, &game.record));
                 play.used.counts.add(leader_use(&ruleset, &game));
+                play.used.outcomes.push(GameOutcome::of(seed, &game));
                 play.failures.extend(
                     boost_zone_failure(&game.state)
                         .map(|failure| format!("seed {seed}: {failure}")),
@@ -975,6 +1021,62 @@ fn replay_reproduces_a_leader_game() {
         );
         assert_eq!(replay.state.outcome(), game.state.outcome());
     }
+}
+
+// ---- the outcome of the pinned Games (ticket [70])
+
+/// The FNV-1a of the outcome lines (`GameOutcome::line`) of the Seeds `0..PINNED_SEEDS`, in Seed
+/// order, taken on the Leader Ruleset v4, before ticket [70] gave it the original game's terms and
+/// numbers. A change of names and of scale only leaves every Game's winner, loss reason and number
+/// of Actions as it was. No test rewrites it: a later ticket that changes a rule of play removes
+/// this test with its reason.
+const OUTCOMES_BEFORE_THE_RENAME: u64 = 0x30ee_3e6d_de1a_46de;
+
+/// Over the pinned Seeds, every Game has the same winner, loss reason and number of Actions as
+/// before the rename. It reads the Seed Ranges of the other tests and plays nothing again.
+#[test]
+fn the_leader_games_end_as_they_did_before_the_rename() {
+    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
+    let mut all = FNV_START;
+    let mut ranges = Vec::new();
+    let mut wins: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut reasons: BTreeMap<&str, usize> = BTreeMap::new();
+    let (mut games, mut actions, mut longest) = (0, 0, 0);
+    for (part, play) in plays.iter().enumerate() {
+        let mut range = FNV_START;
+        for outcome in &play.used.outcomes {
+            let line = outcome.line();
+            all = fnv1a(all, line.as_bytes());
+            range = fnv1a(range, line.as_bytes());
+            games += 1;
+            actions += outcome.actions;
+            longest = longest.max(outcome.actions);
+            for winner in &outcome.winners {
+                *wins.entry(*winner).or_default() += 1;
+            }
+            for reason in &outcome.loss_reasons {
+                *reasons.entry(reason).or_default() += 1;
+            }
+        }
+        ranges.push(format!(
+            "Seeds {:?}: {range:016x}",
+            seeds_of_range(PINNED_SEEDS, part)
+        ));
+    }
+    let report = format!(
+        "outcome digest {all:016x}; {games} Games, wins by seat {wins:?}, loss reasons {reasons:?}, {actions} Actions, longest {longest}\n{}",
+        ranges.join("\n")
+    );
+    println!("{report}");
+    assert_eq!(
+        games,
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "one outcome for each pinned Seed"
+    );
+    assert_eq!(
+        all, OUTCOMES_BEFORE_THE_RENAME,
+        "a Game ends otherwise than before the rename: {report}"
+    );
 }
 
 // ---- the Duel Ruleset is frozen since Phase K (ADR-0069)
