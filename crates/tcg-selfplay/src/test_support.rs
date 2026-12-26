@@ -1,5 +1,5 @@
-//! What the unit tests of the harness and of the observation checks share: the real Small and
-//! Effects Rulesets with their sample decks, and an independent fold of a Game into what each Viewer
+//! What the unit tests of the harness and of the observation checks share: the real Rulesets with
+//! their sample decks, and an independent fold of a Game into what each Viewer
 //! observes at each step. The fold uses the public API of `tcg-engine` only and none of the code
 //! under test, so that a test can compare what the harness did with what it should have done.
 
@@ -31,6 +31,18 @@ const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-rul
 const DUEL_CATALOG: &str = include_str!("../../../rulesets/duel-ruleset/duel-catalog.yaml");
 const DUEL_DECK_A: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-a.yaml");
 const DUEL_DECK_B: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-b.yaml");
+
+const RESPONSE_RULESET: &str =
+    include_str!("../../../rulesets/response-ruleset/response-ruleset.yaml");
+const RESPONSE_CATALOG: &str =
+    include_str!("../../../rulesets/response-ruleset/response-catalog.yaml");
+const RESPONSE_DECK_A: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-a.yaml");
+const RESPONSE_DECK_B: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-b.yaml");
+
+const LEADER_RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
+const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
+const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 /// The Player-state fixture of the loader's tests (ticket #96): two Players with `life_points` and
 /// `summoned`, one card type and the same deck for both.
@@ -72,6 +84,24 @@ pub(crate) fn effects() -> (DeclarativeRuleset, Vec<DeckList>) {
 /// The real Duel Ruleset, its catalog and its sample decks.
 pub(crate) fn duel() -> (DeclarativeRuleset, Vec<DeckList>) {
     loaded(DUEL_RULESET, DUEL_CATALOG, [DUEL_DECK_A, DUEL_DECK_B])
+}
+
+/// The real Response Ruleset, its catalog and its sample decks.
+pub(crate) fn response() -> (DeclarativeRuleset, Vec<DeckList>) {
+    loaded(
+        RESPONSE_RULESET,
+        RESPONSE_CATALOG,
+        [RESPONSE_DECK_A, RESPONSE_DECK_B],
+    )
+}
+
+/// The real Leader Ruleset, its catalog and its sample decks.
+pub(crate) fn leader() -> (DeclarativeRuleset, Vec<DeckList>) {
+    loaded(
+        LEADER_RULESET,
+        LEADER_CATALOG,
+        [LEADER_DECK_A, LEADER_DECK_B],
+    )
 }
 
 /// The Player-state fixture Ruleset, its catalog and its deck for both Players. Seat 0 opens with

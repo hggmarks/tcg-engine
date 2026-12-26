@@ -36,30 +36,38 @@ overflow-checks = true
 # The observation checks of tcg-selfplay (ADR-0031) replay the whole Game at every step, which made
 # the debug test run slow, and the Wire Format round trips (ADR-0057) write and read every record
 # and Observed Step. Only the optimisation level of these crates changes, and only under
-# `cargo test`; overflow-checks stays on at the profile level (ADR-0058).
+# `cargo test`; overflow-checks and debug assertions stay on (ADR-0058). Level 3 in one codegen
+# unit runs the self-play tests faster than level 2 and also builds sooner (ADR-0080).
 [profile.test.package.tcg-engine]
-opt-level = 2
+opt-level = 3
+codegen-units = 1
 
 [profile.test.package.tcg-selfplay]
-opt-level = 2
+opt-level = 3
+codegen-units = 1
 
 [profile.test.package.tcg-wire]
-opt-level = 2
+opt-level = 3
+codegen-units = 1
 
 [profile.test.package.tcg-wasm]
-opt-level = 2
+opt-level = 3
+codegen-units = 1
 
 [profile.test.package.tcg-loader]
-opt-level = 2
+opt-level = 3
+codegen-units = 1
 
 [profile.test.package.serde_json]
-opt-level = 2
+opt-level = 3
+codegen-units = 1
 
 # Mutation testing of the diff (guardrail #179, ADR-0078): the profile of the `core` group of
 # .github/scripts/mutants.sh. Each mutant rebuilds the crates of the workspace, and the tests that
 # run for a core mutant take seconds, so these crates are built unoptimised and without debug
-# info. The profile inherits `test`, whose other overrides stay (serde_json at 2);
-# tcg-selfplay is here as a dev-dependency of the loader.
+# info (tcg-selfplay is here as a dev-dependency of the loader). The profile inherits `test`, so
+# each package override of `test` is set back here: tcg-wasm and serde_json at level 2, and no
+# package in one codegen unit (ADR-0080).
 [profile.mutants]
 inherits = "test"
 debug = 0
@@ -67,12 +75,24 @@ overflow-checks = true
 
 [profile.mutants.package.tcg-engine]
 opt-level = 0
+codegen-units = 256
 
 [profile.mutants.package.tcg-loader]
 opt-level = 0
+codegen-units = 256
 
 [profile.mutants.package.tcg-wire]
 opt-level = 0
+codegen-units = 256
 
 [profile.mutants.package.tcg-selfplay]
 opt-level = 0
+codegen-units = 256
+
+[profile.mutants.package.tcg-wasm]
+opt-level = 2
+codegen-units = 256
+
+[profile.mutants.package.serde_json]
+opt-level = 2
+codegen-units = 256

@@ -5,7 +5,7 @@
 //!   Observed GameState, give the next one ([`check_observed_consistency`]).
 //! - *Observations ignore hidden cards*: what a Viewer observes does not change when the cards it
 //!   cannot see are relabelled in the GameState and the trace alike, as do its observed Legal
-//!   Actions ([`check_hidden_cards_ignored`], fed by [`hidden_cards`], [`relabel`] and
+//!   Actions ([`check_hidden_cards_ignored`], fed by [`HiddenCardsFold`], [`relabel`] and
 //!   [`replay_observed_step`]).
 //! - *Observed Actions round-trip*: translating a Viewer's Observed Legal Actions back gives its
 //!   Actions from `legal_actions`, in the same order ([`check_observed_actions`]).
@@ -43,6 +43,7 @@ pub(crate) struct GameEvents {
     pub(crate) traces: Vec<Vec<Event>>,
 }
 
+#[cfg(test)]
 impl GameEvents {
     /// Every Event of the Game so far, in order.
     fn all(&self) -> impl Iterator<Item = &Event> {
@@ -93,10 +94,11 @@ fn knows(
     sees(ruleset, viewer, owner, zone) && (face == Face::Up || viewer == Viewer::Player(owner))
 }
 
-/// The Hidden Cards of `viewer` after `events`: the cards whose identity was never revealed to the
-/// Viewer by any Event of the Game so far, the step's own trace included (ADR-0048). The Viewer
-/// learns a card's identity when the card is in a zone it sees while it is face-up or the Viewer
-/// is its owner:
+/// The Hidden Cards of one Viewer, followed one list of Events at a time (ADR-0080): the cards
+/// whose identity was never revealed to the Viewer by any Event of the Game so far, the step's own
+/// trace included (ADR-0048), once the creation trace and each trace up to the step are followed, in
+/// order. The Viewer learns a card's identity when the card is in a zone it sees while it is face-up
+/// or the Viewer is its owner:
 ///
 /// - at its `CardCreated` (a card is created face-up);
 /// - at a `CardMoved`, if the Viewer knew it at `from` with the Face it had before, or `to` is
@@ -108,6 +110,91 @@ fn knows(
 /// What was learned stays learned: a card turned down again is not hidden again. They are computed
 /// from the Events, folded into a zone and a Face per card, and the zones' Visibility, never from
 /// the Observer.
+pub(crate) struct HiddenCardsFold {
+    viewer: Viewer,
+    created: BTreeSet<CardInstanceId>,
+    revealed: BTreeSet<CardInstanceId>,
+    /// The Face of each card, folded from the Events (a card is created face-up) and, with the
+    /// owner, the zone it is in.
+    faces: BTreeMap<CardInstanceId, (PlayerId, ZoneId, Face)>,
+}
+
+impl HiddenCardsFold {
+    /// The fold of `viewer` before any Event.
+    pub(crate) fn new(viewer: Viewer) -> Self {
+        HiddenCardsFold {
+            viewer,
+            created: BTreeSet::new(),
+            revealed: BTreeSet::new(),
+            faces: BTreeMap::new(),
+        }
+    }
+
+    /// Follows `events`, the next Events of the Game.
+    pub(crate) fn follow(&mut self, ruleset: &DeclarativeRuleset, events: &[Event]) {
+        let viewer = self.viewer;
+        for event in events {
+            match event {
+                Event::CardCreated {
+                    card, owner, zone, ..
+                } => {
+                    self.created.insert(*card);
+                    self.faces.insert(*card, (*owner, zone.clone(), Face::Up));
+                    if knows(ruleset, viewer, *owner, zone, Face::Up) {
+                        self.revealed.insert(*card);
+                    }
+                }
+                Event::CardMoved {
+                    card,
+                    player,
+                    from,
+                    to,
+                } => {
+                    let before = self.faces.get(card).map_or(Face::Up, |(_, _, face)| *face);
+                    if knows(ruleset, viewer, *player, from, before)
+                        || knows(ruleset, viewer, *player, to, Face::Up)
+                    {
+                        self.revealed.insert(*card);
+                    }
+                    self.faces.insert(*card, (*player, to.clone(), Face::Up));
+                }
+                Event::CardMovedFaceDown {
+                    card,
+                    player,
+                    from,
+                    to,
+                } => {
+                    let before = self.faces.get(card).map_or(Face::Up, |(_, _, face)| *face);
+                    if knows(ruleset, viewer, *player, from, before)
+                        || (viewer == Viewer::Player(*player) && sees(ruleset, viewer, *player, to))
+                    {
+                        self.revealed.insert(*card);
+                    }
+                    self.faces.insert(*card, (*player, to.clone(), Face::Down));
+                }
+                Event::CardTurned { card, face } => {
+                    if let Some((owner, zone, held)) = self.faces.get_mut(card) {
+                        if knows(ruleset, viewer, *owner, zone, *face) {
+                            self.revealed.insert(*card);
+                        }
+                        *held = *face;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The Hidden Cards after the Events followed so far.
+    pub(crate) fn hidden(&self) -> BTreeSet<CardInstanceId> {
+        self.created.difference(&self.revealed).copied().collect()
+    }
+}
+
+/// The Hidden Cards of `viewer` after `events`, computed from every Event of the Game at once: the
+/// oracle of [`HiddenCardsFold`] in the unit tests, written apart from it. The harness does not call
+/// it: it would scan the whole Game again at every step (ADR-0080).
+#[cfg(test)]
 pub(crate) fn hidden_cards(
     ruleset: &DeclarativeRuleset,
     viewer: Viewer,
@@ -480,7 +567,7 @@ pub(crate) fn replay_observed_step(
     ruleset: &DeclarativeRuleset,
     viewer: Viewer,
     empty: &GameState,
-    events: &GameEvents,
+    events: GameEvents,
     action: Option<&Action>,
 ) -> Result<ReplayedStep, String> {
     let observation = |error: ObservationError| {
@@ -491,38 +578,44 @@ pub(crate) fn replay_observed_step(
             .map_err(|error| format!("the relabelled Events do not apply: {error}"))
     };
     let mut observer = ruleset.observer(viewer, empty, &[]).map_err(observation)?;
-    let (state, observed_events, taken, observed) = match events.traces.split_last() {
+    let GameEvents {
+        creation,
+        mut traces,
+    } = events;
+    let (state, observed_events, taken, observed) = match traces.pop() {
         None => {
             let observed_events = ruleset
-                .follow_events(&mut observer, empty, &events.creation)
+                .follow_events(&mut observer, empty, &creation)
                 .map_err(observation)?;
-            let state = apply(empty, &events.creation)?;
+            let state = apply(empty, &creation)?;
             let observed = ruleset.observe(&observer, &state).map_err(observation)?;
             (state, observed_events, None, observed)
         }
-        Some((last, earlier)) => {
+        Some(last) => {
             let Some(action) = action else {
                 return Err("the relabelled step has Events but no Action".to_string());
             };
-            let before: Vec<Event> = events
-                .creation
-                .iter()
-                .chain(earlier.iter().flatten())
-                .cloned()
-                .collect();
+            // The Events before the step, in one list: moved, not copied.
+            let mut before = creation;
+            before.extend(traces.into_iter().flatten());
             ruleset
                 .follow_events(&mut observer, empty, &before)
                 .map_err(observation)?;
             let previous = apply(empty, &before)?;
-            let next = apply(&previous, last)?;
+            let next = apply(&previous, &last)?;
             let transition = Transition {
-                state: next.clone(),
-                trace: EventTrace::new(last.clone()),
+                state: next,
+                trace: EventTrace::new(last),
             };
             let followed = ruleset
                 .follow_transition(&mut observer, &previous, action, &transition)
                 .map_err(observation)?;
-            (next, followed.events, Some(followed.action), followed.state)
+            (
+                transition.state,
+                followed.events,
+                Some(followed.action),
+                followed.state,
+            )
         }
     };
     let step = ruleset

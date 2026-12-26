@@ -336,6 +336,29 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
     assert_eq!(ids, ["life_out", "deck_out"]);
 }
 
+#[test]
+fn only_the_card_types_the_rules_name_have_power_counter_cost_and_life() {
+    let (ruleset, _) = real();
+    let types_with = |name: &str| -> Vec<&str> {
+        ruleset
+            .definition()
+            .card_types()
+            .iter()
+            .filter(|card_type| {
+                card_type
+                    .fields()
+                    .iter()
+                    .any(|field| field.name().as_str() == name)
+            })
+            .map(|card_type| card_type.id().as_str())
+            .collect()
+    };
+    assert_eq!(types_with("power"), ["leader", "creature"]);
+    assert_eq!(types_with("counter"), ["creature"]);
+    assert_eq!(types_with("cost"), ["creature"]);
+    assert_eq!(types_with("life"), ["leader"]);
+}
+
 // ---- the Leader attacks
 
 #[test]

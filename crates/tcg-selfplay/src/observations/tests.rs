@@ -5,14 +5,19 @@
 use std::collections::BTreeSet;
 
 use tcg_engine::card_catalog::CardId;
-use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, ObservedStep};
+use tcg_engine::declarative::{
+    Action, CardInstanceId, DeclarativeRuleset, Event, ObservedStep, Viewer,
+};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset_definition::{ActionId, ZoneId};
 
-use super::{check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents};
+use super::{
+    check_hidden_cards_ignored, hidden_cards, relabel, replay_observed_step, GameEvents,
+    HiddenCardsFold,
+};
 use crate::invariants::Invariant;
-use crate::test_support::{effects, independent_fold, player_state, viewer};
+use crate::test_support::{duel, effects, independent_fold, leader, player_state, viewer};
 use crate::{self_play, Checks, SelfPlayGame};
 
 const MAX_STEPS: usize = 1_000;
@@ -44,6 +49,23 @@ pub(super) fn set(cards: &[u32]) -> BTreeSet<CardInstanceId> {
     cards.iter().copied().map(id).collect()
 }
 
+/// The Hidden Cards after `events`, the same from every Event at once and followed one trace at a
+/// time.
+pub(super) fn hidden_by_both(
+    ruleset: &DeclarativeRuleset,
+    viewer: Viewer,
+    events: &GameEvents,
+) -> BTreeSet<CardInstanceId> {
+    let mut followed = HiddenCardsFold::new(viewer);
+    followed.follow(ruleset, &events.creation);
+    for trace in &events.traces {
+        followed.follow(ruleset, trace);
+    }
+    let hidden = hidden_cards(ruleset, viewer, events);
+    assert_eq!(followed.hidden(), hidden, "followed one trace at a time");
+    hidden
+}
+
 #[test]
 fn hidden_cards_are_the_cards_never_in_a_zone_the_viewer_sees_after_any_event_of_the_game() {
     let (ruleset, _) = effects();
@@ -69,8 +91,8 @@ fn hidden_cards_are_the_cards_never_in_a_zone_the_viewer_sees_after_any_event_of
             vec![moved(3, 1, "deck", "hand"), moved(5, 0, "field", "deck")],
         ],
     };
-    assert_eq!(hidden_cards(&ruleset, viewer(0), &events), set(&[3, 4]));
-    assert_eq!(hidden_cards(&ruleset, viewer(1), &events), set(&[1, 2]));
+    assert_eq!(hidden_by_both(&ruleset, viewer(0), &events), set(&[3, 4]));
+    assert_eq!(hidden_by_both(&ruleset, viewer(1), &events), set(&[1, 2]));
 
     // Before the transitions, only the creation trace counts.
     let creation_only = GameEvents {
@@ -78,11 +100,11 @@ fn hidden_cards_are_the_cards_never_in_a_zone_the_viewer_sees_after_any_event_of
         traces: Vec::new(),
     };
     assert_eq!(
-        hidden_cards(&ruleset, viewer(0), &creation_only),
+        hidden_by_both(&ruleset, viewer(0), &creation_only),
         set(&[1, 2, 3, 4])
     );
     assert_eq!(
-        hidden_cards(&ruleset, viewer(1), &creation_only),
+        hidden_by_both(&ruleset, viewer(1), &creation_only),
         set(&[1, 2, 3])
     );
 }
@@ -159,7 +181,7 @@ fn invariant_observations_ignore_hidden_cards_detects_a_violation() {
         for step in steps_under_test(&game) {
             let (events, action) = events_and_action(&game, step);
             let at = step.map_or(0, |index| index + 1);
-            let observed = replay_observed_step(&ruleset, viewer, empty, &events, action)
+            let observed = replay_observed_step(&ruleset, viewer, empty, events.clone(), action)
                 .expect("the Game replays from the Empty GameState");
             assert_eq!(
                 observed.step.events, folded[at].events,
@@ -179,7 +201,7 @@ fn invariant_observations_ignore_hidden_cards_detects_a_violation() {
                     &ruleset,
                     viewer,
                     empty,
-                    &relabelled.events,
+                    relabelled.events,
                     relabelled.action.as_ref(),
                 )
                 .expect("a Relabelling of the Hidden Cards applies");
@@ -242,7 +264,7 @@ fn invariant_observations_ignore_hidden_cards_detects_a_violation() {
                     &ruleset,
                     viewer,
                     empty,
-                    &relabelled.events,
+                    relabelled.events,
                     relabelled.action.as_ref(),
                 )
                 .expect("a Relabelling of creatures applies");
@@ -355,7 +377,7 @@ fn the_relabelling_of_one_stream_is_the_same_every_time_and_keeps_the_action_and
             &ruleset,
             viewer(acting.0),
             &game.creation.empty,
-            &relabelled.events,
+            relabelled.events,
             relabelled.action.as_ref(),
         )
         .expect("the relabelled Game applies");
@@ -837,7 +859,7 @@ fn observations_ignore_hidden_cards_on_steps_that_change_player_state() {
         for step in [None, Some(0), Some(1), Some(2)] {
             let (events, action) = game.up_to(step);
             let at = step.map_or(0, |index| index + 1);
-            let observed = replay_observed_step(&game.ruleset, who, empty, &events, action)
+            let observed = replay_observed_step(&game.ruleset, who, empty, events.clone(), action)
                 .expect("the Game replays from the Empty GameState");
             // The step shows the engine's Player state of both Players.
             for player in 0..2 {
@@ -855,7 +877,7 @@ fn observations_ignore_hidden_cards_on_steps_that_change_player_state() {
                     &game.ruleset,
                     who,
                     empty,
-                    &relabelled.events,
+                    relabelled.events,
                     relabelled.action.as_ref(),
                 )
                 .expect("a Relabelling of the Hidden Cards applies");
@@ -888,8 +910,14 @@ fn the_observation_checks_name_a_player_state_that_differs() {
     let game = state_game();
     let who = viewer(0);
     let (events, action) = game.up_to(Some(0));
-    let observed = replay_observed_step(&game.ruleset, who, &game.creation.empty, &events, action)
-        .expect("the Game replays");
+    let observed = replay_observed_step(
+        &game.ruleset,
+        who,
+        &game.creation.empty,
+        events.clone(),
+        action,
+    )
+    .expect("the Game replays");
 
     // The same step with one Player's `life_points` altered, and nothing else: only the Player
     // state differs, so a violation must be about it.
@@ -930,4 +958,43 @@ fn the_observation_checks_name_a_player_state_that_differs() {
         "{}",
         violations[0].detail
     );
+}
+
+/// Ticket #188, ADR-0080: the Hidden Cards followed one trace at a time are the Hidden Cards
+/// computed from every Event of the Game so far, at every step and for both Viewers.
+#[test]
+fn the_hidden_cards_followed_step_by_step_equal_the_ones_computed_from_every_event() {
+    for (name, (ruleset, decks)) in [("Leader", leader()), ("Duel", duel())] {
+        // How often a step revealed a card: a fold that never changes would prove little.
+        let mut reveals = 0;
+        for seed in 0..3 {
+            let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::Off)
+                .expect("the Game is played");
+            for seat in 0..2 {
+                let viewer = viewer(seat);
+                let (mut events, _) = events_and_action(&game, None);
+                let mut followed = HiddenCardsFold::new(viewer);
+                followed.follow(&ruleset, &events.creation);
+                let mut expected = hidden_cards(&ruleset, viewer, &events);
+                assert_eq!(
+                    followed.hidden(),
+                    expected,
+                    "{name} seed {seed} Viewer {seat}, the Opening Position"
+                );
+                for (step, trace) in game.traces.iter().enumerate() {
+                    events.traces.push(trace.events().to_vec());
+                    followed.follow(&ruleset, trace.events());
+                    let next = hidden_cards(&ruleset, viewer, &events);
+                    assert_eq!(
+                        followed.hidden(),
+                        next,
+                        "{name} seed {seed} Viewer {seat}, step {step}"
+                    );
+                    reveals += usize::from(next != expected);
+                    expected = next;
+                }
+            }
+        }
+        assert!(reveals > 0, "no step of the {name} Games revealed a card");
+    }
 }

@@ -12,14 +12,16 @@ use tcg_engine::declarative::{
     ObservedGameState, ObservedStep, Observer, Viewer,
 };
 use tcg_engine::player::PlayerId;
-use tcg_engine::random::Seed;
+use tcg_engine::random::{RandomState, Seed};
 use tcg_engine::ruleset::{LegalActions, Observations};
 use tcg_engine::ruleset_definition::{FieldName, FieldValue, Visibility, ZoneId};
 
 use super::{play, verify, Checker, FailureKind, ENGINE_ONLY_CHECKS, REAL_CHECKS};
 use crate::invariants::{Invariant, InvariantViolation};
-use crate::observations::ReplayedStep;
-use crate::test_support::{effects, expected_derived_reads, independent_fold, small, viewer};
+use crate::observations::{hidden_cards, relabel, GameEvents, ReplayedStep, RELABEL_STREAM};
+use crate::test_support::{
+    duel, effects, expected_derived_reads, independent_fold, response, small, viewer,
+};
 use crate::SelfPlayGame;
 
 const SEED: Seed = Seed(4);
@@ -556,4 +558,105 @@ fn a_violation_of_a_later_seat_comes_before_a_leak_violation_of_an_earlier_seat(
             violation(Invariant::ObservationsIgnoreHiddenCards, 0),
         ])
     );
+}
+
+/// The FNV-1a digest so far, extended with `text`.
+fn digest_of(digest: u64, text: &str) -> u64 {
+    text.bytes().fold(digest, |digest, byte| {
+        (digest ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+const EMPTY_DIGEST: u64 = 0xcbf2_9ce4_8422_2325;
+
+/// The digest of the Relabelled Games of one Game, over every step and both Viewers in the order
+/// the harness draws in: the Events and the Action that `relabel` gives.
+fn relabelled_events_digest(ruleset: &DeclarativeRuleset, game: &SelfPlayGame, seed: Seed) -> u64 {
+    let mut rng = RandomState::from_seed(Seed(seed.0 ^ RELABEL_STREAM));
+    let mut events = GameEvents {
+        creation: game.creation.opening.trace.events().to_vec(),
+        traces: Vec::new(),
+    };
+    let mut digest = EMPTY_DIGEST;
+    for step in std::iter::once(None).chain((0..game.traces.len()).map(Some)) {
+        if let Some(index) = step {
+            events.traces.push(game.traces[index].events().to_vec());
+        }
+        let action = step.map(|index| &game.record.actions()[index]);
+        for seat in 0..2 {
+            let hidden = hidden_cards(ruleset, viewer(seat), &events);
+            let relabelled = relabel(ruleset, viewer(seat), &hidden, &events, action, &mut rng);
+            let all = relabelled
+                .events
+                .creation
+                .iter()
+                .chain(relabelled.events.traces.iter().flatten());
+            for event in all {
+                digest = digest_of(digest, &format!("{event:?}\n"));
+            }
+            digest = digest_of(digest, &format!("{:?}\n", relabelled.action));
+        }
+    }
+    digest
+}
+
+/// The digest of the Relabelled Games that the harness hands the leak check: the GameState of each
+/// and the Observed Step that is compared.
+fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], seed: Seed) -> u64 {
+    let digest = Cell::new(EMPTY_DIGEST);
+    let hidden_cards = |_: &ObservedStep, replayed: &ReplayedStep| {
+        let state = digest_of(digest.get(), &format!("{:?}\n", replayed.state));
+        digest.set(digest_of(state, &format!("{:?}\n", replayed.step)));
+        Vec::new()
+    };
+    let checker = Checker {
+        hidden_cards: Some(&hidden_cards),
+        ..quiet()
+    };
+    play(ruleset, decks, seed, MAX_STEPS, Some(&checker)).expect("the Game is played");
+    digest.get()
+}
+
+/// Ticket #188, ADR-0080: a cheaper leak check draws what the Relabelling drew before, in the same
+/// order. The digests were taken on the code of `main` before the leak check was made cheaper, on
+/// the frozen rulesets, so that only a change of the Relabelling changes them: the Events and Action
+/// of every step and Viewer, and the GameState and Observed Step of every Relabelled Game the harness
+/// checks.
+#[test]
+fn the_relabelling_draws_are_unchanged() {
+    let pinned = [
+        (
+            "Effects",
+            effects(),
+            (11_232_129_954_058_213_659, 3_572_359_069_871_171_704),
+        ),
+        (
+            "Response",
+            response(),
+            (6_314_397_320_720_553_110, 17_859_389_833_357_161_907),
+        ),
+        (
+            "Duel",
+            duel(),
+            (4_911_059_300_614_245_867, 10_333_413_772_443_227_196),
+        ),
+    ];
+    let taken: Vec<(&str, (u64, u64))> = pinned
+        .iter()
+        .map(|(name, (ruleset, decks), _)| {
+            let game = played(ruleset, decks);
+            (
+                *name,
+                (
+                    relabelled_events_digest(ruleset, &game, SEED),
+                    relabelled_states_digest(ruleset, decks, SEED),
+                ),
+            )
+        })
+        .collect();
+    let expected: Vec<(&str, (u64, u64))> = pinned
+        .iter()
+        .map(|(name, _, digests)| (*name, *digests))
+        .collect();
+    assert_eq!(taken, expected);
 }

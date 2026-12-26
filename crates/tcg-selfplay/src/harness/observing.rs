@@ -17,7 +17,7 @@ use tcg_engine::ruleset::{Observations, Transition};
 use super::Checker;
 use crate::invariants::{Invariant, InvariantViolation};
 use crate::observations::{
-    hidden_cards, relabel, replay_observed_step, GameEvents, RELABEL_STREAM,
+    relabel, replay_observed_step, GameEvents, HiddenCardsFold, RELABEL_STREAM,
 };
 
 /// One Viewer followed through the Game. An error stops observing that Viewer for the rest of the
@@ -25,6 +25,8 @@ use crate::observations::{
 struct Followed {
     viewer: Viewer,
     live: Option<Live>,
+    /// The Viewer's Hidden Cards after every Event of the Game so far.
+    hidden: HiddenCardsFold,
 }
 
 struct Live {
@@ -89,17 +91,17 @@ impl Observing {
         let mut outcomes = Vec::new();
         for &player in creation.empty.player_order().players() {
             let viewer = Viewer::Player(player);
-            let (followed, outcome) = match open_viewer(ruleset, viewer, creation) {
-                Ok((live, observed)) => (
-                    Followed {
-                        viewer,
-                        live: Some(live),
-                    },
-                    Some(Ok(observed)),
-                ),
-                Err(error) => (Followed { viewer, live: None }, Some(Err(error))),
+            let (live, outcome) = match open_viewer(ruleset, viewer, creation) {
+                Ok((live, observed)) => (Some(live), Some(Ok(observed))),
+                Err(error) => (None, Some(Err(error))),
             };
-            observing.viewers.push(followed);
+            let mut hidden = HiddenCardsFold::new(viewer);
+            hidden.follow(ruleset, &observing.events.creation);
+            observing.viewers.push(Followed {
+                viewer,
+                live,
+                hidden,
+            });
             outcomes.push(outcome);
         }
         let violations = observing.check(
@@ -130,6 +132,7 @@ impl Observing {
             .viewers
             .iter_mut()
             .map(|followed| {
+                followed.hidden.follow(ruleset, transition.trace.events());
                 let live = followed.live.as_mut()?;
                 Some(
                     ruleset
@@ -221,7 +224,7 @@ impl Observing {
                 observed.taken,
                 observed.next,
             ) {
-                Ok(step) => followed_now.push((viewer, step)),
+                Ok(step) => followed_now.push((viewer, followed.hidden.hidden(), step)),
                 Err(error) => {
                     violations.push(failed_to_observe(viewer, &error));
                     followed.live = None;
@@ -234,10 +237,9 @@ impl Observing {
         let Some(check) = checker.hidden_cards else {
             return violations;
         };
-        for (viewer, step) in followed_now {
+        for (viewer, hidden, step) in followed_now {
             // The step is what the Viewer observes, handed over before the leak check reads it.
             each_step(&step);
-            let hidden = hidden_cards(ruleset, viewer, &self.events);
             let relabelled = relabel(
                 ruleset,
                 viewer,
@@ -250,7 +252,7 @@ impl Observing {
                 ruleset,
                 viewer,
                 &self.empty,
-                &relabelled.events,
+                relabelled.events,
                 relabelled.action.as_ref(),
             ) {
                 Ok(replayed) => violations.extend(check(&step, &replayed)),
