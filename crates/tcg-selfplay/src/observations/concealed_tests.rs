@@ -36,6 +36,19 @@ fn turned(card: u32, face: Face) -> Event {
 }
 
 #[test]
+fn a_card_moved_face_down_from_an_unseen_zone_is_revealed_to_its_owner_only() {
+    let (ruleset, _) = duel();
+    // The card was never seen in the deck: only the zone it lands in, the owner's to see, tells.
+    let events = GameEvents {
+        creation: vec![created(0, 0, "deck")],
+        traces: vec![vec![moved_face_down(0, 0, "deck", "hand")]],
+    };
+
+    assert_eq!(hidden_by_both(&ruleset, viewer(0), &events), set(&[]));
+    assert_eq!(hidden_by_both(&ruleset, viewer(1), &events), set(&[0]));
+}
+
+#[test]
 fn a_concealed_card_is_a_hidden_card_of_the_opponent_only() {
     let (ruleset, _) = duel();
     let creation = vec![
