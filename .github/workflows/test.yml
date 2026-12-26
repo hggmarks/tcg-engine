@@ -44,6 +44,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build the selfplay test binary
         run: cargo test -p tcg-selfplay --test selfplay --no-run
+      - name: Build the Reference Workload
+        run: cargo build --profile test -p tcg-selfplay --example reference_workload
       - name: Run the selfplay test binary within its budget
         run: bash .github/scripts/selfplay-time-budget.sh
 
