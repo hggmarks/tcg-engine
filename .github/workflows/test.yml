@@ -47,6 +47,10 @@ jobs:
         run: cargo test -p tcg-selfplay --test selfplay --no-run
       - name: Build the Reference Workload
         run: cargo build --profile test -p tcg-selfplay --example reference_workload
+      # So that later runs can tell whether the hardware is why this job reads above the figures the
+      # budget was chosen from (ADR-0080). It cannot fail the job.
+      - name: CPU model of the runner
+        run: grep -m 1 '^model name' /proc/cpuinfo || true
       - name: Run the selfplay test binary within its budget
         run: bash .github/scripts/selfplay-time-budget.sh
 

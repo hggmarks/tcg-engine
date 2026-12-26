@@ -274,13 +274,13 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-1-6 | [Rush: Character] | deferred | [74] #193 |  |
 | 10-1-7 | [Unblockable] | deferred | [74] #193 |  |
 | 10-2-1 | A K.O. is a defeat in battle or by an effect that says so, and no other trashing | deferred | [72] #191 |  |
-| 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed | deferred | [72] #191 |  |
+| 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed ([72] brings the [On K.O.] part only; "cannot be K.O.'d" is after this phase) | deferred | [72] #191 |  |
 | 10-2-2 | [Activate: Main], never during a battle | done | [67] #170 | `leader_main_abilities::a_phase_activate_in_the_battle_window_is_rejected` |
 | 10-2-3 | [Main] on an Event card | deferred | [76] #195 |  |
 | 10-2-3-1-1 | A [Trigger] or another effect may use a [Main] effect at another moment | deferred | [77] #196 |  |
 | 10-2-4 | [Counter] on an Event card | deferred | [76] #195 |  |
 | 10-2-4-1-1 | A [Trigger] or another effect may use a [Counter] effect at another moment | deferred | [77] #196 |  |
-| 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | deferred | [76] #195 |  |
+| 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | deferred | [77] #196 |  |
 | 10-2-5 | [When Attacking] | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 10-2-6 | [On Play] | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
 | 10-2-7 | [End of Your Turn] | deferred | [80] #199 |  |
@@ -310,6 +310,6 @@ section:
 2-1-1, 2-2-1, 2-3-2, 2-3-3, 2-3-3-1, 2-3-4, 2-4-3, 2-4-3-1, 2-5-2, 2-5-3, 2-5-6, 2-7-1, 2-8-1,
 2-8-4, 2-8-4-1, 2-8-4-2, 2-11-2, 2-12, 2-12-1, 2-13, 2-13-1, 2-14-1, 2-14-3, 2-15, 2-15-1, 2-16,
 2-16-1, 2-17, 2-17-1, 3-1-2, 3-1-2-1, 3-4-3, 3-7-1, 3-8-2, 4-1, 4-1-1, 4-1-2, 4-2-2, 4-3-2, 4-5-2,
-4-6-1, 4-7, 4-7-1, 4-7-2, 4-8-2, 4-9-1, 4-11, 4-11-1, 4-11-2, 5-1-1, 6-1-2, 6-5-6-2, 7-1-5-1, 8-1-1,
-8-1-3-1-1, 8-1-3-3-1, 8-1-3-3-2, 8-1-3-3-4, 8-4-1-4, 8-4-1-5, 8-5-1, 8-5-3, 8-5-4, 10-2-1-1,
+4-6-1, 4-6-2-2, 4-7, 4-7-1, 4-7-2, 4-8-2, 4-9-1, 4-11, 4-11-1, 4-11-2, 5-1-1, 6-1-2, 6-5-6-2, 7-1-5-1, 8-1-1,
+8-1-3-1-1, 8-1-3-3-1, 8-1-3-3-2, 8-1-3-3-4, 8-3-1-8, 8-4-1-4, 8-4-1-5, 8-5-1, 8-5-3, 8-5-4, 10-2-1-1,
 10-2-1-2.
