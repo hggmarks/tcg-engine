@@ -632,8 +632,9 @@ fn the_effects_seed_ranges_cover_seeds_0_to_1000_once() {
 /// The last step: the eight coverage counts summed over every Seed Range, and the Effects
 /// Self-Play Pin compared whole over the digest lines of all 1,000 Seeds in Seed order. It reads the
 /// Seed Ranges through the same cache as the part tests: it plays any range that no other test has
-/// started (usually range 0, and all of them under a name filter), and each range is played only
-/// once per process, by whichever test reaches it first.
+/// started (it asks from the last range to the first, so usually the last one, and all of them
+/// under a name filter), and each range is played only once per process, by whichever test reaches
+/// it first.
 #[test]
 fn effects_self_play_covers_every_effect_use_and_matches_the_pin_over_1000_seeds() {
     let plays: Vec<&SeedRangePlay<EffectsCoverage>> = every_range(seed_range);

@@ -285,8 +285,9 @@ fn the_response_seed_ranges_cover_seeds_0_to_1000_once() {
 /// The last step: the five coverage counts summed over every Seed Range, and the Response
 /// Self-Play Pin compared whole over the digest lines of all 1,000 Seeds in Seed order. It reads
 /// the Seed Ranges through the same cache as the part tests: it plays any range that no other test
-/// has started (usually range 0, and all of them under a name filter), and each range is played
-/// only once per process, by whichever test reaches it first.
+/// has started (it asks from the last range to the first, so usually the last one, and all of them
+/// under a name filter), and each range is played only once per process, by whichever test reaches
+/// it first.
 #[test]
 fn response_self_play_covers_every_response_use_and_matches_the_pin_over_1000_seeds() {
     let plays: Vec<&SeedRangePlay<ResponseUse>> = every_range(seed_range);
