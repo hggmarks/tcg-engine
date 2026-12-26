@@ -1,12 +1,14 @@
 //! Acceptance tests for ticket [63] (ADR-0069, ADR-0070, ADR-0071): the Leader Ruleset
-//! (`rulesets/leader-ruleset/`), loaded from its real files with its real catalog and sample decks.
-//! One test for each rule of v0 that is not the Small Ruleset's: the Leader attacks, no Player attacks
-//! on their own first Turn, the starting Player moves 1 mana card on Turn 1 and 2 after, Life cards
-//! are dealt at setup and seen by nobody, a winning hit moves the top Life card to the Hand, and a
-//! winning hit on an empty Life Zone loses.
+//! (`rulesets/leader-ruleset/`), loaded from its real files with its real catalog and sample decks,
+//! in the terms and numbers of ADR-0081. One test for each rule of v0 that is not the Small
+//! Ruleset's: the Leader attacks, no Player attacks on their own first Turn, the starting Player
+//! places 1 DON!! card on Turn 1 and 2 after, Life cards are dealt at setup and seen by nobody, a
+//! winning hit moves the top Life card to the hand, and a winning hit on an empty Life area loses.
+//! The tests of ticket [70] at the end assert the scale of power and counter and the order of the
+//! Refresh, Draw and DON!! Phases.
 //!
-//! The Leaders of the sample decks are `marshal_veyra` (power 5, life 4, seat 0) and `keeper_odran`
-//! (power 5, life 5, seat 1). The tests that need a Leader of life 0 or 1 load the real ruleset with
+//! The Leaders of the sample decks are `marshal_veyra` (power 5000, life 4, seat 0) and
+//! `keeper_odran` (power 5000, life 5, seat 1). The tests that need a Leader of life 0 or 1 load the real ruleset with
 //! the real catalog plus two test-only Leaders appended to its text, and a sample deck whose Leader
 //! is replaced. A test that needs a card in an opening hand finds the Seed whose Opening Position
 //! holds it, and asserts that it does.
@@ -35,10 +37,10 @@ const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a
 const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 /// Two Leaders that exist for these tests only: `bare_leader` has no life at all and
-/// `single_leader` one life card; both have power 1, so a Leader of the sample decks (power 5) wins
-/// every hit on them.
-const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { name: \"Bare Leader\",   power: 1, life: 0 } }
-  - { id: single_leader, type: leader, fields: { name: \"Single Leader\", power: 1, life: 1 } }
+/// `single_leader` one life card; both have power 1000, so a Leader of the sample decks (power 5000)
+/// wins every hit on them.
+const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { name: \"Bare Leader\",   power: 1000, life: 0 } }
+  - { id: single_leader, type: leader, fields: { name: \"Single Leader\", power: 1000, life: 1 } }
 ";
 
 // ---- helpers
@@ -74,7 +76,15 @@ fn pass_turn(player: u32) -> Action {
 }
 
 fn play(player: u32, card: CardInstanceId) -> Action {
-    declared(player, "play_creature", &[card])
+    declared(player, "play_character", &[card])
+}
+
+fn give_don(player: u32, don: CardInstanceId, host: CardInstanceId) -> Action {
+    declared(player, "give_don", &[don, host])
+}
+
+fn counter(player: u32, card: CardInstanceId) -> Action {
+    declared(player, "counter", &[card])
 }
 
 fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -206,7 +216,7 @@ fn cards_in(state: &GameState, seat: u32, zone_id: &str) -> Vec<CardInstanceId> 
 }
 
 fn leader_of(state: &GameState, seat: u32) -> CardInstanceId {
-    let leaders = cards_in(state, seat, "leader_zone");
+    let leaders = cards_in(state, seat, "leader_area");
     assert_eq!(leaders.len(), 1, "seat {seat} has one Leader");
     leaders[0]
 }
@@ -225,7 +235,7 @@ fn stat(ruleset: &DeclarativeRuleset, state: &GameState, card: CardInstanceId, f
 }
 
 /// The cards of the hand of `seat` that cost at most `cost`, in hand order.
-fn cheap_creatures(
+fn cheap_characters(
     ruleset: &DeclarativeRuleset,
     state: &GameState,
     seat: u32,
@@ -290,23 +300,115 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 4);
+    assert_eq!(ruleset.definition().meta().version().get(), 5);
     assert_eq!(decks.len(), 2);
+
+    // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
+    let definition = ruleset.definition();
+    let zones: Vec<&str> = definition.zones().iter().map(|z| z.id().as_str()).collect();
+    assert_eq!(
+        zones,
+        [
+            "deck",
+            "hand",
+            "character_area",
+            "trash",
+            "don_deck",
+            "cost_area",
+            "leader_area",
+            "life_area",
+            "given_don",
+        ]
+    );
+    let card_types: Vec<(&str, Vec<&str>)> = definition
+        .card_types()
+        .iter()
+        .map(|card_type| {
+            let states = card_type.instance_state();
+            (
+                card_type.id().as_str(),
+                states.iter().map(|state| state.name().as_str()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        card_types,
+        [
+            (
+                "leader",
+                vec![
+                    "tapped",
+                    "given_don_count",
+                    "given_don_power",
+                    "ability_used"
+                ]
+            ),
+            (
+                "character",
+                vec![
+                    "tapped",
+                    "recently_played",
+                    "given_don_count",
+                    "given_don_power",
+                    "ability_used",
+                ]
+            ),
+            ("don", vec!["tapped"]),
+        ]
+    );
+    let phases: Vec<&str> = definition
+        .turn()
+        .expect("the Leader Ruleset has Turns")
+        .phases()
+        .iter()
+        .map(|phase| phase.id().as_str())
+        .collect();
+    assert_eq!(phases, ["refresh", "draw", "don", "main", "end"]);
+    let actions: Vec<&str> = definition
+        .actions()
+        .iter()
+        .map(|action| action.id().as_str())
+        .collect();
+    assert_eq!(
+        actions,
+        [
+            "play_character",
+            "give_don",
+            "attack",
+            "block",
+            "counter",
+            "pass_turn"
+        ]
+    );
+    let inputs: Vec<&str> = definition
+        .deck_inputs()
+        .iter()
+        .map(|input| input.id().as_str())
+        .collect();
+    assert_eq!(inputs, ["leader", "main_deck", "don_deck"]);
 
     let creation = create(&ruleset, &decks, 1);
     let state = &creation.opening.state;
     assert!(state.outcome().is_none());
     for seat in 0..2 {
         assert_eq!(cards_in(state, seat, "hand").len(), 5, "seat {seat}'s hand");
-        assert_eq!(cards_in(state, seat, "leader_zone").len(), 1);
+        assert_eq!(cards_in(state, seat, "leader_area").len(), 1);
         assert_eq!(
-            cards_in(state, seat, "mana_deck").len(),
+            cards_in(state, seat, "don_deck").len(),
             10 - usize::from(seat == 0)
         );
+        // Both host states start at 0.
+        for name in ["given_don_count", "given_don_power"] {
+            assert_eq!(
+                int_state(state, leader_of(state, seat), name),
+                0,
+                "seat {seat}: {name}"
+            );
+        }
     }
 
     // The Leaders have different life, and the Leader has no `current_life` and no win condition of
-    // its own: the Life Zone's count is the value.
+    // its own: the Life area's count is the value.
     assert_eq!(stat(&ruleset, state, leader_of(state, 0), "life"), 4);
     assert_eq!(stat(&ruleset, state, leader_of(state, 1), "life"), 5);
     let leader_type = ruleset
@@ -353,46 +455,48 @@ fn only_the_card_types_the_rules_name_have_power_counter_cost_and_life() {
             .map(|card_type| card_type.id().as_str())
             .collect()
     };
-    assert_eq!(types_with("power"), ["leader", "creature"]);
-    assert_eq!(types_with("counter"), ["creature"]);
-    assert_eq!(types_with("cost"), ["creature"]);
+    assert_eq!(types_with("power"), ["leader", "character"]);
+    assert_eq!(types_with("counter"), ["character"]);
+    assert_eq!(types_with("cost"), ["character"]);
     assert_eq!(types_with("life"), ["leader"]);
 }
 
 // ---- the Leader attacks
 
 #[test]
-fn the_leader_attacks_a_leader_and_a_tapped_creature() {
+fn the_leader_attacks_a_leader_and_a_rested_character() {
     let (ruleset, decks) = real();
-    // Seat 1 holds a creature it can play on Turn 2 (2 mana): its cost is at most 2.
+    // Seat 1 holds a Character it can play on Turn 2 (2 DON!! cards): its cost is at most 2.
     let creation = find_game(&ruleset, &decks, |state| {
-        !cheap_creatures(&ruleset, state, 1, 2).is_empty()
+        !cheap_characters(&ruleset, state, 1, 2).is_empty()
     });
     let opening = &creation.opening.state;
     let (leader_0, leader_1) = (leader_of(opening, 0), leader_of(opening, 1));
-    let creature = cheap_creatures(&ruleset, opening, 1, 2)[0];
-    let power = stat(&ruleset, opening, creature, "power");
-    assert!(power <= 5, "the creature does not outpower the Leader");
+    let character = cheap_characters(&ruleset, opening, 1, 2)[0];
+    let power = stat(&ruleset, opening, character, "power");
+    assert!(power <= 5000, "the Character does not outpower the Leader");
 
-    // Turn 3, seat 1 has played its creature on Turn 2: the Leader of seat 0 is untapped and listed
-    // as an attacker of the opposing Leader; the creature is untapped, so it is no target.
+    // Turn 3, seat 1 has played its Character on Turn 2: the Leader of seat 0 is active and listed
+    // as an attacker of the opposing Leader; the Character is active, so it is no target.
     let turn_2 = pass_to_turn(&ruleset, opening, 2);
-    let played = take(&ruleset, &turn_2, &play(1, creature)).state;
+    let played = take(&ruleset, &turn_2, &play(1, character)).state;
     let turn_3 = pass_to_turn(&ruleset, &played, 3);
     let listed = attacks_listed(&ruleset, &turn_3);
     assert!(listed.contains(&attack(0, leader_0, leader_1)));
-    assert!(!listed.contains(&attack(0, leader_0, creature)));
+    assert!(!listed.contains(&attack(0, leader_0, character)));
 
-    // The Leader attacks the Leader: it taps, and its power (5) is at least the other's (5), so the
-    // top Life card of seat 1 goes to its hand.
-    let top_life = *cards_in(&turn_3, 1, "life").last().expect("a Life card");
+    // The Leader attacks the Leader: it rests, and its power (5000) is at least the other's (5000),
+    // so the top Life card of seat 1 goes to its hand.
+    let top_life = *cards_in(&turn_3, 1, "life_area")
+        .last()
+        .expect("a Life card");
     let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
         hit.events.clone(),
-        vec![tapped(leader_0), moved(top_life, 1, "life", "hand")]
+        vec![tapped(leader_0), moved(top_life, 1, "life_area", "hand")]
     );
 
-    // It is tapped now: it is no attacker and the Action is the Rejection of an attacker that fits no
+    // It is rested now: it is no attacker and the Action is the Rejection of an attacker that fits no
     // alternative, with the state as it was.
     let after = hit.state.clone();
     assert!(!attacks_listed(&ruleset, &after).contains(&attack(0, leader_0, leader_1)));
@@ -402,17 +506,20 @@ fn the_leader_attacks_a_leader_and_a_tapped_creature() {
     );
     assert_eq!(after, hit.state);
 
-    // Turn 4, the creature of seat 1 attacks the Leader of seat 0 and taps; its power is below 5 or
-    // equal, and Turn 5's Leader of seat 0 attacks the tapped creature and sends it to the trash.
+    // Turn 4, the Character of seat 1 attacks the Leader of seat 0 and rests; its power is below 5000
+    // or equal, and Turn 5's Leader of seat 0 attacks the rested Character and sends it to the trash.
     let turn_4 = pass_to_turn(&ruleset, &after, 4);
-    let creature_attack = take_attack(&ruleset, &turn_4, &attack(1, creature, leader_0));
-    assert_eq!(creature_attack.events[0], tapped(creature));
-    let turn_5 = pass_to_turn(&ruleset, &creature_attack.state, 5);
-    assert!(attacks_listed(&ruleset, &turn_5).contains(&attack(0, leader_0, creature)));
-    let kill = take_attack(&ruleset, &turn_5, &attack(0, leader_0, creature));
+    let character_attack = take_attack(&ruleset, &turn_4, &attack(1, character, leader_0));
+    assert_eq!(character_attack.events[0], tapped(character));
+    let turn_5 = pass_to_turn(&ruleset, &character_attack.state, 5);
+    assert!(attacks_listed(&ruleset, &turn_5).contains(&attack(0, leader_0, character)));
+    let kill = take_attack(&ruleset, &turn_5, &attack(0, leader_0, character));
     assert_eq!(
         kill.events.clone(),
-        vec![tapped(leader_0), moved(creature, 1, "field", "trash")]
+        vec![
+            tapped(leader_0),
+            moved(character, 1, "character_area", "trash")
+        ]
     );
 }
 
@@ -421,15 +528,15 @@ fn the_leader_attacks_a_leader_and_a_tapped_creature() {
 #[test]
 fn no_player_attacks_on_their_own_first_turn() {
     let (ruleset, decks) = real();
-    // Seat 0 holds a creature of cost 1, to play on Turn 1 (1 mana): it can attack from Turn 3.
+    // Seat 0 holds a Character of cost 1, to play on Turn 1 (1 DON!! card): it can attack from Turn 3.
     let creation = find_game(&ruleset, &decks, |state| {
-        !cheap_creatures(&ruleset, state, 0, 1).is_empty()
+        !cheap_characters(&ruleset, state, 0, 1).is_empty()
     });
     let opening = &creation.opening.state;
     let (leader_0, leader_1) = (leader_of(opening, 0), leader_of(opening, 1));
-    let creature = cheap_creatures(&ruleset, opening, 0, 1)[0];
+    let character = cheap_characters(&ruleset, opening, 0, 1)[0];
 
-    // Turn 1, seat 0: the Leader is untapped, and no `attack` is a Legal Action; the Action is the
+    // Turn 1, seat 0: the Leader is active, and no `attack` is a Legal Action; the Action is the
     // Rejection of an attacker that fits no alternative, state and Events untouched.
     assert!(attacks_listed(&ruleset, opening).is_empty());
     let before = opening.clone();
@@ -440,8 +547,8 @@ fn no_player_attacks_on_their_own_first_turn() {
     assert_eq!(*opening, before);
 
     // Turn 2, seat 1 (`first_turn` is false on it, the Game's Turn 1 only): its own first Turn, so
-    // still no attack; the Leader is untapped.
-    let played = take(&ruleset, opening, &play(0, creature)).state;
+    // still no attack; the Leader is active.
+    let played = take(&ruleset, opening, &play(0, character)).state;
     let turn_2 = take(&ruleset, &played, &pass_turn(0)).state;
     assert_eq!(turn_2.turn_number().map(TurnNumber::get), Some(2));
     assert_eq!(turn_2.active_player(), p(1));
@@ -453,21 +560,21 @@ fn no_player_attacks_on_their_own_first_turn() {
     );
     assert_eq!(turn_2, before);
 
-    // Turn 3, seat 0: its first Turn is over, so the Leader and the creature are attackers.
+    // Turn 3, seat 0: its first Turn is over, so the Leader and the Character are attackers.
     let turn_3 = take(&ruleset, &turn_2, &pass_turn(1)).state;
     let listed = attacks_listed(&ruleset, &turn_3);
     assert!(listed.contains(&attack(0, leader_0, leader_1)));
-    assert!(listed.contains(&attack(0, creature, leader_1)));
+    assert!(listed.contains(&attack(0, character, leader_1)));
 
     // Turn 4, seat 1: likewise, its Leader attacks.
     let turn_4 = take(&ruleset, &turn_3, &pass_turn(0)).state;
     assert!(attacks_listed(&ruleset, &turn_4).contains(&attack(1, leader_1, leader_0)));
 }
 
-// ---- mana
+// ---- DON!! cards
 
 #[test]
-fn the_starting_player_moves_one_mana_on_turn_1_and_two_after() {
+fn the_starting_player_places_one_don_card_on_turn_1_and_two_after() {
     let (ruleset, decks) = real();
     let creation = create(&ruleset, &decks, 3);
     let mut state = creation.opening.state.clone();
@@ -480,26 +587,26 @@ fn the_starting_player_moves_one_mana_on_turn_1_and_two_after() {
         .iter()
         .filter(|event| {
             matches!(event, Event::CardMoved { from, to, .. }
-                if from == &zone("mana_deck") && to == &zone("mana_zone"))
+                if from == &zone("don_deck") && to == &zone("cost_area"))
         })
         .count();
     assert_eq!(moves, 1);
-    assert_eq!(cards_in(&state, 0, "mana_zone").len(), 1);
-    assert_eq!(cards_in(&state, 1, "mana_zone").len(), 0);
-    assert_eq!(cards_in(&state, 0, "mana_deck").len(), 9);
+    assert_eq!(cards_in(&state, 0, "cost_area").len(), 1);
+    assert_eq!(cards_in(&state, 1, "cost_area").len(), 0);
+    assert_eq!(cards_in(&state, 0, "don_deck").len(), 9);
 
-    // Every other Turn moves 2, as long as the mana deck has them: seat 1 has 2, 4, 6, 8, 10, 10 and 10;
+    // Every other Turn moves 2, as long as the DON!! deck has them: seat 1 has 2, 4, 6, 8, 10, 10 and 10;
     // seat 0 has 3, 5, 7, 9, then 10 (the last one card) and 10.
     let mut seat_0 = vec![1];
     let mut seat_1 = Vec::new();
     for _ in 2..=14 {
         let player = state.active_player();
         state = take(&ruleset, &state, &pass_turn(player.0)).state;
-        let mana = cards_in(&state, state.active_player().0, "mana_zone").len();
+        let don = cards_in(&state, state.active_player().0, "cost_area").len();
         if state.active_player() == p(0) {
-            seat_0.push(mana);
+            seat_0.push(don);
         } else {
-            seat_1.push(mana);
+            seat_1.push(don);
         }
     }
     assert_eq!(seat_0, vec![1, 3, 5, 7, 9, 10, 10]);
@@ -532,13 +639,13 @@ fn life_cards_are_dealt_from_the_deck_top_by_the_leaders_life() {
                 })
                 .expect("the deck was shuffled");
             assert_eq!(order.len(), 50);
-            // The top is the end of the list: the hand takes the top 5, the Life Zone the next
+            // The top is the end of the list: the hand takes the top 5, the Life area the next
             // `life` cards, each draw appending, and what is left stays in the deck, in order.
             let after_hand: Vec<CardInstanceId> = order.iter().rev().skip(5).copied().collect();
             assert_eq!(
-                cards_in(state, seat, "life"),
+                cards_in(state, seat, "life_area"),
                 after_hand[..life].to_vec(),
-                "seed {seed}, seat {seat}: the Life Zone is the top {life} cards of the deck after the hand"
+                "seed {seed}, seat {seat}: the Life area is the top {life} cards of the deck after the hand"
             );
             assert_eq!(cards_in(state, seat, "deck").len(), 45 - life);
             assert_eq!(
@@ -555,7 +662,7 @@ fn life_cards_are_dealt_from_the_deck_top_by_the_leaders_life() {
             .events()
             .iter()
             .filter_map(|event| match event {
-                Event::CardMoved { player, to, .. } if to == &zone("life") => Some(player.0),
+                Event::CardMoved { player, to, .. } if to == &zone("life_area") => Some(player.0),
                 _ => None,
             })
             .collect();
@@ -572,8 +679,10 @@ fn life_cards_are_dealt_from_the_deck_top_by_the_leaders_life() {
             .trace
             .events()
             .iter()
-            .position(|event| matches!(event, Event::CardMoved { to, .. } if to == &zone("life")))
-            .expect("the Life Zones are dealt");
+            .position(
+                |event| matches!(event, Event::CardMoved { to, .. } if to == &zone("life_area")),
+            )
+            .expect("the Life areas are dealt");
         assert!(last_hand_draw < first_life_move, "after the opening draw");
     }
 }
@@ -597,11 +706,11 @@ fn life_cards_are_unseen_by_both_players() {
             .observe(&observer, &creation.opening.state)
             .expect("the Opening Position is observed");
 
-        // Both Players' Life Zones are unseen by both Viewers: the count and no card.
+        // Both Players' Life areas are unseen by both Viewers: the count and no card.
         for (owner, life) in [(0, 4), (1, 5)] {
             let zone = observed
-                .zone(p(owner), &ZoneId::new("life"))
-                .expect("the Life Zone is observed");
+                .zone(p(owner), &ZoneId::new("life_area"))
+                .expect("the Life area is observed");
             assert_eq!(
                 zone.unseen_count(),
                 Some(life),
@@ -610,9 +719,9 @@ fn life_cards_are_unseen_by_both_players() {
             assert!(zone.cards().is_none());
         }
 
-        // No Observed Event of the setup names a card that moves to the Life Zone: each is an
+        // No Observed Event of the setup names a card that moves to the Life area: each is an
         // unseen move, and so there are 4 + 5 of them.
-        let to_life = ZoneId::new("life");
+        let to_life = ZoneId::new("life_area");
         let unseen = events
             .iter()
             .filter(|event| {
@@ -682,7 +791,7 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
         owner.iter().any(|event| matches!(
             event,
             ObservedEvent::CardMovedIntoSight { from, to, player, .. }
-                if from == &ZoneId::new("life") && to == &ZoneId::new("hand") && *player == p(1)
+                if from == &ZoneId::new("life_area") && to == &ZoneId::new("hand") && *player == p(1)
         )),
         "the owner sees the card enter its hand: {owner:?}"
     );
@@ -691,7 +800,7 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
         opponent.iter().any(|event| matches!(
             event,
             ObservedEvent::UnseenCardMoved { from, to, player }
-                if from == &ZoneId::new("life") && to == &ZoneId::new("hand") && *player == p(1)
+                if from == &ZoneId::new("life_area") && to == &ZoneId::new("hand") && *player == p(1)
         )),
         "the opponent sees an unseen move: {opponent:?}"
     );
@@ -702,67 +811,67 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
 #[test]
 fn a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand() {
     let (ruleset, decks) = real();
-    // Seat 0 holds a creature of cost 1 to play on Turn 1; its power is below the Leaders'.
+    // Seat 0 holds a Character of cost 1 to play on Turn 1; its power is below the Leaders'.
     let creation = find_game(&ruleset, &decks, |state| {
-        cheap_creatures(&ruleset, state, 0, 1)
+        cheap_characters(&ruleset, state, 0, 1)
             .iter()
-            .any(|&card| stat(&ruleset, state, card, "power") < 5)
+            .any(|&card| stat(&ruleset, state, card, "power") < 5000)
     });
     let opening = &creation.opening.state;
-    let creature = cheap_creatures(&ruleset, opening, 0, 1)
+    let character = cheap_characters(&ruleset, opening, 0, 1)
         .into_iter()
-        .find(|&card| stat(&ruleset, opening, card, "power") < 5)
-        .expect("a weak cheap creature");
+        .find(|&card| stat(&ruleset, opening, card, "power") < 5000)
+        .expect("a weak cheap character");
     let (leader_0, leader_1) = (leader_of(opening, 0), leader_of(opening, 1));
-    let played = take(&ruleset, opening, &play(0, creature)).state;
+    let played = take(&ruleset, opening, &play(0, character)).state;
     let turn_3 = pass_to_turn(&ruleset, &played, 3);
 
-    // A losing attack (the creature's power is below the Leader's) moves no Life card.
-    let life_before = cards_in(&turn_3, 1, "life");
+    // A losing attack (the character's power is below the Leader's) moves no Life card.
+    let life_before = cards_in(&turn_3, 1, "life_area");
     let hand_before = cards_in(&turn_3, 1, "hand");
-    let lost = take_attack(&ruleset, &turn_3, &attack(0, creature, leader_1));
-    assert_eq!(lost.events.clone(), vec![tapped(creature)]);
-    assert_eq!(cards_in(&lost.state, 1, "life"), life_before);
+    let lost = take_attack(&ruleset, &turn_3, &attack(0, character, leader_1));
+    assert_eq!(lost.events.clone(), vec![tapped(character)]);
+    assert_eq!(cards_in(&lost.state, 1, "life_area"), life_before);
     assert_eq!(cards_in(&lost.state, 1, "hand"), hand_before);
 
-    // A tie wins: the Leaders have power 5 each. The exact top card goes to the hand of its owner,
-    // the order of the rest is kept, and the Life Zone of the attacker is untouched.
+    // A tie wins: the Leaders have power 5000 each. The exact top card goes to the hand of its owner,
+    // the order of the rest is kept, and the Life area of the attacker is untouched.
     let top = *life_before.last().expect("a Life card");
     let hit = take_attack(&ruleset, &lost.state, &attack(0, leader_0, leader_1));
     assert_eq!(
         hit.events.clone(),
-        vec![tapped(leader_0), moved(top, 1, "life", "hand")]
+        vec![tapped(leader_0), moved(top, 1, "life_area", "hand")]
     );
     assert_eq!(
-        cards_in(&hit.state, 1, "life"),
+        cards_in(&hit.state, 1, "life_area"),
         life_before[..life_before.len() - 1].to_vec()
     );
     assert_eq!(cards_in(&hit.state, 1, "hand").last(), Some(&top));
     assert_eq!(
-        cards_in(&hit.state, 0, "life"),
-        cards_in(&turn_3, 0, "life")
+        cards_in(&hit.state, 0, "life_area"),
+        cards_in(&turn_3, 0, "life_area")
     );
     assert!(hit.state.outcome().is_none());
 }
 
-// ---- a hit on an empty Life Zone
+// ---- a hit on an empty Life area
 
 #[test]
-fn a_winning_hit_on_a_leader_with_an_empty_life_zone_loses() {
-    // Seat 1's Leader has life 0: its Life Zone is empty from the start, and that alone is no loss.
+fn a_winning_hit_on_a_leader_with_an_empty_life_area_loses() {
+    // Seat 1's Leader has life 0: its Life area is empty from the start, and that alone is no loss.
     let (ruleset, decks) = with_leaders(["marshal_veyra", "bare_leader"]);
     let creation = create(&ruleset, &decks, 1);
     let opening = &creation.opening.state;
-    assert!(cards_in(opening, 1, "life").is_empty());
-    assert_eq!(cards_in(opening, 0, "life").len(), 4);
+    assert!(cards_in(opening, 1, "life_area").is_empty());
+    assert_eq!(cards_in(opening, 0, "life_area").len(), 4);
     assert!(
         opening.outcome().is_none(),
-        "a Life Zone at 0 is not a loss"
+        "a Life area at 0 is not a loss"
     );
     let turn_3 = pass_to_turn(&ruleset, opening, 3);
     assert!(turn_3.outcome().is_none());
 
-    // The winning hit on it: a draw from the empty Life Zone, so seat 1 loses by `life_out`.
+    // The winning hit on it: a draw from the empty Life area, so seat 1 loses by `life_out`.
     let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
     let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
@@ -771,7 +880,7 @@ fn a_winning_hit_on_a_leader_with_an_empty_life_zone_loses() {
             tapped(leader_0),
             Event::DrawFromEmptyZone {
                 player: p(1),
-                zone: zone("life"),
+                zone: zone("life_area"),
             },
             Event::GameEnded {
                 losses: vec![loss(1, "life_out")],
@@ -792,24 +901,24 @@ fn a_winning_hit_on_a_leader_with_an_empty_life_zone_loses() {
 
 #[test]
 fn the_last_life_card_moves_to_the_hand_and_the_next_winning_hit_loses() {
-    // Seat 1's Leader has life 1: one hit moves the card (the Life Zone is then at 0, no loss), and
+    // Seat 1's Leader has life 1: one hit moves the card (the Life area is then at 0, no loss), and
     // the next winning hit loses.
     let (ruleset, decks) = with_leaders(["marshal_veyra", "single_leader"]);
     let creation = create(&ruleset, &decks, 1);
     let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
     let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
-    let only = cards_in(&turn_3, 1, "life");
+    let only = cards_in(&turn_3, 1, "life_area");
     assert_eq!(only.len(), 1);
 
     let first = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
         first.events.clone(),
-        vec![tapped(leader_0), moved(only[0], 1, "life", "hand")]
+        vec![tapped(leader_0), moved(only[0], 1, "life_area", "hand")]
     );
-    assert!(cards_in(&first.state, 1, "life").is_empty());
+    assert!(cards_in(&first.state, 1, "life_area").is_empty());
     assert!(
         first.state.outcome().is_none(),
-        "a Life Zone at 0 is not a loss"
+        "a Life area at 0 is not a loss"
     );
 
     let turn_5 = pass_to_turn(&ruleset, &first.state, 5);
@@ -847,7 +956,7 @@ fn the_first_turn_flag_is_a_public_player_state_set_when_a_players_first_turn_en
 
 // ---- the two ways to lose, with a short main deck
 
-/// The Leader Ruleset with a main deck of `size` creatures in place of 50, and decks of that size
+/// The Leader Ruleset with a main deck of `size` Characters in place of 50, and decks of that size
 /// whose Leaders are `leaders`. Both Players hold `pebble_imp` cards only.
 fn with_short_decks(size: u32, leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
     let ruleset_text = edit(
@@ -864,9 +973,9 @@ fn with_short_decks(size: u32, leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<D
   - input: main_deck
     cards:
       - {{ card: pebble_imp, count: {size} }}
-  - input: mana_deck
+  - input: don_deck
     cards:
-      - {{ card: mana, count: 10 }}
+      - {{ card: don, count: 10 }}
 "
         )
     };
@@ -894,21 +1003,21 @@ fn a_player_who_draws_from_an_empty_deck_loses_by_deck_out() {
     let opening = &creation.opening.state;
     for seat in 0..2 {
         assert!(cards_in(opening, seat, "deck").is_empty());
-        assert!(cards_in(opening, seat, "life").is_empty());
+        assert!(cards_in(opening, seat, "life_area").is_empty());
     }
     assert!(opening.outcome().is_none());
 
-    // Seat 1's Start phase draws from the empty Deck: one fact, one Loss, `deck_out`.
+    // Seat 1's Draw Phase draws from the empty Deck: one fact, one Loss, `deck_out`.
     let turn_2 = take(&ruleset, opening, &pass_turn(0));
     let events = turn_2.trace.events().to_vec();
     let phase = |id: &str| Event::PhaseBegan {
         phase: PhaseId::new(id),
     };
-    let mana_moved = |card: u32| Event::CardMoved {
+    let don_moved = |card: u32| Event::CardMoved {
         card: CardInstanceId(card),
         player: p(1),
-        from: zone("mana_deck"),
-        to: zone("mana_zone"),
+        from: zone("don_deck"),
+        to: zone("cost_area"),
     };
     assert_eq!(
         events,
@@ -923,13 +1032,15 @@ fn a_player_who_draws_from_an_empty_deck_loses_by_deck_out() {
                 player: p(1),
                 turn: TurnNumber::new(2).expect("Turn 2"),
             },
-            phase("start"),
+            phase("refresh"),
+            phase("draw"),
             Event::DrawFromEmptyZone {
                 player: p(1),
                 zone: zone("deck"),
             },
-            mana_moved(31),
-            mana_moved(30),
+            phase("don"),
+            don_moved(31),
+            don_moved(30),
             phase("main"),
             Event::GameEnded {
                 losses: vec![loss(1, "deck_out")],
@@ -945,15 +1056,15 @@ fn a_player_who_draws_from_an_empty_deck_loses_by_deck_out() {
 #[test]
 fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
     // A main deck of 6 and Leaders of life 0: seat 1's last Deck card is drawn on Turn 2, so on
-    // Turn 3 its Deck and its Life Zone are both empty. The winning hit of seat 0's Leader draws
-    // from the empty Life Zone: one Loss, for `life_out`; no Start phase runs in an `attack`, so no
+    // Turn 3 its Deck and its Life area are both empty. The winning hit of seat 0's Leader draws
+    // from the empty Life area: one Loss, for `life_out`; no Draw Phase runs in an `attack`, so no
     // draw from the empty Deck is made, and the Game is not drawn.
     let (ruleset, decks) = with_short_decks(6, ["bare_leader", "bare_leader"]);
     let creation = create(&ruleset, &decks, 1);
     let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
     assert!(turn_3.outcome().is_none());
     assert!(cards_in(&turn_3, 1, "deck").is_empty());
-    assert!(cards_in(&turn_3, 1, "life").is_empty());
+    assert!(cards_in(&turn_3, 1, "life_area").is_empty());
 
     let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
     let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
@@ -963,7 +1074,7 @@ fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
             tapped(leader_0),
             Event::DrawFromEmptyZone {
                 player: p(1),
-                zone: zone("life"),
+                zone: zone("life_area"),
             },
             Event::GameEnded {
                 losses: vec![loss(1, "life_out")],
@@ -975,10 +1086,259 @@ fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
     assert_eq!(outcome.winners(), [p(0)]);
     assert!(!outcome.is_drawn_game());
 
-    // The next `pass_turn`, whose Start phase would draw for seat 1 from the empty Deck, is never
+    // The next `pass_turn`, whose Draw Phase would draw for seat 1 from the empty Deck, is never
     // reached.
     assert_eq!(
         ruleset.transition(&hit.state, &pass_turn(0)),
         Err(Rejection::GameOver)
+    );
+}
+
+// ---- the original game's terms and numbers (ticket [70], ADR-0081)
+
+fn int_state(state: &GameState, card: CardInstanceId, name: &str) -> i64 {
+    let instance = state.card(card).expect("the card exists");
+    match instance.state_value(&StateName::new(name)) {
+        Some(FieldValue::Int(value)) => *value,
+        other => panic!("`{name}` is not an int instance state: {other:?}"),
+    }
+}
+
+/// Every card of the catalog, in declared order, with its ints: `(cost, power, counter)` of a
+/// Character, `(power, life)` of a Leader, nothing for the DON!! card. Power and counter are
+/// multiplied by 1,000; cost and life are not. A given DON!! card adds 1,000 to the attack
+/// comparison: an attacker with `k` of them beats a Battle Bonus of `1000 * k` and not one of
+/// `1000 * (k + 1)`.
+#[test]
+fn power_and_counter_take_the_games_scale() {
+    #[derive(Debug, PartialEq, Eq)]
+    enum Numbers {
+        Leader(i64, i64),
+        Character(i64, i64, i64),
+        Don,
+    }
+    use Numbers::{Character, Don, Leader};
+
+    let (ruleset, decks) = real();
+    let catalog: Vec<(&str, Numbers)> = ruleset
+        .catalog()
+        .cards()
+        .iter()
+        .map(|card| {
+            let int = |name: &str| match card.field(&FieldName::new(name)) {
+                Some(FieldValue::Int(value)) => *value,
+                other => panic!("{}: `{name}` is not an int: {other:?}", card.id().as_str()),
+            };
+            let numbers = match card.card_type().as_str() {
+                "leader" => Leader(int("power"), int("life")),
+                "character" => Character(int("cost"), int("power"), int("counter")),
+                "don" => Don,
+                other => panic!("unknown card type `{other}`"),
+            };
+            (card.id().as_str(), numbers)
+        })
+        .collect();
+    assert_eq!(
+        catalog,
+        [
+            ("marshal_veyra", Leader(5000, 4)),
+            ("oracle_brisel", Leader(5000, 5)),
+            ("keeper_odran", Leader(5000, 5)),
+            ("pebble_imp", Character(1, 1000, 2000)),
+            ("thistle_fox", Character(1, 2000, 2000)),
+            ("dusk_moth", Character(1, 3000, 2000)),
+            ("copper_beetle", Character(2, 2000, 2000)),
+            ("reed_heron", Character(2, 3000, 2000)),
+            ("lantern_newt", Character(2, 4000, 2000)),
+            ("briar_stag", Character(3, 4000, 1000)),
+            ("quartz_golem", Character(3, 3000, 1000)),
+            ("mist_lynx", Character(3, 5000, 1000)),
+            ("ridge_bear", Character(4, 5000, 1000)),
+            ("tide_warden", Character(4, 4000, 1000)),
+            ("ember_ox", Character(4, 6000, 1000)),
+            ("cinder_wyrm", Character(5, 6000, 0)),
+            ("glacier_elk", Character(5, 5000, 0)),
+            ("thunder_roc", Character(6, 7000, 0)),
+            ("hollow_titan", Character(6, 8000, 0)),
+            ("spark_hound", Character(1, 2000, 2000)),
+            ("herald_finch", Character(2, 2000, 2000)),
+            ("ash_viper", Character(3, 3000, 1000)),
+            ("grave_beetle", Character(2, 3000, 2000)),
+            ("raider_wolf", Character(4, 5000, 1000)),
+            ("banner_squire", Character(3, 2000, 1000)),
+            ("tinker_mole", Character(2, 1000, 2000)),
+            ("rune_scribe", Character(3, 3000, 1000)),
+            ("don", Don),
+        ]
+    );
+
+    // Seat 1 holds a card of counter 2000 and one of counter 1000.
+    let holding = |state: &GameState, value: i64| {
+        cards_in(state, 1, "hand")
+            .into_iter()
+            .find(|&card| stat(&ruleset, state, card, "counter") == value)
+    };
+    let creation = find_game(&ruleset, &decks, |state| {
+        holding(state, 2000).is_some() && holding(state, 1000).is_some()
+    });
+    let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
+    let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
+    let large = holding(&turn_3, 2000).expect("a counter of 2000");
+    let small = holding(&turn_3, 1000).expect("a counter of 1000");
+
+    // (given DON!! cards, the counters of the defender, whether the Leader of seat 0, power 5000,
+    // hits the Leader of seat 1, power 5000).
+    let cases: [(usize, &[CardInstanceId], bool); 7] = [
+        (0, &[], true),
+        (0, &[small], false),
+        (1, &[small], true),
+        (1, &[large], false),
+        (2, &[large], true),
+        (2, &[large, small], false),
+        (3, &[large, small], true),
+    ];
+    for (given, counters, hits) in cases {
+        let mut state = turn_3.clone();
+        let don = cards_in(&state, 0, "cost_area");
+        assert_eq!(don.len(), 3, "seat 0 has 3 DON!! cards on Turn 3");
+        for &card in &don[..given] {
+            state = take(&ruleset, &state, &give_don(0, card, leader_0)).state;
+        }
+        let count = i64::try_from(given).expect("a small count");
+        assert_eq!(int_state(&state, leader_0, "given_don_count"), count);
+        assert_eq!(int_state(&state, leader_0, "given_don_power"), 1000 * count);
+
+        state = take(&ruleset, &state, &attack(0, leader_0, leader_1)).state;
+        for &card in counters {
+            state = take(&ruleset, &state, &counter(1, card)).state;
+            state = take(&ruleset, &state, &Action::Pass { player: p(0) }).state;
+        }
+        let life = cards_in(&state, 1, "life_area").len();
+        state = take(&ruleset, &state, &Action::Pass { player: p(1) }).state;
+        assert_eq!(
+            cards_in(&state, 1, "life_area").len(),
+            life - usize::from(hits),
+            "{given} given DON!! cards against the counters {counters:?}"
+        );
+    }
+}
+
+fn phase_began(id: &str) -> Event {
+    Event::PhaseBegan {
+        phase: PhaseId::new(id),
+    }
+}
+
+fn turn_began(seat: u32, turn: u32) -> Event {
+    Event::TurnBegan {
+        player: p(seat),
+        turn: TurnNumber::new(turn).expect("a Turn Number"),
+    }
+}
+
+fn state_changed(card: CardInstanceId, name: &str, value: FieldValue) -> Event {
+    Event::CardStateChanged {
+        card,
+        state: StateName::new(name),
+        value,
+    }
+}
+
+fn untapped(card: CardInstanceId) -> Event {
+    state_changed(card, "tapped", FieldValue::Bool(false))
+}
+
+/// The Refresh, Draw and DON!! Phases run what the Start phase ran before ticket [70], in the same
+/// order (ADR-0081): the whole Event list of a `pass_turn` that starts a later Turn, and of the
+/// Game's first Turn, which draws no card and places one DON!! card.
+#[test]
+fn the_refresh_draw_and_don_phases_run_in_order_what_start_ran() {
+    let (ruleset, decks) = real();
+    // Seat 0 holds two Characters of cost 1, to play on Turn 1 and on Turn 3.
+    let creation = find_game(&ruleset, &decks, |state| {
+        cheap_characters(&ruleset, state, 0, 1).len() >= 2
+    });
+    let opening = &creation.opening.state;
+
+    // Turn 1: the three phases begin, no card is drawn and one DON!! card is placed.
+    let first_don = cards_in(opening, 0, "cost_area");
+    assert_eq!(first_don.len(), 1);
+    let events = creation.opening.trace.events();
+    let start = events
+        .iter()
+        .position(|event| matches!(event, Event::TurnBegan { .. }))
+        .expect("Turn 1 begins");
+    assert_eq!(
+        events[start..],
+        [
+            turn_began(0, 1),
+            phase_began("refresh"),
+            phase_began("draw"),
+            phase_began("don"),
+            moved(first_don[0], 0, "don_deck", "cost_area"),
+            phase_began("main"),
+        ]
+    );
+
+    // Turn 3: seat 0 gives a DON!! card to its Leader and one to its first Character, plays a
+    // second Character, and attacks with the first Character and with the Leader.
+    let characters = cheap_characters(&ruleset, opening, 0, 1);
+    let (first, second) = (characters[0], characters[1]);
+    let (leader_0, leader_1) = (leader_of(opening, 0), leader_of(opening, 1));
+    let mut state = take(&ruleset, opening, &play(0, first)).state;
+    state = pass_to_turn(&ruleset, &state, 3);
+    let don = cards_in(&state, 0, "cost_area");
+    assert_eq!(don.len(), 3);
+    for action in [
+        give_don(0, don[0], leader_0),
+        give_don(0, don[1], first),
+        play(0, second),
+    ] {
+        state = take(&ruleset, &state, &action).state;
+    }
+    for attacker in [first, leader_0] {
+        state = take_attack(&ruleset, &state, &attack(0, attacker, leader_1)).state;
+    }
+    state = pass_to_turn(&ruleset, &state, 4);
+
+    // The `pass_turn` of seat 1 that starts Turn 5.
+    assert_eq!(cards_in(&state, 0, "given_don"), [don[0], don[1]]);
+    assert_eq!(cards_in(&state, 0, "cost_area"), [don[2]]);
+    assert_eq!(cards_in(&state, 0, "character_area"), [first, second]);
+    let drawn = *cards_in(&state, 0, "deck").last().expect("a card to draw");
+    let don_deck = cards_in(&state, 0, "don_deck");
+    let [.., next_but_one, next] = don_deck[..] else {
+        panic!("two DON!! cards are left: {don_deck:?}");
+    };
+    let zero = || FieldValue::Int(0);
+    let turn_5 = take(&ruleset, &state, &pass_turn(1));
+    assert_eq!(
+        turn_5.trace.events(),
+        [
+            phase_began("end"),
+            turn_began(0, 5),
+            phase_began("refresh"),
+            // The given DON!! cards go back, the top one first.
+            moved(don[1], 0, "given_don", "cost_area"),
+            moved(don[0], 0, "given_don", "cost_area"),
+            // Their hosts count none: the Character area, then the Leader area.
+            state_changed(first, "given_don_count", zero()),
+            state_changed(first, "given_don_power", zero()),
+            state_changed(leader_0, "given_don_count", zero()),
+            state_changed(leader_0, "given_don_power", zero()),
+            // The cost area, the Character area and the Leader area become active.
+            untapped(don[2]),
+            untapped(don[1]),
+            untapped(don[0]),
+            untapped(first),
+            untapped(leader_0),
+            state_changed(second, "recently_played", FieldValue::Bool(false)),
+            phase_began("draw"),
+            moved(drawn, 0, "deck", "hand"),
+            phase_began("don"),
+            moved(next, 0, "don_deck", "cost_area"),
+            moved(next_but_one, 0, "don_deck", "cost_area"),
+            phase_began("main"),
+        ]
     );
 }

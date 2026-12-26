@@ -10,7 +10,7 @@
       "card": 0,
       "owner": 0,
       "definition": "marshal_veyra",
-      "zone": "leader_zone",
+      "zone": "leader_area",
       "state": [
         {
           "state": "tapped",
@@ -20,7 +20,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -288,59 +295,59 @@
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 0,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "card_created",
       "card": 1,
       "owner": 1,
       "definition": "keeper_odran",
-      "zone": "leader_zone",
+      "zone": "leader_area",
       "state": [
         {
           "state": "tapped",
@@ -350,7 +357,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -618,52 +632,52 @@
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_card_created",
       "owner": 1,
-      "zone": "mana_deck"
+      "zone": "don_deck"
     },
     {
       "kind": "unseen_zone_shuffled",
@@ -698,7 +712,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -736,7 +757,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -774,7 +802,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -812,7 +847,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -850,7 +892,14 @@
           }
         },
         {
-          "state": "boosts",
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
           "value": {
             "kind": "int",
             "value": "0"
@@ -899,55 +948,55 @@
       "kind": "unseen_card_moved",
       "player": 0,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 0,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 0,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 0,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 1,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 1,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 1,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 1,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "unseen_card_moved",
       "player": 1,
       "from": "deck",
-      "to": "life"
+      "to": "life_area"
     },
     {
       "kind": "turn_began",
@@ -956,15 +1005,23 @@
     },
     {
       "kind": "phase_began",
-      "phase": "start"
+      "phase": "refresh"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "draw"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "don"
     },
     {
       "kind": "card_moved_into_sight",
       "card": 7,
       "player": 0,
-      "from": "mana_deck",
-      "to": "mana_zone",
-      "definition": "mana",
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
       "state": [
         {
           "state": "tapped",
@@ -1082,7 +1139,7 @@
           },
           {
             "kind": "seen",
-            "zone": "field",
+            "zone": "character_area",
             "cards": []
           },
           {
@@ -1092,31 +1149,31 @@
           },
           {
             "kind": "unseen",
-            "zone": "mana_deck",
+            "zone": "don_deck",
             "count": 9
           },
           {
             "kind": "seen",
-            "zone": "mana_zone",
+            "zone": "cost_area",
             "cards": [
               7
             ]
           },
           {
             "kind": "seen",
-            "zone": "leader_zone",
+            "zone": "leader_area",
             "cards": [
               0
             ]
           },
           {
             "kind": "unseen",
-            "zone": "life",
+            "zone": "life_area",
             "count": 4
           },
           {
             "kind": "seen",
-            "zone": "boost_zone",
+            "zone": "given_don",
             "cards": []
           }
         ]
@@ -1136,7 +1193,7 @@
           },
           {
             "kind": "seen",
-            "zone": "field",
+            "zone": "character_area",
             "cards": []
           },
           {
@@ -1146,29 +1203,29 @@
           },
           {
             "kind": "unseen",
-            "zone": "mana_deck",
+            "zone": "don_deck",
             "count": 10
           },
           {
             "kind": "seen",
-            "zone": "mana_zone",
+            "zone": "cost_area",
             "cards": []
           },
           {
             "kind": "seen",
-            "zone": "leader_zone",
+            "zone": "leader_area",
             "cards": [
               1
             ]
           },
           {
             "kind": "unseen",
-            "zone": "life",
+            "zone": "life_area",
             "count": 5
           },
           {
             "kind": "seen",
-            "zone": "boost_zone",
+            "zone": "given_don",
             "cards": []
           }
         ]
@@ -1188,7 +1245,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1217,7 +1281,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1253,7 +1324,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1289,7 +1367,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1325,7 +1410,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1361,7 +1453,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1397,7 +1496,14 @@
             }
           },
           {
-            "state": "boosts",
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
             "value": {
               "kind": "int",
               "value": "0"
@@ -1416,7 +1522,7 @@
       {
         "card": 7,
         "owner": 0,
-        "definition": "mana",
+        "definition": "don",
         "state": [
           {
             "state": "tapped",
@@ -1435,7 +1541,7 @@
     {
       "card": 0,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 0,
@@ -1445,7 +1551,7 @@
     {
       "card": 1,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 1,
@@ -1460,12 +1566,12 @@
     {
       "card": 2,
       "field": "power",
-      "value": "2"
+      "value": "2000"
     },
     {
       "card": 2,
       "field": "counter",
-      "value": "2"
+      "value": "2000"
     },
     {
       "card": 3,
@@ -1475,12 +1581,12 @@
     {
       "card": 3,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 3,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     },
     {
       "card": 4,
@@ -1490,12 +1596,12 @@
     {
       "card": 4,
       "field": "power",
-      "value": "3"
+      "value": "3000"
     },
     {
       "card": 4,
       "field": "counter",
-      "value": "2"
+      "value": "2000"
     },
     {
       "card": 5,
@@ -1505,12 +1611,12 @@
     {
       "card": 5,
       "field": "power",
-      "value": "3"
+      "value": "3000"
     },
     {
       "card": 5,
       "field": "counter",
-      "value": "1"
+      "value": "1000"
     },
     {
       "card": 6,
@@ -1520,7 +1626,7 @@
     {
       "card": 6,
       "field": "power",
-      "value": "5"
+      "value": "5000"
     },
     {
       "card": 6,
@@ -1532,7 +1638,7 @@
     {
       "kind": "declared",
       "player": 0,
-      "action": "play_creature",
+      "action": "play_character",
       "arguments": [
         {
           "kind": "card",
@@ -1543,7 +1649,7 @@
     {
       "kind": "declared",
       "player": 0,
-      "action": "play_creature",
+      "action": "play_character",
       "arguments": [
         {
           "kind": "card",
@@ -1554,7 +1660,7 @@
     {
       "kind": "declared",
       "player": 0,
-      "action": "boost",
+      "action": "give_don",
       "arguments": [
         {
           "kind": "card",

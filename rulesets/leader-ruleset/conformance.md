@@ -22,10 +22,10 @@ its own number stays in the Ticket column, and the last column names the tests.
 | Section | Rule, in our words | Status | Ticket | Covered by, or why it differs |
 |---|---|---|---|---|
 | 1-1-1 | A Game has exactly two Players | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
-| 1-2-1 | The Game ends when a Player loses, and the other Player wins | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_zone_loses` |
-| 1-2-1-1-1 | One defeat condition: a Leader with no Life card left takes damage | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_zone_loses` |
+| 1-2-1 | The Game ends when a Player loses, and the other Player wins | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
+| 1-2-1-1-1 | One defeat condition: a Leader with no Life card left takes damage | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 1-2-1-1-2 | The other defeat condition: a Player has no card left in the deck | deferred | [72] #191 |  |
-| 1-2-2-1 | A Leader damaged with no Life card left is a defeat | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_zone_loses` |
+| 1-2-2-1 | A Leader damaged with no Life card left is a defeat | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 1-2-2-2 | An empty deck is a defeat by itself, without a draw | deferred | [72] #191 |  |
 | 1-2-3 | A Player may concede at any moment and loses at once | deferred | [78] #197 |  |
 | 1-2-4 | No card forces, stops or replaces a concession | deferred | [78] #197 |  |
@@ -42,14 +42,14 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-3-6-2 | A cost may be negative inside a calculation and counts as zero outside it | deferred | [85] #204 |  |
 | 1-3-7 | The steps of an effect run in the order written | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
 | 1-3-8 | Resting wins over making active when both are asked at once | deferred | [75] #194 |  |
-| 1-3-9-1 | Playing a card has a cost, its printed number | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
+| 1-3-9-1 | Playing a card has a cost, its printed number | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 1-3-9-2 | Using an effect may have its own activation cost | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once` |
 | 1-3-10 | When both Players act together, the Turn player acts first | deferred | [84] #203 |  |
 | 2-1-2 | An effect can ask for a card by its name, or by part of it | deferred | [82] #201 |  |
 | 2-1-3 | A card may have further names from its text | deferred | after this phase |  |
 | 2-2-2 | The five kinds of card (Stage cards come with [73]) | deferred | [76] #195 |  |
 | 2-2-3 | Leader cards are in the Leader area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
-| 2-2-4 | Character cards are played into the Character area | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
+| 2-2-4 | Character cards are played into the Character area | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 2-2-5 | An Event card is used by moving it from the hand to the trash | deferred | [76] #195 |  |
 | 2-2-6 | Stage cards are played into the Stage area | deferred | [73] #192 |  |
 | 2-3-1 | Cards have colours, and effects can ask for them | deferred | [82] #201 |  |
@@ -65,7 +65,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 2-6-1 | Power is the strength compared in a battle | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
 | 2-6-2 | Only Leaders and Characters have power | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life` |
 | 2-6-3 | An effect may raise or lower power | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only`, `continuous_effects::a_negative_modifier_lowers_the_derived_value` |
-| 2-7-2 | A Character is played by resting as many active DON!! cards as its cost | done | [64] #167 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
+| 2-7-2 | A Character is played by resting as many active DON!! cards as its cost | done | [64] #167 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 2-7-3 | An Event card is paid for, trashed, and then its effect runs | deferred | [76] #195 |  |
 | 2-7-4 | A Stage card is played by paying its cost | deferred | [73] #192 |  |
 | 2-7-5 | Only Characters have a cost among Leaders, Characters and DON!! cards (Event and Stage cards, which have one too, come with [76] and [73]) | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life` |
@@ -85,7 +85,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 2-14-2 | At most four copies of a card are in a deck | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |
 | 3-1-1 | The areas of a Player (the Stage area is missing) | deferred | [73] #192 |  |
 | 3-1-3 | Each Player has one of each area (the Stage area comes with [73]) | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `declarative_game::each_player_has_every_zone_of_the_ruleset_definition`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position` |
-| 3-1-4 | The number of cards in every area is public | done | [63] #166 | `leader_ruleset::life_cards_are_unseen_by_both_players`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position`, `leader_boosting::observations_show_each_visible_hosts_boost_count` |
+| 3-1-4 | The number of cards in every area is public | done | [63] #166 | `leader_ruleset::life_cards_are_unseen_by_both_players`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position`, `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
 | 3-1-5 | An area is open or secret | done | [63] #166 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
 | 3-1-6 | A card that leaves the Character or Stage area is a new card where it arrives | deferred | [72] #191 |  |
 | 3-1-6-1 | A DON!! card that changes area keeps no effect applied to it | deferred | [75] #194 |  |
@@ -98,35 +98,35 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 3-3-1 | The DON!! deck starts in its own area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 3-3-2 | The DON!! deck is an open area | different on purpose | [63] #166 | Our DON!! deck is a hidden zone. Its cards are all alike and their number is public, so nothing is kept from a Player. |
 | 3-3-3 | DON!! cards leave their deck one at a time | done | [63] #166 | `leader_ruleset::a_player_who_draws_from_an_empty_deck_loses_by_deck_out` |
-| 3-4-1 | Drawn cards go to the hand | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
+| 3-4-1 | Drawn cards go to the hand | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 3-4-2 | A hand is seen by its owner only | done | [65] #168 | `leader_ruleset::a_life_card_that_is_hit_comes_into_sight_of_its_owner_only` |
 | 3-5-1 | Defeated and used cards go to the trash (Event cards come with [76]) | done | [65] #168 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
 | 3-5-2 | The trash is open, and a new card goes on top | different on purpose | [65] #168 | The trash is open and a new card goes on top: that part holds. The rules also let a Player reorder their own trash. Ours is ordered, and no Action reorders it. |
 | 3-6-1 | The Leader starts face-up in the Leader area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_golden_game::the_leader_life_out_golden_game_as_observed_by_each_player_matches_its_snapshot` |
-| 3-6-2 | The Leader area is open | done | [63] #166 | `leader_boosting::observations_show_each_visible_hosts_boost_count` |
+| 3-6-2 | The Leader area is open | done | [63] #166 | `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
 | 3-6-3 | A Leader never leaves the Leader area (it holds because no card tries to move a Leader) | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
-| 3-7-2 | The Character area is open | done | [64] #167 | `leader_boosting::observations_show_each_visible_hosts_boost_count` |
-| 3-7-3 | Putting a Character into the Character area is playing it | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
-| 3-7-4 | A Character does not attack on the Turn it is played, unless something says so | done | [66] #169 | `leader_abilities::a_rush_creature_attacks_on_the_turn_it_was_played` |
-| 3-7-5 | A Character enters active | done | [66] #169 | `leader_abilities::a_rush_creature_attacks_on_the_turn_it_was_played` |
+| 3-7-2 | The Character area is open | done | [64] #167 | `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
+| 3-7-3 | Putting a Character into the Character area is playing it | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
+| 3-7-4 | A Character does not attack on the Turn it is played, unless something says so | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
+| 3-7-5 | A Character enters active | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
 | 3-7-6 | At most five Characters; one is trashed to play a sixth | deferred | [73] #192 |  |
 | 3-7-6-1-1 | The Character trashed for the limit is trashed by a rule, and no effect applies to it | deferred | [73] #192 |  |
 | 3-8-1 | The Stage area is open and holds Stage cards, which enter active | deferred | [73] #192 |  |
 | 3-8-3 | Putting a Stage card into the Stage area is playing it | deferred | [73] #192 |  |
 | 3-8-4 | A Stage card enters active | deferred | [73] #192 |  |
 | 3-8-5 | At most one Stage; the old one is trashed to play another | deferred | [73] #192 |  |
-| 3-9-1 | DON!! cards are placed in the cost area | done | [63] #166 | `leader_ruleset::the_starting_player_moves_one_mana_on_turn_1_and_two_after` |
+| 3-9-1 | DON!! cards are placed in the cost area | done | [63] #166 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 3-9-2 | The cost area is open, and its Player chooses which cards pay | different on purpose | [63] #166 | The cost area is open, and its Player may reorder it and chooses which cards pay. The engine rests the first active DON!! cards, and no Action reorders the area. The cards are all alike, so neither choice changes anything. |
 | 3-9-3 | A DON!! card enters the cost area active | done | [63] #166 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
 | 3-10-1 | Life cards are in the Life area | done | [63] #166 | `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
 | 3-10-2 | The Life area is secret for both Players, and cards leave it from the top | done | [63] #166 | `leader_ruleset::life_cards_are_unseen_by_both_players`, `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
 | 3-10-2-1 | An effect may put a card face-up into the Life area | deferred | after this phase |  |
 | 3-10-3 | Looking at Life cards leaves them as they were | deferred | [83] #202 |  |
-| 4-2-1-1 | The owner of a card is the Player it started with | done | [63] #166 | `leader_boosting::observations_show_each_visible_hosts_boost_count` |
+| 4-2-1-1 | The owner of a card is the Player it started with | done | [63] #166 | `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
 | 4-3-1 | One Player at a time is the Turn player | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
 | 4-4-1 | A card in play is active or rested | done | [65] #168 | `leader_battle::an_attack_taps_the_attacker_and_opens_the_battle_window_for_the_defender` |
-| 4-4-2 | A given DON!! card is neither active nor rested for any rule | different on purpose | [64] #167 | A given DON!! card stays marked rested. No rule of play reads the mark while the card is given, but both Players see it, tests read it, and it is why the cards of a defeated host return rested. At its owner's Start a given card returns and is set active. |
-| 4-5-1 | Drawing moves the top card of the deck to the hand, unseen by the other Player | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field`, `observed_events::an_opponents_draw_is_an_unseen_move_and_the_drawer_sees_a_new_observed_card` |
+| 4-4-2 | A given DON!! card is neither active nor rested for any rule | different on purpose | [64] #167 | A given DON!! card stays marked rested. No rule of play reads the mark while the card is given, but both Players see it, tests read it, and it is why the cards of a defeated host return rested. In its owner's Refresh Phase a given card returns and is set active. |
+| 4-5-1 | Drawing moves the top card of the deck to the hand, unseen by the other Player | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area`, `observed_events::an_opponents_draw_is_an_unseen_move_and_the_drawer_sees_a_new_observed_card` |
 | 4-5-3 | Drawing several cards repeats one draw | done | [63] #166 | `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
 | 4-5-4 | Drawing up to a number may stop after each card | deferred | [83] #202 |  |
 | 4-6-2 | Damage of more than one is taken one Life card at a time | deferred | [74] #193 |  |
@@ -155,24 +155,24 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 5-2-1-5-2 | A deck changed by an effect at the start of the Game is shuffled again | deferred | after this phase |  |
 | 5-2-1-6 | After the opening five cards, each Player may redraw the hand once | deferred | [78] #197 |  |
 | 5-2-1-7 | Life cards are dealt after the opening hands | done | [63] #166 | `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
-| 5-2-1-8 | The first Player's Turn begins the Game | done | [63] #166 | `leader_abilities::a_rush_creature_never_attacks_on_its_owners_first_turn` |
-| 6-1-1 | A Turn has the Refresh, Draw, DON!!, Main and End Phases, in that order | deferred | [70] #189 |  |
+| 5-2-1-8 | The first Player's Turn begins the Game | done | [63] #166 | `leader_abilities::a_rush_character_never_attacks_on_its_owners_first_turn` |
+| 6-1-1 | A Turn has the Refresh, Draw, DON!!, Main and End Phases, in that order | done | [70] #189 | `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-2-1 | Effects that last until your next Turn end as it starts | deferred | [75] #194 |  |
 | 6-2-2 | Effects at the start of a Turn | deferred | [80] #199 |  |
-| 6-2-3 | Given DON!! cards go back to the cost area | done | [64] #167 | `leader_boosting::boosted_cards_return_untapped_at_their_owners_start` |
-| 6-2-4 | The Turn player's rested cards become active | done | [64] #167 | `leader_boosting::boosted_cards_return_untapped_at_their_owners_start`, `leader_ruleset::the_leader_attacks_a_leader_and_a_tapped_creature` |
-| 6-3-1 | The Turn player draws one card, but not on the first Turn of the Game | done | [63] #166 | `leader_golden_game::the_leader_life_out_golden_game_matches_its_snapshot` |
-| 6-4-1 | Two DON!! cards are placed, and one on the first Turn of the Game | done | [63] #166 | `leader_ruleset::the_starting_player_moves_one_mana_on_turn_1_and_two_after` |
-| 6-4-2 | The last DON!! card is placed alone | done | [64] #167 | `leader_ruleset::the_starting_player_moves_one_mana_on_turn_1_and_two_after` |
-| 6-4-3 | An empty DON!! deck places nothing | done | [67] #170 | `leader_ruleset::the_starting_player_moves_one_mana_on_turn_1_and_two_after` |
+| 6-2-3 | Given DON!! cards go back to the cost area | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
+| 6-2-4 | The Turn player's rested cards become active | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
+| 6-3-1 | The Turn player draws one card, but not on the first Turn of the Game | done | [63] #166 | `leader_golden_game::the_leader_life_out_golden_game_matches_its_snapshot`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
+| 6-4-1 | Two DON!! cards are placed, and one on the first Turn of the Game | done | [63] #166 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
+| 6-4-2 | The last DON!! card is placed alone | done | [64] #167 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
+| 6-4-3 | An empty DON!! deck places nothing | done | [67] #170 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 6-5-1 | Effects at the start of the Main Phase | deferred | [80] #199 |  |
 | 6-5-2 | The actions of the Main Phase are taken in any order, any number of times, until its Player ends it | done | [67] #170 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
 | 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase (Stages come with [73]) | deferred | [76] #195 |  |
-| 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_creature_resolves_at_once` |
-| 6-5-5-1 | An active DON!! card may be given to a Leader or a Character | done | [64] #167 | `leader_boosting::boosting_moves_an_untapped_mana_card_to_the_boost_zone_and_counts_it_on_the_host` |
-| 6-5-5-2 | Each given DON!! card adds power during its owner's Turn (the scale of 1000 comes with [70]) | done | [64] #167 | `leader_boosting::a_boosted_attacker_wins_a_comparison_it_would_lose_unboosted`, `leader_boosting::a_boost_does_not_count_during_the_opponents_turn` |
-| 6-5-5-3 | DON!! cards may be given any number of times | done | [64] #167 | `leader_boosting::boosting_moves_an_untapped_mana_card_to_the_boost_zone_and_counts_it_on_the_host` |
-| 6-5-5-4 | DON!! cards given to a card that leaves return rested to the cost area | done | [64] #167 | `leader_boosting::a_defeated_hosts_boosted_cards_return_to_its_owners_mana_zone_tapped` |
+| 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
+| 6-5-5-1 | An active DON!! card may be given to a Leader or a Character | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
+| 6-5-5-2 | Each given DON!! card adds 1000 power during its owner's Turn | done | [70] #189 | `leader_given_don::an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without`, `leader_given_don::a_given_don_card_does_not_count_during_the_opponents_turn`, `leader_ruleset::power_and_counter_take_the_games_scale` |
+| 6-5-5-3 | DON!! cards may be given any number of times | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
+| 6-5-5-4 | DON!! cards given to a card that leaves return rested to the cost area | done | [64] #167 | `leader_given_don::a_ko_hosts_given_don_cards_return_to_its_owners_cost_area_rested` |
 | 6-5-6-1 | No Player attacks on their own first Turn | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
 | 6-6-1-1 | Effects at the end of your Turn and at the end of the opponent's Turn wake in the End Phase | deferred | [80] #199 |  |
 | 6-6-1-1-1 | Each end-of-Turn effect wakes and resolves once only | deferred | [80] #199 |  |
@@ -182,8 +182,8 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-6-1-2 | Effects that last to the end of the Turn stop, the Turn player's first | deferred | [75] #194 |  |
 | 6-6-1-3 | Effects that last during the Turn stop after them, the Turn player's first | deferred | [75] #194 |  |
 | 6-6-1-4 | The other Player's Turn follows | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
-| 7-1-1-1 | An attack is declared by resting an active Leader or Character | done | [65] #168 | `leader_ruleset::the_leader_attacks_a_leader_and_a_tapped_creature` |
-| 7-1-1-2 | The target is the opponent's Leader or a rested Character of theirs | done | [63] #166 | `leader_ruleset::the_leader_attacks_a_leader_and_a_tapped_creature` |
+| 7-1-1-1 | An attack is declared by resting an active Leader or Character | done | [65] #168 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
+| 7-1-1-2 | The target is the opponent's Leader or a rested Character of theirs | done | [63] #166 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
 | 7-1-1-3 | Effects of both Players wake when an attack is declared ([When Attacking] is done, see 10-2-5) | deferred | [80] #199 |  |
 | 7-1-1-4 | The battle ends when the attacker or the target leaves in the Attack Step | deferred | [80] #199 |  |
 | 7-1-2-1 | The defender may block once in a battle | done | [65] #168 | `leader_battle::a_second_block_is_rejected` |
@@ -193,8 +193,8 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-3-1-1 | The defender may trash Characters from the hand to add their counter value | different on purpose | [65] #168 | The defender may trash Characters from the hand to add their counter value: that part holds. The rules let the defender choose which of their Leader or Characters gets it. Ours always goes to the defending card (ADR-0074). |
 | 7-1-3-1-2 | The defender may pay for and use Event cards with [Counter] | deferred | [76] #195 |  |
 | 7-1-3-1-3 | The battle ends when the attacker or the target leaves in the Counter Step | deferred | [76] #195 |  |
-| 7-1-4-1 | The attacker wins when its power is at least the target's | done | [65] #168 | `leader_battle::a_boosted_attacker_and_the_counters_are_both_in_the_comparison` |
-| 7-1-4-1-1-1 | A hit on a Leader with no Life card wins the Game | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_zone_loses` |
+| 7-1-4-1 | The attacker wins when its power is at least the target's | done | [65] #168 | `leader_battle::an_attacker_with_a_given_don_card_and_the_counters_are_both_in_the_comparison` |
+| 7-1-4-1-1-1 | A hit on a Leader with no Life card wins the Game | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 7-1-4-1-1-2 | A hit on a Leader with Life cards moves the top one to the hand (its [Trigger] comes with [77]) | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
 | 7-1-4-1-1-3 | Damage of two or more repeats the move of a Life card | deferred | [74] #193 |  |
 | 7-1-4-1-2 | A Character that loses the comparison is K.O.'d | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
@@ -204,7 +204,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-5-4 | The other Player's effects that last during the battle stop after them | deferred | [75] #194 |  |
 | 7-1-5-5 | The Main Phase goes on after a battle | done | [65] #168 | `leader_battle::the_battle_bonus_is_gone_after_the_battle_whatever_the_result` |
 | 8-1-2 | An effect that says "may" can be declined; any other runs as far as it can | deferred | [83] #202 |  |
-| 8-1-3-1 | An automatic effect wakes each time its moment happens | done | [66] #169 | `leader_abilities::a_creature_with_a_when_attacking_ability_draws_when_it_attacks`, `triggered_effects::exceeding_the_trigger_cap_rejects_the_transition` |
+| 8-1-3-1 | An automatic effect wakes each time its moment happens | done | [66] #169 | `leader_abilities::a_character_with_a_when_attacking_ability_draws_when_it_attacks`, `triggered_effects::exceeding_the_trigger_cap_rejects_the_transition` |
 | 8-1-3-1-2 | An automatic effect may have a condition (an activation cost on one comes with [83]) | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 8-1-3-1-3 | An automatic effect is lost when its card leaves before the effect wakes | deferred | [80] #199 |  |
 | 8-1-3-2 | An activated effect is used by the Turn player in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_outside_main_is_rejected` |
@@ -244,11 +244,11 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (no card in a hand has an effect to use until [76]) | deferred | [76] #195 |  |
 | 8-4-1-3 | Using an effect is: check, pay, resolve | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once`, `leader_main_abilities::a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks` |
 | 8-4-2 | Using an Event card trashes it and carries out its effect | deferred | [76] #195 |  |
-| 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_creature_resolves_at_once` |
+| 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
 | 8-4-4 | Choices are made while the effect resolves | deferred | [83] #202 |  |
 | 8-4-4-1 | As many as possible are chosen, up to the number asked | deferred | [83] #202 |  |
 | 8-4-4-2 | A Player may decline to find a card in a secret area | deferred | [83] #202 |  |
-| 8-4-4-3 | Where a text names no card or Player, the effect means its source card or its Player | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only`, `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
+| 8-4-4-3 | Where a text names no card or Player, the effect means its source card or its Player | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only`, `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 8-4-4-4 | Choosing from the deck means looking at its cards | deferred | [83] #202 |  |
 | 8-4-5 | An effect that wakes on a move needs the card to arrive in an open area | deferred | [80] #199 |  |
 | 8-4-6 | An effect resolves with the effects already in force | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_only` |
@@ -258,12 +258,12 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-6-2 | Effects woken by damage wait until all the damage is taken | deferred | [77] #196 |  |
 | 8-6-2-1 | A [Trigger] interrupts the damage | deferred | [77] #196 |  |
 | 8-6-3 | An effect woken by another one waits until that one has resolved | done | [67] #170 | `leader_main_abilities::a_phase_activate_wakes_triggers` |
-| 9-1-1 | Some rules apply by themselves when something happens | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_zone_loses` |
+| 9-1-1 | Some rules apply by themselves when something happens | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 9-1-2 | Such a rule applies at once, even in the middle of an effect | deferred | [72] #191 |  |
 | 9-2-1 | Every Player who meets a defeat condition loses at that moment, both if both do | deferred | [72] #191 |  |
-| 9-2-1-1 | Defeat by damage with no Life card | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_zone_loses` |
+| 9-2-1-1 | Defeat by damage with no Life card | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 9-2-1-2 | Defeat by an empty deck | deferred | [72] #191 |  |
-| 10-1-1 | [Rush] | done | [66] #169 | `leader_abilities::a_rush_creature_attacks_on_the_turn_it_was_played` |
+| 10-1-1 | [Rush] | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
 | 10-1-2 | [Double Attack] | deferred | [74] #193 |  |
 | 10-1-3 | [Banish] | deferred | [74] #193 |  |
 | 10-1-4 | [Blocker] | done | [65] #168 | `leader_battle::a_block_makes_the_blocker_the_target_and_taps_it` |
@@ -282,7 +282,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-2-4-1-1 | A [Trigger] or another effect may use a [Counter] effect at another moment | deferred | [77] #196 |  |
 | 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | deferred | [77] #196 |  |
 | 10-2-5 | [When Attacking] | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
-| 10-2-6 | [On Play] | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_creature_enters_the_field` |
+| 10-2-6 | [On Play] | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 10-2-7 | [End of Your Turn] | deferred | [80] #199 |  |
 | 10-2-8 | [End of Your Opponent's Turn] | deferred | [80] #199 |  |
 | 10-2-9 | [DON!! xX] | deferred | [81] #200 |  |

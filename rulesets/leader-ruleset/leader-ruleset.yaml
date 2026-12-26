@@ -1,31 +1,33 @@
-# The Leader Ruleset v4 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
-# and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076): the
-# Small Ruleset's game with a Leader that attacks, Life cards, a first Turn without attacks, a one-card
-# first mana move, boosting with mana, blockers and counters in the defender's window, creature and
-# Leader abilities (on play, when attacking, when K.O.'d, during your Turn) and rush, and activated
-# abilities used in Main, once per Turn or not, under original names. Spec: leader-ruleset.md. Format:
-# ../formats.md.
-meta: { id: leader, version: 4 }
+# The Leader Ruleset v5 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
+# and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076;
+# v5 is ticket [70] of the Phase L roadmap, ADR-0081): a Leader that attacks, Life cards, a first Turn
+# without attacks, DON!! cards (one on the first Turn, two after), DON!! cards given to a Leader or a
+# Character, blockers and counters in the defender's window, Character and Leader abilities ([On Play],
+# [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities, once per Turn or
+# not. The terms and the numbers are those of the game it follows; the card names are our own.
+# `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
+meta: { id: leader, version: 5 }
 
 parameters:
   players: 2
   starting_player: 0
 
 zones:
-  - { id: deck,        visibility: hidden, ordered: true }
-  - { id: hand,        visibility: owner,  ordered: false }
-  - { id: field,       visibility: public, ordered: false }
-  - { id: trash,       visibility: public, ordered: true }   # the top is the last card
-  - { id: mana_deck,   visibility: hidden, ordered: true }
-  - { id: mana_zone,   visibility: public, ordered: false }
-  - { id: leader_zone, visibility: public, ordered: false }
-  # The Life Zone: face-down and unseen by both Players (a hidden zone, ADR-0069), in the order the
+  - { id: deck,           visibility: hidden, ordered: true }
+  - { id: hand,           visibility: owner,  ordered: false }
+  - { id: character_area, visibility: public, ordered: false }
+  - { id: trash,          visibility: public, ordered: true }   # the top is the last card
+  - { id: don_deck,       visibility: hidden, ordered: true }
+  - { id: cost_area,      visibility: public, ordered: false }
+  - { id: leader_area,    visibility: public, ordered: false }
+  # The Life area: face-down and unseen by both Players (a hidden zone, ADR-0069), in the order the
   # cards were dealt; the top is the last card. Its count is the Leader's life: nothing else
   # counts it.
-  - { id: life,        visibility: hidden, ordered: true }
-  # The Boost Zone: the mana cards attached to the Player's Leader and creatures by `boost` (ADR-0073),
-  # public; the top is the last card. Its count is the sum of the `boosts` of the Player's hosts.
-  - { id: boost_zone,  visibility: public, ordered: true }
+  - { id: life_area,      visibility: hidden, ordered: true }
+  # The given DON!! cards: the DON!! cards a Player gave to their Leader and Characters by `give_don`
+  # (ADR-0073), public; the top is the last card. Its count is the sum of the `given_don_count` of the
+  # Player's hosts.
+  - { id: given_don,      visibility: public, ordered: true }
 
 card_types:
   - id: leader
@@ -35,31 +37,37 @@ card_types:
       - { name: life,  type: int }
     instance_state:
       - { name: tapped, type: bool, init: false }
-      # How many mana cards are attached: it adds to the power in the attack comparison only.
-      - { name: boosts, type: int, init: 0 }
-      # Whether the Leader's once-per-Turn ability was used this Turn: the ability's own `if` reads it, its
-      # `do` sets it, and the End phase clears it (ADR-0076).
+      # How many DON!! cards are given to it, which a K.O. (the attack, `ash_viper`) reads to return
+      # them and its owner's Refresh Phase resets; and the power they add, 1,000 each, to the attack
+      # comparison only. The two change together, so `given_don_power` is 1000 times `given_don_count`
+      # (ADR-0081: there is no multiplication).
+      - { name: given_don_count, type: int, init: 0 }
+      - { name: given_don_power, type: int, init: 0 }
+      # Whether the Leader's [Once Per Turn] ability was used this Turn: the ability's own `if` reads
+      # it, its `do` sets it, and the End Phase clears it (ADR-0076).
       - { name: ability_used, type: bool, init: false }
     effects: true
-  - id: creature
+  - id: character
     fields:
       - { name: name,  type: text }
       - { name: cost,  type: int }
       - { name: power, type: int }
       # `counter`: the value a card adds to the Battle Bonus when it counters from the Hand (0 cannot).
-      # `blocker`: whether the creature may block an attack (ADR-0074). `rush`: whether the creature may
-      # attack on the Turn it was played, never on its owner's own first Turn (ADR-0075).
+      # `blocker`: whether the Character has [Blocker] (ADR-0074). `rush`: whether it has [Rush], so it
+      # may attack on the Turn it was played, never on its owner's own first Turn (ADR-0075).
       - { name: counter, type: int }
       - { name: blocker, type: bool }
       - { name: rush,    type: bool }
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
-      - { name: boosts,          type: int,  init: 0 }
-      # The same as the Leader's `ability_used` (ADR-0076): a creature's once-per-Turn ability.
+      # The same two as the Leader's (ADR-0081).
+      - { name: given_don_count, type: int,  init: 0 }
+      - { name: given_don_power, type: int,  init: 0 }
+      # The same as the Leader's `ability_used` (ADR-0076): a Character's [Once Per Turn] ability.
       - { name: ability_used,    type: bool, init: false }
     effects: true
-  - id: mana
+  - id: don
     fields: []
     instance_state:
       - { name: tapped, type: bool, init: false }
@@ -77,110 +85,123 @@ player_state:
   - { id: battle_bonus, type: int,  init: 0 }
 
 inputs:
-  - { id: leader,    card_types: [leader],   size: 1,  zone: leader_zone }
-  - { id: main_deck, card_types: [creature], size: 50, max_copies: 4, zone: deck }
-  - { id: mana_deck, card_types: [mana],     size: 10, zone: mana_deck }
+  - { id: leader,    card_types: [leader],    size: 1,  zone: leader_area }
+  - { id: main_deck, card_types: [character], size: 50, max_copies: 4, zone: deck }
+  - { id: don_deck,  card_types: [don],       size: 10, zone: don_deck }
 
 # Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
 # shuffled, then every Player draws 5 cards, then every Player has as many cards as their Leader has
-# `life` dealt from the top of the main deck to the Life Zone (a Setup Count, ADR-0070).
+# `life` dealt from the top of the main deck to the Life area (a Setup Count, ADR-0070).
 setup:
   - shuffle: { player: each, zone: deck }
   - draw: { player: each, from: deck, to: hand, count: 5 }
-  - draw: { player: each, from: deck, to: life, count: { ref: leader.life } }
+  - draw: { player: each, from: deck, to: life_area, count: { ref: leader.life } }
 
 turn:
   phases:
-    - id: start
+    # The Refresh, Draw and DON!! Phases run, in this order, what one Start phase ran before v5
+    # (ADR-0081).
+    - id: refresh
       automatic:
-        # The Active Player's attached mana cards go back to the Mana Zone, and their hosts count none
-        # (ADR-0073). 10 is the mana deck's input size: the step moves the cards there are. It runs
-        # before the untap, so the returned cards are untapped with the rest.
-        - move: { player: active, from: boost_zone, to: mana_zone, count: 10, position: top }
-        - set_state: { player: active, zone: field, state: boosts, value: 0 }
-        - set_state: { player: active, zone: leader_zone, state: boosts, value: 0 }
-        - untap: { player: active, zones: [mana_zone, field, leader_zone] }
-        - set_state: { player: active, zone: field, state: recently_played, value: false }
-        # The starting Player moves 1 mana card on the Game's first Turn and does not draw; every
-        # other Turn draws 1 card, then moves 2 mana cards, as long as the mana deck has them.
+        # The Active Player's given DON!! cards go back to the cost area, and their hosts count none
+        # (ADR-0073). 10 is the DON!! deck's input size: the step moves the cards there are. It runs
+        # before the untap, so the returned cards become active with the rest.
+        - move: { player: active, from: given_don, to: cost_area, count: 10, position: top }
+        - set_state: { player: active, zone: character_area, state: given_don_count, value: 0 }
+        - set_state: { player: active, zone: character_area, state: given_don_power, value: 0 }
+        - set_state: { player: active, zone: leader_area, state: given_don_count, value: 0 }
+        - set_state: { player: active, zone: leader_area, state: given_don_power, value: 0 }
+        - untap: { player: active, zones: [cost_area, character_area, leader_area] }
+        - set_state: { player: active, zone: character_area, state: recently_played, value: false }
+    - id: draw
+      automatic:
+        # The starting Player does not draw on the Game's first Turn; every other Turn draws 1 card.
         - if: { first_turn: {} }
-          then:
-            - move: { player: active, from: mana_deck, to: mana_zone, count: 1, position: top }
+          then: []
           else:
             - draw: { player: active, from: deck, to: hand, count: 1 }
-            - move: { player: active, from: mana_deck, to: mana_zone, count: 2, position: top }
+    - id: don
+      automatic:
+        # The starting Player places 1 DON!! card on the Game's first Turn; every other Turn places 2,
+        # as long as the DON!! deck has them.
+        - if: { first_turn: {} }
+          then:
+            - move: { player: active, from: don_deck, to: cost_area, count: 1, position: top }
+          else:
+            - move: { player: active, from: don_deck, to: cost_area, count: 2, position: top }
     - id: main
-      # The Active Player may use the activated abilities of their Leader and of their creatures on the
-      # Field here, while the Stack is empty: each resolves at once (ADR-0076).
+      # The Active Player may use the [Activate: Main] abilities of their Leader and of their
+      # Characters here, while the Stack is empty: each resolves at once (ADR-0076).
       abilities: true
-      actions: [play_creature, boost, attack, pass_turn]
+      actions: [play_character, give_don, attack, pass_turn]
     - id: end
       automatic:
         # The Player's own first Turn is over: they may attack from their next Turn on.
         - set_state: { player: active, state: first_turn_over, value: true }
-        # Their once-per-Turn abilities may be used again on their next Turn (ADR-0076).
-        - set_state: { player: active, zone: leader_zone, state: ability_used, value: false }
-        - set_state: { player: active, zone: field, state: ability_used, value: false }
+        # Their [Once Per Turn] abilities may be used again on their next Turn (ADR-0076).
+        - set_state: { player: active, zone: leader_area, state: ability_used, value: false }
+        - set_state: { player: active, zone: character_area, state: ability_used, value: false }
 
 actions:
-  - id: play_creature
+  - id: play_character
     params:
-      - { name: card, zone: hand, card_type: creature }
+      - { name: card, zone: hand, card_type: character }
     cost:
-      - tap: { zone: mana_zone, count: { ref: card.cost } }
+      - tap: { zone: cost_area, count: { ref: card.cost } }
     effects:
-      - move: { card: { ref: card }, to: field }
+      - move: { card: { ref: card }, to: character_area }
       - set_state: { card: { ref: card }, state: recently_played, value: true }
 
-  # Boosting (ADR-0073): the Active Player moves one untapped mana card to their Boost Zone and counts
-  # it on a host, their Leader or one of their creatures on the Field. Each attached card adds 1 to the
-  # host's power in the attack comparison, during its owner's Turn only (the attacker is the Active
-  # Player's, the target never is).
-  - id: boost
+  # Giving a DON!! card (ADR-0073): the Active Player moves one active DON!! card to their given DON!!
+  # cards and counts it on a host, their Leader or one of their Characters. Each given card adds 1,000
+  # to the host's power in the attack comparison, during its owner's Turn only (the attacker is the
+  # Active Player's, the target never is).
+  - id: give_don
     params:
-      - { name: card, zone: mana_zone, card_type: mana }
+      - { name: card, zone: cost_area, card_type: don }
       - name: host
         one_of:
-          - { zone: leader_zone, card_type: leader }
-          - { zone: field, card_type: creature }
+          - { zone: leader_area, card_type: leader }
+          - { zone: character_area, card_type: character }
     cost:
       - tap: { card: { ref: card } }
     effects:
-      - move: { card: { ref: card }, to: boost_zone }
-      - add_state: { card: { ref: host }, state: boosts, amount: 1 }
+      - move: { card: { ref: card }, to: given_don }
+      - add_state: { card: { ref: host }, state: given_don_count, amount: 1 }
+      - add_state: { card: { ref: host }, state: given_don_power, amount: 1000 }
 
-  # The attacker is an untapped creature of the acting Player that was not played this Turn (or that
-  # has `rush`, ADR-0075), or the acting Player's untapped Leader, and the Player's own first Turn is
-  # over. The target is a tapped creature of an opponent or an opponent's Leader. The cost taps the
+  # The attacker is an active Character of the acting Player that was not played this Turn (or that
+  # has `rush`, ADR-0075), or the acting Player's active Leader, and the Player's own first Turn is
+  # over. The target is a rested Character of an opponent or an opponent's Leader. The cost rests the
   # attacker, even when nothing else happens, and begins the Battle (`attacking`); the rest is pushed
   # onto the Stack and opens the window `battle` for the defender (ADR-0074). When it resolves, on the
-  # defender's Pass, the attacker's power is its `power` plus its `boosts` (the Boosted Power) and the
-  # target's is its `power` plus the Battle Bonus. A creature dies when the attacker's Boosted Power
-  # is at least that, and goes to the top of its owner's trash after as many of its owner's Boost Zone
-  # cards as its `boosts` returned to its owner's Mana Zone (tapped); a Leader hit that way sends the
-  # top card of its owner's Life Zone to its owner's Hand, and a hit on an empty Life Zone is a draw
-  # from an empty zone, which loses (`life_out`). The `target` a block rebound is the one compared.
-  # The last three effects clear the Battle, after both branches, whatever the result.
+  # defender's Pass, the attacker's power is its `power` plus its `given_don_power` (the Attack Power)
+  # and the target's is its `power` plus the Battle Bonus. A Character is K.O.'d when the Attack Power
+  # is at least that, and goes to the top of its owner's trash after as many of its owner's given DON!!
+  # cards as its `given_don_count` returned to its owner's cost area (rested); a Leader hit that way
+  # sends the top card of its owner's Life area to its owner's Hand, and a hit on an empty Life area is
+  # a draw from an empty zone, which loses (`life_out`). The `target` a block rebound is the one
+  # compared. The last three effects clear the Battle, after both branches, whatever the result.
   - id: attack
     params:
       - name: attacker
         one_of:
-          - zone: field
-            card_type: creature
+          - zone: character_area
+            card_type: character
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
                 - { eq: [{ ref: attacker.rush }, false] }
                 - { eq: [{ ref: attacker.recently_played }, false] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
-          - zone: field
-            card_type: creature
+          - zone: character_area
+            card_type: character
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
                 - { eq: [{ ref: attacker.rush }, true] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
-          - zone: leader_zone
+          - zone: leader_area
             card_type: leader
             where:
               and:
@@ -188,39 +209,40 @@ actions:
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
       - name: target
         one_of:
-          - { zone: field, card_type: creature, owner: opponent, where: { eq: [{ ref: target.tapped }, true] } }
-          - { zone: leader_zone, card_type: leader, owner: opponent }
+          - { zone: character_area, card_type: character, owner: opponent, where: { eq: [{ ref: target.tapped }, true] } }
+          - { zone: leader_area, card_type: leader, owner: opponent }
     cost:
       - tap: { card: { ref: attacker } }
       - set_state: { player: active, state: attacking, value: true }
     effects:
       - if:
-          is_card_type: [{ ref: target }, creature]
+          is_card_type: [{ ref: target }, character]
         then:
-          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
             then:
-              - draw: { player: opponent, from: boost_zone, to: mana_zone, count: { ref: target.boosts } }
-              - set_state: { card: { ref: target }, state: boosts, value: 0 }
+              - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: target.given_don_count } }
+              - set_state: { card: { ref: target }, state: given_don_count, value: 0 }
+              - set_state: { card: { ref: target }, state: given_don_power, value: 0 }
               - move: { card: { ref: target }, to: trash }
         else:
-          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.boosts }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
-            then: [ { draw: { player: opponent, from: life, to: hand, count: 1 } } ]
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
+            then: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
       - set_state: { player: active, state: battle_bonus, value: 0 }
       - set_state: { player: active, state: blocked, value: false }
       - set_state: { player: active, state: attacking, value: false }
 
-  # A response of the defender in the window `battle` (ADR-0074), once per Battle: an untapped creature
-  # of the acting Player with the keyword `blocker` becomes the attack's target. `player: active` is
-  # the attacker, whose Player state holds the Battle; `opponent` is the attacker when the defender
-  # acts, so only the defender may block (the attacker's `attacking` is true, the defender's is not).
-  # The cost taps the blocker (a tapped one is refused by the cost) and records the block. The effects
-  # run when the attacker passes: the blocker is the target now, and the Battle Bonus starts again, so a
-  # counter applies to the defending card of the moment it is played.
+  # A response of the defender in the window `battle` (ADR-0074), once per Battle: an active Character
+  # of the acting Player with [Blocker] becomes the attack's target. `player: active` is the attacker,
+  # whose Player state holds the Battle; `opponent` is the attacker when the defender acts, so only the
+  # defender may block (the attacker's `attacking` is true, the defender's is not). The cost rests the
+  # blocker (a rested one is refused by the cost) and records the block. The effects run when the
+  # attacker passes: the blocker is the target now, and the Battle Bonus starts again, so a counter
+  # applies to the defending card of the moment it is played.
   - id: block
     params:
       - name: blocker
-        zone: field
-        card_type: creature
+        zone: character_area
+        card_type: character
         where:
           and:
             - { eq: [{ ref: blocker.blocker }, true] }
@@ -231,14 +253,14 @@ actions:
       - set_state: { player: active, state: blocked, value: true }
     effects: [ { rebind: { param: target, card: { ref: blocker } } }, { set_state: { player: active, state: battle_bonus, value: 0 } } ]
 
-  # A response of the defender, any number of times: a creature of the acting Player's Hand with a
+  # A response of the defender, any number of times: a Character of the acting Player's Hand with a
   # `counter` above 0 goes to the Trash (a public zone, so the Stack shows it) and adds its `counter`
   # to the Battle Bonus when the attacker passes (ADR-0074).
   - id: counter
     params:
       - name: card
         zone: hand
-        card_type: creature
+        card_type: character
         where:
           and:
             - { gt: [{ ref: card.counter }, 0] }
@@ -256,22 +278,24 @@ actions:
 windows:
   - { id: battle, opened_by: [attack], actions: [block, counter] }
 
-# A Player loses by drawing from an empty Life Zone (a hit on a Leader whose Life Zone is empty) or
+# A Player loses by drawing from an empty Life area (a hit on a Leader whose Life area is empty) or
 # from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is
-# the Start phase of an `end_turn` transition or an ability of the Player who acts (a when-attacking
-# draw in their own `attack`, an on-play draw in their own `play_creature`, the draw of `keeper_odran`
-# in their own Phase Activate), a Life Zone draw is the resolution of an `attack`, in the Pass of its
-# defender, and no ability draws from the deck in a Pass (a when-K.O.'d ability and `tinker_mole`
-# draw from the mana deck, which has no win condition), so no transition ends the Game as a draw.
+# the Draw Phase of an `end_turn` transition or an ability of the Player who acts (a [When Attacking]
+# draw in their own `attack`, an [On Play] draw in their own `play_character`, the draw of
+# `keeper_odran` in their own Phase Activate), a Life area draw is the resolution of an `attack`, in
+# the Pass of its defender, and no ability draws from the deck in a Pass (an [On K.O.] ability and
+# `tinker_mole` draw from the DON!! deck, which has no win condition), so no transition ends the Game
+# as a draw.
 win_conditions:
   - id: life_out
-    when: { draw_from_empty: life }
+    when: { draw_from_empty: life_area }
     loser: owner
   - id: deck_out
     when: { draw_from_empty: deck }
     loser: owner
 
-# Card Effects act in the Leader Zone and in the Field, the two Active Zones, in this order (ADR-0075):
-# a Leader's and a creature's continuous, triggered and activated effects are active from either.
+# Card Effects act in the Leader area and in the Character area, the two Active Zones, in this order
+# (ADR-0075): a Leader's and a Character's continuous, triggered and activated effects are active from
+# either.
 effects:
-  active_zones: [leader_zone, field]
+  active_zones: [leader_area, character_area]

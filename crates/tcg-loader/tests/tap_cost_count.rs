@@ -6,7 +6,7 @@
 //! count there was, still loads and behaves as it did.
 //!
 //! The ruleset is the real Leader Ruleset with its real catalog and sample decks; each case edits
-//! the one line of `play_creature` that pays its cost.
+//! the one line of `play_character` that pays its cost.
 
 #[path = "common/liveness.rs"]
 mod liveness;
@@ -30,8 +30,8 @@ const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-cata
 const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
 const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
-/// The tap of the cost of `play_creature`, as the real ruleset writes it.
-const PLAY_COST: &str = "tap: { zone: mana_zone, count: { ref: card.cost } }";
+/// The tap of the cost of `play_character`, as the real ruleset writes it.
+const PLAY_COST: &str = "tap: { zone: cost_area, count: { ref: card.cost } }";
 
 // ---- helpers
 
@@ -53,12 +53,12 @@ fn edit(text: &str, from: &str, to: &str) -> String {
     text.replacen(from, to, 1)
 }
 
-/// The real ruleset text with the `count` of the cost of `play_creature` written as `count`.
+/// The real ruleset text with the `count` of the cost of `play_character` written as `count`.
 fn with_count(count: &str) -> String {
     edit(
         RULESET,
         PLAY_COST,
-        &format!("tap: {{ zone: mana_zone, count: {count} }}"),
+        &format!("tap: {{ zone: cost_area, count: {count} }}"),
     )
 }
 
@@ -72,7 +72,7 @@ fn definition_error(ruleset_yaml: &str) -> DefinitionError {
 fn at_tap_count() -> DefinitionPath {
     DefinitionPath::root()
         .key("actions")
-        .id("play_creature")
+        .id("play_character")
         .key("cost")
         .index(0)
         .key("tap")
@@ -96,10 +96,10 @@ fn moved(card: CardInstanceId, from: &str, to: &str) -> Event {
     }
 }
 
-/// A Game of the real ruleset in which seat 0 may play: Turn 1, in Main, with `mana` mana cards in
-/// the Mana Zone, all untapped, and the returned `pebble_imp` in the Hand (an arrangement: Events
+/// A Game of the real ruleset in which seat 0 may play: Turn 1, in Main, with `don` DON!! cards in
+/// the cost area, all active, and the returned `pebble_imp` in the hand (an arrangement: Events
 /// applied to the GameState, not a transition).
-fn game(ruleset_yaml: &str, mana: usize) -> (DeclarativeRuleset, GameState, CardInstanceId) {
+fn game(ruleset_yaml: &str, don: usize) -> (DeclarativeRuleset, GameState, CardInstanceId) {
     let definition = load_ruleset_definition(ruleset_yaml).expect("the ruleset loads");
     let catalog = load_card_catalog(&definition, CATALOG).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
@@ -115,12 +115,12 @@ fn game(ruleset_yaml: &str, mana: usize) -> (DeclarativeRuleset, GameState, Card
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
     let mut state = creation.opening.state;
-    while cards_in(&state, "mana_zone").len() < mana {
-        let top = *cards_in(&state, "mana_deck")
+    while cards_in(&state, "cost_area").len() < don {
+        let top = *cards_in(&state, "don_deck")
             .last()
-            .expect("the Mana Deck holds a card");
+            .expect("the DON!! deck holds a card");
         state
-            .apply(&moved(top, "mana_deck", "mana_zone"))
+            .apply(&moved(top, "don_deck", "cost_area"))
             .expect("the arranged Event is accepted");
     }
     let imp = state
@@ -142,7 +142,7 @@ fn game(ruleset_yaml: &str, mana: usize) -> (DeclarativeRuleset, GameState, Card
 fn play(card: CardInstanceId) -> Action {
     Action::Declared {
         player: p(0),
-        action: ActionId::new("play_creature"),
+        action: ActionId::new("play_character"),
         arguments: vec![Argument::Card(card)],
     }
 }
@@ -180,33 +180,33 @@ fn take(
 
 #[test]
 fn a_tap_cost_count_is_a_literal_or_an_int_expression() {
-    // A literal 2 loads and taps the first two untapped mana cards, in list order; `add: [1, 1]` is
+    // A literal 2 loads and rests the first two active DON!! cards, in list order; `add: [1, 1]` is
     // the same 2.
     for count in ["2", "{ add: [1, 1] }"] {
         let (ruleset, state, imp) = game(&with_count(count), 3);
-        let mana = cards_in(&state, "mana_zone");
+        let don = cards_in(&state, "cost_area");
         let played = take(&ruleset, &state, &play(imp));
         assert_eq!(
             taps(played.trace.events()),
-            vec![tapped(mana[0]), tapped(mana[1])],
+            vec![tapped(don[0]), tapped(don[1])],
             "the count {count}"
         );
     }
-    // The only count there was, a ref, still loads and taps the cost of the card: the `pebble_imp`
+    // The only count there was, a ref, still loads and rests the cost of the card: the `pebble_imp`
     // costs 1.
     let (ruleset, state, imp) = game(RULESET, 3);
-    let mana = cards_in(&state, "mana_zone");
+    let don = cards_in(&state, "cost_area");
     let played = take(&ruleset, &state, &play(imp));
-    assert_eq!(taps(played.trace.events()), vec![tapped(mana[0])]);
+    assert_eq!(taps(played.trace.events()), vec![tapped(don[0])]);
 }
 
 #[test]
 fn a_tap_cost_count_of_zero_at_run_time_taps_nothing() {
-    // `sub: [1, 1]` is 0: no `tapped` Event, and the creature is played.
+    // `sub: [1, 1]` is 0: no `tapped` Event, and the Character is played.
     let (ruleset, state, imp) = game(&with_count("{ sub: [1, 1] }"), 3);
     let played = take(&ruleset, &state, &play(imp));
     assert!(taps(played.trace.events()).is_empty());
-    assert_eq!(played.state.zone_of(imp), Some(&zone("field")));
+    assert_eq!(played.state.zone_of(imp), Some(&zone("character_area")));
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn a_tap_cost_count_is_checked_after_the_zone_and_before_the_tapped_state() {
     // a ref). A dangling zone with a literal 0 reports the zone.
     let dangling = edit(
         &with_count("0"),
-        "tap: { zone: mana_zone, count: 0 }",
+        "tap: { zone: cost_area, count: 0 }",
         "tap: { zone: nowhere, count: 0 }",
     );
     assert_eq!(
@@ -252,7 +252,7 @@ fn a_tap_cost_count_is_checked_after_the_zone_and_before_the_tapped_state() {
         DefinitionError {
             path: DefinitionPath::root()
                 .key("actions")
-                .id("play_creature")
+                .id("play_character")
                 .key("cost")
                 .index(0)
                 .key("tap")
@@ -279,7 +279,7 @@ fn a_tap_cost_count_is_checked_after_the_zone_and_before_the_tapped_state() {
         error.path,
         DefinitionPath::root()
             .key("actions")
-            .id("play_creature")
+            .id("play_character")
             .key("cost")
             .index(0)
             .key("tap"),

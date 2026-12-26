@@ -577,10 +577,10 @@ fn the_leader_golden_observed_steps_show_unseen_life_cards_and_a_life_card_comin
             .flat_map(|followed| followed.step.events.iter())
             .collect()
     };
-    let life = ZoneId::new("life");
+    let life = ZoneId::new("life_area");
     let hand = ZoneId::new("hand");
     for seat in 0..2 {
-        // Both Players see the Life cards dealt as unseen moves, and no Life Zone as a list of cards.
+        // Both Players see the Life cards dealt as unseen moves, and no Life area as a list of cards.
         assert!(events(seat).iter().any(|event| matches!(
             event,
             ObservedEvent::UnseenCardMoved { to, .. } if to == &life
@@ -591,13 +591,13 @@ fn the_leader_golden_observed_steps_show_unseen_life_cards_and_a_life_card_comin
                     .step
                     .state
                     .zone(PlayerId(owner), &life)
-                    .expect("the Life Zone is observed");
+                    .expect("the Life area is observed");
                 assert!(zone.cards().is_none(), "player {seat} sees no Life card");
             }
         }
     }
     // The owner of a Life card that was hit sees it enter its hand; its opponent sees an unseen move
-    // from the Life Zone to the hand.
+    // from the Life area to the hand.
     let into_sight = |seat: usize, owner: u32| {
         events(seat).into_iter().any(|event| {
             matches!(

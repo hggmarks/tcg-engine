@@ -1,20 +1,20 @@
-//! Acceptance tests for ticket [65] (ADR-0074): blockers and the counter step in the Leader Ruleset v2
-//! (`rulesets/leader-ruleset/`). Each `attack` opens the Response Window `battle` for the defender
-//! (ADR-0037): the defender may `block` at most once (tap an untapped creature with the keyword
-//! `blocker`, which becomes the attack's target through the Rebind effect) and `counter` any number
-//! of times (move a card with a `counter` value above 0 from the Hand to the Trash, adding the value
-//! to the Battle Bonus). Only the defender acts; the attacker's only Legal Action while a response of
-//! the defender waits is `Pass`, which resolves it. The Battle, a bool `attacking`, a bool `blocked`
-//! and an int `battle_bonus`, is Player state of the attacking (Active) Player, cleared by the last
-//! effects of the attack item itself.
+//! Acceptance tests for ticket [65] (ADR-0074), in the terms and numbers of ticket [70] (ADR-0081):
+//! [Blocker] and the counter step in the Leader Ruleset (`rulesets/leader-ruleset/`). Each `attack`
+//! opens the Response Window `battle` for the defender (ADR-0037): the defender may `block` at most
+//! once (rest an active Character with `blocker`, which becomes the attack's target through the Rebind
+//! effect) and `counter` any number of times (move a card with a `counter` value above 0 from the Hand
+//! to the Trash, adding the value to the Battle Bonus). Only the defender acts; the attacker's only
+//! Legal Action while a response of the defender waits is `Pass`, which resolves it. The Battle, a bool
+//! `attacking`, a bool `blocked` and an int `battle_bonus`, is Player state of the attacking (Active)
+//! Player, cleared by the last effects of the attack item itself.
 //!
-//! The tests load the real ruleset with the real catalog plus test-only creatures appended to its
-//! text (`battle_ruleset`): `striker` (power 5), `plain` (2), `mid` (4), `wall` (3, a blocker),
-//! `bulwark` (6, a blocker), `spark` (power 1, counter 2) and `ward` (power 1, counter 1). Both
-//! seats play a main deck made of all of them (the ruleset text edited to allow 50 copies) and a
-//! scene is arranged by applying Events to the GameState, as an arrangement is not a transition:
-//! the hands are put back in the deck, both Players' first Turns are over, and each test brings the
-//! cards it needs into the zones it needs. Turn 1, seat 0 acts, with one untapped mana card.
+//! The tests load the real ruleset with the real catalog plus test-only Characters appended to its
+//! text (`battle_ruleset`): `striker` (power 5000), `plain` (2000), `mid` (4000), `wall` (3000,
+//! [Blocker]), `bulwark` (6000, [Blocker]), `spark` (power 1000, counter 2000) and `ward` (power 1000,
+//! counter 1000). Both seats play a main deck made of all of them (the ruleset text edited to allow 50
+//! copies) and a scene is arranged by applying Events to the GameState, as an arrangement is not a
+//! transition: the hands are put back in the deck, both Players' first Turns are over, and each test
+//! brings the cards it needs into the zones it needs. Turn 1, seat 0 acts, with one active DON!! card.
 //!
 //! The Event Traces are asserted whole, as literals read off the rules of the ticket.
 
@@ -38,18 +38,18 @@ use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
 
-/// The test-only creatures, appended to the real catalog: `(id, power, counter, blocker)`, cost 1.
-const TEST_CREATURES: [(&str, i64, i64, bool); 7] = [
-    ("striker", 5, 0, false),
-    ("plain", 2, 0, false),
-    ("mid", 4, 0, false),
-    ("wall", 3, 0, true),
-    ("bulwark", 6, 0, true),
-    ("spark", 1, 2, false),
-    ("ward", 1, 1, false),
+/// The test-only characters, appended to the real catalog: `(id, power, counter, blocker)`, cost 1.
+const TEST_CHARACTERS: [(&str, i64, i64, bool); 7] = [
+    ("striker", 5000, 0, false),
+    ("plain", 2000, 0, false),
+    ("mid", 4000, 0, false),
+    ("wall", 3000, 0, true),
+    ("bulwark", 6000, 0, true),
+    ("spark", 1000, 2000, false),
+    ("ward", 1000, 1000, false),
 ];
 
-/// How many of each test creature a main deck holds: 50 cards in all.
+/// How many of each test character a main deck holds: 50 cards in all.
 const DECK_COUNTS: [(&str, u32); 7] = [
     ("striker", 10),
     ("plain", 7),
@@ -100,8 +100,8 @@ fn counter(seat: u32, card: CardInstanceId) -> Action {
     declared(seat, "counter", &[card])
 }
 
-fn boost(seat: u32, mana: CardInstanceId, host: CardInstanceId) -> Action {
-    declared(seat, "boost", &[mana, host])
+fn give_don(seat: u32, don: CardInstanceId, host: CardInstanceId) -> Action {
+    declared(seat, "give_don", &[don, host])
 }
 
 fn pass(seat: u32) -> Action {
@@ -149,7 +149,7 @@ fn attack_item(attacker: CardInstanceId, target: CardInstanceId, target_zone: &s
         controller: p(0),
         source: StackSource::Action(ActionId::new("attack")),
         bound: vec![
-            bound("attacker", attacker, "field"),
+            bound("attacker", attacker, "character_area"),
             bound("target", target, target_zone),
         ],
     }
@@ -160,7 +160,7 @@ fn block_item(blocker: CardInstanceId) -> StackItem {
     StackItem {
         controller: p(1),
         source: StackSource::Action(ActionId::new("block")),
-        bound: vec![bound("blocker", blocker, "field")],
+        bound: vec![bound("blocker", blocker, "character_area")],
     }
 }
 
@@ -177,7 +177,7 @@ fn rebound(blocker: CardInstanceId) -> Event {
     Event::OpeningItemRebound {
         param: ParamName::new("target"),
         card: blocker,
-        zone: zone("field"),
+        zone: zone("character_area"),
     }
 }
 
@@ -189,13 +189,13 @@ fn pushed(item: StackItem) -> Event {
     Event::ItemPushed { item }
 }
 
-/// The real Leader Ruleset with the test-only creatures in its catalog, and a legal Deck List per
-/// seat: the real Leader of the seat, the 50-card test main deck and the 10 mana cards.
+/// The real Leader Ruleset with the test-only characters in its catalog, and a legal Deck List per
+/// seat: the real Leader of the seat, the 50-card test main deck and the 10 DON!! cards.
 fn battle_ruleset() -> (DeclarativeRuleset, Vec<DeckList>) {
     let mut catalog = CATALOG.to_string();
-    for (id, power, counter, blocker) in TEST_CREATURES {
+    for (id, power, counter, blocker) in TEST_CHARACTERS {
         catalog.push_str(&format!(
-            "  - {{ id: {id}, type: creature, fields: {{ name: \"{id}\", cost: 1, power: {power}, counter: {counter}, blocker: {blocker}, rush: false }} }}\n"
+            "  - {{ id: {id}, type: character, fields: {{ name: \"{id}\", cost: 1, power: {power}, counter: {counter}, blocker: {blocker}, rush: false }} }}\n"
         ));
     }
     let text = edit(
@@ -220,9 +220,9 @@ fn battle_ruleset() -> (DeclarativeRuleset, Vec<DeckList>) {
       - {{ card: {leader}, count: 1 }}
   - input: main_deck
     cards:
-{main_deck}  - input: mana_deck
+{main_deck}  - input: don_deck
     cards:
-      - {{ card: mana, count: 10 }}
+      - {{ card: don, count: 10 }}
 "
             );
             load_deck_list(ruleset.definition(), ruleset.catalog(), &yaml)
@@ -328,7 +328,7 @@ impl<'a> Game<'a> {
     }
 
     fn leader(&self, seat: u32) -> CardInstanceId {
-        self.zone(seat, "leader_zone")[0]
+        self.zone(seat, "leader_area")[0]
     }
 
     fn legal(&self) -> Vec<Action> {
@@ -403,12 +403,12 @@ fn bonus(game: &Game<'_>) -> i64 {
 fn an_attack_taps_the_attacker_and_opens_the_battle_window_for_the_defender() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let wall = game.bring("wall", 1, "field");
-    let bulwark = game.bring("bulwark", 1, "field");
-    let _non_blocker = game.bring("mid", 1, "field");
+    let wall = game.bring("wall", 1, "character_area");
+    let bulwark = game.bring("bulwark", 1, "character_area");
+    let _non_blocker = game.bring("mid", 1, "character_area");
     let spark = game.bring("spark", 1, "hand");
     let ward = game.bring("ward", 1, "hand");
     let _no_counter = game.bring("plain", 1, "hand");
@@ -420,15 +420,18 @@ fn an_attack_taps_the_attacker_and_opens_the_battle_window_for_the_defender() {
         vec![
             tapped(striker),
             battle_became("attacking", FieldValue::Bool(true)),
-            pushed(attack_item(striker, target, "field")),
+            pushed(attack_item(striker, target, "character_area")),
         ]
     );
     assert!(game.is_tapped(striker));
-    assert_eq!(game.state.stack(), [attack_item(striker, target, "field")]);
+    assert_eq!(
+        game.state.stack(),
+        [attack_item(striker, target, "character_area")]
+    );
     assert_eq!(game.state.priority(), Some(p(1)), "the defender decides");
     assert_eq!(game.state.deciding_player(), p(1));
 
-    // The defender's Legal Actions: Pass, then the blocks (untapped creatures with the keyword), then
+    // The defender's Legal Actions: Pass, then the blocks (active Characters with the keyword), then
     // the counters (Hand cards with a counter value above 0), each in ascending Card Instance Id.
     let mut blocks = [wall, bulwark];
     blocks.sort();
@@ -461,24 +464,24 @@ fn an_attack_taps_the_attacker_and_opens_the_battle_window_for_the_defender() {
 fn a_block_makes_the_blocker_the_target_and_taps_it() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let wall = game.bring("wall", 1, "field");
-    let bulwark = game.bring("bulwark", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let wall = game.bring("wall", 1, "character_area");
+    let bulwark = game.bring("bulwark", 1, "character_area");
     let leader = game.leader(1);
-    let top_life = *game.zone(1, "life").last().expect("a Life card");
-    let life_before = game.zone(1, "life");
+    let top_life = *game.zone(1, "life_area").last().expect("a Life card");
+    let life_before = game.zone(1, "life_area");
 
     // The attack is on the Leader; every branch below starts here.
     game.act(attack(striker, leader));
     let control = game.clone();
 
-    // Control: nobody blocks, the Leader is hit (5 against 5), its top Life card goes to its Hand.
+    // Control: nobody blocks, the Leader is hit (5000 against 5000), its top Life card goes to its Hand.
     let mut unblocked = control.clone();
     assert_eq!(
         unblocked.act(pass(1)),
         vec![
-            resolved(attack_item(striker, leader, "leader_zone")),
-            moved(top_life, 1, "life", "hand"),
+            resolved(attack_item(striker, leader, "leader_area")),
+            moved(top_life, 1, "life_area", "hand"),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
@@ -498,7 +501,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
     assert_eq!(
         game.state.stack(),
         [
-            attack_item(striker, leader, "leader_zone"),
+            attack_item(striker, leader, "leader_area"),
             block_item(wall)
         ]
     );
@@ -507,7 +510,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
 
     // The attacker's Pass resolves the block: the blocker is the attack's target now (the same
     // param, in the zone the blocker is in), the Battle Bonus is reset (it was 0: no Event).
-    let blocked_item = attack_item(striker, wall, "field");
+    let blocked_item = attack_item(striker, wall, "character_area");
     assert_eq!(
         game.act(pass(0)),
         vec![resolved(block_item(wall)), rebound(wall)]
@@ -515,23 +518,23 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
     assert_eq!(game.state.stack(), std::slice::from_ref(&blocked_item));
     assert_eq!(game.state.priority(), Some(p(1)));
 
-    // The defender's Pass compares against the blocker: a weak blocker (3) is beaten by the striker
-    // (5) and goes to the Trash, and the Leader's Life Zone is unchanged.
+    // The defender's Pass compares against the blocker: a weak blocker (3000) is beaten by the striker
+    // (5000) and goes to the Trash, and the Leader's Life area is unchanged.
     let events = game.act(pass(1));
     assert_eq!(
         events,
         vec![
             resolved(blocked_item.clone()),
-            moved(wall, 1, "field", "trash"),
+            moved(wall, 1, "character_area", "trash"),
             battle_became("blocked", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
-    assert_eq!(game.zone(1, "life"), life_before);
+    assert_eq!(game.zone(1, "life_area"), life_before);
     assert_eq!(game.zone(1, "trash"), vec![wall]);
     game.assert_battle_over("a beaten blocker");
 
-    // A strong blocker (6) is not beaten: no Event but the clearing, and the Leader is untouched.
+    // A strong blocker (6000) is not beaten: no Event but the clearing, and the Leader is untouched.
     let mut strong = control.clone();
     strong.act(block(1, bulwark));
     strong.act(pass(0));
@@ -539,13 +542,13 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
     assert_eq!(
         events,
         vec![
-            resolved(attack_item(striker, bulwark, "field")),
+            resolved(attack_item(striker, bulwark, "character_area")),
             battle_became("blocked", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
-    assert_eq!(strong.zone(1, "life"), life_before);
-    assert_eq!(strong.zone(1, "field"), vec![wall, bulwark]);
+    assert_eq!(strong.zone(1, "life_area"), life_before);
+    assert_eq!(strong.zone(1, "character_area"), vec![wall, bulwark]);
     strong.assert_battle_over("an unbeaten blocker");
 }
 
@@ -553,8 +556,8 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
 fn an_observer_follows_a_block_to_the_new_target() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let wall = game.bring("wall", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let wall = game.bring("wall", 1, "character_area");
     let leader = game.leader(1);
     game.act(attack(striker, leader));
     game.act(block(1, wall));
@@ -592,7 +595,7 @@ fn an_observer_follows_a_block_to_the_new_target() {
             ObservedEvent::OpeningItemRebound {
                 param: ParamName::new("target"),
                 card: wall_handle,
-                zone: zone("field"),
+                zone: zone("character_area"),
             },
             "Viewer {seat}"
         );
@@ -608,8 +611,8 @@ fn an_observer_follows_a_block_to_the_new_target() {
                 controller: p(0),
                 source: ObservedStackSource::Action(ActionId::new("attack")),
                 bound: vec![
-                    observed_bound("attacker", striker_handle, "field"),
-                    observed_bound("target", wall_handle, "field"),
+                    observed_bound("attacker", striker_handle, "character_area"),
+                    observed_bound("target", wall_handle, "character_area"),
                 ],
             }],
             "Viewer {seat}"
@@ -622,16 +625,16 @@ fn an_observer_follows_a_block_to_the_new_target() {
 fn a_second_block_is_rejected() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let wall = game.bring("wall", 1, "field");
-    let bulwark = game.bring("bulwark", 1, "field");
+    let wall = game.bring("wall", 1, "character_area");
+    let bulwark = game.bring("bulwark", 1, "character_area");
     game.act(attack(striker, target));
     game.act(block(1, wall));
     game.act(pass(0));
 
-    // The first block resolved and the defender holds Priority again: a second blocker, untapped and
+    // The first block resolved and the defender holds Priority again: a second blocker, active and
     // with the keyword, is refused because the attack is blocked already.
     assert_eq!(game.state.priority(), Some(p(1)));
     game.assert_rejected(
@@ -662,10 +665,10 @@ fn a_second_block_is_rejected() {
 fn a_tapped_blocker_is_rejected() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let bulwark = game.bring("bulwark", 1, "field");
+    let bulwark = game.bring("bulwark", 1, "character_area");
     game.tap(bulwark);
     game.act(attack(striker, target));
 
@@ -678,13 +681,13 @@ fn a_tapped_blocker_is_rejected() {
 }
 
 #[test]
-fn a_creature_without_the_blocker_keyword_cannot_block() {
+fn a_character_without_the_blocker_keyword_cannot_block() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let mid = game.bring("mid", 1, "field");
+    let mid = game.bring("mid", 1, "character_area");
     game.act(attack(striker, target));
 
     game.assert_rejected(
@@ -700,9 +703,9 @@ fn a_creature_without_the_blocker_keyword_cannot_block() {
 fn the_attacking_player_cannot_block() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let own_wall = game.bring("wall", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let own_wall = game.bring("wall", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
     let spark = game.bring("spark", 1, "hand");
     game.act(attack(striker, target));
@@ -734,15 +737,15 @@ fn the_attacking_player_cannot_block() {
 fn counters_add_up_over_one_battle_and_save_the_defending_card() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
     let spark_a = game.bring("spark", 1, "hand");
     let spark_b = game.bring("spark", 1, "hand");
     game.act(attack(striker, target));
 
     // The first counter: the cost moves the card from the Hand to the Trash, the item waits, and the
-    // attacker's Pass adds its counter value (2) to the Battle Bonus.
+    // attacker's Pass adds its counter value (2000) to the Battle Bonus.
     let events = game.act(counter(1, spark_a));
     assert_eq!(
         events,
@@ -757,54 +760,60 @@ fn counters_add_up_over_one_battle_and_save_the_defending_card() {
         game.act(pass(0)),
         vec![
             resolved(counter_item(spark_a)),
-            battle_became("battle_bonus", FieldValue::Int(2)),
+            battle_became("battle_bonus", FieldValue::Int(2000)),
         ]
     );
-    assert_eq!(bonus(&game), 2);
+    assert_eq!(bonus(&game), 2000);
     assert_eq!(game.state.priority(), Some(p(1)));
 
-    // 5 against 2 + 2: the striker still wins, the creature goes to the Trash. The Battle is cleared.
+    // 5000 against 2000 + 2000: the striker still wins, the character goes to the Trash. The Battle is cleared.
     let mut one_counter = game.clone();
     assert_eq!(
         one_counter.act(pass(1)),
         vec![
-            resolved(attack_item(striker, target, "field")),
-            moved(target, 1, "field", "trash"),
+            resolved(attack_item(striker, target, "character_area")),
+            moved(target, 1, "character_area", "trash"),
             battle_became("battle_bonus", FieldValue::Int(0)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
     one_counter.assert_battle_over("one counter");
 
-    // The second counter: the bonus is the sum, 4, before the defender's last Pass. 5 against 2 + 4:
-    // the striker loses, the creature stays, nothing but the clearing happens.
+    // The second counter: the bonus is the sum, 4000, before the defender's last Pass. 5000 against
+    // 2000 + 4000:
+    // the striker loses, the character stays, nothing but the clearing happens.
     game.act(counter(1, spark_b));
     game.act(pass(0));
-    assert_eq!(bonus(&game), 4, "counters add up");
+    assert_eq!(bonus(&game), 4000, "counters add up");
     assert_eq!(
         game.act(pass(1)),
         vec![
-            resolved(attack_item(striker, target, "field")),
+            resolved(attack_item(striker, target, "character_area")),
             battle_became("battle_bonus", FieldValue::Int(0)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
-    assert_eq!(game.zone(1, "field"), vec![target], "the creature is saved");
+    assert_eq!(
+        game.zone(1, "character_area"),
+        vec![target],
+        "the character is saved"
+    );
     assert_eq!(game.zone(1, "trash"), vec![spark_a, spark_b]);
     game.assert_battle_over("two counters");
 }
 
 #[test]
-fn a_boosted_attacker_and_the_counters_are_both_in_the_comparison() {
-    // The striker (5) is boosted once (6) against `plain` (2): two sparks make 2 + 4 = 6, which the
-    // striker still beats (a tie wins); a third card, `ward` (1), makes 7 and saves the creature.
+fn an_attacker_with_a_given_don_card_and_the_counters_are_both_in_the_comparison() {
+    // The striker (5000) is given one DON!! card (6000) against `plain` (2000): two sparks make
+    // 2000 + 4000 = 6000, which the striker still beats (a tie wins); a third card, `ward` (1000),
+    // makes 7000 and saves the Character.
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let mana = game.zone(0, "mana_zone")[0];
-    game.act(boost(0, mana, striker));
+    let don = game.zone(0, "cost_area")[0];
+    game.act(give_don(0, don, striker));
     let sparks = [
         game.bring("spark", 1, "hand"),
         game.bring("spark", 1, "hand"),
@@ -814,33 +823,34 @@ fn a_boosted_attacker_and_the_counters_are_both_in_the_comparison() {
     let mut tie = game.clone();
     let events = tie.run_battle(striker, target, None, &sparks);
     assert!(
-        events.contains(&moved(target, 1, "field", "trash")),
-        "6 against 6 is won: {events:?}"
+        events.contains(&moved(target, 1, "character_area", "trash")),
+        "6000 against 6000 is won: {events:?}"
     );
     let mut saved = game.clone();
     let events = saved.run_battle(striker, target, None, &[sparks[0], sparks[1], ward]);
     assert!(
-        !events.contains(&moved(target, 1, "field", "trash")),
-        "6 against 7 is lost: {events:?}"
+        !events.contains(&moved(target, 1, "character_area", "trash")),
+        "6000 against 7000 is lost: {events:?}"
     );
-    assert_eq!(saved.zone(1, "field"), vec![target]);
+    assert_eq!(saved.zone(1, "character_area"), vec![target]);
 }
 
 #[test]
 fn the_battle_bonus_is_gone_after_the_battle_whatever_the_result() {
-    // Each battle below is followed by a second attack of another striker on `mid` (power 4), which
-    // the striker (5) beats by its base power and would lose to if any bonus remained (4 + 2 is 6).
+    // Each battle below is followed by a second attack of another striker on `mid` (power 4000), which
+    // the striker (5000) beats by its base power and would lose to if any bonus remained (4000 + 2000
+    // is 6000).
     let (ruleset, decks) = battle_ruleset();
     let mut start = Game::new(&ruleset, &decks);
     let strikers = [
-        start.bring("striker", 0, "field"),
-        start.bring("striker", 0, "field"),
+        start.bring("striker", 0, "character_area"),
+        start.bring("striker", 0, "character_area"),
     ];
-    let plain = start.bring("plain", 1, "field");
+    let plain = start.bring("plain", 1, "character_area");
     start.tap(plain);
-    let mid = start.bring("mid", 1, "field");
+    let mid = start.bring("mid", 1, "character_area");
     start.tap(mid);
-    let wall = start.bring("wall", 1, "field");
+    let wall = start.bring("wall", 1, "character_area");
     let sparks = [
         start.bring("spark", 1, "hand"),
         start.bring("spark", 1, "hand"),
@@ -850,25 +860,25 @@ fn the_battle_bonus_is_gone_after_the_battle_whatever_the_result() {
     // A battle the attacker lost: two counters save `plain`.
     let mut lost = start.clone();
     let events = lost.run_battle(strikers[0], plain, None, &sparks[..2]);
-    assert!(!events.contains(&moved(plain, 1, "field", "trash")));
+    assert!(!events.contains(&moved(plain, 1, "character_area", "trash")));
     lost.assert_battle_over("a lost battle");
 
     // A battle the attacker won: one counter is not enough against `plain`.
     let mut won = start.clone();
     let events = won.run_battle(strikers[0], plain, None, &sparks[..1]);
-    assert!(events.contains(&moved(plain, 1, "field", "trash")));
+    assert!(events.contains(&moved(plain, 1, "character_area", "trash")));
     won.assert_battle_over("a won battle");
 
     // A blocked battle: the block is cleared too, and a block is possible again in the next one.
     let mut blocked = start.clone();
     let events = blocked.run_battle(strikers[0], plain, Some(wall), &sparks[..1]);
-    assert!(events.contains(&moved(wall, 1, "field", "trash")));
+    assert!(events.contains(&moved(wall, 1, "character_area", "trash")));
     blocked.assert_battle_over("a blocked battle");
 
     for (name, mut game) in [("lost", lost), ("won", won), ("blocked", blocked)] {
         let events = game.run_battle(strikers[1], mid, None, &[]);
         assert!(
-            events.contains(&moved(mid, 1, "field", "trash")),
+            events.contains(&moved(mid, 1, "character_area", "trash")),
             "{name}: the second attack compares against the base power: {events:?}"
         );
         game.assert_battle_over(name);
@@ -876,7 +886,7 @@ fn the_battle_bonus_is_gone_after_the_battle_whatever_the_result() {
     // After the blocked battle `wall` is gone, so the block of the next battle is shown with another
     // blocker: the `blocked` flag was cleared.
     let mut again = start.clone();
-    let bulwark = again.bring("bulwark", 1, "field");
+    let bulwark = again.bring("bulwark", 1, "character_area");
     again.run_battle(strikers[0], plain, Some(wall), &[]);
     again.act(attack(strikers[1], mid));
     assert!(
@@ -887,26 +897,26 @@ fn the_battle_bonus_is_gone_after_the_battle_whatever_the_result() {
 
 #[test]
 fn a_counter_applies_to_the_defending_card_of_the_moment_it_is_played() {
-    // `plain` (2) is attacked by the striker (5) and `wall` (3) can block. Two counters give 3: the
+    // `plain` (2000) is attacked by the striker (5000) and `wall` (3000) can block. Two counters give 3000: the
     // card that defends at the end has the whole bonus only if it was played after the block.
     let (ruleset, decks) = battle_ruleset();
     let mut start = Game::new(&ruleset, &decks);
-    let striker = start.bring("striker", 0, "field");
-    let plain = start.bring("plain", 1, "field");
+    let striker = start.bring("striker", 0, "character_area");
+    let plain = start.bring("plain", 1, "character_area");
     start.tap(plain);
-    let wall = start.bring("wall", 1, "field");
+    let wall = start.bring("wall", 1, "character_area");
     let spark = start.bring("spark", 1, "hand");
     let ward = start.bring("ward", 1, "hand");
     start.act(attack(striker, plain));
 
     // Counters first, then the block: the block resets the bonus, and the blocker fights at its base
-    // power (3), which the striker beats.
+    // power (3000), which the striker beats.
     let mut before = start.clone();
     for card in [spark, ward] {
         before.act(counter(1, card));
         before.act(pass(0));
     }
-    assert_eq!(bonus(&before), 3);
+    assert_eq!(bonus(&before), 3000);
     before.act(block(1, wall));
     assert_eq!(
         before.act(pass(0)),
@@ -919,11 +929,11 @@ fn a_counter_applies_to_the_defending_card_of_the_moment_it_is_played() {
     assert_eq!(bonus(&before), 0, "the block reset the bonus");
     let events = before.act(pass(1));
     assert!(
-        events.contains(&moved(wall, 1, "field", "trash")),
+        events.contains(&moved(wall, 1, "character_area", "trash")),
         "the blocker is beaten at its base power: {events:?}"
     );
 
-    // The block first, then the counters: the blocker is the defending card, and 3 + 3 saves it.
+    // The block first, then the counters: the blocker is the defending card, and 3000 + 3000 saves it.
     let mut after = start.clone();
     after.act(block(1, wall));
     after.act(pass(0));
@@ -931,13 +941,17 @@ fn a_counter_applies_to_the_defending_card_of_the_moment_it_is_played() {
         after.act(counter(1, card));
         after.act(pass(0));
     }
-    assert_eq!(bonus(&after), 3);
+    assert_eq!(bonus(&after), 3000);
     let events = after.act(pass(1));
     assert!(
-        !events.contains(&moved(wall, 1, "field", "trash")),
+        !events.contains(&moved(wall, 1, "character_area", "trash")),
         "the blocker is saved: {events:?}"
     );
-    assert_eq!(after.zone(1, "field").len(), 2, "both creatures stay");
+    assert_eq!(
+        after.zone(1, "character_area").len(),
+        2,
+        "both characters stay"
+    );
     after.assert_battle_over("block, then counters");
 }
 
@@ -945,8 +959,8 @@ fn a_counter_applies_to_the_defending_card_of_the_moment_it_is_played() {
 fn a_card_with_counter_0_cannot_counter() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
     let no_counter = game.bring("plain", 1, "hand");
     game.act(attack(striker, target));
@@ -965,10 +979,10 @@ fn a_card_with_counter_0_cannot_counter() {
 fn a_card_outside_the_hand_cannot_counter() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let on_field = game.bring("spark", 1, "field");
+    let on_field = game.bring("spark", 1, "character_area");
     let in_deck = game
         .zone(1, "deck")
         .into_iter()
@@ -1009,10 +1023,10 @@ fn a_card_outside_the_hand_cannot_counter() {
 fn the_attacking_player_cannot_counter() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
-    let wall = game.bring("wall", 1, "field");
+    let wall = game.bring("wall", 1, "character_area");
     let own_spark = game.bring("spark", 0, "hand");
     game.act(attack(striker, target));
 
@@ -1043,8 +1057,8 @@ fn the_attacking_player_cannot_counter() {
 fn the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand() {
     let (ruleset, decks) = battle_ruleset();
     let mut game = Game::new(&ruleset, &decks);
-    let striker = game.bring("striker", 0, "field");
-    let target = game.bring("plain", 1, "field");
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
     game.tap(target);
     let spark = game.bring("spark", 1, "hand");
     let _ward = game.bring("ward", 1, "hand");
@@ -1111,7 +1125,7 @@ fn the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand() {
         .zone(p(1), &zone("trash"))
         .expect("the Trash is observed");
     let shown = trash.cards().expect("the Trash is public");
-    // The Trash holds the creature the striker defeated (5 against 2 + 2) and the counter card.
+    // The Trash holds the Character the striker K.O.'d (5000 against 2000 + 2000) and the counter card.
     let mut in_trash: Vec<&str> = shown
         .iter()
         .map(|&handle| {

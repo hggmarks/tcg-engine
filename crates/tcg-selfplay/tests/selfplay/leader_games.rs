@@ -1,8 +1,8 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67] and [70], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
-//! deterministic from the same Seed; a hit on an empty Life Zone and a deck-out never fall in one
+//! deterministic from the same Seed; a hit on an empty Life area and a deck-out never fall in one
 //! transition, so no Game is drawn; and the Duel Ruleset is frozen since this Phase.
 //!
 //! Everything runs on the real Leader Ruleset, catalog and sample decks. The Records of Seeds
@@ -45,8 +45,8 @@ const DIGESTS_PATH: &str = concat!(
 fn the_leader_sample_decks_are_legal() {
     let ruleset = leader();
     for (name, yaml) in [("A", LEADER_DECK_A), ("B", LEADER_DECK_B)] {
-        // The engine's validation accepts the deck: one Leader, 50 creatures with at most 4 copies
-        // of each, 10 mana.
+        // The engine's validation accepts the deck: one Leader, 50 Characters with at most 4 copies
+        // of each, 10 DON!! cards.
         let deck = load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
             .unwrap_or_else(|error| panic!("deck {name} is not legal: {error:?}"));
         assert_eq!(deck.inputs().len(), 3);
@@ -67,7 +67,7 @@ fn the_leader_sample_decks_are_legal() {
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
 
-    // The catalog: Leaders of different life, at least 13 creatures that cost 1 to 6 (some cost
+    // The catalog: Leaders of different life, at least 13 Characters that cost 1 to 6 (some cost
     // 1, so they can be played on Turn 1), with powers that tie with each other and with the Leaders.
     let (mut lives, mut costs, mut powers) = (Vec::new(), Vec::new(), Vec::new());
     let mut leader_powers = Vec::new();
@@ -81,7 +81,7 @@ fn the_leader_sample_decks_are_legal() {
                 lives.extend(int("life"));
                 leader_powers.extend(int("power"));
             }
-            "creature" => {
+            "character" => {
                 costs.extend(int("cost"));
                 powers.extend(int("power"));
             }
@@ -94,10 +94,10 @@ fn the_leader_sample_decks_are_legal() {
     assert_eq!(costs.iter().min(), Some(&1));
     assert_eq!(costs.iter().max(), Some(&6));
     let tied = |value: &i64| powers.iter().filter(|power| *power == value).count() >= 2;
-    assert!(powers.iter().any(tied), "some creature powers tie");
+    assert!(powers.iter().any(tied), "some Character powers tie");
     assert!(
         powers.iter().any(|power| leader_powers.contains(power)),
-        "a creature ties with a Leader"
+        "a Character ties with a Leader"
     );
 }
 
@@ -106,14 +106,14 @@ fn the_leader_sample_decks_are_legal() {
 /// over all Games, except the two Losses, which count Games. Each is asserted at least 1.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct LeaderUse {
-    /// `play_creature` Actions.
-    creature_plays: usize,
-    /// `attack` Actions of a creature on a creature.
-    creature_attacks_creature: usize,
-    /// `attack` Actions of a creature on a Leader.
-    creature_attacks_leader: usize,
-    /// `attack` Actions of a Leader on a creature.
-    leader_attacks_creature: usize,
+    /// `play_character` Actions.
+    character_plays: usize,
+    /// `attack` Actions of a Character on a Character.
+    character_attacks_character: usize,
+    /// `attack` Actions of a Character on a Leader.
+    character_attacks_leader: usize,
+    /// `attack` Actions of a Leader on a Character.
+    leader_attacks_character: usize,
     /// `attack` Actions of a Leader on a Leader.
     leader_attacks_leader: usize,
     /// `attack` Actions whose attacker's power equals its target's (which wins).
@@ -121,99 +121,110 @@ struct LeaderUse {
     /// `attack` Actions whose attacker's power is below its target's (which changes nothing but the
     /// attacker's tap).
     failed_attacks: usize,
-    /// `CardMoved` Events from the Life Zone: a Life card moved to a hand by a hit.
+    /// `CardMoved` Events from the Life area: a Life card moved to a hand by a hit.
     life_cards_moved: usize,
-    /// `boost` Actions onto a Leader (ticket [64], ADR-0073).
-    boosts_onto_leader: usize,
-    /// `boost` Actions onto a creature.
-    boosts_onto_creature: usize,
-    /// `attack` Actions that won (the target went to the trash, a Life card moved, or the Life Zone
-    /// was empty) whose attacker's base power is below its target's and whose boosted power (the
-    /// base plus the attacker's `boosts`) is at least the target's: a boost that decided the
-    /// comparison.
-    boost_decided_attacks: usize,
-    /// `attack` Actions that defeated a creature with `boosts` above 0: its boosted cards returned
-    /// to its owner's Mana Zone.
-    boosted_hosts_defeated: usize,
-    /// `CardMoved` Events from the Boost Zone to the Mana Zone in a `pass_turn`: a boosted card
-    /// returned at its owner's Start.
-    boosted_cards_returned_at_start: usize,
+    /// `give_don` Actions onto a Leader (ticket [64], ADR-0073).
+    don_given_to_leader: usize,
+    /// `give_don` Actions onto a Character.
+    don_given_to_character: usize,
+    /// `attack` Actions that won (the target went to the trash, a Life card moved, or the Life area
+    /// was empty) whose attacker's base power is below its target's and whose Attack Power (the
+    /// base plus the attacker's `given_don_power`) is at least the target's: a given DON!! card that
+    /// decided the comparison.
+    given_don_decided_attacks: usize,
+    /// `attack` Actions that defeated a Character with `given_don_power` above 0: it had given DON!!
+    /// cards, which returned to its owner's cost area.
+    hosts_with_given_don_defeated: usize,
+    /// `CardMoved` Events from `given_don` to the cost area in a `pass_turn`: a given DON!! card
+    /// returned in its owner's Refresh Phase.
+    given_don_returned_at_refresh: usize,
     /// `block` Actions (ticket [65], ADR-0074).
     blocks: usize,
     /// `counter` Actions.
     counters: usize,
-    /// Battles a counter decided: the attack resolved without a win, its attacker's boosted power
-    /// is at least its final target's base power and below that power plus the Battle Bonus.
+    /// Battles a counter decided: the attack resolved without a win, its Attack Power is at least
+    /// its final target's base power and below that power plus the Battle Bonus.
     counter_decided_battles: usize,
-    /// `play_creature` Actions whose Trigger Resolution fired an on-play ability (ticket [66],
+    /// `play_character` Actions whose Trigger Resolution fired an [On Play] ability (ticket [66],
     /// ADR-0075): Events after the play's own last Event (`recently_played`), a draw or a pause.
     on_play_fired: usize,
-    /// `attack` Actions of a Leader whose Leader's when-attacking ability fired: Events after the
+    /// `attack` Actions of a Leader whose Leader's [When Attacking] ability fired: Events after the
     /// push of the item.
     when_attacking_fired_by_leader: usize,
-    /// `attack` Actions of a creature whose when-attacking ability fired.
-    when_attacking_fired_by_creature: usize,
-    /// Passes that resolved an attack and woke a when-K.O.'d ability: a move from the Mana Deck to
-    /// the Mana Zone, which no other Event of such a Pass is.
+    /// `attack` Actions of a Character whose [When Attacking] ability fired.
+    when_attacking_fired_by_character: usize,
+    /// Passes that resolved an attack and woke an [On K.O.] ability: a move from the DON!! deck to
+    /// the cost area, which no other Event of such a Pass is.
     ko_fired_after_a_battle: usize,
-    /// Answers that woke a when-K.O.'d ability: the same move in the trace of an Answer.
+    /// Answers that woke an [On K.O.] ability: the same move in the trace of an Answer.
     ko_fired_after_an_effect: usize,
     /// `attack` Actions that resolved with a Leader attacker whose power read in the comparison held
-    /// an own-Turn bonus: `oracle_brisel`, or a Leader of a Player who has a `banner_squire` in
-    /// their Field (a Leader attacker is always the Active Player's, so `own_turn` holds).
+    /// a [Your Turn] bonus: `oracle_brisel`, or a Leader of a Player who has a `banner_squire` in
+    /// their Character area (a Leader attacker is always the Active Player's, so `own_turn` holds).
     own_turn_attacks: usize,
-    /// `attack` Actions by a creature with `rush` on the Turn it was played (its `recently_played`
+    /// `attack` Actions by a Character with `rush` on the Turn it was played (its `recently_played`
     /// was true).
     rush_attacks_on_the_turn_of_play: usize,
     /// `Activate` Actions of a Leader in Main, a Phase Activate (ticket [67], ADR-0076): nothing is
     /// pushed, so the trace holds no `ItemPushed`.
     phase_activates_by_leader: usize,
-    /// `Activate` Actions of a creature in Main.
-    phase_activates_by_creature: usize,
+    /// `Activate` Actions of a Character in Main.
+    phase_activates_by_character: usize,
     /// `Activate` Actions of a once-per-Turn ability (`keeper_odran`, `rune_scribe`) of a card whose
-    /// ability was used on an earlier Turn: the End phase cleared its state.
+    /// ability was used on an earlier Turn: the End Phase cleared its state.
     once_per_turn_reused_on_a_later_turn: usize,
     /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
-    /// asserted equal to 0. v4 still cannot Fizzle an attack (ADR-0075, ADR-0076): the open item of ADR-0074
-    /// stays open, and a count above 0 would mean a bound card left while the window was open.
+    /// asserted equal to 0. v5 still cannot Fizzle an attack (ADR-0075, ADR-0076): the open item of
+    /// ADR-0074 stays open, and a count above 0 would mean a bound card left while the window was
+    /// open.
     fizzled_attacks: usize,
-    /// Games lost by a hit on an empty Life Zone: exactly one Loss, for `life_out`.
+    /// Games lost by a hit on an empty Life area: exactly one Loss, for `life_out`.
     life_out_losses: usize,
     /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
     deck_out_losses: usize,
+    /// `PhaseBegan` Events of the Refresh Phase, the creation trace included (ticket [70],
+    /// ADR-0081): one for each Turn of each Game.
+    refresh_phases: usize,
+    /// The same for the Draw Phase, which begins on the first Turn too and draws nothing there.
+    draw_phases: usize,
+    /// The same for the DON!! Phase.
+    don_phases: usize,
 }
 
 impl LeaderUse {
     fn add(&mut self, other: LeaderUse) {
-        self.creature_plays += other.creature_plays;
-        self.creature_attacks_creature += other.creature_attacks_creature;
-        self.creature_attacks_leader += other.creature_attacks_leader;
-        self.leader_attacks_creature += other.leader_attacks_creature;
+        self.character_plays += other.character_plays;
+        self.character_attacks_character += other.character_attacks_character;
+        self.character_attacks_leader += other.character_attacks_leader;
+        self.leader_attacks_character += other.leader_attacks_character;
         self.leader_attacks_leader += other.leader_attacks_leader;
         self.ties += other.ties;
         self.failed_attacks += other.failed_attacks;
         self.life_cards_moved += other.life_cards_moved;
-        self.boosts_onto_leader += other.boosts_onto_leader;
-        self.boosts_onto_creature += other.boosts_onto_creature;
-        self.boost_decided_attacks += other.boost_decided_attacks;
-        self.boosted_hosts_defeated += other.boosted_hosts_defeated;
-        self.boosted_cards_returned_at_start += other.boosted_cards_returned_at_start;
+        self.don_given_to_leader += other.don_given_to_leader;
+        self.don_given_to_character += other.don_given_to_character;
+        self.given_don_decided_attacks += other.given_don_decided_attacks;
+        self.hosts_with_given_don_defeated += other.hosts_with_given_don_defeated;
+        self.given_don_returned_at_refresh += other.given_don_returned_at_refresh;
         self.blocks += other.blocks;
         self.counters += other.counters;
         self.counter_decided_battles += other.counter_decided_battles;
         self.on_play_fired += other.on_play_fired;
         self.when_attacking_fired_by_leader += other.when_attacking_fired_by_leader;
-        self.when_attacking_fired_by_creature += other.when_attacking_fired_by_creature;
+        self.when_attacking_fired_by_character += other.when_attacking_fired_by_character;
         self.ko_fired_after_a_battle += other.ko_fired_after_a_battle;
         self.ko_fired_after_an_effect += other.ko_fired_after_an_effect;
         self.own_turn_attacks += other.own_turn_attacks;
         self.rush_attacks_on_the_turn_of_play += other.rush_attacks_on_the_turn_of_play;
         self.phase_activates_by_leader += other.phase_activates_by_leader;
-        self.phase_activates_by_creature += other.phase_activates_by_creature;
+        self.phase_activates_by_character += other.phase_activates_by_character;
         self.once_per_turn_reused_on_a_later_turn += other.once_per_turn_reused_on_a_later_turn;
         self.fizzled_attacks += other.fizzled_attacks;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
+        self.refresh_phases += other.refresh_phases;
+        self.draw_phases += other.draw_phases;
+        self.don_phases += other.don_phases;
     }
 }
 
@@ -263,23 +274,38 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
             zones.insert(*card, zone.as_str().to_string());
         }
     }
-    // The own-Turn bonus of a Leader that attacks (ADR-0075): Brisel's own +1, and +1 for each
-    // `banner_squire` of its owner in the Field. The attacker is the Active Player's, so `own_turn`
-    // holds for it. The target is the opponent's: no own-Turn bonus of its owner is active.
+    for events in std::iter::once(game.creation.opening.trace.events())
+        .chain(game.traces.iter().map(|trace| trace.events()))
+    {
+        for event in events {
+            if let Event::PhaseBegan { phase } = event {
+                match phase.as_str() {
+                    "refresh" => used.refresh_phases += 1,
+                    "draw" => used.draw_phases += 1,
+                    "don" => used.don_phases += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+    // The [Your Turn] bonus of a Leader that attacks (ADR-0075): Brisel's own +1000, and +1000 for
+    // each `banner_squire` of its owner in the Character area. The attacker is the Active Player's,
+    // so `own_turn` holds for it. The target is the opponent's: no such bonus of its owner is
+    // active.
     let own_turn_bonus = |attacker: &CardInstanceId, zones: &BTreeMap<CardInstanceId, String>| {
         let mut bonus = i64::from(definitions[attacker].as_str() == "oracle_brisel");
         bonus += i64::try_from(
             zones
                 .iter()
                 .filter(|(card, zone)| {
-                    zone.as_str() == "field"
+                    zone.as_str() == "character_area"
                         && owners.get(*card) == owners.get(attacker)
                         && definitions[*card].as_str() == "banner_squire"
                 })
                 .count(),
         )
         .unwrap_or(0);
-        bonus
+        bonus * POWER_PER_DON
     };
     // Whether a card is a Leader, and its power, from its Card Definition.
     let facts = |card: &CardInstanceId| {
@@ -293,8 +319,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
         };
         (definition.card_type().as_str() == "leader", power)
     };
-    // The `boosts` of every card, from the `CardStateChanged` Events seen so far: a card starts at 0.
-    let mut boosts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    // The `given_don_power` of every card, from the `CardStateChanged` Events seen so far: a card
+    // starts at 0.
+    let mut given_power: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
     // The Battle Bonus of the attacking Player, from the `PlayerStateChanged` Events seen so far: it
     // starts at 0 and the attack that resolves clears it (ADR-0074).
     let mut bonus: i64 = 0;
@@ -315,7 +342,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
             if facts(card).0 {
                 used.phase_activates_by_leader += 1;
             } else {
-                used.phase_activates_by_creature += 1;
+                used.phase_activates_by_character += 1;
             }
             if matches!(definitions[card].as_str(), "keeper_odran" | "rune_scribe") {
                 // Once per Turn: the ability is never used twice in one Turn, in any of the Games.
@@ -342,7 +369,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
             .events()
             .iter()
             .filter(
-                |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life"),
+                |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life_area"),
             )
             .count();
         // An `attack` Action only pushes its item; the attack happens in the Pass of the defender
@@ -361,13 +388,13 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 let ((attacker_leader, attacker_power), (target_leader, target_power)) =
                     (facts(attacker), facts(target));
                 match (attacker_leader, target_leader) {
-                    (false, false) => used.creature_attacks_creature += 1,
-                    (false, true) => used.creature_attacks_leader += 1,
-                    (true, false) => used.leader_attacks_creature += 1,
+                    (false, false) => used.character_attacks_character += 1,
+                    (false, true) => used.character_attacks_leader += 1,
+                    (true, false) => used.leader_attacks_character += 1,
                     (true, true) => used.leader_attacks_leader += 1,
                 }
-                // The comparison: the attacker's boosted power against the target's base power plus
-                // the Battle Bonus of the moment (ADR-0074).
+                // The comparison: the Attack Power of the attacker against the target's base power
+                // plus the Battle Bonus of the moment (ADR-0074).
                 let bonus_of_turn = if attacker_leader {
                     own_turn_bonus(attacker, &zones)
                 } else {
@@ -375,48 +402,48 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 };
                 used.own_turn_attacks += usize::from(bonus_of_turn > 0);
                 let attacker_power = attacker_power + bonus_of_turn;
-                let boosted_power = attacker_power + boosts.get(attacker).copied().unwrap_or(0);
+                let total_power = attacker_power + given_power.get(attacker).copied().unwrap_or(0);
                 let defending_power = target_power + bonus;
-                used.ties += usize::from(boosted_power == defending_power);
-                used.failed_attacks += usize::from(boosted_power < defending_power);
+                used.ties += usize::from(total_power == defending_power);
+                used.failed_attacks += usize::from(total_power < defending_power);
                 // A won attack shows in its Events: the target moved to the trash, a Life card
-                // moved, or a draw from the empty Life Zone (a hit that ends the Game).
+                // moved, or a draw from the empty Life area (a hit that ends the Game).
                 let won = trace.events().iter().any(|event| match event {
                     Event::CardMoved { card, from, to, .. } => {
-                        (card == target && to.as_str() == "trash") || from.as_str() == "life"
+                        (card == target && to.as_str() == "trash") || from.as_str() == "life_area"
                     }
-                    Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life",
+                    Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life_area",
                     _ => false,
                 });
-                used.boost_decided_attacks += usize::from(
-                    attacker_power < defending_power && boosted_power >= defending_power && won,
+                used.given_don_decided_attacks += usize::from(
+                    attacker_power < defending_power && total_power >= defending_power && won,
                 );
                 used.counter_decided_battles += usize::from(
-                    boosted_power >= target_power && boosted_power < defending_power && !won,
+                    total_power >= target_power && total_power < defending_power && !won,
                 );
                 used.ko_fired_after_a_battle += usize::from(trace.events().iter().any(|event| {
                     matches!(event, Event::CardMoved { from, to, .. }
-                        if from.as_str() == "mana_deck" && to.as_str() == "mana_zone")
+                        if from.as_str() == "don_deck" && to.as_str() == "cost_area")
                 }));
                 let defeated = !target_leader
                     && trace.events().iter().any(|event| {
                         matches!(event, Event::CardMoved { card, to, .. }
                             if card == target && to.as_str() == "trash")
                     });
-                used.boosted_hosts_defeated +=
-                    usize::from(defeated && boosts.get(target).copied().unwrap_or(0) > 0);
+                used.hosts_with_given_don_defeated +=
+                    usize::from(defeated && given_power.get(target).copied().unwrap_or(0) > 0);
             }
         }
         if matches!(action, Action::Answer { .. }) {
             used.ko_fired_after_an_effect += usize::from(trace.events().iter().any(|event| {
                 matches!(event, Event::CardMoved { from, to, .. }
-                    if from.as_str() == "mana_deck" && to.as_str() == "mana_zone")
+                    if from.as_str() == "don_deck" && to.as_str() == "cost_area")
             }));
         }
         if let Some((_, id, arguments)) = declared(action) {
             match id.as_str() {
-                "play_creature" => {
-                    used.creature_plays += 1;
+                "play_character" => {
+                    used.character_plays += 1;
                     // The play's own Events end with `recently_played`; a trigger's Events (a
                     // draw, a pause) follow it.
                     let own_end = trace.events().iter().position(|event| {
@@ -441,33 +468,33 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     if facts(attacker).0 {
                         used.when_attacking_fired_by_leader += usize::from(fired);
                     } else {
-                        used.when_attacking_fired_by_creature += usize::from(fired);
+                        used.when_attacking_fired_by_character += usize::from(fired);
                         used.rush_attacks_on_the_turn_of_play += usize::from(
                             definitions[attacker].as_str() == "spark_hound"
                                 && recently_played.contains(attacker),
                         );
                     }
                 }
-                "boost" => {
+                "give_don" => {
                     let [_, tcg_engine::declarative::Argument::Card(host)] = arguments else {
-                        panic!("a `boost` names a mana card and a host: {arguments:?}");
+                        panic!("a `give_don` names a DON!! card and a host: {arguments:?}");
                     };
                     if facts(host).0 {
-                        used.boosts_onto_leader += 1;
+                        used.don_given_to_leader += 1;
                     } else {
-                        used.boosts_onto_creature += 1;
+                        used.don_given_to_character += 1;
                     }
                 }
                 "block" => used.blocks += 1,
                 "counter" => used.counters += 1,
                 "pass_turn" => {
                     turn += 1;
-                    used.boosted_cards_returned_at_start += trace
+                    used.given_don_returned_at_refresh += trace
                         .events()
                         .iter()
                         .filter(|event| {
                             matches!(event, Event::CardMoved { from, to, .. }
-                                if from.as_str() == "boost_zone" && to.as_str() == "mana_zone")
+                                if from.as_str() == "given_don" && to.as_str() == "cost_area")
                         })
                         .count();
                 }
@@ -494,8 +521,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     card,
                     state,
                     value: FieldValue::Int(value),
-                } if state.as_str() == "boosts" => {
-                    boosts.insert(*card, *value);
+                } if state.as_str() == "given_don_power" => {
+                    given_power.insert(*card, *value);
                 }
                 Event::PlayerStateChanged {
                     state,
@@ -518,29 +545,74 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     used
 }
 
-/// The Invariant of boosting (ADR-0073): each Player's Boost Zone holds as many cards as the `boosts`
-/// of their Leader and of their creatures on the Field add up to. `None` when it holds.
-fn boost_zone_failure(state: &tcg_engine::declarative::GameState) -> Option<String> {
-    let boosts = tcg_engine::ruleset_definition::StateName::new("boosts");
+/// What one given DON!! card adds to its host's `given_don_power` (ADR-0081).
+const POWER_PER_DON: i64 = 1000;
+
+/// The Invariant of given DON!! cards (ADR-0073, ADR-0081): every Leader and Character, wherever it
+/// is, has a `given_don_power` of 1000 times its `given_don_count`, and each Player's `given_don`
+/// zone holds as many cards as the `given_don_count` of their Leader and of their Characters in the
+/// Character area add up to. `None` when it holds.
+fn given_don_failure(
+    ruleset: &DeclarativeRuleset,
+    state: &tcg_engine::declarative::GameState,
+) -> Option<String> {
+    let count = tcg_engine::ruleset_definition::StateName::new("given_don_count");
+    let power = tcg_engine::ruleset_definition::StateName::new("given_don_power");
+    for card in state.cards() {
+        // A card the catalog does not hold fails the check: it cannot be judged.
+        let Some(definition) = ruleset.catalog().card(card.definition()) else {
+            return Some(format!(
+                "{}: no Card Definition in the catalog",
+                card.definition().as_str()
+            ));
+        };
+        if definition.card_type().as_str() == "don" {
+            continue;
+        }
+        match (card.state_value(&count), card.state_value(&power)) {
+            (Some(FieldValue::Int(given)), Some(FieldValue::Int(added)))
+                if *added == POWER_PER_DON * given => {}
+            states => {
+                return Some(format!(
+                    "{}: `given_don_count` and `given_don_power` are {states:?}",
+                    card.definition().as_str()
+                ));
+            }
+        }
+    }
     for &player in state.player_order().players() {
         let zone = |id: &str| {
             state
                 .zone(player, &tcg_engine::ruleset_definition::ZoneId::new(id))
                 .map(<[CardInstanceId]>::to_vec)
-                .unwrap_or_default()
         };
-        let sum: i64 = zone("leader_zone")
-            .into_iter()
-            .chain(zone("field"))
-            .filter_map(|host| match state.card(host)?.state_value(&boosts)? {
-                FieldValue::Int(count) => Some(*count),
-                _ => None,
-            })
-            .sum();
-        let held = i64::try_from(zone("boost_zone").len()).ok();
+        let (Some(leader), Some(characters), Some(given)) = (
+            zone("leader_area"),
+            zone("character_area"),
+            zone("given_don"),
+        ) else {
+            return Some(format!(
+                "Player {}: a zone of the hosts is missing",
+                player.0
+            ));
+        };
+        let mut sum: i64 = 0;
+        for host in leader.into_iter().chain(characters) {
+            // A host without the state fails the check: it is never counted as 0.
+            match state.card(host).and_then(|card| card.state_value(&count)) {
+                Some(FieldValue::Int(given)) => sum += given,
+                other => {
+                    return Some(format!(
+                        "Player {}: the host {host:?} has the `given_don_count` {other:?}",
+                        player.0
+                    ));
+                }
+            }
+        }
+        let held = i64::try_from(given.len()).ok();
         if held != Some(sum) {
             return Some(format!(
-                "Player {}: the Boost Zone holds {held:?} cards, their hosts' `boosts` add up to {sum}",
+                "Player {}: `given_don` holds {held:?} cards, their hosts' `given_don_count` add up to {sum}",
                 player.0
             ));
         }
@@ -591,7 +663,7 @@ fn draws_from_empty(events: &[Event], zone: &str) -> bool {
 
 /// What the Games of one Leader Seed Range gave beyond the shared `SeedRangePlay`: the coverage
 /// counts, the drawn Games, the Losses by reason and the transitions that would end in a draw.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone)]
 struct LeaderRangeUse {
     /// The coverage counts of the range's Games, summed.
     counts: LeaderUse,
@@ -600,8 +672,53 @@ struct LeaderRangeUse {
     /// The Losses of the range's Games for `life_out`, then for `deck_out`.
     losses: (usize, usize),
     /// The transitions (creation included) that hold a draw from an empty `deck` and a draw from an
-    /// empty `life` at once: the only way a Game of this ruleset could be drawn.
+    /// empty `life_area` at once: the only way a Game of this ruleset could be drawn.
     transitions_with_both_draws: usize,
+    /// How each Game of the range ended, in Seed order.
+    outcomes: Vec<GameOutcome>,
+}
+
+/// How one Game ended: nothing in it depends on a name or a number of the ruleset.
+#[derive(Debug, Clone)]
+struct GameOutcome {
+    seed: u64,
+    winners: Vec<u32>,
+    loss_reasons: Vec<String>,
+    actions: usize,
+}
+
+impl GameOutcome {
+    fn of(seed: u64, game: &SelfPlayGame) -> Self {
+        let outcome = game.state.outcome();
+        Self {
+            seed,
+            winners: outcome
+                .map(|outcome| outcome.winners().iter().map(|player| player.0).collect())
+                .unwrap_or_default(),
+            loss_reasons: outcome
+                .map(|outcome| {
+                    outcome
+                        .losses()
+                        .iter()
+                        .map(|loss| loss.reason.as_str().to_string())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            actions: game.record.actions().len(),
+        }
+    }
+
+    /// The line `seed winner loss-reasons action-count`.
+    fn line(&self) -> String {
+        let winners: Vec<String> = self.winners.iter().map(u32::to_string).collect();
+        format!(
+            "{} {} {} {}\n",
+            self.seed,
+            winners.join(","),
+            self.loss_reasons.join(","),
+            self.actions
+        )
+    }
 }
 
 /// Plays every Seed of the Seed Range `seeds` under `Checks::EngineOnly` (the nine engine
@@ -624,8 +741,9 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.failures
                     .extend(record_round_trip_failure(&ruleset, &game.record));
                 play.used.counts.add(leader_use(&ruleset, &game));
+                play.used.outcomes.push(GameOutcome::of(seed, &game));
                 play.failures.extend(
-                    boost_zone_failure(&game.state)
+                    given_don_failure(&ruleset, &game.state)
                         .map(|failure| format!("seed {seed}: {failure}")),
                 );
                 play.failures.extend(
@@ -635,7 +753,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                     .chain(game.traces.iter().map(|trace| trace.events()))
                 {
                     play.used.transitions_with_both_draws += usize::from(
-                        draws_from_empty(events, "deck") && draws_from_empty(events, "life"),
+                        draws_from_empty(events, "deck") && draws_from_empty(events, "life_area"),
                     );
                 }
                 match game.state.outcome() {
@@ -770,21 +888,27 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     // longer than 449 Actions (ADR-0069, ADR-0074, ADR-0075, ADR-0076). It is covered by the scripted tests of
     // `leader_ruleset.rs` instead.
     for (name, count) in [
-        ("creature_plays", used.creature_plays),
-        ("creature_attacks_creature", used.creature_attacks_creature),
-        ("creature_attacks_leader", used.creature_attacks_leader),
-        ("leader_attacks_creature", used.leader_attacks_creature),
+        ("character_plays", used.character_plays),
+        (
+            "character_attacks_character",
+            used.character_attacks_character,
+        ),
+        ("character_attacks_leader", used.character_attacks_leader),
+        ("leader_attacks_character", used.leader_attacks_character),
         ("leader_attacks_leader", used.leader_attacks_leader),
         ("ties", used.ties),
         ("failed_attacks", used.failed_attacks),
         ("life_cards_moved", used.life_cards_moved),
-        ("boosts_onto_leader", used.boosts_onto_leader),
-        ("boosts_onto_creature", used.boosts_onto_creature),
-        ("boost_decided_attacks", used.boost_decided_attacks),
-        ("boosted_hosts_defeated", used.boosted_hosts_defeated),
+        ("don_given_to_leader", used.don_given_to_leader),
+        ("don_given_to_character", used.don_given_to_character),
+        ("given_don_decided_attacks", used.given_don_decided_attacks),
         (
-            "boosted_cards_returned_at_start",
-            used.boosted_cards_returned_at_start,
+            "hosts_with_given_don_defeated",
+            used.hosts_with_given_don_defeated,
+        ),
+        (
+            "given_don_returned_at_refresh",
+            used.given_don_returned_at_refresh,
         ),
         ("blocks", used.blocks),
         ("counters", used.counters),
@@ -795,8 +919,8 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             used.when_attacking_fired_by_leader,
         ),
         (
-            "when_attacking_fired_by_creature",
-            used.when_attacking_fired_by_creature,
+            "when_attacking_fired_by_character",
+            used.when_attacking_fired_by_character,
         ),
         ("ko_fired_after_a_battle", used.ko_fired_after_a_battle),
         ("ko_fired_after_an_effect", used.ko_fired_after_an_effect),
@@ -807,14 +931,17 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ),
         ("phase_activates_by_leader", used.phase_activates_by_leader),
         (
-            "phase_activates_by_creature",
-            used.phase_activates_by_creature,
+            "phase_activates_by_character",
+            used.phase_activates_by_character,
         ),
         (
             "once_per_turn_reused_on_a_later_turn",
             used.once_per_turn_reused_on_a_later_turn,
         ),
         ("life_out_losses", used.life_out_losses),
+        ("refresh_phases", used.refresh_phases),
+        ("draw_phases", used.draw_phases),
+        ("don_phases", used.don_phases),
     ] {
         assert!(
             count >= 1,
@@ -839,19 +966,19 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     assert_eq!(
         used,
         LeaderUse {
-            creature_plays: 13744,
-            creature_attacks_creature: 7525,
-            creature_attacks_leader: 10930,
-            leader_attacks_creature: 4328,
+            character_plays: 13744,
+            character_attacks_character: 7525,
+            character_attacks_leader: 10930,
+            leader_attacks_character: 4328,
             leader_attacks_leader: 6180,
             ties: 4358,
             failed_attacks: 13239,
             life_cards_moved: 7145,
-            boosts_onto_leader: 26643,
-            boosts_onto_creature: 49486,
-            boost_decided_attacks: 3646,
-            boosted_hosts_defeated: 5377,
-            boosted_cards_returned_at_start: 55387,
+            don_given_to_leader: 26643,
+            don_given_to_character: 49486,
+            given_don_decided_attacks: 3646,
+            hosts_with_given_don_defeated: 5377,
+            given_don_returned_at_refresh: 55387,
             blocks: 1828,
             counters: 21755,
             counter_decided_battles: 4909,
@@ -859,7 +986,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             // over v3 with them.
             on_play_fired: 789,
             when_attacking_fired_by_leader: 2976,
-            when_attacking_fired_by_creature: 435,
+            when_attacking_fired_by_character: 435,
             ko_fired_after_a_battle: 82,
             ko_fired_after_an_effect: 7,
             own_turn_attacks: 692,
@@ -867,13 +994,18 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             // Ticket [67]: the counts of Main-phase abilities (ADR-0076); every count above is
             // re-measured over v4.
             phase_activates_by_leader: 2082,
-            phase_activates_by_creature: 866,
+            phase_activates_by_character: 866,
             once_per_turn_reused_on_a_later_turn: 1309,
             fizzled_attacks: 0,
             life_out_losses: 1000,
             deck_out_losses: 0,
+            // Ticket [70] (ADR-0081): the Start phase is three phases. Each began as often as the
+            // Start phase did on v4, once for each Turn of each Game.
+            refresh_phases: 19597,
+            draw_phases: 19597,
+            don_phases: 19597,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0076's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0076's table, and the three phase counts of ADR-0081"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
@@ -903,11 +1035,11 @@ fn regenerate_leader_self_play_digests() {
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition, and
 /// the ruleset has two ways to lose that cannot fall in one. A draw from an empty `deck` is made by
-/// the Start phase of an `end_turn` transition, for its new Active Player alone (the starting Player
+/// the Draw Phase of an `end_turn` transition, for its new Active Player alone (the starting Player
 /// skips the draw of Turn 1, and nobody draws from the deck in setup without failing creation); a
-/// draw from an empty `life` is made by the winning `attack` of a transition, for the defender alone,
-/// and an `attack` runs no Start phase. So no transition holds both, and each holds one Player's
-/// loss at most. The test shows it over the 1,000 Seeds, and that a hit on an empty Life Zone
+/// draw from an empty `life_area` is made by the winning `attack` of a transition, for the defender
+/// alone, and an `attack` runs no Draw Phase. So no transition holds both, and each holds one Player's
+/// loss at most. The test shows it over the 1,000 Seeds, and that a hit on an empty Life area
 /// happens, so the absence means something. A deck-out does not happen under the Uniform Random
 /// Policy (ADR-0069); `a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw` and
 /// `a_player_who_draws_from_an_empty_deck_loses_by_deck_out` in `leader_ruleset.rs` show both ways
@@ -921,10 +1053,10 @@ fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
         .sum();
     let drawn: usize = plays.iter().map(|play| play.used.drawn).sum();
     let life_out: usize = plays.iter().map(|play| play.used.losses.0).sum();
-    assert!(life_out >= 1, "a hit on an empty Life Zone happens");
+    assert!(life_out >= 1, "a hit on an empty Life area happens");
     assert_eq!(
         both, 0,
-        "no transition draws from an empty deck and an empty Life Zone"
+        "no transition draws from an empty deck and an empty Life area"
     );
     assert_eq!(drawn, 0, "no Game is drawn");
 }
@@ -975,6 +1107,62 @@ fn replay_reproduces_a_leader_game() {
         );
         assert_eq!(replay.state.outcome(), game.state.outcome());
     }
+}
+
+// ---- the outcome of the pinned Games (ticket [70])
+
+/// The FNV-1a of the outcome lines (`GameOutcome::line`) of the Seeds `0..PINNED_SEEDS`, in Seed
+/// order, taken on the Leader Ruleset v4, before ticket [70] gave it the original game's terms and
+/// numbers. A change of names and of scale only leaves every Game's winner, loss reason and number
+/// of Actions as it was. No test rewrites it: a later ticket that changes a rule of play removes
+/// this test with its reason.
+const OUTCOMES_BEFORE_THE_RENAME: u64 = 0x30ee_3e6d_de1a_46de;
+
+/// Over the pinned Seeds, every Game has the same winner, loss reason and number of Actions as
+/// before the rename. It reads the Seed Ranges of the other tests and plays nothing again.
+#[test]
+fn the_leader_games_end_as_they_did_before_the_rename() {
+    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
+    let mut all = FNV_START;
+    let mut ranges = Vec::new();
+    let mut wins: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut reasons: BTreeMap<&str, usize> = BTreeMap::new();
+    let (mut games, mut actions, mut longest) = (0, 0, 0);
+    for (part, play) in plays.iter().enumerate() {
+        let mut range = FNV_START;
+        for outcome in &play.used.outcomes {
+            let line = outcome.line();
+            all = fnv1a(all, line.as_bytes());
+            range = fnv1a(range, line.as_bytes());
+            games += 1;
+            actions += outcome.actions;
+            longest = longest.max(outcome.actions);
+            for winner in &outcome.winners {
+                *wins.entry(*winner).or_default() += 1;
+            }
+            for reason in &outcome.loss_reasons {
+                *reasons.entry(reason).or_default() += 1;
+            }
+        }
+        ranges.push(format!(
+            "Seeds {:?}: {range:016x}",
+            seeds_of_range(PINNED_SEEDS, part)
+        ));
+    }
+    let report = format!(
+        "outcome digest {all:016x}; {games} Games, wins by seat {wins:?}, loss reasons {reasons:?}, {actions} Actions, longest {longest}\n{}",
+        ranges.join("\n")
+    );
+    println!("{report}");
+    assert_eq!(
+        games,
+        usize::try_from(PINNED_SEEDS).expect("a small count"),
+        "one outcome for each pinned Seed"
+    );
+    assert_eq!(
+        all, OUTCOMES_BEFORE_THE_RENAME,
+        "a Game ends otherwise than before the rename: {report}"
+    );
 }
 
 // ---- the Duel Ruleset is frozen since Phase K (ADR-0069)

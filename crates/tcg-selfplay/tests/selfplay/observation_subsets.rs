@@ -54,7 +54,7 @@ const RESPONSE_OBSERVED_SEEDS: u64 = 100;
 /// constructs (ADR-0053).
 const DUEL_OBSERVED_SEEDS: u64 = 100;
 
-/// The Seeds of the Leader subset: the Leader Ruleset hides one construct, the Life Zone (ADR-0069).
+/// The Seeds of the Leader subset: the Leader Ruleset hides one construct, the Life area (ADR-0069).
 const LEADER_OBSERVED_SEEDS: u64 = 100;
 
 const _: () = assert!(
@@ -624,18 +624,18 @@ fn duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
 
 // ---- Leader
 
-/// What the Leader Games of the subset hid and revealed (ADR-0069): the Life Zone is hidden for both
+/// What the Leader Games of the subset hid and revealed (ADR-0069): the Life area is hidden for both
 /// Players, so a card that moves into it or out of it is an unseen move to a Viewer that does not
 /// own the hand, and comes into sight when it enters its owner's hand.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct LeaderObservationCoverage {
-    /// `UnseenCardMoved` Observed Events into the Life Zone, over both Viewers: the Life cards dealt
+    /// `UnseenCardMoved` Observed Events into the Life area, over both Viewers: the Life cards dealt
     /// at setup, which no Viewer sees.
     life_cards_dealt_unseen: usize,
-    /// `UnseenCardMoved` Observed Events from the Life Zone to a hand: the Viewer is not the owner
+    /// `UnseenCardMoved` Observed Events from the Life area to a hand: the Viewer is not the owner
     /// of the card that a hit moved.
     life_cards_moved_to_a_hand_unseen: usize,
-    /// `CardMovedIntoSight` Observed Events from the Life Zone: the owner sees the card enter its
+    /// `CardMovedIntoSight` Observed Events from the Life area: the owner sees the card enter its
     /// hand.
     life_cards_moved_into_sight: usize,
 }
@@ -653,7 +653,7 @@ fn leader_coverage(
     game: &SelfPlayGame,
     used: &mut LeaderObservationCoverage,
 ) {
-    let life = tcg_engine::ruleset_definition::ZoneId::new("life");
+    let life = tcg_engine::ruleset_definition::ZoneId::new("life_area");
     walk_observed(ruleset, game, |_, events, _| {
         for event in events {
             match event {

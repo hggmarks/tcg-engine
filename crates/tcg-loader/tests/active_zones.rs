@@ -5,8 +5,8 @@
 //! load unchanged) and `active_zones: [<zone>, ...]` (new, in the order the scan takes them); exactly
 //! one of the two is given. Every error is asserted whole, kind and path.
 //!
-//! The tests edit the text of the real Leader Ruleset v3 (`effects: { active_zones: [leader_zone,
-//! field] }`) and its real catalog, and name the frozen rulesets that must load as before.
+//! The tests edit the text of the real Leader Ruleset (`effects: { active_zones: [leader_area,
+//! character_area] }`) and its real catalog, and name the frozen rulesets that must load as before.
 
 use tcg_engine::card_catalog::{CardId, CatalogError, CatalogErrorKind};
 use tcg_engine::definition_path::DefinitionPath;
@@ -24,8 +24,8 @@ const RESPONSE_RULESET: &str =
 const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-ruleset.yaml");
 const SMALL_RULESET: &str = include_str!("../../../rulesets/small-ruleset/small-ruleset.yaml");
 
-/// The `effects` block of the Leader Ruleset v3, as the file writes it.
-const LEADER_EFFECTS: &str = "effects:\n  active_zones: [leader_zone, field]\n";
+/// The `effects` block of the Leader Ruleset, as the file writes it.
+const LEADER_EFFECTS: &str = "effects:\n  active_zones: [leader_area, character_area]\n";
 
 /// The window of an attack, as the file writes it.
 const BATTLE_WINDOW: &str = "  - { id: battle, opened_by: [attack], actions: [block, counter] }\n";
@@ -68,14 +68,21 @@ fn leader_definition() -> RulesetDefinition {
 #[test]
 fn an_effects_block_declares_several_active_zones() {
     let definition = leader_definition();
-    assert_eq!(definition.meta().version().get(), 4);
+    assert_eq!(definition.meta().version().get(), 5);
     assert_eq!(
         definition.effects_active_zones(),
-        zones(&["leader_zone", "field"]).as_slice()
+        zones(&["leader_area", "character_area"]).as_slice()
     );
-    assert!(definition.is_effects_active_zone(&ZoneId::new("leader_zone")));
-    assert!(definition.is_effects_active_zone(&ZoneId::new("field")));
-    for other in ["hand", "trash", "deck", "boost_zone", "mana_zone", "life"] {
+    assert!(definition.is_effects_active_zone(&ZoneId::new("leader_area")));
+    assert!(definition.is_effects_active_zone(&ZoneId::new("character_area")));
+    for other in [
+        "hand",
+        "trash",
+        "deck",
+        "given_don",
+        "cost_area",
+        "life_area",
+    ] {
         assert!(
             !definition.is_effects_active_zone(&ZoneId::new(other)),
             "{other} is not an Active Zone"
@@ -83,12 +90,12 @@ fn an_effects_block_declares_several_active_zones() {
     }
 
     // The order is the file's: reversing it reverses the list.
-    let reversed = leader_with_effects("effects:\n  active_zones: [field, leader_zone]\n");
+    let reversed = leader_with_effects("effects:\n  active_zones: [character_area, leader_area]\n");
     assert_eq!(
         load_ruleset_definition(&reversed)
             .expect("loads")
             .effects_active_zones(),
-        zones(&["field", "leader_zone"]).as_slice()
+        zones(&["character_area", "leader_area"]).as_slice()
     );
 }
 
@@ -116,19 +123,20 @@ fn the_one_zone_form_still_loads_as_one_active_zone() {
     assert_eq!(small.effects_active_zones(), &[] as &[ZoneId]);
 
     // And the Leader Ruleset itself accepts the one-zone form.
-    let one = leader_with_effects("effects:\n  active_zone: field\n");
+    let one = leader_with_effects("effects:\n  active_zone: character_area\n");
     assert_eq!(
         load_ruleset_definition(&one)
             .expect("loads")
             .effects_active_zones(),
-        zones(&["field"]).as_slice()
+        zones(&["character_area"]).as_slice()
     );
 }
 
 #[test]
 fn both_active_zone_forms_in_one_effects_block_are_refused() {
-    let both =
-        leader_with_effects("effects:\n  active_zone: field\n  active_zones: [leader_zone]\n");
+    let both = leader_with_effects(
+        "effects:\n  active_zone: character_area\n  active_zones: [leader_area]\n",
+    );
     assert_eq!(
         definition_error(&both),
         DefinitionError {
@@ -164,13 +172,15 @@ fn an_empty_list_of_active_zones_is_refused() {
 
 #[test]
 fn a_repeated_active_zone_is_refused_at_its_second_place() {
-    let repeated = leader_with_effects("effects:\n  active_zones: [field, leader_zone, field]\n");
+    let repeated = leader_with_effects(
+        "effects:\n  active_zones: [character_area, leader_area, character_area]\n",
+    );
     assert_eq!(
         definition_error(&repeated),
         DefinitionError {
             path: path().key("effects").key("active_zones").index(2),
             kind: DefinitionErrorKind::ActiveZoneRepeated {
-                zone: "field".to_string(),
+                zone: "character_area".to_string(),
             },
         }
     );
@@ -178,7 +188,7 @@ fn a_repeated_active_zone_is_refused_at_its_second_place() {
 
 #[test]
 fn an_undeclared_active_zone_is_a_dangling_reference_in_either_form() {
-    let several = leader_with_effects("effects:\n  active_zones: [leader_zone, battlefield]\n");
+    let several = leader_with_effects("effects:\n  active_zones: [leader_area, battlefield]\n");
     assert_eq!(
         definition_error(&several),
         DefinitionError {
@@ -206,9 +216,9 @@ fn an_undeclared_active_zone_is_a_dangling_reference_in_either_form() {
 fn a_null_active_zones_and_a_non_list_are_syntax_errors() {
     for block in [
         "effects:\n  active_zones:\n",
-        "effects:\n  active_zones: field\n",
-        "effects:\n  active_zones: [leader_zone]\n  active_zone:\n",
-        "effects:\n  active_zones: [leader_zone]\n  other: 1\n",
+        "effects:\n  active_zones: character_area\n",
+        "effects:\n  active_zones: [leader_area]\n  active_zone:\n",
+        "effects:\n  active_zones: [leader_area]\n  other: 1\n",
     ] {
         let text = leader_with_effects(block);
         assert!(
@@ -232,13 +242,16 @@ fn an_ability_window_needs_every_active_zone_to_be_public_and_names_the_first_th
     // Both public: loads.
     assert!(load_ruleset_definition(&window).is_ok());
 
-    // `hand` (owner) and `life` (hidden) are not public: the first one declared is named, wherever
+    // `hand` (owner) and `life_area` (hidden) are not public: the first one declared is named, wherever
     // it stands in the list.
     for (block, named) in [
-        ("effects:\n  active_zones: [field, hand, life]\n", "hand"),
         (
-            "effects:\n  active_zones: [leader_zone, field, life, hand]\n",
-            "life",
+            "effects:\n  active_zones: [character_area, hand, life_area]\n",
+            "hand",
+        ),
+        (
+            "effects:\n  active_zones: [leader_area, character_area, life_area, hand]\n",
+            "life_area",
         ),
         ("effects:\n  active_zone: hand\n", "hand"),
     ] {
@@ -291,7 +304,7 @@ fn own_turn_outside_a_card_effect_is_a_load_error() {
     // A win condition judges a Player, not a card: `own_turn` is no more allowed there.
     let win = edit(
         LEADER_RULESET,
-        "    when: { draw_from_empty: life }",
+        "    when: { draw_from_empty: life_area }",
         "    when: { own_turn: {} }",
     );
     assert_eq!(
@@ -318,11 +331,11 @@ fn own_turn_takes_an_empty_map_only() {
 
 // ---- the moved and pushed matchers
 
-/// The real Leader catalog with one more creature, `sage`, whose Card Effects are `effects` (the
+/// The real Leader catalog with one more Character, `sage`, whose Card Effects are `effects` (the
 /// text of a flow list).
 fn catalog_with_sage(effects: &str) -> String {
     format!(
-        "{LEADER_CATALOG}  - {{ id: sage, type: creature, fields: {{ name: \"Sage\", cost: 1, power: 1, counter: 0, blocker: false, rush: false }}, effects: {effects} }}\n"
+        "{LEADER_CATALOG}  - {{ id: sage, type: character, fields: {{ name: \"Sage\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false }}, effects: {effects} }}\n"
     )
 }
 
@@ -348,7 +361,7 @@ const DRAW: &str = "do: [ { draw: { player: controller, from: deck, to: hand, co
 #[test]
 fn the_moved_and_pushed_matchers_are_accepted_when_they_name_declared_things() {
     for matcher in [
-        "{ moved: { from: field, to: trash } }",
+        "{ moved: { from: character_area, to: trash } }",
         "{ moved: { from: hand, to: trash } }",
         "{ pushed: { action: attack, param: attacker } }",
         "{ pushed: { action: attack, param: target } }",
@@ -379,7 +392,7 @@ fn a_moved_matcher_names_declared_zones() {
         }
     );
     let error = catalog_error(&format!(
-        "[ {{ on: {{ moved: {{ from: field, to: graveyard }} }}, {DRAW} }} ]"
+        "[ {{ on: {{ moved: {{ from: character_area, to: graveyard }} }}, {DRAW} }} ]"
     ));
     assert_eq!(
         error,
@@ -412,17 +425,17 @@ fn a_pushed_matcher_names_a_declared_action() {
 
 #[test]
 fn a_pushed_matcher_names_an_action_that_some_window_pushes() {
-    // `play_creature` is in the Main phase and no window lists it: it never reaches the Stack, so
+    // `play_character` is in the Main phase and no window lists it: it never reaches the Stack, so
     // the trigger would never fire.
     let error = catalog_error(&format!(
-        "[ {{ on: {{ pushed: {{ action: play_creature, param: card }} }}, {DRAW} }} ]"
+        "[ {{ on: {{ pushed: {{ action: play_character, param: card }} }}, {DRAW} }} ]"
     ));
     assert_eq!(
         error,
         CatalogError {
             path: on().key("pushed").key("action"),
             kind: CatalogErrorKind::TriggerActionNeverPushed {
-                action: "play_creature".to_string(),
+                action: "play_character".to_string(),
             },
         }
     );
@@ -450,11 +463,11 @@ fn a_matcher_with_a_missing_or_extra_key_is_a_syntax_error() {
     for matcher in [
         "{ pushed: { action: attack } }",
         "{ pushed: { param: attacker } }",
-        "{ pushed: { action: attack, param: attacker, zone: field } }",
-        "{ moved: { from: field } }",
+        "{ pushed: { action: attack, param: attacker, zone: character_area } }",
+        "{ moved: { from: character_area } }",
         "{ moved: { to: trash } }",
-        "{ moved: { from: field, to: trash, extra: 1 } }",
-        "{ moved: field }",
+        "{ moved: { from: character_area, to: trash, extra: 1 } }",
+        "{ moved: character_area }",
     ] {
         let effects = format!("[ {{ on: {matcher}, {DRAW} }} ]");
         assert!(
@@ -469,8 +482,9 @@ fn a_matcher_with_a_missing_or_extra_key_is_a_syntax_error() {
 
 #[test]
 fn own_turn_is_a_bool_a_card_effect_may_test() {
-    let effects = "[ { while: { own_turn: {} }, modify: { field: power, amount: 1 } } ]";
+    let effects = "[ { while: { own_turn: {} }, modify: { field: power, amount: 1000 } } ]";
     assert!(load_card_catalog(&leader_definition(), &catalog_with_sage(effects)).is_ok());
-    let effects = format!("[ {{ on: {{ enter: field }}, if: {{ own_turn: {{}} }}, {DRAW} }} ]");
+    let effects =
+        format!("[ {{ on: {{ enter: character_area }}, if: {{ own_turn: {{}} }}, {DRAW} }} ]");
     assert!(load_card_catalog(&leader_definition(), &catalog_with_sage(&effects)).is_ok());
 }

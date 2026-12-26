@@ -1,6 +1,6 @@
 //! Acceptance tests for ticket [63] (ADR-0069): the Leader Golden Game `leader-life-out`, a scripted
 //! Game on the real Leader Ruleset, its real catalog and its real sample decks that holds a Leader
-//! attack, a Life card moved to the hand, a tie and ends by a winning hit on a Leader whose Life Zone
+//! attack, a Life card moved to the hand, a tie and ends by a winning hit on a Leader whose Life area
 //! is empty. Its Event Trace snapshot (ADR-0017) and the snapshot as each Player observed it
 //! (ADR-0031) change only by the ignored test `regenerate_leader_golden_snapshots`, never by a normal
 //! run. Its Game Record (ADR-0055) is in `golden_records.rs` and its Observed Steps (ADR-0056) in
@@ -128,14 +128,14 @@ struct Fight {
     target: CardInstanceId,
     attacker_is_leader: bool,
     target_is_leader: bool,
-    /// The attacker's power plus its `boosts` at the time of the attack: what the comparison reads
-    /// (ADR-0073).
-    attacker_boosted_power: i64,
+    /// The attacker's power plus its `given_don_power` at the time of the attack: what the comparison
+    /// reads (ADR-0073, ADR-0081).
+    attack_power: i64,
     target_power: i64,
     /// The Battle Bonus when the attack resolves: what the counters added (ADR-0074).
     bonus: i64,
-    /// The `boosts` of the target when the attack resolves.
-    target_boosts: i64,
+    /// The `given_don_count` of the target when the attack resolves.
+    target_given_don: i64,
     /// The Events of the Pass that resolved the attack.
     resolution: Vec<Event>,
 }
@@ -153,9 +153,10 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
         };
         (definition.card_type().as_str() == "leader", power)
     };
-    let mut boosts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    let mut counts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    let mut powers: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
     let mut bonus = 0;
-    // The attack in its window: its attacker, its target and the attacker's boosted power.
+    // The attack in its window: its attacker, its target and its attack power.
     let mut pending: Option<(CardInstanceId, CardInstanceId, i64)> = None;
     let mut fights = Vec::new();
     for (action, events) in &played.steps {
@@ -173,7 +174,7 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                 pending = Some((
                     *attacker,
                     *target,
-                    attacker_power + boosts.get(attacker).copied().unwrap_or(0),
+                    attacker_power + powers.get(attacker).copied().unwrap_or(0),
                 ));
             }
         }
@@ -183,7 +184,7 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                 if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack")
         );
         if resolves_the_attack {
-            let (attacker, target, attacker_boosted_power) = pending
+            let (attacker, target, attack_power) = pending
                 .take()
                 .expect("an attack resolves after it is declared");
             let (attacker_is_leader, _) = facts(&attacker);
@@ -193,10 +194,10 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                 target,
                 attacker_is_leader,
                 target_is_leader,
-                attacker_boosted_power,
+                attack_power,
                 target_power,
                 bonus,
-                target_boosts: boosts.get(&target).copied().unwrap_or(0),
+                target_given_don: counts.get(&target).copied().unwrap_or(0),
                 resolution: events.clone(),
             });
         }
@@ -206,8 +207,15 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                     card,
                     state,
                     value: FieldValue::Int(value),
-                } if state.as_str() == "boosts" => {
-                    boosts.insert(*card, *value);
+                } if state.as_str() == "given_don_count" => {
+                    counts.insert(*card, *value);
+                }
+                Event::CardStateChanged {
+                    card,
+                    state,
+                    value: FieldValue::Int(value),
+                } if state.as_str() == "given_don_power" => {
+                    powers.insert(*card, *value);
                 }
                 Event::PlayerStateChanged {
                     state,
@@ -227,10 +235,10 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
 }
 
 /// The key Events of the Game, asserted outside the snapshot, so a script edit that stops short of
-/// the Leader attack, of the Life card to the hand, of the tie or of the hit on an empty Life Zone
+/// the Leader attack, of the Life card to the hand, of the tie or of the hit on an empty Life area
 /// is caught here and not only by a diff.
 #[test]
-fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand_a_tie_and_a_hit_on_an_empty_life_zone(
+fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand_a_tie_and_a_hit_on_an_empty_life_area(
 ) {
     let ruleset = leader();
     let played = play_leader_life_out();
@@ -244,41 +252,41 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
         "a Leader attacks a Leader"
     );
 
-    // A Life card to the hand: a hit on a Leader moves a card from the Life Zone to the hand.
+    // A Life card to the hand: a hit on a Leader moves a card from the Life area to the hand.
     assert!(
         played.steps.iter().any(|(_, events)| {
             events.iter().any(|event| matches!(
             event,
-            Event::CardMoved { from, to, .. } if from.as_str() == "life" && to.as_str() == "hand"
+            Event::CardMoved { from, to, .. } if from.as_str() == "life_area" && to.as_str() == "hand"
         ))
         }),
         "a Life card moves to the hand"
     );
 
-    // A tie: an attack whose boosted power equals the target's plus the Battle Bonus, which wins.
+    // A tie: an attack whose attack power equals the target's plus the Battle Bonus, which wins.
     assert!(
         fights
             .iter()
-            .any(|fight| fight.attacker_boosted_power == fight.target_power + fight.bonus),
+            .any(|fight| fight.attack_power == fight.target_power + fight.bonus),
         "an attack ties"
     );
 
     // The last Action is the Pass of the defender that resolves a winning hit on a Leader whose Life
-    // Zone is empty: seat 1 or seat 0 loses by `life_out`, with one Loss, and no Life card moves in
+    // area is empty: seat 1 or seat 0 loses by `life_out`, with one Loss, and no Life card moves in
     // that Action.
     let (last_action, last_events) = played.steps.last().expect("the script has Actions");
     assert!(matches!(last_action, Action::Pass { .. }));
     let last_fight = fights.last().expect("the script attacks");
     assert_eq!(&last_fight.resolution, last_events);
     assert!(last_fight.target_is_leader);
-    assert!(last_fight.attacker_boosted_power >= last_fight.target_power + last_fight.bonus);
+    assert!(last_fight.attack_power >= last_fight.target_power + last_fight.bonus);
     assert!(last_events.iter().any(|event| matches!(
         event,
-        Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life"
+        Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life_area"
     )));
     assert!(!last_events.iter().any(|event| matches!(
         event,
-        Event::CardMoved { from, .. } if from.as_str() == "life"
+        Event::CardMoved { from, .. } if from.as_str() == "life_area"
     )));
     let Some(Event::GameEnded { losses }) = last_events.last() else {
         panic!("the last Action ends the Game: {last_events:?}");
@@ -321,28 +329,29 @@ fn power_of(
     }
 }
 
-/// Boosting (ticket [64], ADR-0073), asserted outside the snapshot: the script holds a `boost` whose
-/// card decides a comparison (the attacker's base power is below what it is compared with, the boosted
-/// power is not), a boosted creature defeated, which returns as many cards to its owner's Mana Zone as
-/// its `boosts`, and a Start that returns boosted cards, and still ends by `life_out`.
+/// Given DON!! cards (ticket [64], ADR-0073, ADR-0081), asserted outside the snapshot: the script
+/// holds a `give_don` whose card decides a comparison (the attacker's base power is below what it is
+/// compared with, its attack power is not), a K.O.'d host with given DON!! cards, which returns as many
+/// cards to its owner's cost area as its `given_don_count`, and a Refresh Phase that returns given
+/// DON!! cards, and still ends by `life_out`.
 #[test]
-fn the_leader_life_out_golden_game_holds_a_deciding_boost_a_defeated_boosted_host_and_a_start_return(
+fn the_leader_life_out_golden_game_holds_a_deciding_don_card_a_defeated_host_with_given_don_and_a_refresh_return(
 ) {
     let ruleset = leader();
     let played = play_leader_life_out();
     let definitions = definitions_of(&played);
-    let (mut boost_steps, mut returned_at_start) = (0, 0);
+    let (mut give_steps, mut returned_at_refresh) = (0, 0);
     for (action, events) in &played.steps {
         let Action::Declared { action: id, .. } = action else {
             continue;
         };
         let returned = events.iter().any(|event| {
             matches!(event, Event::CardMoved { from, to, .. }
-                if from.as_str() == "boost_zone" && to.as_str() == "mana_zone")
+                if from.as_str() == "given_don" && to.as_str() == "cost_area")
         });
         match id.as_str() {
-            "boost" => boost_steps += 1,
-            "pass_turn" => returned_at_start += usize::from(returned),
+            "give_don" => give_steps += 1,
+            "pass_turn" => returned_at_refresh += usize::from(returned),
             _ => {}
         }
     }
@@ -350,32 +359,35 @@ fn the_leader_life_out_golden_game_holds_a_deciding_boost_a_defeated_boosted_hos
     for fight in fights(&ruleset, &played) {
         let base = power_of(&ruleset, &definitions, &fight.attacker);
         let defending = fight.target_power + fight.bonus;
-        deciding += usize::from(base < defending && fight.attacker_boosted_power >= defending);
+        deciding += usize::from(base < defending && fight.attack_power >= defending);
         let trashed = fight.resolution.iter().any(|event| {
             matches!(event, Event::CardMoved { card, to, .. }
                 if *card == fight.target && to.as_str() == "trash")
         });
-        if trashed && fight.target_boosts > 0 {
+        if trashed && fight.target_given_don > 0 {
             defeated += 1;
             let returned = fight
                 .resolution
                 .iter()
                 .filter(|event| {
                     matches!(event, Event::CardMoved { from, to, .. }
-                        if from.as_str() == "boost_zone" && to.as_str() == "mana_zone")
+                        if from.as_str() == "given_don" && to.as_str() == "cost_area")
                 })
                 .count();
             assert_eq!(
                 i64::try_from(returned).expect("a small count"),
-                fight.target_boosts,
-                "a defeated host returns as many cards as its `boosts`"
+                fight.target_given_don,
+                "a defeated host returns as many cards as its `given_don_count`"
             );
         }
     }
-    assert!(boost_steps >= 1, "the script boosts");
-    assert!(deciding >= 1, "a boost decides a comparison");
-    assert!(defeated >= 1, "a boosted creature is defeated");
-    assert!(returned_at_start >= 1, "a Start returns boosted cards");
+    assert!(give_steps >= 1, "the script gives a DON!! card");
+    assert!(deciding >= 1, "a given DON!! card decides a comparison");
+    assert!(defeated >= 1, "a host with given DON!! cards is defeated");
+    assert!(
+        returned_at_refresh >= 1,
+        "a Refresh Phase returns given DON!! cards"
+    );
 }
 
 /// Blockers and counters (ticket [65], ADR-0074), asserted outside the snapshot: the script holds a
@@ -431,10 +443,12 @@ fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
     );
 }
 
-/// After every Action of the Game, each Player's Boost Zone holds as many cards as the `boosts` of
-/// their Leader and creatures on the Field add up to.
+/// After every Action of the Game, each Player's `given_don` zone holds as many cards as the
+/// `given_don_count` of their Leader and of their Characters in the Character area add up to, and
+/// every Leader and Character, wherever it is, has a `given_don_power` of 1000 times its
+/// `given_don_count` (ADR-0081).
 #[test]
-fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game() {
+fn the_given_don_cards_match_their_hosts_after_every_step_of_the_leader_golden_game() {
     use tcg_engine::ruleset::Ruleset;
     use tcg_engine::ruleset_definition::{StateName, ZoneId};
 
@@ -443,8 +457,30 @@ fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game()
     let created = ruleset
         .create_game(&decks, tcg_engine::random::Seed(leader_script::SEED))
         .expect("the decks create a game");
-    let boosts = StateName::new("boosts");
+    let (count, power) = (
+        StateName::new("given_don_count"),
+        StateName::new("given_don_power"),
+    );
     let check = |state: &tcg_engine::declarative::GameState, step: usize| {
+        for card in state.cards() {
+            let definition = ruleset
+                .catalog()
+                .card(card.definition())
+                .expect("the card is in the catalog");
+            if definition.card_type().as_str() == "don" {
+                continue;
+            }
+            let (Some(FieldValue::Int(given)), Some(FieldValue::Int(added))) =
+                (card.state_value(&count), card.state_value(&power))
+            else {
+                panic!("after step {step}: a host without its two int states: {card:?}");
+            };
+            assert_eq!(
+                *added,
+                1000 * given,
+                "after step {step}: `given_don_power` against `given_don_count` of {card:?}"
+            );
+        }
         for &player in state.player_order().players() {
             let zone = |id: &str| {
                 state
@@ -452,18 +488,21 @@ fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game()
                     .expect("the zone exists")
                     .to_vec()
             };
-            let sum: i64 = zone("leader_zone")
+            let sum: i64 = zone("leader_area")
                 .into_iter()
-                .chain(zone("field"))
-                .filter_map(|host| match state.card(host)?.state_value(&boosts)? {
-                    FieldValue::Int(count) => Some(*count),
-                    _ => None,
+                .chain(zone("character_area"))
+                .map(|host| {
+                    // A host without the state fails: it is never counted as 0.
+                    match state.card(host).and_then(|card| card.state_value(&count)) {
+                        Some(FieldValue::Int(given)) => *given,
+                        other => panic!("after step {step}: {host:?} has the count {other:?}"),
+                    }
                 })
                 .sum();
             assert_eq!(
-                i64::try_from(zone("boost_zone").len()).ok(),
+                i64::try_from(zone("given_don").len()).ok(),
                 Some(sum),
-                "after step {step}, Player {}: Boost Zone cards against the hosts' `boosts`",
+                "after step {step}, Player {}: `given_don` cards against the hosts' `given_don_count`",
                 player.0
             );
         }
