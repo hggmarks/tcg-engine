@@ -1,0 +1,55 @@
+# Throwaway (ticket #188): times the selfplay test binary of main and of the branch, and the
+# Reference Workload, on ten runners. Never merged.
+name: throwaway-matrix
+
+on:
+  pull_request:
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build main's binary, the branch's and the Reference Workload
+        run: |
+          mkdir -p "$RUNNER_TEMP/main"
+          git archive f2e34ae | tar -x -C "$RUNNER_TEMP/main"
+          (cd "$RUNNER_TEMP/main" && cargo test -p tcg-selfplay --test selfplay --no-run)
+          cargo test -p tcg-selfplay --test selfplay --no-run
+          cargo build --profile test -p tcg-selfplay --example reference_workload
+      - name: Measure
+        run: |
+          set -euo pipefail
+          TIMEFORMAT='%R %U %S'
+          reference() {
+            local pids=() pid
+            for _ in $(seq "$(nproc)"); do
+              target/debug/examples/reference_workload >/dev/null &
+              pids+=("$!")
+            done
+            for pid in "${pids[@]}"; do wait "$pid"; done
+          }
+          selfplay() {
+            (cd "$1" && cargo test -q -p tcg-selfplay --test selfplay >"$RUNNER_TEMP/test.log" 2>&1) || { cat "$RUNNER_TEMP/test.log"; exit 1; }
+          }
+          measure() {
+            local name=$1
+            shift
+            { time "$@" 2>&3; } 3>&2 2>"$RUNNER_TEMP/time"
+            read -r wall user system <"$RUNNER_TEMP/time"
+            echo "RESULT run=${{ matrix.run }} what=$name nproc=$(nproc) wall=$wall user=$user sys=$system"
+          }
+          measure reference_before reference
+          measure main selfplay "$RUNNER_TEMP/main"
+          measure reference_between reference
+          measure branch selfplay "$PWD"
+          measure reference_after reference
