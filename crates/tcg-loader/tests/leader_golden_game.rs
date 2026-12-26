@@ -431,10 +431,12 @@ fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
     );
 }
 
-/// After every Action of the Game, each Player's Boost Zone holds as many cards as the `boosts` of
-/// their Leader and creatures on the Field add up to.
+/// After every Action of the Game, each Player's `given_don` zone holds as many cards as the
+/// `given_don_count` of their Leader and of their Characters in the Character area add up to, and
+/// every Leader and Character, wherever it is, has a `given_don_power` of 1000 times its
+/// `given_don_count` (ADR-0081).
 #[test]
-fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game() {
+fn the_given_don_cards_match_their_hosts_after_every_step_of_the_leader_golden_game() {
     use tcg_engine::ruleset::Ruleset;
     use tcg_engine::ruleset_definition::{StateName, ZoneId};
 
@@ -443,8 +445,30 @@ fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game()
     let created = ruleset
         .create_game(&decks, tcg_engine::random::Seed(leader_script::SEED))
         .expect("the decks create a game");
-    let boosts = StateName::new("boosts");
+    let (count, power) = (
+        StateName::new("given_don_count"),
+        StateName::new("given_don_power"),
+    );
     let check = |state: &tcg_engine::declarative::GameState, step: usize| {
+        for card in state.cards() {
+            let definition = ruleset
+                .catalog()
+                .card(card.definition())
+                .expect("the card is in the catalog");
+            if definition.card_type().as_str() == "don" {
+                continue;
+            }
+            let (Some(FieldValue::Int(given)), Some(FieldValue::Int(added))) =
+                (card.state_value(&count), card.state_value(&power))
+            else {
+                panic!("after step {step}: a host without its two int states: {card:?}");
+            };
+            assert_eq!(
+                *added,
+                1000 * given,
+                "after step {step}: `given_don_power` against `given_don_count` of {card:?}"
+            );
+        }
         for &player in state.player_order().players() {
             let zone = |id: &str| {
                 state
@@ -452,18 +476,18 @@ fn the_boost_zone_matches_the_hosts_after_every_step_of_the_leader_golden_game()
                     .expect("the zone exists")
                     .to_vec()
             };
-            let sum: i64 = zone("leader_zone")
+            let sum: i64 = zone("leader_area")
                 .into_iter()
-                .chain(zone("field"))
-                .filter_map(|host| match state.card(host)?.state_value(&boosts)? {
+                .chain(zone("character_area"))
+                .filter_map(|host| match state.card(host)?.state_value(&count)? {
                     FieldValue::Int(count) => Some(*count),
                     _ => None,
                 })
                 .sum();
             assert_eq!(
-                i64::try_from(zone("boost_zone").len()).ok(),
+                i64::try_from(zone("given_don").len()).ok(),
                 Some(sum),
-                "after step {step}, Player {}: Boost Zone cards against the hosts' `boosts`",
+                "after step {step}, Player {}: `given_don` cards against the hosts' `given_don_count`",
                 player.0
             );
         }

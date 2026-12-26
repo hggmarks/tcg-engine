@@ -50,7 +50,7 @@ fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
 }
 
 fn play(player: u32, card: CardInstanceId) -> Action {
-    action(player, "play_creature", &[card])
+    action(player, "play_character", &[card])
 }
 
 /// Ends the Turn of `player`.
@@ -72,7 +72,7 @@ fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Acti
 }
 
 fn boost(player: u32, mana: CardInstanceId, host: CardInstanceId) -> Action {
-    action(player, "boost", &[mana, host])
+    action(player, "give_don", &[mana, host])
 }
 
 fn block(player: u32, blocker: CardInstanceId) -> Action {

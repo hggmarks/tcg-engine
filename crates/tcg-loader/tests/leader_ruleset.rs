@@ -74,7 +74,15 @@ fn pass_turn(player: u32) -> Action {
 }
 
 fn play(player: u32, card: CardInstanceId) -> Action {
-    declared(player, "play_creature", &[card])
+    declared(player, "play_character", &[card])
+}
+
+fn give_don(player: u32, don: CardInstanceId, host: CardInstanceId) -> Action {
+    declared(player, "give_don", &[don, host])
+}
+
+fn counter(player: u32, card: CardInstanceId) -> Action {
+    declared(player, "counter", &[card])
 }
 
 fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -206,7 +214,7 @@ fn cards_in(state: &GameState, seat: u32, zone_id: &str) -> Vec<CardInstanceId> 
 }
 
 fn leader_of(state: &GameState, seat: u32) -> CardInstanceId {
-    let leaders = cards_in(state, seat, "leader_zone");
+    let leaders = cards_in(state, seat, "leader_area");
     assert_eq!(leaders.len(), 1, "seat {seat} has one Leader");
     leaders[0]
 }
@@ -290,19 +298,111 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 4);
+    assert_eq!(ruleset.definition().meta().version().get(), 5);
     assert_eq!(decks.len(), 2);
+
+    // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
+    let definition = ruleset.definition();
+    let zones: Vec<&str> = definition.zones().iter().map(|z| z.id().as_str()).collect();
+    assert_eq!(
+        zones,
+        [
+            "deck",
+            "hand",
+            "character_area",
+            "trash",
+            "don_deck",
+            "cost_area",
+            "leader_area",
+            "life_area",
+            "given_don",
+        ]
+    );
+    let card_types: Vec<(&str, Vec<&str>)> = definition
+        .card_types()
+        .iter()
+        .map(|card_type| {
+            let states = card_type.instance_state();
+            (
+                card_type.id().as_str(),
+                states.iter().map(|state| state.name().as_str()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        card_types,
+        [
+            (
+                "leader",
+                vec![
+                    "tapped",
+                    "given_don_count",
+                    "given_don_power",
+                    "ability_used"
+                ]
+            ),
+            (
+                "character",
+                vec![
+                    "tapped",
+                    "recently_played",
+                    "given_don_count",
+                    "given_don_power",
+                    "ability_used",
+                ]
+            ),
+            ("don", vec!["tapped"]),
+        ]
+    );
+    let phases: Vec<&str> = definition
+        .turn()
+        .expect("the Leader Ruleset has Turns")
+        .phases()
+        .iter()
+        .map(|phase| phase.id().as_str())
+        .collect();
+    assert_eq!(phases, ["refresh", "draw", "don", "main", "end"]);
+    let actions: Vec<&str> = definition
+        .actions()
+        .iter()
+        .map(|action| action.id().as_str())
+        .collect();
+    assert_eq!(
+        actions,
+        [
+            "play_character",
+            "give_don",
+            "attack",
+            "block",
+            "counter",
+            "pass_turn"
+        ]
+    );
+    let inputs: Vec<&str> = definition
+        .deck_inputs()
+        .iter()
+        .map(|input| input.id().as_str())
+        .collect();
+    assert_eq!(inputs, ["leader", "main_deck", "don_deck"]);
 
     let creation = create(&ruleset, &decks, 1);
     let state = &creation.opening.state;
     assert!(state.outcome().is_none());
     for seat in 0..2 {
         assert_eq!(cards_in(state, seat, "hand").len(), 5, "seat {seat}'s hand");
-        assert_eq!(cards_in(state, seat, "leader_zone").len(), 1);
+        assert_eq!(cards_in(state, seat, "leader_area").len(), 1);
         assert_eq!(
-            cards_in(state, seat, "mana_deck").len(),
+            cards_in(state, seat, "don_deck").len(),
             10 - usize::from(seat == 0)
         );
+        // Both host states start at 0.
+        for name in ["given_don_count", "given_don_power"] {
+            assert_eq!(
+                int_state(state, leader_of(state, seat), name),
+                0,
+                "seat {seat}: {name}"
+            );
+        }
     }
 
     // The Leaders have different life, and the Leader has no `current_life` and no win condition of
@@ -980,5 +1080,254 @@ fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
     assert_eq!(
         ruleset.transition(&hit.state, &pass_turn(0)),
         Err(Rejection::GameOver)
+    );
+}
+
+// ---- the original game's terms and numbers (ticket [70], ADR-0081)
+
+fn int_state(state: &GameState, card: CardInstanceId, name: &str) -> i64 {
+    let instance = state.card(card).expect("the card exists");
+    match instance.state_value(&StateName::new(name)) {
+        Some(FieldValue::Int(value)) => *value,
+        other => panic!("`{name}` is not an int instance state: {other:?}"),
+    }
+}
+
+/// Every card of the catalog, in declared order, with its ints: `(cost, power, counter)` of a
+/// Character, `(power, life)` of a Leader, nothing for the DON!! card. Power and counter are
+/// multiplied by 1,000; cost and life are not. A given DON!! card adds 1,000 to the attack
+/// comparison: an attacker with `k` of them beats a Battle Bonus of `1000 * k` and not one of
+/// `1000 * (k + 1)`.
+#[test]
+fn power_and_counter_take_the_games_scale() {
+    #[derive(Debug, PartialEq, Eq)]
+    enum Numbers {
+        Leader(i64, i64),
+        Character(i64, i64, i64),
+        Don,
+    }
+    use Numbers::{Character, Don, Leader};
+
+    let (ruleset, decks) = real();
+    let catalog: Vec<(&str, Numbers)> = ruleset
+        .catalog()
+        .cards()
+        .iter()
+        .map(|card| {
+            let int = |name: &str| match card.field(&FieldName::new(name)) {
+                Some(FieldValue::Int(value)) => *value,
+                other => panic!("{}: `{name}` is not an int: {other:?}", card.id().as_str()),
+            };
+            let numbers = match card.card_type().as_str() {
+                "leader" => Leader(int("power"), int("life")),
+                "character" => Character(int("cost"), int("power"), int("counter")),
+                "don" => Don,
+                other => panic!("unknown card type `{other}`"),
+            };
+            (card.id().as_str(), numbers)
+        })
+        .collect();
+    assert_eq!(
+        catalog,
+        [
+            ("marshal_veyra", Leader(5000, 4)),
+            ("oracle_brisel", Leader(5000, 5)),
+            ("keeper_odran", Leader(5000, 5)),
+            ("pebble_imp", Character(1, 1000, 2000)),
+            ("thistle_fox", Character(1, 2000, 2000)),
+            ("dusk_moth", Character(1, 3000, 2000)),
+            ("copper_beetle", Character(2, 2000, 2000)),
+            ("reed_heron", Character(2, 3000, 2000)),
+            ("lantern_newt", Character(2, 4000, 2000)),
+            ("briar_stag", Character(3, 4000, 1000)),
+            ("quartz_golem", Character(3, 3000, 1000)),
+            ("mist_lynx", Character(3, 5000, 1000)),
+            ("ridge_bear", Character(4, 5000, 1000)),
+            ("tide_warden", Character(4, 4000, 1000)),
+            ("ember_ox", Character(4, 6000, 1000)),
+            ("cinder_wyrm", Character(5, 6000, 0)),
+            ("glacier_elk", Character(5, 5000, 0)),
+            ("thunder_roc", Character(6, 7000, 0)),
+            ("hollow_titan", Character(6, 8000, 0)),
+            ("spark_hound", Character(1, 2000, 2000)),
+            ("herald_finch", Character(2, 2000, 2000)),
+            ("ash_viper", Character(3, 3000, 1000)),
+            ("grave_beetle", Character(2, 3000, 2000)),
+            ("raider_wolf", Character(4, 5000, 1000)),
+            ("banner_squire", Character(3, 2000, 1000)),
+            ("tinker_mole", Character(2, 1000, 2000)),
+            ("rune_scribe", Character(3, 3000, 1000)),
+            ("don", Don),
+        ]
+    );
+
+    // Seat 1 holds a card of counter 2000 and one of counter 1000.
+    let holding = |state: &GameState, value: i64| {
+        cards_in(state, 1, "hand")
+            .into_iter()
+            .find(|&card| stat(&ruleset, state, card, "counter") == value)
+    };
+    let creation = find_game(&ruleset, &decks, |state| {
+        holding(state, 2000).is_some() && holding(state, 1000).is_some()
+    });
+    let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
+    let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
+    let large = holding(&turn_3, 2000).expect("a counter of 2000");
+    let small = holding(&turn_3, 1000).expect("a counter of 1000");
+
+    // (given DON!! cards, the counters of the defender, whether the Leader of seat 0, power 5000,
+    // hits the Leader of seat 1, power 5000).
+    let cases: [(usize, &[CardInstanceId], bool); 7] = [
+        (0, &[], true),
+        (0, &[small], false),
+        (1, &[small], true),
+        (1, &[large], false),
+        (2, &[large], true),
+        (2, &[large, small], false),
+        (3, &[large, small], true),
+    ];
+    for (given, counters, hits) in cases {
+        let mut state = turn_3.clone();
+        let don = cards_in(&state, 0, "cost_area");
+        assert_eq!(don.len(), 3, "seat 0 has 3 DON!! cards on Turn 3");
+        for &card in &don[..given] {
+            state = take(&ruleset, &state, &give_don(0, card, leader_0)).state;
+        }
+        let count = i64::try_from(given).expect("a small count");
+        assert_eq!(int_state(&state, leader_0, "given_don_count"), count);
+        assert_eq!(int_state(&state, leader_0, "given_don_power"), 1000 * count);
+
+        state = take(&ruleset, &state, &attack(0, leader_0, leader_1)).state;
+        for &card in counters {
+            state = take(&ruleset, &state, &counter(1, card)).state;
+            state = take(&ruleset, &state, &Action::Pass { player: p(0) }).state;
+        }
+        let life = cards_in(&state, 1, "life_area").len();
+        state = take(&ruleset, &state, &Action::Pass { player: p(1) }).state;
+        assert_eq!(
+            cards_in(&state, 1, "life_area").len(),
+            life - usize::from(hits),
+            "{given} given DON!! cards against the counters {counters:?}"
+        );
+    }
+}
+
+fn phase_began(id: &str) -> Event {
+    Event::PhaseBegan {
+        phase: PhaseId::new(id),
+    }
+}
+
+fn turn_began(seat: u32, turn: u32) -> Event {
+    Event::TurnBegan {
+        player: p(seat),
+        turn: TurnNumber::new(turn).expect("a Turn Number"),
+    }
+}
+
+fn state_changed(card: CardInstanceId, name: &str, value: FieldValue) -> Event {
+    Event::CardStateChanged {
+        card,
+        state: StateName::new(name),
+        value,
+    }
+}
+
+fn untapped(card: CardInstanceId) -> Event {
+    state_changed(card, "tapped", FieldValue::Bool(false))
+}
+
+/// The Refresh, Draw and DON!! Phases run what the Start phase ran before ticket [70], in the same
+/// order (ADR-0081): the whole Event list of a `pass_turn` that starts a later Turn, and of the
+/// Game's first Turn, which draws no card and places one DON!! card.
+#[test]
+fn the_refresh_draw_and_don_phases_run_in_order_what_start_ran() {
+    let (ruleset, decks) = real();
+    // Seat 0 holds two Characters of cost 1, to play on Turn 1 and on Turn 3.
+    let creation = find_game(&ruleset, &decks, |state| {
+        cheap_creatures(&ruleset, state, 0, 1).len() >= 2
+    });
+    let opening = &creation.opening.state;
+
+    // Turn 1: the three phases begin, no card is drawn and one DON!! card is placed.
+    let first_don = cards_in(opening, 0, "cost_area");
+    assert_eq!(first_don.len(), 1);
+    let events = creation.opening.trace.events();
+    let start = events
+        .iter()
+        .position(|event| matches!(event, Event::TurnBegan { .. }))
+        .expect("Turn 1 begins");
+    assert_eq!(
+        events[start..],
+        [
+            turn_began(0, 1),
+            phase_began("refresh"),
+            phase_began("draw"),
+            phase_began("don"),
+            moved(first_don[0], 0, "don_deck", "cost_area"),
+            phase_began("main"),
+        ]
+    );
+
+    // Turn 3: seat 0 gives a DON!! card to its Leader and one to its first Character, plays a
+    // second Character, and attacks with the first Character and with the Leader.
+    let characters = cheap_creatures(&ruleset, opening, 0, 1);
+    let (first, second) = (characters[0], characters[1]);
+    let (leader_0, leader_1) = (leader_of(opening, 0), leader_of(opening, 1));
+    let mut state = take(&ruleset, opening, &play(0, first)).state;
+    state = pass_to_turn(&ruleset, &state, 3);
+    let don = cards_in(&state, 0, "cost_area");
+    assert_eq!(don.len(), 3);
+    for action in [
+        give_don(0, don[0], leader_0),
+        give_don(0, don[1], first),
+        play(0, second),
+    ] {
+        state = take(&ruleset, &state, &action).state;
+    }
+    for attacker in [first, leader_0] {
+        state = take_attack(&ruleset, &state, &attack(0, attacker, leader_1)).state;
+    }
+    state = pass_to_turn(&ruleset, &state, 4);
+
+    // The `pass_turn` of seat 1 that starts Turn 5.
+    assert_eq!(cards_in(&state, 0, "given_don"), [don[0], don[1]]);
+    assert_eq!(cards_in(&state, 0, "cost_area"), [don[2]]);
+    assert_eq!(cards_in(&state, 0, "character_area"), [first, second]);
+    let drawn = *cards_in(&state, 0, "deck").last().expect("a card to draw");
+    let don_deck = cards_in(&state, 0, "don_deck");
+    let [.., next_but_one, next] = don_deck[..] else {
+        panic!("two DON!! cards are left: {don_deck:?}");
+    };
+    let zero = || FieldValue::Int(0);
+    let turn_5 = take(&ruleset, &state, &pass_turn(1));
+    assert_eq!(
+        turn_5.trace.events(),
+        [
+            phase_began("end"),
+            turn_began(0, 5),
+            phase_began("refresh"),
+            // The given DON!! cards go back, the top one first.
+            moved(don[1], 0, "given_don", "cost_area"),
+            moved(don[0], 0, "given_don", "cost_area"),
+            // Their hosts count none: the Character area, then the Leader area.
+            state_changed(first, "given_don_count", zero()),
+            state_changed(first, "given_don_power", zero()),
+            state_changed(leader_0, "given_don_count", zero()),
+            state_changed(leader_0, "given_don_power", zero()),
+            // The cost area, the Character area and the Leader area become active.
+            untapped(don[2]),
+            untapped(don[1]),
+            untapped(don[0]),
+            untapped(first),
+            untapped(leader_0),
+            state_changed(second, "recently_played", FieldValue::Bool(false)),
+            phase_began("draw"),
+            moved(drawn, 0, "deck", "hand"),
+            phase_began("don"),
+            moved(next, 0, "don_deck", "cost_area"),
+            moved(next_but_one, 0, "don_deck", "cost_area"),
+            phase_began("main"),
+        ]
     );
 }
