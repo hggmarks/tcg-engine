@@ -600,11 +600,13 @@ fn relabelled_events_digest(ruleset: &DeclarativeRuleset, game: &SelfPlayGame, s
     digest
 }
 
-/// The digest of the GameStates of the Relabelled Games that the harness hands the leak check.
+/// The digest of the Relabelled Games that the harness hands the leak check: the GameState of each
+/// and the Observed Step that is compared.
 fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], seed: Seed) -> u64 {
     let digest = Cell::new(EMPTY_DIGEST);
     let hidden_cards = |_: &ObservedStep, replayed: &ReplayedStep| {
-        digest.set(digest_of(digest.get(), &format!("{:?}\n", replayed.state)));
+        let state = digest_of(digest.get(), &format!("{:?}\n", replayed.state));
+        digest.set(digest_of(state, &format!("{:?}\n", replayed.step)));
         Vec::new()
     };
     let checker = Checker {
@@ -618,24 +620,25 @@ fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], se
 /// Ticket #188, ADR-0080: a cheaper leak check draws what the Relabelling drew before, in the same
 /// order. The digests were taken on the code of `main` before the leak check was made cheaper, on
 /// the frozen rulesets, so that only a change of the Relabelling changes them: the Events and Action
-/// of every step and Viewer, and the GameState of every Relabelled Game the harness checks.
+/// of every step and Viewer, and the GameState and Observed Step of every Relabelled Game the harness
+/// checks.
 #[test]
 fn the_relabelling_draws_are_unchanged() {
     let pinned = [
         (
             "Effects",
             effects(),
-            (11_232_129_954_058_213_659, 9_337_856_412_564_494_247),
+            (11_232_129_954_058_213_659, 3_572_359_069_871_171_704),
         ),
         (
             "Response",
             response(),
-            (6_314_397_320_720_553_110, 15_479_499_632_924_656_623),
+            (6_314_397_320_720_553_110, 17_859_389_833_357_161_907),
         ),
         (
             "Duel",
             duel(),
-            (4_911_059_300_614_245_867, 18_040_310_956_957_229_527),
+            (4_911_059_300_614_245_867, 10_333_413_772_443_227_196),
         ),
     ];
     let taken: Vec<(&str, (u64, u64))> = pinned

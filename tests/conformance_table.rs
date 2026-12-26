@@ -1,7 +1,7 @@
 //! Guardrail (ticket #188, ADR-0080): the Conformance Table of the Leader Ruleset stays well
-//! formed and every row it calls `done` names a test that exists and runs.
+//! formed and every row it calls `done` names tests that exist and run.
 //!
-//! The table has the columns Section, Rule, Status, Ticket and the test or the reason. Each rule of
+//! The table has the columns Section, Rule, Status, Ticket and the tests or the reason. Each rule of
 //! its shape is a pure function of the table's text that returns one line per failure, and each has
 //! a fixture here on a literal text. What the check cannot see stays in review: that the named test
 //! shows what the row says, and that no section that states a rule of play is missing.
@@ -53,7 +53,8 @@ fn duplicate_sections(_table: &str) -> Vec<String> {
     Vec::new()
 }
 
-/// The `done` rows whose `file_stem::test_name` is no `#[test]` that runs in the file of that stem.
+/// Each `file_stem::test_name` of a `done` row that is no `#[test]` that runs in the file of that
+/// stem.
 /// `tests` holds each test file as its stem and its source.
 fn missing_tests(_table: &str, _tests: &[(String, String)]) -> Vec<String> {
     Vec::new()
@@ -145,6 +146,7 @@ fn a_malformed_conformance_row_is_named() {
 | 1-2 | a rule | different on purpose | [63] #166 | a reason |
 | 1-3 | a rule | deferred | [70] #189 | |
 | 1-4-1-1 | a rule | deferred | after this phase | |
+| 1-5 | a rule | done | [63] #166 | `file::a_test`, `other_file::another_test` |
 ";
     assert_eq!(malformed_rows(well_formed), Vec::<String>::new());
 
@@ -161,6 +163,9 @@ fn a_malformed_conformance_row_is_named() {
 | 4-1 | a rule | different on purpose | [63] #166 | |
 | 5-1 | a rule | deferred | [70] #189 | `file::a_test` |
 | 6-1 | a rule | done | after this phase | `file::a_test` |
+| 7-1 | a rule | done | [63] #166 | `file::a_test`, another_test |
+| 7-2 | a rule | done | [63] #166 | `file::a_test`,`file::b_test` |
+| 7-3 | a rule | done | [63] #166 | `file::a_test`, |
 ";
     assert_eq!(
         malformed_rows(malformed),
@@ -171,12 +176,15 @@ fn a_malformed_conformance_row_is_named() {
             "2-1: the rule is empty",
             "2-2: `#189` is not a ticket",
             "2-3: `[70]` is not a ticket",
-            "3-1: a done row names one backticked `file_stem::test_name`",
-            "3-2: a done row names one backticked `file_stem::test_name`",
-            "3-3: a done row names one backticked `file_stem::test_name`",
+            "3-1: a done row names backticked `file_stem::test_name`, separated by `, `",
+            "3-2: a done row names backticked `file_stem::test_name`, separated by `, `",
+            "3-3: a done row names backticked `file_stem::test_name`, separated by `, `",
             "4-1: a row different on purpose gives its reason",
             "5-1: a deferred row has an empty last cell",
             "6-1: only a deferred row may be after this phase",
+            "7-1: a done row names backticked `file_stem::test_name`, separated by `, `",
+            "7-2: a done row names backticked `file_stem::test_name`, separated by `, `",
+            "7-3: a done row names backticked `file_stem::test_name`, separated by `, `",
         ]
     );
 }
@@ -252,6 +260,8 @@ fn an_earlier_ignored_test() {}
 | 1-8 | a rule | done | [63] #166 | `twice::a_test` |
 | 1-9 | a rule | deferred | [70] #189 | |
 | 1-10 | a rule | different on purpose | [63] #166 | `rules::a_missing_test` |
+| 1-11 | a rule | done | [63] #166 | `rules::a_rule_holds`, `other::a_test_of_another_file` |
+| 1-12 | a rule | done | [63] #166 | `rules::a_rule_holds`, `rules::a_missing_test` |
 ";
     assert_eq!(
         missing_tests(table, &tests),
@@ -263,6 +273,7 @@ fn an_earlier_ignored_test() {}
             "1-6: `rules::an_earlier_ignored_test` is no test that runs",
             "1-7: `nowhere::a_rule_holds` is no test that runs",
             "1-8: more than one test file has the stem `twice`",
+            "1-12: `rules::a_missing_test` is no test that runs",
         ]
     );
 }

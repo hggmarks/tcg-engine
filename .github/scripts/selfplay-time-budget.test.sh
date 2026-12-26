@@ -62,6 +62,19 @@ a_time_over_the_budget_fails() {
   expect 1 'selfplay binary: measured 61000 ms, reference 2500 ms (committed 5000 ms), gated 122000 ms, budget 120 s' "$OVER"
 }
 
+a_time_one_millisecond_over_the_budget_fails() {
+  budget 120 5000
+  judge 120001 5000
+  expect 1 'selfplay binary: measured 120001 ms, reference 5000 ms (committed 5000 ms), gated 120001 ms, budget 120 s' "$OVER"
+}
+
+# 240001 ms on a runner twice as slow is half a millisecond over: it is not rounded down.
+a_fraction_of_a_millisecond_over_the_budget_fails() {
+  budget 120 5000
+  judge 240001 10000
+  expect 1 'selfplay binary: measured 240001 ms, reference 10000 ms (committed 5000 ms), gated 120001 ms, budget 120 s' "$OVER"
+}
+
 a_budget_that_is_no_number_is_an_error() {
   budget '120 s' 5000
   judge 100000 5000
@@ -84,6 +97,8 @@ cases=(
   a_time_under_the_budget_passes
   a_time_equal_to_the_budget_passes
   a_time_over_the_budget_fails
+  a_time_one_millisecond_over_the_budget_fails
+  a_fraction_of_a_millisecond_over_the_budget_fails
   a_budget_that_is_no_number_is_an_error
   a_budget_file_without_a_reference_time_is_an_error
   a_zero_reference_time_is_an_error
