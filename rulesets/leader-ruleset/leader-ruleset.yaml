@@ -44,7 +44,7 @@ card_types:
     instance_state:
       - { name: tapped, type: bool, init: false }
       # How many DON!! cards are given to it, which every way out of the Character area (the attack,
-      # `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh Phase
+      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh Phase
       # resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so `given_don_power` is 1000 times `given_don_count`
       # (ADR-0081: there is no multiplication).
       - { name: given_don_count, type: int, init: 0 }
@@ -75,7 +75,8 @@ card_types:
       # How the card left the Character area: true from a K.O. (the attack, `ash_viper`), which
       # [On K.O.] reads in the trash, and false from every other way out. Every effect that takes a
       # Character out of the Character area returns its given DON!! cards rested, sets every state
-      # above to its initial value and this one, and only then moves it (ADR-0083). It is the one
+      # above to its initial value and this one, and only then moves it (ADR-0083); `replace_character`,
+      # an action, does the same (ADR-0084). It is the one
       # state that stays in the trash: a ticket that takes a card out of the trash must clear it.
       - { name: knocked_out,     type: bool, init: false }
     effects: true
@@ -154,7 +155,7 @@ turn:
       # The Active Player may use the [Activate: Main] abilities of their Leader, of their Characters
       # and of their Stage here, while the Stack is empty: each resolves at once (ADR-0076, ADR-0084).
       abilities: true
-      actions: [play_character, play_stage, replace_stage, give_don, attack, pass_turn]
+      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]
     - id: end
       automatic:
         # The Player's own first Turn is over: they may attack from their next Turn on.
@@ -164,12 +165,37 @@ turn:
         - set_state: { player: active, zone: character_area, state: ability_used, value: false }
 
 actions:
+  # A Character is played by resting as many active DON!! cards as its cost, while its Player has fewer
+  # than 5 (ADR-0084).
   - id: play_character
     params:
-      - { name: card, zone: hand, card_type: character }
+      - { name: card, zone: hand, card_type: character, where: { lt: [ { count: { zone: character_area, player: active } }, 5 ] } }
     cost:
       - tap: { zone: cost_area, count: { ref: card.cost } }
     effects:
+      - move: { card: { ref: card }, to: character_area }
+      - set_state: { card: { ref: card }, state: recently_played, value: true }
+
+  # The Character limit (ADR-0084): with 5 Characters, a Character is played only by trashing one of the
+  # Player's own in the same Action, so no Player ever has a 6th. That trashing is rule processing and
+  # not a K.O.: the cost is paid first, so the DON!! cards the trashed one returns, rested, pay nothing
+  # of this play; its states are reset with `knocked_out` false, so its [On K.O.] does not wake; it goes
+  # to the trash; and then the new Character enters. The new one's [On Play] resolves after the Action.
+  - id: replace_character
+    params:
+      - { name: card, zone: hand, card_type: character, where: { gte: [ { count: { zone: character_area, player: active } }, 5 ] } }
+      - { name: trashed, zone: character_area, card_type: character }
+    cost:
+      - tap: { zone: cost_area, count: { ref: card.cost } }
+    effects:
+      - draw: { player: active, from: given_don, to: cost_area, count: { ref: trashed.given_don_count } }
+      - set_state: { card: { ref: trashed }, state: given_don_count, value: 0 }
+      - set_state: { card: { ref: trashed }, state: given_don_power, value: 0 }
+      - set_state: { card: { ref: trashed }, state: tapped, value: false }
+      - set_state: { card: { ref: trashed }, state: recently_played, value: false }
+      - set_state: { card: { ref: trashed }, state: ability_used, value: false }
+      - set_state: { card: { ref: trashed }, state: knocked_out, value: false }
+      - move: { card: { ref: trashed }, to: trash }
       - move: { card: { ref: card }, to: character_area }
       - set_state: { card: { ref: card }, state: recently_played, value: true }
 
