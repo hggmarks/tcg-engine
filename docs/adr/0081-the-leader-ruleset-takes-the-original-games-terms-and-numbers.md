@@ -1,5 +1,7 @@
 # The Leader Ruleset takes the original game's terms and numbers
 
+Amended by ADR-0082: the check page plays the Leader Ruleset, which its out-of-scope left to [71] (marked where the clause stands).
+
 Amends ADR-0069 (the *original names* rule and the Start phase of the Leader Ruleset), ADR-0070 and ADR-0071 (the Life zone their `draw`s of the Leader Ruleset name), ADR-0072 (the zones and the count of the return of a Host's cards), ADR-0073 (+1 power per card, the `boosts` model and the return in the Start phase), ADR-0074 (the attack comparison, the Counter Values and the size of the powers), ADR-0075 (the Active Zones, the matchers, the threshold of `ash_viper`, the +1 modifiers and the names of the counts) and ADR-0076 (the ids, the numbers of the v4 abilities and the names of the counts). Builds on ADR-0070 (the Setup Count), ADR-0072 (the Draw Count), ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [70] (#189) of the Phase L roadmap #187. No engine, loader or wire change, no new Event; the Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
 **Decision.** The Leader Ruleset is v5 (`meta.version: 5`, the catalog's `ruleset_version: 5`). It takes the terms and the numbers of the game it follows; the card names stay our own, and no card name, character name or text of that game enters the repository. This replaces *written under original names* and the Start phase of ADR-0069. Only names, numbers and the split of the phases change: **no rule of play changes**. The ruleset keeps its name and `meta.id: leader`.
@@ -46,6 +48,6 @@ Amends ADR-0069 (the *original names* rule and the Start phase of the Leader Rul
 - ADR-0075: "chooses an opponent's creature of power 3 or less"
 - ADR-0076: "`tap: { zone: mana_zone, count: 2 }`"
 
-**Out of scope, by design.** Any rule change; new cards; renaming anything in the engine, the loader or a frozen ruleset; the check page and `tcg-wasm` ([71]); deck defeat, K.O. and the order of block and counter ([72]); any new expression operator, `mul` included.
+**Out of scope, by design.** Any rule change; new cards; renaming anything in the engine, the loader or a frozen ruleset; the check page and `tcg-wasm` ([71]) *(Amended by ADR-0082: done: the check page and tests of `tcg-wasm` play the Leader Ruleset, with no change of its sources)*; deck defeat, K.O. and the order of block and counter ([72]); any new expression operator, `mul` included.
 
 **Status**: accepted
