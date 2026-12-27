@@ -67,5 +67,5 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install the pinned wasm-bindgen CLI
         run: cargo install wasm-bindgen-cli --version =0.2.130 --locked
-      - name: Play a Duel through the JavaScript boundary
+      - name: Play a Duel and a Leader Game through the JavaScript boundary
         run: cargo test -p tcg-wasm --target wasm32-unknown-unknown --test node_smoke

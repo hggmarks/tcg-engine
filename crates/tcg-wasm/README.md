@@ -12,7 +12,7 @@ cargo install wasm-bindgen-cli --version =0.2.130 --locked
 
 ## The check page
 
-An unstyled static page, `crates/tcg-wasm/www/`, that plays the shipped Duel: it shows the Human Seat's Observed GameState and Observed Events as text, the Observed Legal Actions as buttons, and the Game Record at the end. A thrown text is shown as it is. It has no automated test.
+An unstyled static page, `crates/tcg-wasm/www/`, that plays the Leader Ruleset, the current phase's ruleset (ADR-0082): it shows the Human Seat's Observed GameState and Observed Events as text, the Observed Legal Actions as buttons, and the Game Record at the end. A thrown text is shown as it is. No test runs it; `tests/local_game_leader.rs` checks that the files it fetches are the shipped Leader Ruleset, catalog and decks, and that a Local Game starts from them.
 
 From the repository root:
 
@@ -22,14 +22,18 @@ wasm-bindgen --target web --out-dir crates/tcg-wasm/www/pkg target/wasm32-unknow
 python3 -m http.server
 ```
 
-Then open <http://localhost:8000/crates/tcg-wasm/www/>. The server must run from the repository root: the page fetches the Duel files from `rulesets/duel-ruleset/`. `www/pkg/` is generated and ignored by git.
+Then open <http://localhost:8000/crates/tcg-wasm/www/>. The server must run from the repository root: the page fetches the Leader Ruleset's files from `rulesets/leader-ruleset/`. `www/pkg/` is generated and ignored by git.
 
 ## The Node smoke test
 
-`tests/node_smoke.rs` plays a Duel to its Terminal Outcome through the JavaScript boundary under Node (24.11.1 in CI), through `wasm-bindgen-test-runner`, which `.cargo/config.toml` sets as the runner of the wasm32 target and which comes with `wasm-bindgen-cli`:
+`tests/node_smoke.rs` plays two Games, a Duel and a Game of the Leader Ruleset, each to its Terminal Outcome through the JavaScript boundary under Node (24.11.1 in CI), through `wasm-bindgen-test-runner`, which `.cargo/config.toml` sets as the runner of the wasm32 target and which comes with `wasm-bindgen-cli`:
 
 ```
 cargo test -p tcg-wasm --target wasm32-unknown-unknown --test node_smoke
 ```
 
 `cargo test --workspace` does not run it and needs neither Node nor the CLI.
+
+## The Local Game's tests
+
+`tests/local_game.rs` plays the Duel Ruleset, a frozen ruleset and so a stable base for the Session Errors. `tests/local_game_leader.rs` plays the Leader Ruleset (ADR-0082) and finds each situation (a block, a counter, a pass, an [Activate: Main] ability) by what the Human Seat observes, over a range of Seeds, not by a pinned Seed.
