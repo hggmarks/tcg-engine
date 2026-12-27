@@ -1,9 +1,11 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70], [72] and [73], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [74], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); every Character that leaves the
 //! Character area, and every Stage that leaves the Stage area, ends that transition as a new card; no
-//! Player ever has more than 5 Characters or more than 1 Stage in play; Games replay exactly and are
+//! Player ever has more than 5 Characters or more than 1 Stage in play; every hit on a Leader moves
+//! as many Life cards as its damage and the Life area allow, to the hand or, with [Banish], to the
+//! trash; Games replay exactly and are
 //! deterministic from the same Seed; a hit on an empty Life area and a deck-out never fall in one
 //! transition, so no Game is drawn; and the Duel Ruleset is frozen since this Phase.
 //!
@@ -65,8 +67,8 @@ fn the_leader_sample_decks_are_legal() {
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &five_copies).is_err());
     let short = edit(
         LEADER_DECK_A,
-        "{ card: thunder_roc,   count: 2 }",
-        "{ card: thunder_roc,   count: 1 }",
+        "{ card: twin_boar,     count: 2 }",
+        "{ card: twin_boar,     count: 1 }",
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
 
@@ -127,7 +129,8 @@ struct LeaderUse {
     /// Resolved attacks whose Attack Power is below the defending power (which changes nothing but
     /// the attacker's tap).
     failed_attacks: usize,
-    /// `CardMoved` Events from the Life area: a Life card moved to a hand by a hit.
+    /// `CardMoved` Events from the Life area: a Life card moved by a hit, to its owner's hand or,
+    /// with [Banish], to their trash.
     life_cards_moved: usize,
     /// `give_don` Actions onto a Leader (ticket [64], ADR-0073).
     don_given_to_leader: usize,
@@ -149,7 +152,8 @@ struct LeaderUse {
     /// Blocks after which the defender countered in the same Battle (ticket [72], ADR-0083).
     blocks_followed_by_counters: usize,
     /// A Battle's first `counter` with no `block` before it, while the defender had an active
-    /// [Blocker]: the counter gave up the block (ticket [72]).
+    /// [Blocker]: the counter gave up the block (ticket [72]). A counter against an [Unblockable]
+    /// attack gives up nothing: the Block Step was over already, so no Event ends it (ADR-0085).
     counters_that_ended_the_block_step: usize,
     /// `counter` Actions.
     counters: usize,
@@ -162,7 +166,8 @@ struct LeaderUse {
     /// `attack` Actions of a Leader whose Leader's [When Attacking] ability fired: Events after the
     /// push of the item.
     when_attacking_fired_by_leader: usize,
-    /// `attack` Actions of a Character whose [When Attacking] ability fired.
+    /// `attack` Actions of a Character whose [When Attacking] ability fired. The end of the Block
+    /// Step that [Unblockable] writes on the same matcher is not one (ADR-0085).
     when_attacking_fired_by_character: usize,
     /// Passes that resolved an attack and woke an [On K.O.] ability: a move from the DON!! deck to
     /// the cost area, which no other Event of such a Pass is.
@@ -195,7 +200,7 @@ struct LeaderUse {
     /// ability was used on an earlier Turn: the End Phase cleared its state.
     once_per_turn_reused_on_a_later_turn: usize,
     /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
-    /// asserted equal to 0. v7 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083, ADR-0084): the open item of
+    /// asserted equal to 0. v8 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083, ADR-0084, ADR-0085): the open item of
     /// ADR-0074 stays open, and a count above 0 would mean a bound card left while the window was
     /// open.
     fizzled_attacks: usize,
@@ -223,6 +228,22 @@ struct LeaderUse {
     /// `attack` Actions that resolved with a Character attacker whose power read in the comparison
     /// held the [Your Turn] bonus of a Stage: its owner has a `banner_hall` in their Stage area.
     stage_modifier_attacks: usize,
+    /// Hits on a Leader by a [Double Attack] attacker that found 2 or more Life cards: two move
+    /// (ticket [74], ADR-0085).
+    double_attack_hits_on_two_or_more_life_cards: usize,
+    /// Those that found exactly 1: it moves and the Game goes on.
+    double_attack_hits_on_exactly_one_life_card: usize,
+    /// `CardMoved` Events from the Life area to the trash: a Life card banished.
+    life_cards_banished: usize,
+    /// Hits by an attacker with [Banish] and [Double Attack] that found 2 or more Life cards: both
+    /// go to the trash.
+    banish_double_attack_hits: usize,
+    /// `attack` Actions of an [Unblockable] Character while the defender had an active [Blocker].
+    unblockable_attacks_with_an_active_blocker: usize,
+    /// `counter` Actions in the Battle of an [Unblockable] attacker.
+    counters_against_unblockable_attacks: usize,
+    /// `attack` Actions by a Character with `rush_character` on the Turn it was played.
+    rush_character_attacks_on_the_turn_of_play: usize,
 }
 
 impl LeaderUse {
@@ -270,6 +291,17 @@ impl LeaderUse {
         self.stages_replaced += other.stages_replaced;
         self.phase_activates_by_stage += other.phase_activates_by_stage;
         self.stage_modifier_attacks += other.stage_modifier_attacks;
+        self.double_attack_hits_on_two_or_more_life_cards +=
+            other.double_attack_hits_on_two_or_more_life_cards;
+        self.double_attack_hits_on_exactly_one_life_card +=
+            other.double_attack_hits_on_exactly_one_life_card;
+        self.life_cards_banished += other.life_cards_banished;
+        self.banish_double_attack_hits += other.banish_double_attack_hits;
+        self.unblockable_attacks_with_an_active_blocker +=
+            other.unblockable_attacks_with_an_active_blocker;
+        self.counters_against_unblockable_attacks += other.counters_against_unblockable_attacks;
+        self.rush_character_attacks_on_the_turn_of_play +=
+            other.rush_character_attacks_on_the_turn_of_play;
     }
 }
 
@@ -304,10 +336,94 @@ fn owners_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, PlayerId> {
         .collect()
 }
 
+/// What a hit on a Leader must do (ADR-0085), judged from the Life cards its defender had before the
+/// Pass that resolves it and from that Pass's Events: it moves as many Life cards as its damage (2
+/// with [Double Attack], 1 without) or as there were, if fewer, each to the trash with [Banish] and
+/// to the hand without, and it draws from the empty Life area exactly when there was none. `None`
+/// when the Events do that.
+fn hit_failure(
+    life_before: usize,
+    double_attack: bool,
+    banish: bool,
+    events: &[Event],
+) -> Option<String> {
+    let damage = if double_attack { 2 } else { 1 };
+    let destination = if banish { "trash" } else { "hand" };
+    let moved: Vec<&str> = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardMoved { from, to, .. } if from.as_str() == "life_area" => Some(to.as_str()),
+            _ => None,
+        })
+        .collect();
+    let empty_draws = events
+        .iter()
+        .filter(|event| {
+            matches!(event, Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life_area")
+        })
+        .count();
+    let expected = vec![destination; life_before.min(damage)];
+    let expected_draws = usize::from(life_before == 0);
+    (moved != expected || empty_draws != expected_draws).then(|| {
+        format!(
+            "a hit on {life_before} Life cards moved them to {moved:?} with {empty_draws} empty \
+             draws, not to {expected:?} with {expected_draws}"
+        )
+    })
+}
+
+#[test]
+fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
+    use tcg_engine::ruleset_definition::ZoneId;
+    let zone = |id: &str| ZoneId::new(id);
+    let life_to = |to: &str| Event::CardMoved {
+        card: CardInstanceId(1),
+        player: PlayerId(1),
+        from: zone("life_area"),
+        to: zone(to),
+    };
+    let empty = Event::DrawFromEmptyZone {
+        player: PlayerId(1),
+        zone: zone("life_area"),
+    };
+    let (hand, trash) = (life_to("hand"), life_to("trash"));
+
+    // (Life cards before, [Double Attack], [Banish], the Events of the Pass, whether they hold).
+    let cases = [
+        (3, false, false, vec![hand.clone()], true),
+        (3, true, false, vec![hand.clone(), hand.clone()], true),
+        (1, true, false, vec![hand.clone()], true),
+        (2, true, true, vec![trash.clone(), trash.clone()], true),
+        (0, true, true, vec![empty.clone()], true),
+        // One damage short, one too many, and none.
+        (2, true, false, vec![hand.clone()], false),
+        (3, false, false, vec![hand.clone(), hand.clone()], false),
+        (1, false, false, vec![], false),
+        // The wrong zone, for each keyword and for one of two cards.
+        (3, false, true, vec![hand.clone()], false),
+        (3, false, false, vec![trash.clone()], false),
+        (3, true, true, vec![trash, hand.clone()], false),
+        // A second damage that draws from the empty Life area, a lost hit that draws nothing and
+        // a loss judged twice.
+        (1, true, false, vec![hand, empty.clone()], false),
+        (0, false, false, vec![], false),
+        (0, true, false, vec![empty.clone(), empty], false),
+    ];
+    for (life, double_attack, banish, events, holds) in cases {
+        let failure = hit_failure(life, double_attack, banish, &events);
+        assert_eq!(
+            failure.is_none(),
+            holds,
+            "{life} Life cards, {double_attack}, {banish}, {events:?}: {failure:?}"
+        );
+    }
+}
+
 /// The coverage counts of one Game, read from its record, its creation trace and its Event Traces
-/// alone (never by replaying it).
-fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
+/// alone (never by replaying it), with the failures of `hit_failure` over its hits on a Leader.
+fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, Vec<String>) {
     let mut used = LeaderUse::default();
+    let mut failures = Vec::new();
     let definitions = definitions_of(game);
     let owners = owners_of(game);
     // The zone of every card, from the `CardCreated` and `CardMoved` Events seen so far, and the
@@ -315,8 +431,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     let mut zones: BTreeMap<CardInstanceId, String> = BTreeMap::new();
     let mut recently_played: BTreeSet<CardInstanceId> = BTreeSet::new();
     for event in game.creation.opening.trace.events() {
-        if let Event::CardCreated { card, zone, .. } = event {
-            zones.insert(*card, zone.as_str().to_string());
+        match event {
+            Event::CardCreated { card, zone, .. } => {
+                zones.insert(*card, zone.as_str().to_string());
+            }
+            Event::CardMoved { card, to, .. } => {
+                zones.insert(*card, to.as_str().to_string());
+            }
+            _ => {}
         }
     }
     for events in std::iter::once(game.creation.opening.trace.events())
@@ -402,13 +524,18 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     let mut rested: BTreeSet<CardInstanceId> = BTreeSet::new();
     let mut returned: BTreeSet<CardInstanceId> = BTreeSet::new();
     let mut blocked_uncountered = false;
-    let is_blocker = |card: &CardInstanceId| {
+    // Whether a card has the keyword that the bool field `name` states.
+    let has = |card: &CardInstanceId, name: &str| {
         ruleset
             .catalog()
             .card(&definitions[card])
-            .and_then(|definition| definition.field(&FieldName::new("blocker")))
+            .and_then(|definition| definition.field(&FieldName::new(name)))
             == Some(&FieldValue::Bool(true))
     };
+    // [Unblockable] is no field but an effect on the card (ADR-0085): the one card that has it.
+    let is_unblockable = |card: &CardInstanceId| definitions[card].as_str() == "mist_adder";
+    // Whether the current Battle is that of an [Unblockable] attacker.
+    let mut unblockable_battle = false;
     for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
         if let Action::Activate { card, .. } = action {
             // A Phase Activate pushes nothing: no Activate of these Games is taken in a window.
@@ -453,6 +580,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life_area"),
             )
             .count();
+        used.life_cards_banished += moves(trace.events(), "life_area", "trash").count();
         // An `attack` Action only pushes its item; the attack happens in the Pass of the defender
         // that resolves it, whose trace begins with that item's `ItemResolved` (ADR-0051's method).
         // The item is the final one: its `target` is the blocker if the attack was blocked.
@@ -505,6 +633,31 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                      does not end as the recomputed comparison says",
                     game.record.seed()
                 );
+                // A hit on a Leader deals its damage (ADR-0085), judged against the Life cards the
+                // defender had before this Pass.
+                if target_leader && total_power >= defending_power {
+                    let life_before = zones
+                        .iter()
+                        .filter(|(card, zone)| {
+                            zone.as_str() == "life_area" && owners.get(*card) == owners.get(target)
+                        })
+                        .count();
+                    let (double_attack, banish) =
+                        (has(attacker, "double_attack"), has(attacker, "banish"));
+                    failures.extend(
+                        hit_failure(life_before, double_attack, banish, trace.events()).map(
+                            |failure| {
+                                format!("seed {:?}, step {step}: {failure}", game.record.seed())
+                            },
+                        ),
+                    );
+                    used.double_attack_hits_on_two_or_more_life_cards +=
+                        usize::from(double_attack && life_before >= 2);
+                    used.double_attack_hits_on_exactly_one_life_card +=
+                        usize::from(double_attack && life_before == 1);
+                    used.banish_double_attack_hits +=
+                        usize::from(banish && double_attack && life_before >= 2);
+                }
                 used.given_don_decided_attacks += usize::from(
                     attacker_power < defending_power && total_power >= defending_power && won,
                 );
@@ -588,12 +741,35 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                         panic!("an `attack` names an attacker and a target: {arguments:?}");
                     };
                     // A when-attacking ability fires in the attack's own transition, after the
-                    // push of the item.
+                    // push of the item. So does the end of the Block Step that [Unblockable] writes
+                    // on the same matcher (ADR-0085), which is no [When Attacking] ability.
+                    let ends_the_block_step = |event: &Event| {
+                        matches!(event, Event::PlayerStateChanged { state, value, .. }
+                            if state.as_str() == "block_step_over"
+                                && *value == FieldValue::Bool(true))
+                    };
                     let fired = trace
                         .events()
                         .iter()
-                        .position(|event| matches!(event, Event::ItemPushed { .. }))
-                        .is_some_and(|push| trace.events().len() > push.saturating_add(1));
+                        .skip_while(|event| !matches!(event, Event::ItemPushed { .. }))
+                        .skip(1)
+                        .any(|event| !ends_the_block_step(event));
+                    unblockable_battle = is_unblockable(attacker);
+                    assert_eq!(
+                        trace.events().iter().any(ends_the_block_step),
+                        unblockable_battle,
+                        "seed {:?}, step {step}: an `attack` ends the Block Step exactly when its \
+                         attacker is [Unblockable]",
+                        game.record.seed()
+                    );
+                    let had_a_blocker = zones.iter().any(|(card, zone)| {
+                        zone.as_str() == "character_area"
+                            && owners.get(card) != Some(&player)
+                            && !rested.contains(card)
+                            && has(card, "blocker")
+                    });
+                    used.unblockable_attacks_with_an_active_blocker +=
+                        usize::from(unblockable_battle && had_a_blocker);
                     if facts(attacker).0 {
                         used.when_attacking_fired_by_leader += usize::from(fired);
                     } else {
@@ -601,6 +777,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                         used.rush_attacks_on_the_turn_of_play += usize::from(
                             definitions[attacker].as_str() == "spark_hound"
                                 && recently_played.contains(attacker),
+                        );
+                        used.rush_character_attacks_on_the_turn_of_play += usize::from(
+                            has(attacker, "rush_character") && recently_played.contains(attacker),
                         );
                     }
                 }
@@ -620,6 +799,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 }
                 "counter" => {
                     used.counters += 1;
+                    used.counters_against_unblockable_attacks += usize::from(unblockable_battle);
                     used.blocks_followed_by_counters += usize::from(blocked_uncountered);
                     blocked_uncountered = false;
                     let ended_the_step = trace.events().iter().any(|event| {
@@ -631,7 +811,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                         zone.as_str() == "character_area"
                             && owners.get(card) == Some(&player)
                             && !rested.contains(card)
-                            && is_blocker(card)
+                            && has(card, "blocker")
                     });
                     used.counters_that_ended_the_block_step +=
                         usize::from(ended_the_step && had_a_blocker);
@@ -702,7 +882,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
             }
         }
     }
-    used
+    (used, failures)
 }
 
 /// The Characters that are K.O.'d in one transition, read from its Events and not from their
@@ -1125,7 +1305,9 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.round_trips += 1;
                 play.failures
                     .extend(record_round_trip_failure(&ruleset, &game.record));
-                play.used.counts.add(leader_use(&ruleset, &game));
+                let (counts, hit_failures) = leader_use(&ruleset, &game);
+                play.used.counts.add(counts);
+                play.failures.extend(hit_failures);
                 play.failures.extend(
                     given_don_failure(&ruleset, &game.state)
                         .map(|failure| format!("seed {seed}: {failure}")),
@@ -1365,6 +1547,28 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ("stages_replaced", used.stages_replaced),
         ("phase_activates_by_stage", used.phase_activates_by_stage),
         ("stage_modifier_attacks", used.stage_modifier_attacks),
+        (
+            "double_attack_hits_on_two_or_more_life_cards",
+            used.double_attack_hits_on_two_or_more_life_cards,
+        ),
+        (
+            "double_attack_hits_on_exactly_one_life_card",
+            used.double_attack_hits_on_exactly_one_life_card,
+        ),
+        ("life_cards_banished", used.life_cards_banished),
+        ("banish_double_attack_hits", used.banish_double_attack_hits),
+        (
+            "unblockable_attacks_with_an_active_blocker",
+            used.unblockable_attacks_with_an_active_blocker,
+        ),
+        (
+            "counters_against_unblockable_attacks",
+            used.counters_against_unblockable_attacks,
+        ),
+        (
+            "rush_character_attacks_on_the_turn_of_play",
+            used.rush_character_attacks_on_the_turn_of_play,
+        ),
     ] {
         assert!(
             count >= 1,
@@ -1373,7 +1577,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     }
     // No attack Fizzles (ADR-0075): the open item of ADR-0074 stays open until a catalog lets a
     // bound card leave while the window `battle` is open.
-    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v7");
+    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v8");
     // Every Game ends in a Loss, by one reason, and none is drawn.
     assert_eq!(life_out, used.life_out_losses);
     assert_eq!(deck_out, used.deck_out_losses);
@@ -1383,49 +1587,49 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0084 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0085 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            character_plays: 13196,
-            character_attacks_character: 5937,
-            character_attacks_leader: 10372,
-            leader_attacks_character: 3754,
-            leader_attacks_leader: 6440,
-            ties: 3989,
-            failed_attacks: 11845,
-            life_cards_moved: 7181,
-            don_given_to_leader: 26213,
-            don_given_to_character: 44957,
-            given_don_decided_attacks: 3604,
-            hosts_with_given_don_defeated: 4647,
-            given_don_returned_at_refresh: 51932,
-            blocks: 1118,
+            character_plays: 12256,
+            character_attacks_character: 5162,
+            character_attacks_leader: 9537,
+            leader_attacks_character: 3334,
+            leader_attacks_leader: 6256,
+            ties: 3822,
+            failed_attacks: 10873,
+            life_cards_moved: 7099,
+            don_given_to_leader: 24780,
+            don_given_to_character: 40944,
+            given_don_decided_attacks: 3418,
+            hosts_with_given_don_defeated: 4199,
+            given_don_returned_at_refresh: 47514,
+            blocks: 935,
             // Ticket [72] (ADR-0083): the two counts of the Block Step. Every count of this list is
-            // re-measured over v7 (ADR-0084).
-            blocks_followed_by_counters: 432,
-            counters_that_ended_the_block_step: 1303,
-            counters: 21238,
-            counter_decided_battles: 4844,
+            // re-measured over v8 (ADR-0085).
+            blocks_followed_by_counters: 363,
+            counters_that_ended_the_block_step: 1101,
+            counters: 20043,
+            counter_decided_battles: 4644,
             // Ticket [66]: the counts of abilities (ADR-0075); ticket [72] adds those of a Character
             // that leaves the Character area (ADR-0083).
-            on_play_fired: 1258,
-            when_attacking_fired_by_leader: 2739,
-            when_attacking_fired_by_character: 527,
-            ko_fired_after_a_battle: 70,
-            ko_fired_after_an_effect: 7,
-            characters_returned_to_the_hand: 225,
-            returned_characters_played_again: 54,
-            characters_trashed_without_a_ko: 797,
+            on_play_fired: 1194,
+            when_attacking_fired_by_leader: 2365,
+            when_attacking_fired_by_character: 392,
+            ko_fired_after_a_battle: 64,
+            ko_fired_after_an_effect: 10,
+            characters_returned_to_the_hand: 227,
+            returned_characters_played_again: 60,
+            characters_trashed_without_a_ko: 664,
             on_ko_not_woken: 45,
-            own_turn_attacks: 723,
-            rush_attacks_on_the_turn_of_play: 332,
+            own_turn_attacks: 645,
+            rush_attacks_on_the_turn_of_play: 311,
             // Ticket [67]: the counts of Main-phase abilities (ADR-0076).
-            phase_activates_by_leader: 2128,
-            phase_activates_by_character: 858,
-            once_per_turn_reused_on_a_later_turn: 1326,
+            phase_activates_by_leader: 2054,
+            phase_activates_by_character: 819,
+            once_per_turn_reused_on_a_later_turn: 1282,
             fizzled_attacks: 0,
             life_out_losses: 1000,
             // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
@@ -1434,17 +1638,25 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             deck_out_losses: 0,
             // Ticket [70] (ADR-0081): the Start phase is three phases, each begun once for each Turn
             // of each Game.
-            refresh_phases: 19317,
-            draw_phases: 19317,
-            don_phases: 19317,
+            refresh_phases: 18364,
+            draw_phases: 18364,
+            don_phases: 18364,
             // Ticket [73] (ADR-0084): the counts of the Character limit and of Stage cards.
-            characters_trashed_for_the_limit: 619,
-            stage_plays: 2510,
-            stages_replaced: 951,
-            phase_activates_by_stage: 1481,
-            stage_modifier_attacks: 4031,
+            characters_trashed_for_the_limit: 480,
+            stage_plays: 2274,
+            stages_replaced: 816,
+            phase_activates_by_stage: 1260,
+            stage_modifier_attacks: 3366,
+            // Ticket [74] (ADR-0085): the counts of the attack keywords.
+            double_attack_hits_on_two_or_more_life_cards: 453,
+            double_attack_hits_on_exactly_one_life_card: 145,
+            life_cards_banished: 466,
+            banish_double_attack_hits: 135,
+            unblockable_attacks_with_an_active_blocker: 66,
+            counters_against_unblockable_attacks: 429,
+            rush_character_attacks_on_the_turn_of_play: 70,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0084's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0085's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.

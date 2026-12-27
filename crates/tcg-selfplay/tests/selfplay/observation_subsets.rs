@@ -626,7 +626,8 @@ fn duel_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
 
 /// What the Leader Games of the subset hid and revealed (ADR-0069): the Life area is hidden for both
 /// Players, so a card that moves into it or out of it is an unseen move to a Viewer that does not
-/// own the hand, and comes into sight when it enters its owner's hand.
+/// own the hand, and comes into sight when it enters its owner's hand, or the trash, where [Banish]
+/// sends it and both Players see it (ADR-0085).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct LeaderObservationCoverage {
     /// `UnseenCardMoved` Observed Events into the Life area, over both Viewers: the Life cards dealt
@@ -635,9 +636,12 @@ struct LeaderObservationCoverage {
     /// `UnseenCardMoved` Observed Events from the Life area to a hand: the Viewer is not the owner
     /// of the card that a hit moved.
     life_cards_moved_to_a_hand_unseen: usize,
-    /// `CardMovedIntoSight` Observed Events from the Life area: the owner sees the card enter its
-    /// hand.
+    /// `CardMovedIntoSight` Observed Events from the Life area to a hand: the owner sees the card
+    /// enter its hand.
     life_cards_moved_into_sight: usize,
+    /// `CardMovedIntoSight` Observed Events from the Life area to the trash, over both Viewers: each
+    /// banished Life card counts twice.
+    life_cards_banished_into_sight: usize,
 }
 
 impl AddAssign for LeaderObservationCoverage {
@@ -645,6 +649,7 @@ impl AddAssign for LeaderObservationCoverage {
         self.life_cards_dealt_unseen += other.life_cards_dealt_unseen;
         self.life_cards_moved_to_a_hand_unseen += other.life_cards_moved_to_a_hand_unseen;
         self.life_cards_moved_into_sight += other.life_cards_moved_into_sight;
+        self.life_cards_banished_into_sight += other.life_cards_banished_into_sight;
     }
 }
 
@@ -654,17 +659,29 @@ fn leader_coverage(
     used: &mut LeaderObservationCoverage,
 ) {
     let life = tcg_engine::ruleset_definition::ZoneId::new("life_area");
+    let hand = tcg_engine::ruleset_definition::ZoneId::new("hand");
+    let trash = tcg_engine::ruleset_definition::ZoneId::new("trash");
     walk_observed(ruleset, game, |_, events, _| {
         for event in events {
             match event {
                 ObservedEvent::UnseenCardMoved { to, .. } if to == &life => {
                     used.life_cards_dealt_unseen += 1;
                 }
-                ObservedEvent::UnseenCardMoved { from, .. } if from == &life => {
+                ObservedEvent::UnseenCardMoved { from, to, .. } if from == &life => {
+                    assert_eq!(to, &hand, "a Life card moves unseen only into a hand");
                     used.life_cards_moved_to_a_hand_unseen += 1;
                 }
-                ObservedEvent::CardMovedIntoSight { from, .. } if from == &life => {
+                ObservedEvent::CardMovedIntoSight { from, to, .. }
+                    if from == &life && to == &hand =>
+                {
                     used.life_cards_moved_into_sight += 1;
+                }
+                ObservedEvent::CardMovedIntoSight { from, to, .. } if from == &life => {
+                    assert_eq!(
+                        to, &trash,
+                        "a Life card comes into sight in a hand or the trash"
+                    );
+                    used.life_cards_banished_into_sight += 1;
                 }
                 _ => {}
             }
@@ -722,6 +739,10 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
                 "life_cards_moved_into_sight",
                 used.life_cards_moved_into_sight,
             ),
+            (
+                "life_cards_banished_into_sight",
+                used.life_cards_banished_into_sight,
+            ),
         ],
     );
     // Each of the 100 Games deals 4 + 5 Life cards, and each of the two Viewers sees every one of
@@ -734,9 +755,10 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_moved_to_a_hand_unseen: 724,
-            life_cards_moved_into_sight: 724,
+            life_cards_moved_to_a_hand_unseen: 639,
+            life_cards_moved_into_sight: 639,
+            life_cards_banished_into_sight: 132,
         },
-        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0084's table"
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0085's table"
     );
 }
