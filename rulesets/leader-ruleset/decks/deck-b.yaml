@@ -6,6 +6,9 @@
 # `tinker_mole` and two of the three `briar_stag` for `rune_scribe`, in place.
 # Version 6 (ADR-0083) swaps two copies of `reed_heron` and two of `ridge_bear` for `harbor_crane` and `pyre_keeper`.
 # Version 7 (ADR-0084) swaps two copies of `mist_lynx` and two of `glacier_elk` for the Stages `banner_hall` and `archive_tower`.
+# Version 8 (ADR-0085) swaps two copies of `thistle_fox` and one each of `dusk_moth`, `ember_ox`, `cinder_wyrm`,
+# `hollow_titan`, `lantern_newt` and `pebble_imp` for two each of `mist_adder`, `cinder_shrike`, `dune_jackal` and
+# `twin_boar`.
 
 inputs:
   - input: leader
@@ -13,22 +16,21 @@ inputs:
       - { card: keeper_odran, count: 1 }
   - input: main_deck
     cards:
-      - { card: pebble_imp,    count: 3 }
-      - { card: thistle_fox,   count: 2 }
-      - { card: dusk_moth,     count: 3 }
+      - { card: pebble_imp,    count: 2 }
+      - { card: dusk_moth,     count: 2 }
       - { card: tinker_mole,   count: 2 }
       - { card: reed_heron,    count: 1 }
-      - { card: lantern_newt,  count: 2 }
+      - { card: lantern_newt,  count: 1 }
       - { card: briar_stag,    count: 1 }
       - { card: rune_scribe,   count: 2 }
       - { card: quartz_golem,  count: 2 }
       - { card: mist_lynx,     count: 1 }
       - { card: ridge_bear,    count: 1 }
-      - { card: ember_ox,      count: 2 }
+      - { card: ember_ox,      count: 1 }
       - { card: glacier_elk,   count: 2 }
-      - { card: cinder_wyrm,   count: 2 }
+      - { card: cinder_wyrm,   count: 1 }
       - { card: thunder_roc,   count: 2 }
-      - { card: hollow_titan,  count: 2 }
+      - { card: hollow_titan,  count: 1 }
       - { card: spark_hound,   count: 2 }
       - { card: herald_finch,  count: 2 }
       - { card: grave_beetle,  count: 2 }
@@ -39,6 +41,10 @@ inputs:
       - { card: pyre_keeper,   count: 2 }
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
+      - { card: mist_adder,    count: 2 }
+      - { card: cinder_shrike, count: 2 }
+      - { card: dune_jackal,   count: 2 }
+      - { card: twin_boar,     count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }
