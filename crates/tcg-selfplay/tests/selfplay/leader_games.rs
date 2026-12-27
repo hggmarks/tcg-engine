@@ -1485,8 +1485,9 @@ const SHORT_MAIN_DECK: [(&str, u32); 7] = [
 
 /// A deck-out over Seeds (ADR-0083). The shipped decks of 50 cards give none over the pinned Seeds,
 /// so this plays the real Leader Ruleset with one edit of its text, a main deck of 25 cards, over
-/// the shipped catalog, with the same engine Invariants and the same three checks of the Leader
-/// Games. Every Game ends, none is drawn, and the count of deck-outs is pinned.
+/// the shipped catalog, with the same engine Invariants and the same four checks of the Leader
+/// Games, that of the limits of Characters and Stage cards included. Every Game ends, none is drawn,
+/// and the count of deck-outs is pinned.
 #[test]
 fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100() {
     let text = edit(
