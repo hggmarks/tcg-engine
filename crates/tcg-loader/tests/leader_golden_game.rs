@@ -467,7 +467,8 @@ fn the_given_don_cards_match_their_hosts_after_every_step_of_the_leader_golden_g
                 .catalog()
                 .card(card.definition())
                 .expect("the card is in the catalog");
-            if definition.card_type().as_str() == "don" {
+            // A DON!! card and a Stage host nothing.
+            if matches!(definition.card_type().as_str(), "don" | "stage") {
                 continue;
             }
             let (Some(FieldValue::Int(given)), Some(FieldValue::Int(added))) =
