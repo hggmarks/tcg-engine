@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 5,
-    "content_hash": "ec672acae2df8f70977b5a512da4918fc0b163e31f87f695ce83660bbe367c8f"
+    "version": 6,
+    "content_hash": "df1ab628cf8927486212e623ce85ebcab3ba79573290a5cbd7edad6faf4cd114"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 5,
-    "content_hash": "24df9c4d82ef701783bb40f723de2ba38190b6d1121ca1620523e4c2ed6dc77c"
+    "ruleset_version": 6,
+    "content_hash": "740bef8b3d553d8d5345620a89f46bce485309d379cc176dbe9959cec24e0490"
   },
   "decks": [
     {
@@ -47,7 +47,7 @@
             },
             {
               "card": "lantern_newt",
-              "count": 3
+              "count": 1
             },
             {
               "card": "rune_scribe",
@@ -71,7 +71,7 @@
             },
             {
               "card": "cinder_wyrm",
-              "count": 3
+              "count": 1
             },
             {
               "card": "glacier_elk",
@@ -103,6 +103,14 @@
             },
             {
               "card": "banner_squire",
+              "count": 2
+            },
+            {
+              "card": "harbor_crane",
+              "count": 2
+            },
+            {
+              "card": "pyre_keeper",
               "count": 2
             }
           ]
@@ -150,7 +158,7 @@
             },
             {
               "card": "reed_heron",
-              "count": 3
+              "count": 1
             },
             {
               "card": "lantern_newt",
@@ -174,7 +182,7 @@
             },
             {
               "card": "ridge_bear",
-              "count": 3
+              "count": 1
             },
             {
               "card": "ember_ox",
@@ -219,6 +227,14 @@
             {
               "card": "banner_squire",
               "count": 2
+            },
+            {
+              "card": "harbor_crane",
+              "count": 2
+            },
+            {
+              "card": "pyre_keeper",
+              "count": 2
             }
           ]
         },
@@ -234,7 +250,7 @@
       ]
     }
   ],
-  "seed": "19",
+  "seed": "161",
   "actions": [
     {
       "kind": "declared",
@@ -274,7 +290,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 24
+          "card": 20
         }
       ]
     },
@@ -291,7 +307,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 89
+          "card": 85
         }
       ]
     },
@@ -308,7 +324,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 36
+          "card": 31
         }
       ]
     },
@@ -338,7 +354,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 24
+          "card": 20
         },
         {
           "kind": "card",
@@ -363,7 +379,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 91
+          "card": 88
         }
       ]
     },
@@ -374,7 +390,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 89
+          "card": 85
         },
         {
           "kind": "card",
@@ -389,7 +405,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 17
+          "card": 14
         }
       ]
     },
@@ -412,7 +428,7 @@
         },
         {
           "kind": "card",
-          "card": 89
+          "card": 85
         }
       ]
     },
@@ -448,7 +464,7 @@
         },
         {
           "kind": "card",
-          "card": 89
+          "card": 85
         }
       ]
     },
@@ -463,7 +479,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 24
+          "card": 20
         },
         {
           "kind": "card",
@@ -478,7 +494,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 91
+          "card": 88
         }
       ]
     },
@@ -497,7 +513,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 36
+          "card": 31
         },
         {
           "kind": "card",
@@ -553,7 +569,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 24
+          "card": 20
         },
         {
           "kind": "card",

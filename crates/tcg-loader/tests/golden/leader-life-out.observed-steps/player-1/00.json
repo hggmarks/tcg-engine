@@ -725,7 +725,7 @@
       "player": 1,
       "from": "deck",
       "to": "hand",
-      "definition": "thistle_fox",
+      "definition": "herald_finch",
       "state": [
         {
           "state": "tapped",
@@ -757,6 +757,13 @@
         },
         {
           "state": "ability_used",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "knocked_out",
           "value": {
             "kind": "bool",
             "value": false
@@ -767,51 +774,6 @@
     {
       "kind": "card_moved_into_sight",
       "card": 3,
-      "player": 1,
-      "from": "deck",
-      "to": "hand",
-      "definition": "mist_lynx",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
-    },
-    {
-      "kind": "card_moved_into_sight",
-      "card": 4,
       "player": 1,
       "from": "deck",
       "to": "hand",
@@ -851,16 +813,23 @@
             "kind": "bool",
             "value": false
           }
+        },
+        {
+          "state": "knocked_out",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
         }
       ]
     },
     {
       "kind": "card_moved_into_sight",
-      "card": 5,
+      "card": 4,
       "player": 1,
       "from": "deck",
       "to": "hand",
-      "definition": "mist_lynx",
+      "definition": "pyre_keeper",
       "state": [
         {
           "state": "tapped",
@@ -896,12 +865,19 @@
             "kind": "bool",
             "value": false
           }
+        },
+        {
+          "state": "knocked_out",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
         }
       ]
     },
     {
       "kind": "card_moved_into_sight",
-      "card": 6,
+      "card": 5,
       "player": 1,
       "from": "deck",
       "to": "hand",
@@ -937,6 +913,65 @@
         },
         {
           "state": "ability_used",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "knocked_out",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 6,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "rune_scribe",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "ability_used",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "knocked_out",
           "value": {
             "kind": "bool",
             "value": false
@@ -1068,7 +1103,7 @@
             }
           },
           {
-            "state": "blocked",
+            "state": "block_step_over",
             "value": {
               "kind": "bool",
               "value": false
@@ -1101,7 +1136,7 @@
             }
           },
           {
-            "state": "blocked",
+            "state": "block_step_over",
             "value": {
               "kind": "bool",
               "value": false
@@ -1307,7 +1342,7 @@
       {
         "card": 2,
         "owner": 1,
-        "definition": "thistle_fox",
+        "definition": "herald_finch",
         "state": [
           {
             "state": "tapped",
@@ -1339,6 +1374,13 @@
           },
           {
             "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -1349,49 +1391,6 @@
       },
       {
         "card": 3,
-        "owner": 1,
-        "definition": "mist_lynx",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 4,
         "owner": 1,
         "definition": "ember_ox",
         "state": [
@@ -1429,14 +1428,21 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "knocked_out",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
       },
       {
-        "card": 5,
+        "card": 4,
         "owner": 1,
-        "definition": "mist_lynx",
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -1472,12 +1478,19 @@
               "kind": "bool",
               "value": false
             }
+          },
+          {
+            "state": "knocked_out",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
           }
         ],
         "face": "up"
       },
       {
-        "card": 6,
+        "card": 5,
         "owner": 1,
         "definition": "glacier_elk",
         "state": [
@@ -1511,6 +1524,63 @@
           },
           {
             "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "knocked_out",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
+        "owner": 1,
+        "definition": "rune_scribe",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -1561,7 +1631,7 @@
     {
       "card": 2,
       "field": "cost",
-      "value": "1"
+      "value": "2"
     },
     {
       "card": 2,
@@ -1576,12 +1646,12 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "3"
+      "value": "4"
     },
     {
       "card": 3,
       "field": "power",
-      "value": "5000"
+      "value": "6000"
     },
     {
       "card": 3,
@@ -1596,7 +1666,7 @@
     {
       "card": 4,
       "field": "power",
-      "value": "6000"
+      "value": "5000"
     },
     {
       "card": 4,
@@ -1606,7 +1676,7 @@
     {
       "card": 5,
       "field": "cost",
-      "value": "3"
+      "value": "5"
     },
     {
       "card": 5,
@@ -1616,22 +1686,22 @@
     {
       "card": 5,
       "field": "counter",
-      "value": "1000"
+      "value": "0"
     },
     {
       "card": 6,
       "field": "cost",
-      "value": "5"
+      "value": "3"
     },
     {
       "card": 6,
       "field": "power",
-      "value": "5000"
+      "value": "3000"
     },
     {
       "card": 6,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     }
   ],
   "legal_actions": []
