@@ -362,6 +362,56 @@ fn an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise() {
     assert!(game.state.stack().is_empty());
 }
 
+// ---- an [On Play] with no Candidate
+
+#[test]
+fn a_pyre_keeper_with_no_character_of_cost_2_or_less_asks_nothing_and_draws_nothing() {
+    let (ruleset, decks) = fixture();
+    let mut game = Game::new(&ruleset, &decks);
+    let ox = game.bring("ember_ox", 0, "character_area");
+    let beetle = game.bring("grave_beetle", 1, "character_area");
+    let keeper = game.bring("pyre_keeper", 0, "hand");
+    // With the 1 of Turn 1, the 4 DON!! cards it costs.
+    game.add_don(0, 3);
+    let paid = game.zone(0, "cost_area");
+
+    // The ox (cost 4), the keeper itself (cost 4) and the opponent's beetle are no Candidates, so
+    // the rest of the `do` is skipped (ADR-0034): no card is trashed and none is drawn.
+    let mut expected: Vec<Event> = paid.iter().map(|&don| set(don, "tapped", true)).collect();
+    expected.extend([
+        moved(keeper, 0, "hand", "character_area"),
+        set(keeper, "recently_played", true),
+    ]);
+    assert_eq!(game.act(play(keeper)), expected);
+    assert_eq!(game.zone(0, "character_area"), vec![ox, keeper]);
+    assert_eq!(game.zone(1, "character_area"), vec![beetle]);
+    assert!(game.zone(0, "hand").is_empty());
+    assert!(game.legal().contains(&declared(0, "pass_turn", &[])));
+}
+
+#[test]
+fn a_harbor_crane_with_no_character_of_cost_3_or_less_asks_nothing() {
+    let (ruleset, decks) = fixture();
+    let mut game = Game::new(&ruleset, &decks);
+    let ox = game.bring("ember_ox", 0, "character_area");
+    let beetle = game.bring("grave_beetle", 1, "character_area");
+    let crane = game.bring("harbor_crane", 0, "hand");
+    game.add_don(0, 3);
+    let paid = game.zone(0, "cost_area");
+
+    // The ox and the crane itself cost 4, and the beetle is the opponent's.
+    let mut expected: Vec<Event> = paid.iter().map(|&don| set(don, "tapped", true)).collect();
+    expected.extend([
+        moved(crane, 0, "hand", "character_area"),
+        set(crane, "recently_played", true),
+    ]);
+    assert_eq!(game.act(play(crane)), expected);
+    assert_eq!(game.zone(0, "character_area"), vec![ox, crane]);
+    assert_eq!(game.zone(1, "character_area"), vec![beetle]);
+    assert!(game.zone(0, "hand").is_empty());
+    assert!(game.legal().contains(&declared(0, "pass_turn", &[])));
+}
+
 // ---- a new card
 
 #[test]

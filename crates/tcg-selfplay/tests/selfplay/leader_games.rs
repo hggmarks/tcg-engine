@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
+use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, StackSource};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -21,8 +22,8 @@ use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
     declared, digest_line, edit, fnv1a, leader, leader_decks, pin_difference,
-    record_round_trip_failure, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START,
-    LEADER_DECK_A, LEADER_DECK_B, MAX_STEPS,
+    record_round_trip_failure, ruleset_from, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET,
+    FNV_START, LEADER_CATALOG, LEADER_DECK_A, LEADER_DECK_B, LEADER_RULESET, MAX_STEPS,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, every_range, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -827,8 +828,9 @@ fn given_don_failure(
 /// The Invariant of the Battle (ADR-0074, ADR-0083): a Game that has ended has no Battle going on,
 /// so every Player's `attacking`, `block_step_over` and `battle_bonus` are at their init values in
 /// the final GameState. The one exception is a Game that ended in an `attack` itself, by the
-/// attacker's [When Attacking] draw of their last deck card: that attack never resolves, so the
-/// attacker's `attacking` stays true. `None` when it holds.
+/// attacker's [When Attacking] draw of their last deck card: the last Action is that `attack` and
+/// the only Loss is the attacker's `deck_out`. That attack never resolves, so the attacker's
+/// `attacking` stays true. `None` when it holds.
 fn battle_failure(
     last: Option<&Action>,
     state: &tcg_engine::declarative::GameState,
@@ -843,7 +845,13 @@ fn battle_failure(
     };
     let attacker = last
         .and_then(declared)
-        .and_then(|(player, id, _)| (id.as_str() == "attack").then_some(player));
+        .and_then(|(player, id, _)| (id.as_str() == "attack").then_some(player))
+        .filter(|&player| {
+            state.outcome().is_some_and(|outcome| {
+                matches!(outcome.losses(), [loss]
+                    if loss.player == player && loss.reason.as_str() == "deck_out")
+            })
+        });
     for &player in state.player_order().players() {
         let rest = (
             read(player, "attacking"),
@@ -1060,7 +1068,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
 
     // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
     // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
-    // is not on the list: the shipped decks give no deck-out over these Seeds (ADR-0083).
+    // is not on the list: the shipped decks give no deck-out over these Seeds, and
+    // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100` covers it
+    // (ADR-0083).
     for (name, count) in [
         ("character_plays", used.character_plays),
         (
@@ -1200,6 +1210,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             once_per_turn_reused_on_a_later_turn: 1309,
             fizzled_attacks: 0,
             life_out_losses: 1000,
+            // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
+            // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100`
+            // (ADR-0083).
             deck_out_losses: 0,
             // Ticket [70] (ADR-0081): the Start phase is three phases. Each began as often as the
             // Start phase did on v4, once for each Turn of each Game.
@@ -1233,6 +1246,87 @@ fn regenerate_leader_self_play_digests() {
         text.push_str(&digest_line(seed, &game));
     }
     std::fs::write(DIGESTS_PATH, text).expect("the Leader self-play pin is written");
+}
+
+/// The main deck of both Players in the deck-out Games: 25 shipped cards, most of which draw.
+const SHORT_MAIN_DECK: [(&str, u32); 7] = [
+    ("herald_finch", 4),
+    ("pyre_keeper", 4),
+    ("raider_wolf", 4),
+    ("harbor_crane", 4),
+    ("tinker_mole", 4),
+    ("pebble_imp", 4),
+    ("thistle_fox", 1),
+];
+
+/// A deck-out over Seeds (ADR-0083). The shipped decks of 50 cards give none over the pinned Seeds,
+/// so this plays the real Leader Ruleset with one edit of its text, a main deck of 25 cards, over
+/// the shipped catalog, with the same engine Invariants and the same three checks of the Leader
+/// Games. Every Game ends, none is drawn, and the count of deck-outs is pinned.
+#[test]
+fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100() {
+    let text = edit(
+        LEADER_RULESET,
+        "size: 50, max_copies: 4",
+        "size: 25, max_copies: 4",
+    );
+    let ruleset = ruleset_from(&text, LEADER_CATALOG);
+    let main_deck: String = SHORT_MAIN_DECK
+        .iter()
+        .map(|(id, count)| format!("      - {{ card: {id}, count: {count} }}\n"))
+        .collect();
+    let decks: Vec<DeckList> = ["marshal_veyra", "keeper_odran"]
+        .iter()
+        .map(|leader| {
+            let yaml = format!(
+                "inputs:
+  - input: leader
+    cards:
+      - {{ card: {leader}, count: 1 }}
+  - input: main_deck
+    cards:
+{main_deck}  - input: don_deck
+    cards:
+      - {{ card: don, count: 10 }}
+"
+            );
+            load_deck_list(ruleset.definition(), ruleset.catalog(), &yaml)
+                .expect("the short deck is legal")
+        })
+        .collect();
+
+    let mut failures = Vec::new();
+    let (mut deck_out, mut life_out, mut drawn) = (0, 0, 0);
+    for seed in 0..100 {
+        let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly)
+            .unwrap_or_else(|failure| panic!("{failure}"));
+        failures.extend(
+            given_don_failure(&ruleset, &game.state)
+                .into_iter()
+                .chain(battle_failure(game.record.actions().last(), &game.state))
+                .chain(new_card_failures(&game))
+                .map(|failure| format!("seed {seed}: {failure}")),
+        );
+        match game.state.outcome() {
+            None => failures.push(format!("seed {seed}: the Game has no Terminal Outcome")),
+            Some(outcome) => {
+                drawn += usize::from(outcome.is_drawn_game());
+                for loss in outcome.losses() {
+                    match loss.reason.as_str() {
+                        "deck_out" => deck_out += 1,
+                        "life_out" => life_out += 1,
+                        other => failures.push(format!("seed {seed}: unknown reason `{other}`")),
+                    }
+                }
+            }
+        }
+    }
+    println!("main deck of 25, Seeds 0..100: {deck_out} deck_out losses, {life_out} life_out");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(drawn, 0, "no Game is drawn");
+    assert_eq!(deck_out + life_out, 100, "every Game ends in one Loss");
+    assert!(deck_out >= 1, "no Game ended by a deck-out");
+    assert_eq!(deck_out, 79, "the deck-outs over Seeds 0..100 are pinned");
 }
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A
