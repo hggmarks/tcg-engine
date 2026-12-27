@@ -97,7 +97,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 3-2-4 | A shuffle puts the deck in a random order | done | [63] #166 | `create_game::game_creation_shuffles_the_main_deck_with_the_random_state` |
 | 3-3-1 | The DON!! deck starts in its own area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 3-3-2 | The DON!! deck is an open area | different on purpose | [63] #166 | Our DON!! deck is a hidden zone. Its cards are all alike and their number is public, so nothing is kept from a Player. |
-| 3-3-3 | DON!! cards leave their deck one at a time | done | [63] #166 | `leader_ruleset::a_player_who_draws_from_an_empty_deck_loses_by_deck_out` |
+| 3-3-3 | DON!! cards leave their deck one at a time | done | [63] #166 | `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out` |
 | 3-4-1 | Drawn cards go to the hand | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 3-4-2 | A hand is seen by its owner only | done | [65] #168 | `leader_ruleset::a_life_card_that_is_hit_comes_into_sight_of_its_owner_only` |
 | 3-5-1 | Defeated and used cards go to the trash (Event cards come with [76]) | done | [65] #168 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
