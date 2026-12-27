@@ -602,7 +602,8 @@ fn named_card(argument: TakenArgument) -> ObservedCard {
 
 /// Asserts that the Visible Cards of `step` are the cards of the zones it sees, that there is no
 /// Concealed Card, and that every card the step's lists and its Taken Action name is a Visible
-/// Card.
+/// Card, but for one: the card an Answer chose that the step's events moved out of sight, a
+/// Character `harbor_crane` returned to the other Player's Hand (ADR-0083).
 fn assert_only_visible_cards_are_named(step: &ObservedStep) {
     let mut in_seen_zones = BTreeSet::new();
     for &player in step.state.players() {
@@ -638,7 +639,15 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
         Some(TakenAction::Answer {
             answer: ObservedAnswer::Card(argument),
             ..
-        }) => named.push(named_card(*argument)),
+        }) => {
+            let chosen = named_card(*argument);
+            let returned_out_of_sight = step.events.iter().any(|event| {
+                matches!(event, ObservedEvent::CardMovedOutOfSight { card, .. } if *card == chosen)
+            });
+            if !returned_out_of_sight {
+                named.push(chosen);
+            }
+        }
         Some(TakenAction::Answer { .. } | TakenAction::Pass { .. }) | None => {}
     }
     named.extend(step.derived_reads.iter().map(|(card, _, _)| *card));
@@ -653,8 +662,9 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
     }
 }
 
-/// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], and that a
-/// card of the Human Seat's Life area is named only as it goes to the Hand.
+/// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], that a card
+/// of the Human Seat's Life area is named only as it goes to the Hand, and that a card leaves sight
+/// only as a Character of the other Player returned to their Hand (ADR-0083).
 fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
     let unseen = unseen_zones(human);
     let hidden = |player: PlayerId, name: &str| unseen.contains(&(player, name));
@@ -680,8 +690,16 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
             ObservedEvent::ZoneShuffled { player, zone, .. } => {
                 assert!(!hidden(*player, zone.as_str()), "{event:?}");
             }
-            ObservedEvent::CardMovedOutOfSight { .. }
-            | ObservedEvent::CardMovedFaceDown { .. }
+            ObservedEvent::CardMovedOutOfSight {
+                player, from, to, ..
+            } => {
+                assert_eq!(
+                    (*player, from.as_str(), to.as_str()),
+                    (opponent_of(human), "character_area", "hand"),
+                    "{event:?}"
+                );
+            }
+            ObservedEvent::CardMovedFaceDown { .. }
             | ObservedEvent::CardMovedFaceDownIntoSight { .. }
             | ObservedEvent::ConcealedCardMovedIntoSight { .. }
             | ObservedEvent::CardMovedFaceDownConcealed { .. }
@@ -700,6 +718,7 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
 fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_hand() {
     // What the run must have seen, so that it cannot pass for having had nothing to hide.
     let (mut own_life_taken, mut opponents_life_taken, mut opponents_hand) = (0, 0, 0);
+    let mut returned_out_of_sight = 0;
     for seed in GAME_SEEDS {
         for seat in 0..2_u32 {
             let human = PlayerId(seat);
@@ -737,6 +756,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                         {
                             opponents_life_taken += 1;
                         }
+                        ObservedEvent::CardMovedOutOfSight { .. } => returned_out_of_sight += 1,
                         _ => {}
                     }
                 }
@@ -748,6 +768,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     assert!(own_life_taken >= 1);
     assert!(opponents_life_taken >= 1);
     assert!(opponents_hand >= 1);
+    assert!(returned_out_of_sight >= 1);
 }
 
 // ---- the check page
