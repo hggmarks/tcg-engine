@@ -409,7 +409,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
             .and_then(|definition| definition.field(&FieldName::new("blocker")))
             == Some(&FieldValue::Bool(true))
     };
-    for (action, trace) in game.record.actions().iter().zip(&game.traces) {
+    for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
         if let Action::Activate { card, .. } = action {
             // A Phase Activate pushes nothing: no Activate of these Games is taken in a window.
             assert!(
@@ -497,6 +497,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life_area",
                     _ => false,
                 });
+                // The powers recomputed here are those the engine compared (ADR-0084).
+                assert_eq!(
+                    won,
+                    total_power >= defending_power,
+                    "seed {:?}, step {step}: the attack of {total_power} on {defending_power} \
+                     does not end as the recomputed comparison says",
+                    game.record.seed()
+                );
                 used.given_don_decided_attacks += usize::from(
                     attacker_power < defending_power && total_power >= defending_power && won,
                 );

@@ -160,7 +160,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-2-1 | Effects that last until your next Turn end as it starts | deferred | [75] #194 |  |
 | 6-2-2 | Effects at the start of a Turn | deferred | [80] #199 |  |
 | 6-2-3 | Given DON!! cards go back to the cost area | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
-| 6-2-4 | The Turn player's rested cards become active | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
+| 6-2-4 | The Turn player's rested cards become active | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
 | 6-3-1 | The Turn player draws one card, but not on the first Turn of the Game | done | [63] #166 | `leader_golden_game::the_leader_life_out_golden_game_matches_its_snapshot`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-4-1 | Two DON!! cards are placed, and one on the first Turn of the Game | done | [63] #166 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-4-2 | The last DON!! card is placed alone | done | [64] #167 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
@@ -244,7 +244,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (no card in a hand has an effect to use until [76]) | deferred | [76] #195 |  |
 | 8-4-1-3 | Using an effect is: check, pay, resolve | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once`, `leader_main_abilities::a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks` |
 | 8-4-2 | Using an Event card trashes it and carries out its effect | deferred | [76] #195 |  |
-| 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
+| 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
 | 8-4-4 | Choices are made while the effect resolves | deferred | [83] #202 |  |
 | 8-4-4-1 | As many as possible are chosen, up to the number asked | deferred | [83] #202 |  |
 | 8-4-4-2 | A Player may decline to find a card in a secret area | deferred | [83] #202 |  |
