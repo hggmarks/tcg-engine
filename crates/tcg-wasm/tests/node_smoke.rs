@@ -1,9 +1,10 @@
 //! Acceptance test for ticket #143 [60] (ADR-0061): the Node smoke test. It runs only on wasm32,
 //! under `wasm-bindgen-test-runner` and Node (`cargo test -p tcg-wasm --target
 //! wasm32-unknown-unknown --test node_smoke`), and plays a Duel through the real JavaScript
-//! boundary.
+//! boundary. Since ticket #190 [71] (ADR-0082) it plays a Game of the Leader Ruleset too, the one the
+//! check page plays.
 //!
-//! Rust creates the WASM Binding from the shipped Duel files and hands it to a JavaScript function
+//! Rust creates the WASM Binding from the shipped files of the ruleset and hands it to a JavaScript function
 //! that plays the Human Seat with the first Observed Legal Action at every decision, as a page
 //! would. Back in Rust, what JavaScript returns is checked against the same Game driven through
 //! `session::LocalGame` with the same rule.
@@ -24,6 +25,11 @@ const RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-ruleset.
 const CATALOG: &str = include_str!("../../../rulesets/duel-ruleset/duel-catalog.yaml");
 const DECK_A: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-a.yaml");
 const DECK_B: &str = include_str!("../../../rulesets/duel-ruleset/decks/deck-b.yaml");
+
+const LEADER_RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
+const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
+const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 /// The most Actions of the Human Seat the loop takes before it fails instead of hanging.
 const STEP_CAP: u32 = 5_000;
@@ -115,16 +121,23 @@ extern "C" {
 }
 
 fn duel() -> DeclarativeRuleset {
-    let definition = load_ruleset_definition(RULESET).expect("the Duel Ruleset");
-    let catalog = load_card_catalog(&definition, CATALOG).expect("the Duel catalog");
+    ruleset_of(RULESET, CATALOG)
+}
+
+fn ruleset_of(ruleset: &str, catalog: &str) -> DeclarativeRuleset {
+    let definition = load_ruleset_definition(ruleset).expect("a shipped ruleset");
+    let catalog = load_card_catalog(&definition, catalog).expect("its catalog");
     DeclarativeRuleset::new(definition, catalog)
 }
 
 /// The record of the same Game played through the session in Rust, with the same rule: the first
 /// Observed Legal Action at every decision of the Human Seat.
 fn record_of_the_session_played_in_rust() -> String {
-    let mut session =
-        LocalGame::new(RULESET, CATALOG, &[DECK_A, DECK_B], "0", "0").expect("a Local Game");
+    record_of_a_session_of(RULESET, CATALOG, [DECK_A, DECK_B])
+}
+
+fn record_of_a_session_of(ruleset: &str, catalog: &str, decks: [&str; 2]) -> String {
+    let mut session = LocalGame::new(ruleset, catalog, &decks, "0", "0").expect("a Local Game");
     let mut taken = 0_u32;
     loop {
         let mut last = None;
@@ -195,4 +208,53 @@ fn a_local_game_played_from_javascript_reaches_its_terminal_outcome() {
 
     // And it is, byte for byte, the record of the Game played in Rust: the binding adds nothing.
     assert_eq!(record, record_of_the_session_played_in_rust());
+}
+
+#[wasm_bindgen_test]
+fn a_local_game_of_the_leader_ruleset_played_from_javascript_reaches_its_terminal_outcome() {
+    let game = LocalGameBinding::new(
+        LEADER_RULESET,
+        LEADER_CATALOG,
+        vec![LEADER_DECK_A.to_owned(), LEADER_DECK_B.to_owned()],
+        "0",
+        "0",
+    )
+    .expect("a Local Game binding");
+    let returned = play(
+        JsValue::from(game),
+        STEP_CAP,
+        LEADER_RULESET,
+        LEADER_CATALOG,
+        LEADER_DECK_A,
+        LEADER_DECK_B,
+    )
+    .expect("JavaScript played the Game");
+    assert_eq!(returned.length(), 3);
+    let early = returned.get(0).as_string().expect("a string");
+    let record = returned.get(1).as_string().expect("a string");
+    let bad_seed = returned.get(2).as_string().expect("a string");
+
+    let error = read_session_error(&bad_seed).expect("a Session Error document");
+    assert_eq!(error.kind, SessionErrorKind::Wire);
+    assert_eq!(error.path.as_deref(), Some("seed"));
+
+    let error = read_session_error(&early).expect("the thrown text is a Session Error document");
+    assert_eq!(error.kind, SessionErrorKind::RecordUnavailable);
+    assert_eq!(error.path, None);
+    assert_eq!(error.message, "the Game has no Terminal Outcome yet");
+
+    assert_eq!(format_version(), FORMAT_VERSION.to_string());
+    let ruleset = ruleset_of(LEADER_RULESET, LEADER_CATALOG);
+    let read = read_game_record(&record, &ruleset).expect("a Game Record document");
+    let replay = ruleset.replay(&read).expect("the record replays");
+    assert!(replay.state.outcome().is_some(), "a Terminal Outcome");
+
+    assert_eq!(
+        record,
+        record_of_a_session_of(
+            LEADER_RULESET,
+            LEADER_CATALOG,
+            [LEADER_DECK_A, LEADER_DECK_B]
+        )
+    );
 }
