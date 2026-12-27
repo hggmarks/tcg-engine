@@ -187,6 +187,11 @@
             "kind": "seen",
             "zone": "given_don",
             "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "stage_area",
+            "cards": []
           }
         ]
       },
@@ -241,6 +246,11 @@
           {
             "kind": "seen",
             "zone": "given_don",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "stage_area",
             "cards": []
           }
         ]
@@ -322,7 +332,7 @@
       {
         "card": 2,
         "owner": 0,
-        "definition": "ash_viper",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -372,7 +382,7 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -422,7 +432,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "banner_squire",
         "state": [
           {
             "state": "tapped",
@@ -472,7 +482,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "tide_warden",
+        "definition": "quartz_golem",
         "state": [
           {
             "state": "tapped",
@@ -522,7 +532,7 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -617,7 +627,7 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "mist_lynx",
         "state": [
           {
             "state": "tapped",
@@ -736,69 +746,69 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "3"
+      "value": "5"
     },
     {
       "card": 3,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 3,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 4,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 4,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 4,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 5,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 5,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 6,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 6,
       "field": "power",
       "value": "5000"
     },
     {
-      "card": 6,
+      "card": 3,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 4,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 4,
+      "field": "power",
+      "value": "2000"
+    },
+    {
+      "card": 4,
       "field": "counter",
       "value": "1000"
     },
     {
-      "card": 10,
+      "card": 5,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 5,
+      "field": "power",
+      "value": "3000"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
       "field": "cost",
       "value": "5"
     },
     {
+      "card": 6,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 6,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "3"
+    },
+    {
       "card": 10,
       "field": "power",
       "value": "5000"
@@ -806,7 +816,7 @@
     {
       "card": 10,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     }
   ],
   "legal_actions": [
@@ -817,7 +827,29 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 3
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 10
         }
       ]
     },
@@ -829,28 +861,6 @@
         {
           "kind": "card",
           "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 6
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
         }
       ]
     },

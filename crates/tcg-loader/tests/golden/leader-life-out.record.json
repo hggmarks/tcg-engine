@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 6,
-    "content_hash": "830a2e5144320842ba097db0ae3115370d43dbdd031a993713ea93e01712b52b"
+    "version": 7,
+    "content_hash": "a92f5fea741c9afaa481bf71eafb3ae525a39aeec81eb85249150f76956538d9"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 6,
-    "content_hash": "740bef8b3d553d8d5345620a89f46bce485309d379cc176dbe9959cec24e0490"
+    "ruleset_version": 7,
+    "content_hash": "0c7d7cc6a55084ba07bfda47ba0635288798663c9b9e554cf34f255ec69381e6"
   },
   "decks": [
     {
@@ -59,7 +59,7 @@
             },
             {
               "card": "mist_lynx",
-              "count": 4
+              "count": 2
             },
             {
               "card": "ridge_bear",
@@ -67,7 +67,7 @@
             },
             {
               "card": "tide_warden",
-              "count": 4
+              "count": 2
             },
             {
               "card": "cinder_wyrm",
@@ -111,6 +111,14 @@
             },
             {
               "card": "pyre_keeper",
+              "count": 2
+            },
+            {
+              "card": "banner_hall",
+              "count": 2
+            },
+            {
+              "card": "archive_tower",
               "count": 2
             }
           ]
@@ -178,7 +186,7 @@
             },
             {
               "card": "mist_lynx",
-              "count": 3
+              "count": 1
             },
             {
               "card": "ridge_bear",
@@ -190,7 +198,7 @@
             },
             {
               "card": "glacier_elk",
-              "count": 4
+              "count": 2
             },
             {
               "card": "cinder_wyrm",
@@ -235,6 +243,14 @@
             {
               "card": "pyre_keeper",
               "count": 2
+            },
+            {
+              "card": "banner_hall",
+              "count": 2
+            },
+            {
+              "card": "archive_tower",
+              "count": 2
             }
           ]
         },
@@ -250,7 +266,7 @@
       ]
     }
   ],
-  "seed": "161",
+  "seed": "1324",
   "actions": [
     {
       "kind": "declared",
@@ -307,7 +323,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 85
+          "card": 83
         }
       ]
     },
@@ -324,7 +340,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 31
+          "card": 26
         }
       ]
     },
@@ -379,7 +395,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 88
+          "card": 84
         }
       ]
     },
@@ -390,7 +406,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 85
+          "card": 83
         },
         {
           "kind": "card",
@@ -405,7 +421,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 14
+          "card": 15
         }
       ]
     },
@@ -428,7 +444,7 @@
         },
         {
           "kind": "card",
-          "card": 85
+          "card": 83
         }
       ]
     },
@@ -464,7 +480,7 @@
         },
         {
           "kind": "card",
-          "card": 85
+          "card": 83
         }
       ]
     },
@@ -494,7 +510,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 88
+          "card": 84
         }
       ]
     },
@@ -513,7 +529,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 31
+          "card": 26
         },
         {
           "kind": "card",

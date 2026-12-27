@@ -32,6 +32,10 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 
 /// The tap of the cost of `play_character`, as the real ruleset writes it.
 const PLAY_COST: &str = "tap: { zone: cost_area, count: { ref: card.cost } }";
+/// The end of the `where` of `play_character` and the start of its cost: the other actions that play
+/// a card write the same tap, so this is what names the one of `play_character`.
+const BEFORE_PLAY_COST: &str = "5 ] } }\n    cost:\n      - ";
+const PLAY_WHERE: &str = "where: { lt: [ { count: { zone: character_area, player: active } }, ";
 
 // ---- helpers
 
@@ -57,8 +61,8 @@ fn edit(text: &str, from: &str, to: &str) -> String {
 fn with_count(count: &str) -> String {
     edit(
         RULESET,
-        PLAY_COST,
-        &format!("tap: {{ zone: cost_area, count: {count} }}"),
+        &format!("{PLAY_WHERE}{BEFORE_PLAY_COST}{PLAY_COST}"),
+        &format!("{PLAY_WHERE}{BEFORE_PLAY_COST}tap: {{ zone: cost_area, count: {count} }}"),
     )
 }
 

@@ -17,20 +17,21 @@
 //!
 //! The Event Traces are asserted whole, as literals read off the rules of the ticket.
 
+#[path = "common/leader_scene.rs"]
+mod leader_scene;
 #[path = "common/liveness.rs"]
 mod liveness;
 
+use leader_scene::{activate, counted, declared, initial_states, moved, p, play, set, zone, Game};
+
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, ObservedAnswer,
-    ObservedCard, ObservedEvent, Rejection, TakenArgument, Viewer,
+    Action, Answer, CardInstanceId, DeclarativeRuleset, Event, ObservedAnswer, ObservedCard,
+    ObservedEvent, Rejection, TakenArgument, Viewer,
 };
-use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
-use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, FieldValue, Initializer, PlayerStateId, StateName, ZoneId,
-};
+use tcg_engine::ruleset::{Observations, Ruleset};
+use tcg_engine::ruleset_definition::{CardTypeId, FieldValue, PlayerStateId, StateName};
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
@@ -49,54 +50,6 @@ const DECK_COUNTS: [(&str, u32); 7] = [
 
 // ---- helpers
 
-/// The instance states of a Character, as a card that was never in the Character area has them: the
-/// names and the initial values of its Card Type, so a state the ruleset adds later is checked too.
-fn initial_states(ruleset: &DeclarativeRuleset) -> Vec<(&str, FieldValue)> {
-    ruleset
-        .definition()
-        .card_type(&CardTypeId::new("character"))
-        .expect("the Leader Ruleset has Characters")
-        .instance_state()
-        .iter()
-        .map(|state| match state.init() {
-            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
-            Initializer::FromField(field) => panic!(
-                "`{}` starts at the field `{}`, which this check does not read",
-                state.name().as_str(),
-                field.as_str()
-            ),
-        })
-        .collect()
-}
-
-fn p(seat: u32) -> PlayerId {
-    PlayerId(seat)
-}
-
-fn zone(id: &str) -> ZoneId {
-    ZoneId::new(id)
-}
-
-fn declared(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
-    Action::Declared {
-        player: p(player),
-        action: ActionId::new(id),
-        arguments: cards.iter().copied().map(Argument::Card).collect(),
-    }
-}
-
-fn play(card: CardInstanceId) -> Action {
-    declared(0, "play_character", &[card])
-}
-
-fn activate(card: CardInstanceId) -> Action {
-    Action::Activate {
-        player: p(0),
-        card,
-        ability: 0,
-    }
-}
-
 fn answer(card: CardInstanceId) -> Action {
     Action::Answer {
         player: p(0),
@@ -108,31 +61,6 @@ fn answered(card: CardInstanceId) -> Event {
     Event::DecisionAnswered {
         player: p(0),
         answer: Answer::Card(card),
-    }
-}
-
-fn state_became(card: CardInstanceId, state: &str, value: FieldValue) -> Event {
-    Event::CardStateChanged {
-        card,
-        state: StateName::new(state),
-        value,
-    }
-}
-
-fn set(card: CardInstanceId, state: &str, value: bool) -> Event {
-    state_became(card, state, FieldValue::Bool(value))
-}
-
-fn counted(card: CardInstanceId, state: &str, value: i64) -> Event {
-    state_became(card, state, FieldValue::Int(value))
-}
-
-fn moved(card: CardInstanceId, seat: u32, from: &str, to: &str) -> Event {
-    Event::CardMoved {
-        card,
-        player: p(seat),
-        from: zone(from),
-        to: zone(to),
     }
 }
 
@@ -174,160 +102,21 @@ fn fixture() -> (DeclarativeRuleset, Vec<DeckList>) {
     (ruleset, decks)
 }
 
-/// A Game in progress: its GameState and every Event since the Empty GameState, which an Observer
-/// follows.
-#[derive(Clone)]
-struct Game<'a> {
-    ruleset: &'a DeclarativeRuleset,
-    empty: GameState,
-    state: GameState,
-    events: Vec<Event>,
+/// The scene over a new Game of `decks`.
+fn new_game<'a>(ruleset: &'a DeclarativeRuleset, decks: &[DeckList]) -> Game<'a> {
+    let creation = ruleset
+        .create_game(decks, Seed(1))
+        .expect("the decks create a game");
+    Game::arranged(ruleset, creation)
 }
 
-impl<'a> Game<'a> {
-    fn new(ruleset: &'a DeclarativeRuleset, decks: &[DeckList]) -> Self {
-        let creation = ruleset
-            .create_game(decks, Seed(1))
-            .expect("the decks create a game");
-        let mut game = Game {
-            ruleset,
-            empty: creation.empty.clone(),
-            state: creation.opening.state.clone(),
-            events: creation.opening.trace.events().to_vec(),
-        };
-        for seat in 0..2 {
-            for card in game.zone(seat, "hand") {
-                game.arrange(vec![moved(card, seat, "hand", "deck")]);
-            }
-            game.arrange(vec![Event::PlayerStateChanged {
-                player: p(seat),
-                state: PlayerStateId::new("first_turn_over"),
-                value: FieldValue::Bool(true),
-            }]);
-        }
-        game
-    }
-
-    /// Applies Events as an arrangement of the scene: no transition, no trigger.
-    fn arrange(&mut self, events: Vec<Event>) {
-        for event in &events {
-            self.state
-                .apply(event)
-                .expect("the arranged Event is accepted");
-        }
-        self.events.extend(events);
-    }
-
-    /// Moves a card of `seat` that is of Card Definition `definition` and in the deck into `to`.
-    fn bring(&mut self, definition: &str, seat: u32, to: &str) -> CardInstanceId {
-        let found = self
-            .state
-            .cards()
-            .iter()
-            .find(|card| {
-                card.owner() == p(seat)
-                    && card.definition().as_str() == definition
-                    && self.state.zone_of(card.id()) == Some(&zone("deck"))
-            })
-            .map(|card| card.id())
-            .expect("the deck holds the card");
-        self.arrange(vec![moved(found, seat, "deck", to)]);
-        found
-    }
-
-    /// Moves `count` more DON!! cards of `seat` from the DON!! deck to the cost area.
-    fn add_don(&mut self, seat: u32, count: usize) {
-        for _ in 0..count {
-            let card = self.top(seat, "don_deck");
-            self.arrange(vec![moved(card, seat, "don_deck", "cost_area")]);
-        }
-    }
-
-    /// Gives `host` of `seat` `count` DON!! cards, as the `give_don` Actions leave the scene: rested
-    /// cards among the given DON!! cards, and the host counting them. Returns them bottom first.
-    fn give(&mut self, seat: u32, host: CardInstanceId, count: i64) -> Vec<CardInstanceId> {
-        let mut given = Vec::new();
-        for _ in 0..count {
-            let card = self.top(seat, "don_deck");
-            self.arrange(vec![
-                moved(card, seat, "don_deck", "given_don"),
-                set(card, "tapped", true),
-            ]);
-            given.push(card);
-        }
-        self.arrange(vec![
-            counted(host, "given_don_count", count),
-            counted(host, "given_don_power", 1000 * count),
-        ]);
-        given
-    }
-
-    /// Sets every bool state a Character can carry in the Character area, `knocked_out` excepted.
-    fn use_up(&mut self, card: CardInstanceId) {
-        self.arrange(vec![
-            set(card, "tapped", true),
-            set(card, "recently_played", true),
-            set(card, "ability_used", true),
-        ]);
-    }
-
-    /// Takes `action`, which must be accepted, and returns its Events.
-    fn act(&mut self, action: Action) -> Vec<Event> {
-        let transition = self
-            .ruleset
-            .transition(&self.state, &action)
-            .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"));
-        let events = transition.trace.events().to_vec();
-        self.events.extend(events.iter().cloned());
-        self.state = transition.state;
-        events
-    }
-
-    fn legal(&self) -> Vec<Action> {
-        self.ruleset.legal_actions(&self.state)
-    }
-
-    fn zone(&self, seat: u32, id: &str) -> Vec<CardInstanceId> {
-        self.state
-            .zone(p(seat), &zone(id))
-            .expect("the zone exists")
-            .to_vec()
-    }
-
-    fn top(&self, seat: u32, id: &str) -> CardInstanceId {
-        *self
-            .zone(seat, id)
-            .last()
-            .unwrap_or_else(|| panic!("seat {seat}'s `{id}` holds a card"))
-    }
-
+impl Game<'_> {
     /// The two cards a draw of 2 takes from the deck of `seat`, in the order it takes them.
     fn next_two(&self, seat: u32) -> [CardInstanceId; 2] {
         let deck = self.zone(seat, "deck");
         match deck[..] {
             [.., second, first] => [first, second],
             _ => panic!("seat {seat}'s deck holds 2 cards"),
-        }
-    }
-
-    fn value(&self, card: CardInstanceId, state: &str) -> FieldValue {
-        self.state
-            .card(card)
-            .and_then(|instance| instance.state_value(&StateName::new(state)))
-            .unwrap_or_else(|| panic!("{card:?} has the state `{state}`"))
-            .clone()
-    }
-
-    /// Asserts that every instance state of `card` is its initial one, `knocked_out` apart, which is
-    /// `ko`.
-    fn assert_new_card(&self, card: CardInstanceId, ko: bool, what: &str) {
-        for (name, initial) in initial_states(self.ruleset) {
-            let expected = if name == "knocked_out" {
-                FieldValue::Bool(ko)
-            } else {
-                initial
-            };
-            assert_eq!(self.value(card, name), expected, "{what}: `{name}`");
         }
     }
 
@@ -347,7 +136,7 @@ impl<'a> Game<'a> {
 #[test]
 fn an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise() {
     let (ruleset, decks) = fixture();
-    let mut game = Game::new(&ruleset, &decks);
+    let mut game = new_game(&ruleset, &decks);
     let beetle = game.bring("grave_beetle", 0, "character_area");
     game.arrange(vec![set(beetle, "tapped", true)]);
     let ox = game.bring("ember_ox", 0, "character_area");
@@ -379,7 +168,7 @@ fn an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise() {
 #[test]
 fn a_pyre_keeper_with_no_character_of_cost_2_or_less_asks_nothing_and_draws_nothing() {
     let (ruleset, decks) = fixture();
-    let mut game = Game::new(&ruleset, &decks);
+    let mut game = new_game(&ruleset, &decks);
     let ox = game.bring("ember_ox", 0, "character_area");
     let beetle = game.bring("grave_beetle", 1, "character_area");
     let keeper = game.bring("pyre_keeper", 0, "hand");
@@ -404,7 +193,7 @@ fn a_pyre_keeper_with_no_character_of_cost_2_or_less_asks_nothing_and_draws_noth
 #[test]
 fn a_harbor_crane_with_no_character_of_cost_3_or_less_asks_nothing() {
     let (ruleset, decks) = fixture();
-    let mut game = Game::new(&ruleset, &decks);
+    let mut game = new_game(&ruleset, &decks);
     let ox = game.bring("ember_ox", 0, "character_area");
     let beetle = game.bring("grave_beetle", 1, "character_area");
     let crane = game.bring("harbor_crane", 0, "hand");
@@ -429,7 +218,7 @@ fn a_harbor_crane_with_no_character_of_cost_3_or_less_asks_nothing() {
 #[test]
 fn a_character_returned_to_the_hand_has_its_initial_states() {
     let (ruleset, decks) = fixture();
-    let mut game = Game::new(&ruleset, &decks);
+    let mut game = new_game(&ruleset, &decks);
     let scribe = game.bring("rune_scribe", 0, "character_area");
     let given = game.give(0, scribe, 2);
     game.use_up(scribe);
@@ -461,7 +250,7 @@ fn a_character_returned_to_the_hand_has_its_initial_states() {
 #[test]
 fn a_character_returned_and_played_again_may_use_its_once_per_turn_ability_again() {
     let (ruleset, decks) = fixture();
-    let mut game = Game::new(&ruleset, &decks);
+    let mut game = new_game(&ruleset, &decks);
     let scribe = game.bring("rune_scribe", 0, "character_area");
     // With the 1 of Turn 1: 1 for the ability and 4 for the crane.
     game.add_don(0, 4);
@@ -496,7 +285,7 @@ fn a_character_returned_and_played_again_may_use_its_once_per_turn_ability_again
 #[test]
 fn a_character_that_leaves_the_character_area_keeps_only_whether_it_was_ko_d() {
     let (ruleset, decks) = fixture();
-    let start = Game::new(&ruleset, &decks);
+    let start = new_game(&ruleset, &decks);
 
     // A lost battle: a K.O.
     let mut game = start.clone();
@@ -605,7 +394,7 @@ fn a_character_that_leaves_the_character_area_keeps_only_whether_it_was_ko_d() {
 #[test]
 fn an_opponent_loses_sight_of_a_character_returned_to_the_hand() {
     let (ruleset, decks) = fixture();
-    let mut game = Game::new(&ruleset, &decks);
+    let mut game = new_game(&ruleset, &decks);
     let scribe = game.bring("rune_scribe", 0, "character_area");
     let given = game.give(0, scribe, 1);
     game.use_up(scribe);
@@ -698,9 +487,10 @@ fn an_opponent_loses_sight_of_a_character_returned_to_the_hand() {
     };
     assert_eq!(definition.as_str(), "rune_scribe");
     assert_ne!(*card, seen, "a retired handle is never named again");
-    let initial: Vec<(StateName, FieldValue)> = initial_states(&ruleset)
-        .into_iter()
-        .map(|(name, value)| (StateName::new(name), value))
-        .collect();
+    let initial: Vec<(StateName, FieldValue)> =
+        initial_states(&ruleset, &CardTypeId::new("character"))
+            .into_iter()
+            .map(|(name, value)| (StateName::new(name), value))
+            .collect();
     assert_eq!(state, &initial);
 }

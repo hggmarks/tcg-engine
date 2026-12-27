@@ -17,7 +17,7 @@
           {
             "param": "attacker",
             "zone": "character_area",
-            "card": 6
+            "card": 10
           },
           {
             "param": "target",
@@ -176,9 +176,9 @@
             "kind": "seen",
             "zone": "hand",
             "cards": [
-              2,
               4,
               5,
+              6,
               16,
               22,
               23
@@ -188,15 +188,15 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              6,
-              10
+              10,
+              3
             ]
           },
           {
             "kind": "seen",
             "zone": "trash",
             "cards": [
-              3
+              2
             ]
           },
           {
@@ -234,6 +234,11 @@
             "cards": [
               7
             ]
+          },
+          {
+            "kind": "seen",
+            "zone": "stage_area",
+            "cards": []
           }
         ]
       },
@@ -295,6 +300,11 @@
           {
             "kind": "seen",
             "zone": "given_don",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "stage_area",
             "cards": []
           }
         ]
@@ -376,7 +386,7 @@
       {
         "card": 2,
         "owner": 0,
-        "definition": "ash_viper",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -426,7 +436,7 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -476,7 +486,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "banner_squire",
         "state": [
           {
             "state": "tapped",
@@ -526,7 +536,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "tide_warden",
+        "definition": "quartz_golem",
         "state": [
           {
             "state": "tapped",
@@ -576,13 +586,13 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -671,13 +681,13 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "mist_lynx",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -831,7 +841,7 @@
       {
         "card": 16,
         "owner": 0,
-        "definition": "pyre_keeper",
+        "definition": "herald_finch",
         "state": [
           {
             "state": "tapped",
@@ -1041,7 +1051,7 @@
       {
         "card": 23,
         "owner": 0,
-        "definition": "banner_squire",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -1160,69 +1170,69 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "3"
+      "value": "5"
     },
     {
       "card": 3,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 3,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 4,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 4,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 4,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 5,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 5,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 6,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 6,
       "field": "power",
       "value": "5000"
     },
     {
-      "card": 6,
+      "card": 3,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 4,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 4,
+      "field": "power",
+      "value": "2000"
+    },
+    {
+      "card": 4,
       "field": "counter",
       "value": "1000"
     },
     {
-      "card": 10,
+      "card": 5,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 5,
+      "field": "power",
+      "value": "3000"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
       "field": "cost",
       "value": "5"
     },
     {
+      "card": 6,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 6,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "3"
+    },
+    {
       "card": 10,
       "field": "power",
       "value": "5000"
@@ -1230,7 +1240,7 @@
     {
       "card": 10,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     },
     {
       "card": 15,
@@ -1250,17 +1260,17 @@
     {
       "card": 16,
       "field": "cost",
-      "value": "4"
+      "value": "2"
     },
     {
       "card": 16,
       "field": "power",
-      "value": "5000"
+      "value": "2000"
     },
     {
       "card": 16,
       "field": "counter",
-      "value": "1000"
+      "value": "2000"
     },
     {
       "card": 21,
@@ -1300,7 +1310,7 @@
     {
       "card": 23,
       "field": "power",
-      "value": "2000"
+      "value": "3000"
     },
     {
       "card": 23,
@@ -1316,7 +1326,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 4
+          "card": 23
         }
       ]
     },
@@ -1338,29 +1348,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 22
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 23
+          "card": 6
         }
       ]
     },
@@ -1378,6 +1366,28 @@
     {
       "kind": "declared",
       "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 22
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
       "action": "give_don",
       "arguments": [
         {
@@ -1401,7 +1411,7 @@
         },
         {
           "kind": "card",
-          "card": 6
+          "card": 10
         }
       ]
     },
@@ -1416,7 +1426,7 @@
         },
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         }
       ]
     },
@@ -1446,7 +1456,7 @@
         },
         {
           "kind": "card",
-          "card": 6
+          "card": 10
         }
       ]
     },
@@ -1461,7 +1471,7 @@
         },
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         }
       ]
     },
@@ -1491,7 +1501,7 @@
         },
         {
           "kind": "card",
-          "card": 6
+          "card": 10
         }
       ]
     },
@@ -1506,7 +1516,7 @@
         },
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         }
       ]
     },
@@ -1536,7 +1546,7 @@
         },
         {
           "kind": "card",
-          "card": 6
+          "card": 10
         }
       ]
     },
@@ -1551,7 +1561,7 @@
         },
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         }
       ]
     },
@@ -1581,7 +1591,7 @@
         },
         {
           "kind": "card",
-          "card": 6
+          "card": 10
         }
       ]
     },
@@ -1596,7 +1606,7 @@
         },
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         }
       ]
     },
@@ -1626,7 +1636,7 @@
         },
         {
           "kind": "card",
-          "card": 6
+          "card": 10
         }
       ]
     },
@@ -1641,7 +1651,7 @@
         },
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         }
       ]
     },
@@ -1652,7 +1662,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 10
+          "card": 3
         },
         {
           "kind": "card",

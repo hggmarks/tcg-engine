@@ -198,6 +198,11 @@
             "cards": [
               7
             ]
+          },
+          {
+            "kind": "seen",
+            "zone": "stage_area",
+            "cards": []
           }
         ]
       },
@@ -214,11 +219,11 @@
             "zone": "hand",
             "cards": [
               2,
+              3,
               4,
+              5,
               6,
-              8,
               13,
-              15,
               21,
               22,
               23
@@ -228,8 +233,8 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              3,
-              5
+              8,
+              15
             ]
           },
           {
@@ -271,6 +276,11 @@
             "cards": [
               25
             ]
+          },
+          {
+            "kind": "seen",
+            "zone": "stage_area",
+            "cards": []
           }
         ]
       }
@@ -351,7 +361,7 @@
       {
         "card": 2,
         "owner": 1,
-        "definition": "herald_finch",
+        "definition": "grave_beetle",
         "state": [
           {
             "state": "tapped",
@@ -401,45 +411,10 @@
       {
         "card": 3,
         "owner": 1,
-        "definition": "ember_ox",
+        "definition": "archive_tower",
         "state": [
           {
             "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "1"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "1000"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -451,7 +426,7 @@
       {
         "card": 4,
         "owner": 1,
-        "definition": "pyre_keeper",
+        "definition": "ash_viper",
         "state": [
           {
             "state": "tapped",
@@ -501,7 +476,7 @@
       {
         "card": 5,
         "owner": 1,
-        "definition": "glacier_elk",
+        "definition": "raider_wolf",
         "state": [
           {
             "state": "tapped",
@@ -514,7 +489,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -551,7 +526,7 @@
       {
         "card": 6,
         "owner": 1,
-        "definition": "rune_scribe",
+        "definition": "briar_stag",
         "state": [
           {
             "state": "tapped",
@@ -616,13 +591,13 @@
       {
         "card": 8,
         "owner": 1,
-        "definition": "herald_finch",
+        "definition": "ember_ox",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -636,14 +611,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -726,7 +701,7 @@
       {
         "card": 13,
         "owner": 1,
-        "definition": "grave_beetle",
+        "definition": "pebble_imp",
         "state": [
           {
             "state": "tapped",
@@ -826,7 +801,7 @@
       {
         "card": 15,
         "owner": 1,
-        "definition": "lantern_newt",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -839,7 +814,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -1036,7 +1011,7 @@
       {
         "card": 22,
         "owner": 1,
-        "definition": "thunder_roc",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -1086,7 +1061,7 @@
       {
         "card": 23,
         "owner": 1,
-        "definition": "grave_beetle",
+        "definition": "spark_hound",
         "state": [
           {
             "state": "tapped",
@@ -1275,7 +1250,7 @@
     {
       "card": 2,
       "field": "power",
-      "value": "2000"
+      "value": "3000"
     },
     {
       "card": 2,
@@ -1285,27 +1260,17 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 3,
-      "field": "power",
-      "value": "6000"
-    },
-    {
-      "card": 3,
-      "field": "counter",
-      "value": "1000"
+      "value": "1"
     },
     {
       "card": 4,
       "field": "cost",
-      "value": "4"
+      "value": "3"
     },
     {
       "card": 4,
       "field": "power",
-      "value": "5000"
+      "value": "3000"
     },
     {
       "card": 4,
@@ -1315,7 +1280,7 @@
     {
       "card": 5,
       "field": "cost",
-      "value": "5"
+      "value": "4"
     },
     {
       "card": 5,
@@ -1325,7 +1290,7 @@
     {
       "card": 5,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     },
     {
       "card": 6,
@@ -1334,73 +1299,73 @@
     },
     {
       "card": 6,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 6,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 8,
-      "field": "cost",
-      "value": "2"
-    },
-    {
-      "card": 8,
-      "field": "power",
-      "value": "2000"
-    },
-    {
-      "card": 8,
-      "field": "counter",
-      "value": "2000"
-    },
-    {
-      "card": 13,
-      "field": "cost",
-      "value": "2"
-    },
-    {
-      "card": 13,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 13,
-      "field": "counter",
-      "value": "2000"
-    },
-    {
-      "card": 14,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 14,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 14,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 15,
-      "field": "cost",
-      "value": "2"
-    },
-    {
-      "card": 15,
       "field": "power",
       "value": "4000"
     },
     {
-      "card": 15,
+      "card": 6,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 8,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 8,
+      "field": "power",
+      "value": "6000"
+    },
+    {
+      "card": 8,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 13,
+      "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 13,
+      "field": "power",
+      "value": "1000"
+    },
+    {
+      "card": 13,
       "field": "counter",
       "value": "2000"
+    },
+    {
+      "card": 14,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 14,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 14,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 15,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 15,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 15,
+      "field": "counter",
+      "value": "0"
     },
     {
       "card": 20,
@@ -1435,27 +1400,27 @@
     {
       "card": 22,
       "field": "cost",
-      "value": "6"
+      "value": "3"
     },
     {
       "card": 22,
       "field": "power",
-      "value": "7000"
+      "value": "3000"
     },
     {
       "card": 22,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     },
     {
       "card": 23,
       "field": "cost",
-      "value": "2"
+      "value": "1"
     },
     {
       "card": 23,
       "field": "power",
-      "value": "3000"
+      "value": "2000"
     },
     {
       "card": 23,

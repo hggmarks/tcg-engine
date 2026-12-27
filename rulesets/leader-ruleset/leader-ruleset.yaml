@@ -1,13 +1,15 @@
-# The Leader Ruleset v6 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
-# and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076;
-# v5 is ticket [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083): a Leader that attacks, Life cards, a first Turn
-# without attacks, DON!! cards (one on the first Turn, two after), DON!! cards given to a Leader or a
-# Character, blockers and counters in the defender's window, Character and Leader abilities ([On Play],
-# [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities, once per Turn or
-# not. A Player whose deck has no card left loses; the block comes before the counters; only a K.O.
-# wakes [On K.O.]; and a Character that leaves the Character area is a new card where it arrives. The terms and the numbers are those of the game it follows; the card names are our own.
+# The Leader Ruleset v7 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
+# [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084): a Leader
+# that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
+# cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
+# abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
+# once per Turn or not. A Player whose deck has no card left loses; the block comes before the counters; only a
+# K.O. wakes [On K.O.]; and a Character that leaves the Character area is a new card where it arrives. A Player
+# has at most 5 Characters and 1 Stage, and plays another one only by trashing one of theirs. The terms and the
+# numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 6 }
+meta: { id: leader, version: 7 }
 
 parameters:
   players: 2
@@ -29,6 +31,8 @@ zones:
   # (ADR-0073), public; the top is the last card. Its count is the sum of the `given_don_count` of the
   # Player's hosts.
   - { id: given_don,      visibility: public, ordered: true }
+  # The Stage area: at most 1 Stage card (`play_stage`, `replace_stage`, ADR-0084).
+  - { id: stage_area,     visibility: public, ordered: false }
 
 card_types:
   - id: leader
@@ -39,9 +43,9 @@ card_types:
     instance_state:
       - { name: tapped, type: bool, init: false }
       # How many DON!! cards are given to it, which every way out of the Character area (the attack,
-      # `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh Phase
-      # resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so `given_don_power` is 1000 times `given_don_count`
-      # (ADR-0081: there is no multiplication).
+      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh
+      # Phase resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so
+      # `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
       - { name: given_don_count, type: int, init: 0 }
       - { name: given_don_power, type: int, init: 0 }
       # Whether the Leader's [Once Per Turn] ability was used this Turn: the ability's own `if` reads
@@ -70,7 +74,8 @@ card_types:
       # How the card left the Character area: true from a K.O. (the attack, `ash_viper`), which
       # [On K.O.] reads in the trash, and false from every other way out. Every effect that takes a
       # Character out of the Character area returns its given DON!! cards rested, sets every state
-      # above to its initial value and this one, and only then moves it (ADR-0083). It is the one
+      # above to its initial value and this one, and only then moves it (ADR-0083); `replace_character`,
+      # an action, does the same (ADR-0084). It is the one
       # state that stays in the trash: a ticket that takes a card out of the trash must clear it.
       - { name: knocked_out,     type: bool, init: false }
     effects: true
@@ -79,6 +84,15 @@ card_types:
     instance_state:
       - { name: tapped, type: bool, init: false }
     effects: false
+  # A Stage (ADR-0084): no power, so it neither attacks nor is attacked, and no `given_don_count`, so it
+  # takes no DON!! card. Its one state, `tapped`, is what the cost of an [Activate: Main] ability sets.
+  - id: stage
+    fields:
+      - { name: name, type: text }
+      - { name: cost, type: int }
+    instance_state:
+      - { name: tapped, type: bool, init: false }
+    effects: true
 
 # Whether the Player's own first Turn is over: no Player attacks before it is (Turn 1 for Player 0,
 # Turn 2 for Player 1). `first_turn` is the Game's Turn 1 only, so it cannot say this.
@@ -93,7 +107,7 @@ player_state:
 
 inputs:
   - { id: leader,    card_types: [leader],    size: 1,  zone: leader_area }
-  - { id: main_deck, card_types: [character], size: 50, max_copies: 4, zone: deck }
+  - { id: main_deck, card_types: [character, stage], size: 50, max_copies: 4, zone: deck }
   - { id: don_deck,  card_types: [don],       size: 10, zone: don_deck }
 
 # Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
@@ -118,7 +132,7 @@ turn:
         - set_state: { player: active, zone: character_area, state: given_don_power, value: 0 }
         - set_state: { player: active, zone: leader_area, state: given_don_count, value: 0 }
         - set_state: { player: active, zone: leader_area, state: given_don_power, value: 0 }
-        - untap: { player: active, zones: [cost_area, character_area, leader_area] }
+        - untap: { player: active, zones: [cost_area, character_area, leader_area, stage_area] }
         - set_state: { player: active, zone: character_area, state: recently_played, value: false }
     - id: draw
       automatic:
@@ -137,10 +151,10 @@ turn:
           else:
             - move: { player: active, from: don_deck, to: cost_area, count: 2, position: top }
     - id: main
-      # The Active Player may use the [Activate: Main] abilities of their Leader and of their
-      # Characters here, while the Stack is empty: each resolves at once (ADR-0076).
+      # The Active Player may use the [Activate: Main] abilities of their Leader, of their Characters
+      # and of their Stage here, while the Stack is empty: each resolves at once (ADR-0076, ADR-0084).
       abilities: true
-      actions: [play_character, give_don, attack, pass_turn]
+      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]
     - id: end
       automatic:
         # The Player's own first Turn is over: they may attack from their next Turn on.
@@ -150,14 +164,64 @@ turn:
         - set_state: { player: active, zone: character_area, state: ability_used, value: false }
 
 actions:
+  # A Character is played by resting as many active DON!! cards as its cost, while its Player has fewer
+  # than 5 (ADR-0084).
   - id: play_character
     params:
-      - { name: card, zone: hand, card_type: character }
+      - { name: card, zone: hand, card_type: character, where: { lt: [ { count: { zone: character_area, player: active } }, 5 ] } }
     cost:
       - tap: { zone: cost_area, count: { ref: card.cost } }
     effects:
       - move: { card: { ref: card }, to: character_area }
       - set_state: { card: { ref: card }, state: recently_played, value: true }
+
+  # The Character limit (ADR-0084): with 5 Characters, a Character is played only by trashing one of the
+  # Player's own in the same Action, so no Player ever has a 6th. That trashing is rule processing and
+  # not a K.O.: the cost is paid first, so the DON!! cards the trashed one returns, rested, pay nothing
+  # of this play; its states are reset with `knocked_out` false, so its [On K.O.] does not wake; it goes
+  # to the trash; and then the new Character enters. The new one's [On Play] resolves after the Action.
+  - id: replace_character
+    params:
+      - { name: card, zone: hand, card_type: character, where: { gte: [ { count: { zone: character_area, player: active } }, 5 ] } }
+      - { name: trashed, zone: character_area, card_type: character }
+    cost:
+      - tap: { zone: cost_area, count: { ref: card.cost } }
+    effects:
+      - draw: { player: active, from: given_don, to: cost_area, count: { ref: trashed.given_don_count } }
+      - set_state: { card: { ref: trashed }, state: given_don_count, value: 0 }
+      - set_state: { card: { ref: trashed }, state: given_don_power, value: 0 }
+      - set_state: { card: { ref: trashed }, state: tapped, value: false }
+      - set_state: { card: { ref: trashed }, state: recently_played, value: false }
+      - set_state: { card: { ref: trashed }, state: ability_used, value: false }
+      - set_state: { card: { ref: trashed }, state: knocked_out, value: false }
+      - move: { card: { ref: trashed }, to: trash }
+      - move: { card: { ref: card }, to: character_area }
+      - set_state: { card: { ref: card }, state: recently_played, value: true }
+
+  # A Stage card is played by resting as many active DON!! cards as its cost, into an empty Stage area,
+  # where it enters active (ADR-0084).
+  - id: play_stage
+    params:
+      - { name: card, zone: hand, card_type: stage, where: { eq: [ { count: { zone: stage_area, player: active } }, 0 ] } }
+    cost:
+      - tap: { zone: cost_area, count: { ref: card.cost } }
+    effects:
+      - move: { card: { ref: card }, to: stage_area }
+
+  # With a Stage in play, another is played only by trashing that one in the same Action (ADR-0084): the
+  # cost is paid, the old Stage is set active, as a new card has it, and goes to the trash, and then the
+  # new one enters. `replaced` has one candidate, the Stage in play; with none there is no
+  # `replace_stage`.
+  - id: replace_stage
+    params:
+      - { name: card, zone: hand, card_type: stage }
+      - { name: replaced, zone: stage_area, card_type: stage }
+    cost:
+      - tap: { zone: cost_area, count: { ref: card.cost } }
+    effects:
+      - set_state: { card: { ref: replaced }, state: tapped, value: false }
+      - move: { card: { ref: replaced }, to: trash }
+      - move: { card: { ref: card }, to: stage_area }
 
   # Giving a DON!! card (ADR-0073): the Active Player moves one active DON!! card to their given DON!!
   # cards and counts it on a host, their Leader or one of their Characters. Each given card adds 1,000
@@ -297,8 +361,8 @@ windows:
 # Both are judged once, at the end of a transition. Neither Player can lose both ways in one
 # transition, and no transition empties one Player's deck and defeats the other: a card leaves a deck
 # only by a draw or a move of the Player who acts or whose Turn begins (the Draw Phase, an [On Play]
-# or [When Attacking] draw, `pyre_keeper` in the Answer to its Card Choice, `keeper_odran` in their
-# own Phase Activate), a Life card
+# or [When Attacking] draw, `pyre_keeper` in the Answer to its Card Choice, `keeper_odran` or
+# `archive_tower` in their own Phase Activate), a Life card
 # moves in the Pass that resolves an attack, and no ability draws from the deck in that Pass (an
 # [On K.O.] ability draws from the DON!! deck, which has no win condition). So no transition ends the
 # Game as a draw. A [When Attacking] draw of the last card ends the Game before the attack resolves:
@@ -311,8 +375,8 @@ win_conditions:
     when: { zone_empty: deck }
     loser: owner
 
-# Card Effects act in the Leader area and in the Character area, the two Active Zones, in this order
-# (ADR-0075): a Leader's and a Character's continuous, triggered and activated effects are active from
-# either.
+# Card Effects act in the Leader area, in the Character area and in the Stage area, the three Active
+# Zones, in this order (ADR-0075, ADR-0084): a card's continuous, triggered and activated effects are
+# active from any of them.
 effects:
-  active_zones: [leader_area, character_area]
+  active_zones: [leader_area, character_area, stage_area]
