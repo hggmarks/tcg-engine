@@ -935,17 +935,25 @@ fn a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks() {
 // the triggers
 
 #[test]
-fn a_phase_activate_draw_from_an_empty_deck_loses_by_deck_out() {
+fn a_phase_activate_draw_of_the_last_deck_card_loses_by_deck_out() {
     let (ruleset, decks) = fixture(ODRAN_AND_BRISEL, true);
     let mut game = Game::new(&ruleset, &decks, false);
     game.add_don(0, 1);
-    for card in game.zone(0, "deck") {
+    let mut deck = game.zone(0, "deck");
+    let last = deck.pop().expect("the deck has a top card");
+    for card in deck {
         game.arrange(vec![moved(card, 0, "deck", "trash")]);
     }
+    assert_eq!(game.zone(0, "deck").len(), 1);
+    assert!(game.state.outcome().is_none());
     let odran = game.leader(0);
-    // Keeper Odran's draw finds the Deck empty: the win conditions run after the Activate, in its own
-    // transition, and its controller loses.
+    // Keeper Odran draws the last card of the deck: the win conditions run after the Activate, in its
+    // own transition, and its controller loses, without a draw from an empty zone (ADR-0083).
     let events = game.act(activate(0, odran, 0));
+    assert!(events.contains(&moved(last, 0, "deck", "hand")));
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, Event::DrawFromEmptyZone { .. })));
     assert_eq!(
         events.last(),
         Some(&Event::GameEnded {

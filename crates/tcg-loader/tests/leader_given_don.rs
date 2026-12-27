@@ -93,6 +93,16 @@ fn untapped(card: CardInstanceId) -> Event {
     }
 }
 
+/// The Event of a Character being K.O.'d: its `knocked_out`, set just before it moves to the trash
+/// (ADR-0083).
+fn knocked_out(card: CardInstanceId) -> Event {
+    Event::CardStateChanged {
+        card,
+        state: StateName::new("knocked_out"),
+        value: FieldValue::Bool(true),
+    }
+}
+
 /// The two Events of a Host counting `count` given DON!! cards: its `given_don_count`, then its
 /// `given_don_power`, 1,000 for each.
 fn counts(card: CardInstanceId, count: i64) -> [Event; 2] {
@@ -564,7 +574,12 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
     given.act(give_don(0, don, c));
     assert_eq!(
         given.attack_through(0, c, e),
-        vec![tapped(c), moved(e, 1, "character_area", "trash")]
+        vec![
+            tapped(c),
+            untapped(e),
+            knocked_out(e),
+            moved(e, 1, "character_area", "trash")
+        ]
     );
     assert!(given_don_matches_hosts(&given.state));
 }
@@ -600,7 +615,8 @@ fn a_given_don_card_does_not_count_during_the_opponents_turn() {
     let mut character_hit = game.clone();
     let events = character_hit.attack_through(0, c, e);
     assert!(
-        events.contains(&moved(e, 1, "character_area", "trash")),
+        events.contains(&moved(e, 1, "character_area", "trash"))
+            && events.contains(&knocked_out(e)),
         "power 3000 beats the base 2000 of the Character with DON!! cards: {events:?}"
     );
     let mut leader_hit = game.clone();
@@ -739,6 +755,8 @@ fn a_ko_hosts_given_don_cards_return_to_its_owners_cost_area_rested() {
             moved(don[1], 1, "given_don", "cost_area"),
             count,
             power,
+            untapped(e1),
+            knocked_out(e1),
             moved(e1, 1, "character_area", "trash"),
         ]
     );
@@ -773,7 +791,12 @@ fn a_ko_of_a_character_with_no_given_don_card_returns_none() {
     let events = game.attack_through(0, c, e);
     assert_eq!(
         events,
-        vec![tapped(c), moved(e, 1, "character_area", "trash")]
+        vec![
+            tapped(c),
+            untapped(e),
+            knocked_out(e),
+            moved(e, 1, "character_area", "trash")
+        ]
     );
     assert!(!events
         .iter()

@@ -620,7 +620,7 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
         game.act(block(1, sentinel)),
         vec![
             tapped(sentinel),
-            battle_became(0, "blocked", FieldValue::Bool(true)),
+            battle_became(0, "block_step_over", FieldValue::Bool(true)),
             pushed(block_item(1, sentinel)),
         ]
     );
@@ -639,7 +639,7 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
                 sentinel,
                 "character_area"
             )),
-            battle_became(0, "blocked", FieldValue::Bool(false)),
+            battle_became(0, "block_step_over", FieldValue::Bool(false)),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -696,6 +696,8 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o() {
             moved(given, 1, "given_don", "cost_area"),
             state_became(beetle, "given_don_count", FieldValue::Int(0)),
             state_became(beetle, "given_don_power", FieldValue::Int(0)),
+            state_became(beetle, "tapped", FieldValue::Bool(false)),
+            state_became(beetle, "knocked_out", FieldValue::Bool(true)),
             moved(beetle, 1, "character_area", "trash"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
             moved(drawn, 1, "don_deck", "cost_area"),
@@ -762,6 +764,7 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o() {
             moved(given, 1, "given_don", "cost_area"),
             state_became(beetle, "given_don_count", FieldValue::Int(0)),
             state_became(beetle, "given_don_power", FieldValue::Int(0)),
+            state_became(beetle, "knocked_out", FieldValue::Bool(true)),
             moved(beetle, 1, "character_area", "trash"),
             moved(drawn, 1, "don_deck", "cost_area"),
         ]
@@ -807,6 +810,7 @@ fn a_counter_from_the_hand_does_not_fire_a_when_ko_d_ability() {
         game.act(counter(1, beetle)),
         vec![
             moved(beetle, 1, "hand", "trash"),
+            battle_became(0, "block_step_over", FieldValue::Bool(true)),
             pushed(counter_item(1, beetle))
         ]
     );
@@ -899,6 +903,8 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
         game.act(pass(0)),
         vec![
             resolved(attack_item(1, brisel, "leader_area", ox, "character_area")),
+            state_became(ox, "tapped", FieldValue::Bool(false)),
+            state_became(ox, "knocked_out", FieldValue::Bool(true)),
             moved(ox, 0, "character_area", "trash"),
             battle_became(1, "attacking", FieldValue::Bool(false)),
         ]
@@ -919,6 +925,8 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
         with_squire.act(pass(1)),
         vec![
             resolved(attack_item(0, veyra, "leader_area", ox, "character_area")),
+            state_became(ox, "tapped", FieldValue::Bool(false)),
+            state_became(ox, "knocked_out", FieldValue::Bool(true)),
             moved(ox, 1, "character_area", "trash"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]

@@ -2,7 +2,7 @@
 # Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
 # the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 5 }
+meta: { ruleset: leader, ruleset_version: 6 }
 
 cards:
   # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
@@ -69,8 +69,8 @@ cards:
       - on: { enter: character_area }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
   # Ash Viper: [On Play], its controller chooses a Character of an opponent with 3000 power or less, which is K.O.'d as
-  # an attack K.O.'s it: its given DON!! cards return to its owner's cost area, rested, it counts none, and it goes to
-  # the Trash. Nothing is asked when no Character qualifies.
+  # an attack K.O.'s it: its given DON!! cards return to its owner's cost area, rested, its states are reset, its
+  # `knocked_out` is set, and it goes to the Trash. Nothing is asked when no Character qualifies.
   - id: ash_viper
     type: character
     fields: { name: "Ash Viper", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false }
@@ -81,14 +81,20 @@ cards:
           - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
           - set_state: { card: { ref: victim }, state: given_don_count, value: 0 }
           - set_state: { card: { ref: victim }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: victim }, state: tapped, value: false }
+          - set_state: { card: { ref: victim }, state: recently_played, value: false }
+          - set_state: { card: { ref: victim }, state: ability_used, value: false }
+          - set_state: { card: { ref: victim }, state: knocked_out, value: true }
           - move: { card: { ref: victim }, to: trash }
-  # Grave Beetle: [On K.O.], from the Character area to the Trash by a battle or an effect, its controller moves a card
-  # from the DON!! deck to the cost area. It fires from the Trash; a counter from the Hand does not fire it.
+  # Grave Beetle: [On K.O.], when a battle or an effect K.O.'s it, its controller moves a card from the DON!! deck to
+  # the cost area. The ability wakes on the move from the Character area to the Trash and reads `knocked_out`, so a
+  # Grave Beetle trashed otherwise, or countering from the Hand, does nothing (ADR-0083). It fires from the Trash.
   - id: grave_beetle
     type: character
     fields: { name: "Grave Beetle", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false }
     effects:
       - on: { moved: { from: character_area, to: trash } }
+        if: { eq: [ { ref: self.knocked_out }, true ] }
         do: [ { draw: { player: controller, from: don_deck, to: cost_area, count: 1 } } ]
   # Raider Wolf: [When Attacking], its controller draws a card.
   - id: raider_wolf
@@ -125,6 +131,45 @@ cards:
           do:
             - set_state: { card: { ref: self }, state: ability_used, value: true }
             - set_state: { card: { ref: self }, state: tapped, value: false }
+
+  # Characters that take one of their controller's own Characters out of the Character area (ticket [72], ADR-0083):
+  # its given DON!! cards return rested, its states are reset and it is not K.O.'d. Each costs 4, so neither can
+  # choose itself. Nothing is asked when no Character qualifies, and the rest of the `do` is skipped.
+  # Harbor Crane: [On Play], its controller chooses one of their Characters of cost 3 or less, which returns to their
+  # Hand.
+  - id: harbor_crane
+    type: character
+    fields: { name: "Harbor Crane", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character, where: { lte: [ { ref: chosen.cost }, 3 ] } }
+          - draw: { player: controller, from: given_don, to: cost_area, count: { ref: chosen.given_don_count } }
+          - set_state: { card: { ref: chosen }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: chosen }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: chosen }, state: tapped, value: false }
+          - set_state: { card: { ref: chosen }, state: recently_played, value: false }
+          - set_state: { card: { ref: chosen }, state: ability_used, value: false }
+          - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
+          - move: { card: { ref: chosen }, to: hand }
+  # Pyre Keeper: [On Play], its controller chooses one of their Characters of cost 2 or less, which is trashed (no K.O.),
+  # then draws 2 cards.
+  - id: pyre_keeper
+    type: character
+    fields: { name: "Pyre Keeper", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character, where: { lte: [ { ref: chosen.cost }, 2 ] } }
+          - draw: { player: controller, from: given_don, to: cost_area, count: { ref: chosen.given_don_count } }
+          - set_state: { card: { ref: chosen }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: chosen }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: chosen }, state: tapped, value: false }
+          - set_state: { card: { ref: chosen }, state: recently_played, value: false }
+          - set_state: { card: { ref: chosen }, state: ability_used, value: false }
+          - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
+          - move: { card: { ref: chosen }, to: trash }
+          - draw: { player: controller, from: deck, to: hand, count: 2 }
 
   # DON!!: the DON!! card has no fields, so one definition serves the whole DON!! deck.
   - { id: don, type: don, fields: {} }

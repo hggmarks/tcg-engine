@@ -1,7 +1,8 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67] and [70], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
-//! their records and Event Traces (the Leader Self-Play Pin); Games replay exactly and are
+//! their records and Event Traces (the Leader Self-Play Pin); every Character that leaves the
+//! Character area ends that transition as a new card; Games replay exactly and are
 //! deterministic from the same Seed; a hit on an empty Life area and a deck-out never fall in one
 //! transition, so no Game is drawn; and the Duel Ruleset is frozen since this Phase.
 //!
@@ -12,16 +13,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
+use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, StackSource};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset_definition::{FieldName, FieldValue};
+use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
 use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
     declared, digest_line, edit, fnv1a, leader, leader_decks, pin_difference,
-    record_round_trip_failure, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START,
-    LEADER_DECK_A, LEADER_DECK_B, MAX_STEPS,
+    record_round_trip_failure, ruleset_from, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET,
+    FNV_START, LEADER_CATALOG, LEADER_DECK_A, LEADER_DECK_B, LEADER_RULESET, MAX_STEPS,
 };
 use crate::seed_range::{
     assert_ranges_cover_once, every_range, seeds_of_range, SeedRangeCache, SeedRangePlay, PARTS,
@@ -140,6 +142,11 @@ struct LeaderUse {
     given_don_returned_at_refresh: usize,
     /// `block` Actions (ticket [65], ADR-0074).
     blocks: usize,
+    /// Blocks after which the defender countered in the same Battle (ticket [72], ADR-0083).
+    blocks_followed_by_counters: usize,
+    /// A Battle's first `counter` with no `block` before it, while the defender had an active
+    /// [Blocker]: the counter gave up the block (ticket [72]).
+    counters_that_ended_the_block_step: usize,
     /// `counter` Actions.
     counters: usize,
     /// Battles a counter decided: the attack resolved without a win, its Attack Power is at least
@@ -158,6 +165,14 @@ struct LeaderUse {
     ko_fired_after_a_battle: usize,
     /// Answers that woke an [On K.O.] ability: the same move in the trace of an Answer.
     ko_fired_after_an_effect: usize,
+    /// `CardMoved` Events from the Character area to the hand (ticket [72], ADR-0083).
+    characters_returned_to_the_hand: usize,
+    /// `play_character` Actions of a card that was returned to the hand earlier in the Game.
+    returned_characters_played_again: usize,
+    /// Moves of a Character from the Character area to the trash that are no K.O.
+    characters_trashed_without_a_ko: usize,
+    /// Those of a `grave_beetle`, which has [On K.O.]: it does not wake.
+    on_ko_not_woken: usize,
     /// `attack` Actions that resolved with a Leader attacker whose power read in the comparison held
     /// a [Your Turn] bonus: `oracle_brisel`, or a Leader of a Player who has a `banner_squire` in
     /// their Character area (a Leader attacker is always the Active Player's, so `own_turn` holds).
@@ -174,13 +189,13 @@ struct LeaderUse {
     /// ability was used on an earlier Turn: the End Phase cleared its state.
     once_per_turn_reused_on_a_later_turn: usize,
     /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
-    /// asserted equal to 0. v5 still cannot Fizzle an attack (ADR-0075, ADR-0076): the open item of
+    /// asserted equal to 0. v6 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083): the open item of
     /// ADR-0074 stays open, and a count above 0 would mean a bound card left while the window was
     /// open.
     fizzled_attacks: usize,
     /// Games lost by a hit on an empty Life area: exactly one Loss, for `life_out`.
     life_out_losses: usize,
-    /// Games lost by a draw from an empty deck: exactly one Loss, for `deck_out`.
+    /// Games lost by a deck with no card left: exactly one Loss, for `deck_out`.
     deck_out_losses: usize,
     /// `PhaseBegan` Events of the Refresh Phase, the creation trace included (ticket [70],
     /// ADR-0081): one for each Turn of each Game.
@@ -207,6 +222,8 @@ impl LeaderUse {
         self.hosts_with_given_don_defeated += other.hosts_with_given_don_defeated;
         self.given_don_returned_at_refresh += other.given_don_returned_at_refresh;
         self.blocks += other.blocks;
+        self.blocks_followed_by_counters += other.blocks_followed_by_counters;
+        self.counters_that_ended_the_block_step += other.counters_that_ended_the_block_step;
         self.counters += other.counters;
         self.counter_decided_battles += other.counter_decided_battles;
         self.on_play_fired += other.on_play_fired;
@@ -214,6 +231,10 @@ impl LeaderUse {
         self.when_attacking_fired_by_character += other.when_attacking_fired_by_character;
         self.ko_fired_after_a_battle += other.ko_fired_after_a_battle;
         self.ko_fired_after_an_effect += other.ko_fired_after_an_effect;
+        self.characters_returned_to_the_hand += other.characters_returned_to_the_hand;
+        self.returned_characters_played_again += other.returned_characters_played_again;
+        self.characters_trashed_without_a_ko += other.characters_trashed_without_a_ko;
+        self.on_ko_not_woken += other.on_ko_not_woken;
         self.own_turn_attacks += other.own_turn_attacks;
         self.rush_attacks_on_the_turn_of_play += other.rush_attacks_on_the_turn_of_play;
         self.phase_activates_by_leader += other.phase_activates_by_leader;
@@ -329,6 +350,18 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
     // once-per-Turn ability was last used in, by card.
     let mut turn: u64 = 1;
     let mut used_in_turn: BTreeMap<CardInstanceId, u64> = BTreeMap::new();
+    // The cards that are rested, and those returned to a hand, from the Events seen so far; and
+    // whether the current Battle was blocked and not yet countered.
+    let mut rested: BTreeSet<CardInstanceId> = BTreeSet::new();
+    let mut returned: BTreeSet<CardInstanceId> = BTreeSet::new();
+    let mut blocked_uncountered = false;
+    let is_blocker = |card: &CardInstanceId| {
+        ruleset
+            .catalog()
+            .card(&definitions[card])
+            .and_then(|definition| definition.field(&FieldName::new("blocker")))
+            == Some(&FieldValue::Bool(true))
+    };
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
         if let Action::Activate { card, .. } = action {
             // A Phase Activate pushes nothing: no Activate of these Games is taken in a window.
@@ -440,10 +473,38 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     if from.as_str() == "don_deck" && to.as_str() == "cost_area")
             }));
         }
-        if let Some((_, id, arguments)) = declared(action) {
+        // The Characters that left the Character area in this transition (ADR-0083).
+        let knocked_out = knocked_out_in(action, trace.events(), &owners);
+        for event in trace.events() {
+            let Event::CardMoved { card, from, to, .. } = event else {
+                continue;
+            };
+            if from.as_str() != "character_area" {
+                continue;
+            }
+            match to.as_str() {
+                "hand" => {
+                    used.characters_returned_to_the_hand += 1;
+                    returned.insert(*card);
+                }
+                "trash" if !knocked_out.contains(card) => {
+                    used.characters_trashed_without_a_ko += 1;
+                    used.on_ko_not_woken += usize::from(
+                        definitions[card].as_str() == "grave_beetle"
+                            && !moves_a_don_card_in(trace.events()),
+                    );
+                }
+                _ => {}
+            }
+        }
+        if let Some((player, id, arguments)) = declared(action) {
             match id.as_str() {
                 "play_character" => {
                     used.character_plays += 1;
+                    if let [tcg_engine::declarative::Argument::Card(card)] = arguments {
+                        used.returned_characters_played_again +=
+                            usize::from(returned.contains(card));
+                    }
                     // The play's own Events end with `recently_played`; a trigger's Events (a
                     // draw, a pause) follow it.
                     let own_end = trace.events().iter().position(|event| {
@@ -455,6 +516,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                     );
                 }
                 "attack" => {
+                    blocked_uncountered = false;
                     let [tcg_engine::declarative::Argument::Card(attacker), _] = arguments else {
                         panic!("an `attack` names an attacker and a target: {arguments:?}");
                     };
@@ -485,8 +547,28 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                         used.don_given_to_character += 1;
                     }
                 }
-                "block" => used.blocks += 1,
-                "counter" => used.counters += 1,
+                "block" => {
+                    used.blocks += 1;
+                    blocked_uncountered = true;
+                }
+                "counter" => {
+                    used.counters += 1;
+                    used.blocks_followed_by_counters += usize::from(blocked_uncountered);
+                    blocked_uncountered = false;
+                    let ended_the_step = trace.events().iter().any(|event| {
+                        matches!(event, Event::PlayerStateChanged { state, value, .. }
+                            if state.as_str() == "block_step_over"
+                                && *value == FieldValue::Bool(true))
+                    });
+                    let had_a_blocker = zones.iter().any(|(card, zone)| {
+                        zone.as_str() == "character_area"
+                            && owners.get(card) == Some(&player)
+                            && !rested.contains(card)
+                            && is_blocker(card)
+                    });
+                    used.counters_that_ended_the_block_step +=
+                        usize::from(ended_the_step && had_a_blocker);
+                }
                 "pass_turn" => {
                     turn += 1;
                     used.given_don_returned_at_refresh += trace
@@ -520,6 +602,17 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
                 Event::CardStateChanged {
                     card,
                     state,
+                    value: FieldValue::Bool(value),
+                } if state.as_str() == "tapped" => {
+                    if *value {
+                        rested.insert(*card);
+                    } else {
+                        rested.remove(card);
+                    }
+                }
+                Event::CardStateChanged {
+                    card,
+                    state,
                     value: FieldValue::Int(value),
                 } if state.as_str() == "given_don_power" => {
                     given_power.insert(*card, *value);
@@ -543,6 +636,127 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> LeaderUse {
         }
     }
     used
+}
+
+/// The Characters that are K.O.'d in one transition, read from its Events and not from their
+/// `knocked_out`: the target of the attack it resolves, if it moved to the trash, and, in an Answer,
+/// a Character of the other Player that moved to the trash (`ash_viper` chooses an opponent's, and
+/// `pyre_keeper`, which is no K.O., its controller's own).
+fn knocked_out_in(
+    action: &Action,
+    events: &[Event],
+    owners: &BTreeMap<CardInstanceId, PlayerId>,
+) -> BTreeSet<CardInstanceId> {
+    let target = match events.first() {
+        Some(Event::ItemResolved { item }) if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") => {
+            item.bound
+                .iter()
+                .find(|bound| bound.param.as_str() == "target")
+                .map(|bound| bound.card)
+        }
+        _ => None,
+    };
+    let answerer = match action {
+        Action::Answer { player, .. } => Some(*player),
+        _ => None,
+    };
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardMoved { card, from, to, .. }
+                if from.as_str() == "character_area" && to.as_str() == "trash" =>
+            {
+                Some(*card)
+            }
+            _ => None,
+        })
+        .filter(|card| {
+            target == Some(*card)
+                || answerer.is_some_and(|player| owners.get(card) != Some(&player))
+        })
+        .collect()
+}
+
+/// Whether the Events move a card from the DON!! deck to the cost area, as the [On K.O.] ability of
+/// `grave_beetle` does.
+fn moves_a_don_card_in(events: &[Event]) -> bool {
+    events.iter().any(|event| {
+        matches!(event, Event::CardMoved { from, to, .. }
+            if from.as_str() == "don_deck" && to.as_str() == "cost_area")
+    })
+}
+
+/// The instance states of a Character and their initial values, read from its Card Type, so a state
+/// that the ruleset adds later is checked too. `knocked_out` is the one a card keeps after it left
+/// the Character area by a K.O.
+fn initial_states(ruleset: &DeclarativeRuleset) -> Vec<(&str, FieldValue)> {
+    ruleset
+        .definition()
+        .card_type(&CardTypeId::new("character"))
+        .expect("the Leader Ruleset has Characters")
+        .instance_state()
+        .iter()
+        .map(|state| match state.init() {
+            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
+            Initializer::FromField(field) => panic!(
+                "`{}` starts at the field `{}`, which this check does not read",
+                state.name().as_str(),
+                field.as_str()
+            ),
+        })
+        .collect()
+}
+
+/// The Invariant of a new card (ADR-0083), over every transition of one Game: every Character that a
+/// `CardMoved` took out of the Character area ends the transition with its initial states,
+/// `knocked_out` excepted, and `knocked_out` is true exactly for the K.O.s. The states are followed
+/// from the `CardStateChanged` Events, and only the moved cards are read. A `grave_beetle` that is
+/// trashed without a K.O. moves no DON!! card.
+fn new_card_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
+    let states_of_a_character = initial_states(ruleset);
+    let definitions = definitions_of(game);
+    let owners = owners_of(game);
+    let mut states: BTreeMap<(CardInstanceId, &str), &FieldValue> = BTreeMap::new();
+    let mut failures = Vec::new();
+    for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
+        let mut left = Vec::new();
+        for event in trace.events() {
+            match event {
+                Event::CardStateChanged { card, state, value } => {
+                    states.insert((*card, state.as_str()), value);
+                }
+                Event::CardMoved { card, from, .. } if from.as_str() == "character_area" => {
+                    left.push(*card);
+                }
+                _ => {}
+            }
+        }
+        let knocked_out = knocked_out_in(action, trace.events(), &owners);
+        for card in left {
+            for &(name, ref initial) in &states_of_a_character {
+                let expected = if name == "knocked_out" {
+                    FieldValue::Bool(knocked_out.contains(&card))
+                } else {
+                    initial.clone()
+                };
+                let found = states.get(&(card, name)).copied().unwrap_or(initial);
+                if *found != expected {
+                    failures.push(format!(
+                        "step {step}: {card:?} left the Character area with `{name}` {found:?}, not {expected:?}"
+                    ));
+                }
+            }
+            if !knocked_out.contains(&card)
+                && definitions[&card].as_str() == "grave_beetle"
+                && moves_a_don_card_in(trace.events())
+            {
+                failures.push(format!(
+                    "step {step}: the [On K.O.] of {card:?} woke without a K.O."
+                ));
+            }
+        }
+    }
+    failures
 }
 
 /// What one given DON!! card adds to its host's `given_don_power` (ADR-0081).
@@ -620,11 +834,16 @@ fn given_don_failure(
     None
 }
 
-/// The Invariant of the Battle (ADR-0074): a Game that has ended has no Battle going on. The attack
-/// item clears `attacking`, `blocked` and `battle_bonus` in its own last effects, and nothing ends a
-/// Game between a push and the resolution, so every Player's three Battle states are at their init
-/// values in the final GameState. `None` when it holds.
-fn battle_failure(state: &tcg_engine::declarative::GameState) -> Option<String> {
+/// The Invariant of the Battle (ADR-0074, ADR-0083): a Game that has ended has no Battle going on,
+/// so every Player's `attacking`, `block_step_over` and `battle_bonus` are at their init values in
+/// the final GameState. The one exception is a Game that ended in an `attack` itself, by the
+/// attacker's [When Attacking] draw of their last deck card: the last Action is that `attack` and
+/// the only Loss is the attacker's `deck_out`. That attack never resolves, so the attacker's
+/// `attacking` stays true. `None` when it holds.
+fn battle_failure(
+    last: Option<&Action>,
+    state: &tcg_engine::declarative::GameState,
+) -> Option<String> {
     let read = |player, name: &str| {
         state
             .player_state_value(
@@ -633,14 +852,23 @@ fn battle_failure(state: &tcg_engine::declarative::GameState) -> Option<String> 
             )
             .cloned()
     };
+    let attacker = last
+        .and_then(declared)
+        .and_then(|(player, id, _)| (id.as_str() == "attack").then_some(player))
+        .filter(|&player| {
+            state.outcome().is_some_and(|outcome| {
+                matches!(outcome.losses(), [loss]
+                    if loss.player == player && loss.reason.as_str() == "deck_out")
+            })
+        });
     for &player in state.player_order().players() {
         let rest = (
             read(player, "attacking"),
-            read(player, "blocked"),
+            read(player, "block_step_over"),
             read(player, "battle_bonus"),
         );
         let expected = (
-            Some(FieldValue::Bool(false)),
+            Some(FieldValue::Bool(attacker == Some(player))),
             Some(FieldValue::Bool(false)),
             Some(FieldValue::Int(0)),
         );
@@ -654,11 +882,17 @@ fn battle_failure(state: &tcg_engine::declarative::GameState) -> Option<String> 
     None
 }
 
-/// Whether one transition's Events hold a draw from an empty zone of `zone`.
-fn draws_from_empty(events: &[Event], zone: &str) -> bool {
-    events.iter().any(|event| {
-        matches!(event, Event::DrawFromEmptyZone { zone: empty, .. } if empty.as_str() == zone)
-    })
+/// Whether one transition's Events hold both ways to lose: a draw from the empty Life area and a
+/// Loss for `deck_out`.
+fn hits_and_decks_out(events: &[Event]) -> bool {
+    let hit = events.iter().any(|event| {
+        matches!(event, Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life_area")
+    });
+    let decked_out = events.iter().any(|event| {
+        matches!(event, Event::GameEnded { losses }
+            if losses.iter().any(|loss| loss.reason.as_str() == "deck_out"))
+    });
+    hit && decked_out
 }
 
 /// What the Games of one Leader Seed Range gave beyond the shared `SeedRangePlay`: the coverage
@@ -671,54 +905,9 @@ struct LeaderRangeUse {
     drawn: usize,
     /// The Losses of the range's Games for `life_out`, then for `deck_out`.
     losses: (usize, usize),
-    /// The transitions (creation included) that hold a draw from an empty `deck` and a draw from an
-    /// empty `life_area` at once: the only way a Game of this ruleset could be drawn.
-    transitions_with_both_draws: usize,
-    /// How each Game of the range ended, in Seed order.
-    outcomes: Vec<GameOutcome>,
-}
-
-/// How one Game ended: nothing in it depends on a name or a number of the ruleset.
-#[derive(Debug, Clone)]
-struct GameOutcome {
-    seed: u64,
-    winners: Vec<u32>,
-    loss_reasons: Vec<String>,
-    actions: usize,
-}
-
-impl GameOutcome {
-    fn of(seed: u64, game: &SelfPlayGame) -> Self {
-        let outcome = game.state.outcome();
-        Self {
-            seed,
-            winners: outcome
-                .map(|outcome| outcome.winners().iter().map(|player| player.0).collect())
-                .unwrap_or_default(),
-            loss_reasons: outcome
-                .map(|outcome| {
-                    outcome
-                        .losses()
-                        .iter()
-                        .map(|loss| loss.reason.as_str().to_string())
-                        .collect()
-                })
-                .unwrap_or_default(),
-            actions: game.record.actions().len(),
-        }
-    }
-
-    /// The line `seed winner loss-reasons action-count`.
-    fn line(&self) -> String {
-        let winners: Vec<String> = self.winners.iter().map(u32::to_string).collect();
-        format!(
-            "{} {} {} {}\n",
-            self.seed,
-            winners.join(","),
-            self.loss_reasons.join(","),
-            self.actions
-        )
-    }
+    /// The transitions (creation included) that hold a draw from an empty `life_area` and a Loss for
+    /// `deck_out` at once: the only way a Game of this ruleset could be drawn.
+    transitions_with_both_defeats: usize,
 }
 
 /// Plays every Seed of the Seed Range `seeds` under `Checks::EngineOnly` (the nine engine
@@ -741,20 +930,24 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.failures
                     .extend(record_round_trip_failure(&ruleset, &game.record));
                 play.used.counts.add(leader_use(&ruleset, &game));
-                play.used.outcomes.push(GameOutcome::of(seed, &game));
                 play.failures.extend(
                     given_don_failure(&ruleset, &game.state)
                         .map(|failure| format!("seed {seed}: {failure}")),
                 );
                 play.failures.extend(
-                    battle_failure(&game.state).map(|failure| format!("seed {seed}: {failure}")),
+                    battle_failure(game.record.actions().last(), &game.state)
+                        .map(|failure| format!("seed {seed}: {failure}")),
+                );
+                play.failures.extend(
+                    new_card_failures(&ruleset, &game)
+                        .into_iter()
+                        .map(|failure| format!("seed {seed}: {failure}")),
                 );
                 for events in std::iter::once(game.creation.opening.trace.events())
                     .chain(game.traces.iter().map(|trace| trace.events()))
                 {
-                    play.used.transitions_with_both_draws += usize::from(
-                        draws_from_empty(events, "deck") && draws_from_empty(events, "life_area"),
-                    );
+                    play.used.transitions_with_both_defeats +=
+                        usize::from(hits_and_decks_out(events));
                 }
                 match game.state.outcome() {
                     None => play
@@ -884,9 +1077,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
 
     // The Uniform Random Policy reaches every count of this list over the 1,000 Games. A count of 0
     // means the sample decks stopped reaching a rule; change the decks, not the policy. `deck_out`
-    // is not on the list: a deck-out needs about 80 Turns with a main deck of 50, and no Game is
-    // longer than 449 Actions (ADR-0069, ADR-0074, ADR-0075, ADR-0076). It is covered by the scripted tests of
-    // `leader_ruleset.rs` instead.
+    // is not on the list: the shipped decks give no deck-out over these Seeds, and
+    // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100` covers it
+    // (ADR-0083).
     for (name, count) in [
         ("character_plays", used.character_plays),
         (
@@ -911,6 +1104,14 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             used.given_don_returned_at_refresh,
         ),
         ("blocks", used.blocks),
+        (
+            "blocks_followed_by_counters",
+            used.blocks_followed_by_counters,
+        ),
+        (
+            "counters_that_ended_the_block_step",
+            used.counters_that_ended_the_block_step,
+        ),
         ("counters", used.counters),
         ("counter_decided_battles", used.counter_decided_battles),
         ("on_play_fired", used.on_play_fired),
@@ -924,6 +1125,19 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ),
         ("ko_fired_after_a_battle", used.ko_fired_after_a_battle),
         ("ko_fired_after_an_effect", used.ko_fired_after_an_effect),
+        (
+            "characters_returned_to_the_hand",
+            used.characters_returned_to_the_hand,
+        ),
+        (
+            "returned_characters_played_again",
+            used.returned_characters_played_again,
+        ),
+        (
+            "characters_trashed_without_a_ko",
+            used.characters_trashed_without_a_ko,
+        ),
+        ("on_ko_not_woken", used.on_ko_not_woken),
         ("own_turn_attacks", used.own_turn_attacks),
         (
             "rush_attacks_on_the_turn_of_play",
@@ -950,7 +1164,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     }
     // No attack Fizzles (ADR-0075): the open item of ADR-0074 stays open until a catalog lets a
     // bound card leave while the window `battle` is open.
-    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v4");
+    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v6");
     // Every Game ends in a Loss, by one reason, and none is drawn.
     assert_eq!(life_out, used.life_out_losses);
     assert_eq!(deck_out, used.deck_out_losses);
@@ -960,52 +1174,62 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0076 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0083 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            character_plays: 13744,
-            character_attacks_character: 7525,
-            character_attacks_leader: 10930,
-            leader_attacks_character: 4328,
-            leader_attacks_leader: 6180,
-            ties: 4358,
-            failed_attacks: 13239,
-            life_cards_moved: 7145,
-            don_given_to_leader: 26643,
-            don_given_to_character: 49486,
-            given_don_decided_attacks: 3646,
-            hosts_with_given_don_defeated: 5377,
-            given_don_returned_at_refresh: 55387,
-            blocks: 1828,
-            counters: 21755,
-            counter_decided_battles: 4909,
-            // Ticket [66]: the counts of abilities (ADR-0075); the counts above are re-measured
-            // over v3 with them.
-            on_play_fired: 789,
-            when_attacking_fired_by_leader: 2976,
-            when_attacking_fired_by_character: 435,
-            ko_fired_after_a_battle: 82,
-            ko_fired_after_an_effect: 7,
-            own_turn_attacks: 692,
-            rush_attacks_on_the_turn_of_play: 307,
-            // Ticket [67]: the counts of Main-phase abilities (ADR-0076); every count above is
-            // re-measured over v4.
-            phase_activates_by_leader: 2082,
-            phase_activates_by_character: 866,
-            once_per_turn_reused_on_a_later_turn: 1309,
+            character_plays: 13585,
+            character_attacks_character: 7126,
+            character_attacks_leader: 10845,
+            leader_attacks_character: 4129,
+            leader_attacks_leader: 6364,
+            ties: 4302,
+            failed_attacks: 13090,
+            life_cards_moved: 7105,
+            don_given_to_leader: 27096,
+            don_given_to_character: 49516,
+            given_don_decided_attacks: 3697,
+            hosts_with_given_don_defeated: 5325,
+            given_don_returned_at_refresh: 55322,
+            blocks: 1511,
+            // Ticket [72] (ADR-0083): the two counts of the Block Step. Every count of this list is
+            // re-measured over v6.
+            blocks_followed_by_counters: 614,
+            counters_that_ended_the_block_step: 1670,
+            counters: 23264,
+            counter_decided_battles: 5239,
+            // Ticket [66]: the counts of abilities (ADR-0075); ticket [72] adds those of a Character
+            // that leaves the Character area (ADR-0083).
+            on_play_fired: 1205,
+            when_attacking_fired_by_leader: 3264,
+            when_attacking_fired_by_character: 448,
+            ko_fired_after_a_battle: 56,
+            ko_fired_after_an_effect: 13,
+            characters_returned_to_the_hand: 222,
+            returned_characters_played_again: 57,
+            characters_trashed_without_a_ko: 170,
+            on_ko_not_woken: 20,
+            own_turn_attacks: 672,
+            rush_attacks_on_the_turn_of_play: 331,
+            // Ticket [67]: the counts of Main-phase abilities (ADR-0076).
+            phase_activates_by_leader: 2191,
+            phase_activates_by_character: 858,
+            once_per_turn_reused_on_a_later_turn: 1451,
             fizzled_attacks: 0,
             life_out_losses: 1000,
+            // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
+            // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100`
+            // (ADR-0083).
             deck_out_losses: 0,
-            // Ticket [70] (ADR-0081): the Start phase is three phases. Each began as often as the
-            // Start phase did on v4, once for each Turn of each Game.
-            refresh_phases: 19597,
-            draw_phases: 19597,
-            don_phases: 19597,
+            // Ticket [70] (ADR-0081): the Start phase is three phases, each begun once for each Turn
+            // of each Game.
+            refresh_phases: 19608,
+            draw_phases: 19608,
+            don_phases: 19608,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0076's table, and the three phase counts of ADR-0081"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0083's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
@@ -1033,30 +1257,123 @@ fn regenerate_leader_self_play_digests() {
     std::fs::write(DIGESTS_PATH, text).expect("the Leader self-play pin is written");
 }
 
-/// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition, and
-/// the ruleset has two ways to lose that cannot fall in one. A draw from an empty `deck` is made by
-/// the Draw Phase of an `end_turn` transition, for its new Active Player alone (the starting Player
-/// skips the draw of Turn 1, and nobody draws from the deck in setup without failing creation); a
-/// draw from an empty `life_area` is made by the winning `attack` of a transition, for the defender
-/// alone, and an `attack` runs no Draw Phase. So no transition holds both, and each holds one Player's
-/// loss at most. The test shows it over the 1,000 Seeds, and that a hit on an empty Life area
-/// happens, so the absence means something. A deck-out does not happen under the Uniform Random
-/// Policy (ADR-0069); `a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw` and
-/// `a_player_who_draws_from_an_empty_deck_loses_by_deck_out` in `leader_ruleset.rs` show both ways
-/// to lose, and the two of them together, by a script.
+/// The main deck of both Players in the deck-out Games: 25 shipped cards, most of which draw.
+const SHORT_MAIN_DECK: [(&str, u32); 7] = [
+    ("herald_finch", 4),
+    ("pyre_keeper", 4),
+    ("raider_wolf", 4),
+    ("harbor_crane", 4),
+    ("tinker_mole", 4),
+    ("pebble_imp", 4),
+    ("thistle_fox", 1),
+];
+
+/// A deck-out over Seeds (ADR-0083). The shipped decks of 50 cards give none over the pinned Seeds,
+/// so this plays the real Leader Ruleset with one edit of its text, a main deck of 25 cards, over
+/// the shipped catalog, with the same engine Invariants and the same three checks of the Leader
+/// Games. Every Game ends, none is drawn, and the count of deck-outs is pinned.
+#[test]
+fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100() {
+    let text = edit(
+        LEADER_RULESET,
+        "size: 50, max_copies: 4",
+        "size: 25, max_copies: 4",
+    );
+    let ruleset = ruleset_from(&text, LEADER_CATALOG);
+    let main_deck: String = SHORT_MAIN_DECK
+        .iter()
+        .map(|(id, count)| format!("      - {{ card: {id}, count: {count} }}\n"))
+        .collect();
+    let decks: Vec<DeckList> = ["marshal_veyra", "keeper_odran"]
+        .iter()
+        .map(|leader| {
+            let yaml = format!(
+                "inputs:
+  - input: leader
+    cards:
+      - {{ card: {leader}, count: 1 }}
+  - input: main_deck
+    cards:
+{main_deck}  - input: don_deck
+    cards:
+      - {{ card: don, count: 10 }}
+"
+            );
+            load_deck_list(ruleset.definition(), ruleset.catalog(), &yaml)
+                .expect("the short deck is legal")
+        })
+        .collect();
+
+    let mut failures = Vec::new();
+    let (mut deck_out, mut life_out, mut drawn) = (0, 0, 0);
+    let mut transitions_with_both_defeats = 0;
+    for seed in 0..100 {
+        let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly)
+            .unwrap_or_else(|failure| panic!("{failure}"));
+        failures.extend(
+            given_don_failure(&ruleset, &game.state)
+                .into_iter()
+                .chain(battle_failure(game.record.actions().last(), &game.state))
+                .chain(new_card_failures(&ruleset, &game))
+                .map(|failure| format!("seed {seed}: {failure}")),
+        );
+        transitions_with_both_defeats += std::iter::once(game.creation.opening.trace.events())
+            .chain(game.traces.iter().map(|trace| trace.events()))
+            .filter(|events| hits_and_decks_out(events))
+            .count();
+        match game.state.outcome() {
+            None => failures.push(format!("seed {seed}: the Game has no Terminal Outcome")),
+            Some(outcome) => {
+                drawn += usize::from(outcome.is_drawn_game());
+                for loss in outcome.losses() {
+                    match loss.reason.as_str() {
+                        "deck_out" => deck_out += 1,
+                        "life_out" => life_out += 1,
+                        other => failures.push(format!("seed {seed}: unknown reason `{other}`")),
+                    }
+                }
+            }
+        }
+    }
+    println!("main deck of 25, Seeds 0..100: {deck_out} deck_out losses, {life_out} life_out");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(drawn, 0, "no Game is drawn");
+    assert_eq!(deck_out + life_out, 100, "every Game ends in one Loss");
+    assert!(deck_out >= 1, "no Game ended by a deck-out");
+    assert!(
+        life_out >= 1,
+        "no Game ended by a hit on an empty Life area"
+    );
+    assert_eq!(
+        transitions_with_both_defeats, 0,
+        "no transition hits an empty Life area and empties a deck"
+    );
+    assert_eq!(deck_out, 79, "the deck-outs over Seeds 0..100 are pinned");
+}
+
+/// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A
+/// deck is emptied only by a draw of the Player who acts or whose Turn begins (the Draw Phase, an
+/// [On Play] or [When Attacking] draw, `pyre_keeper` in the `Answer` to its Card Choice,
+/// `keeper_odran`), and a draw from an empty `life_area` is made by the Pass that resolves a winning
+/// `attack`, which draws from no deck. So no transition holds both, and each holds one Player's loss
+/// at most. This test shows it over the 1,000 Seeds of the shipped decks, where a hit on an empty
+/// Life area happens and no Game ends by a deck-out. The absence of both at once means something
+/// only where both happen:
+/// `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100` asserts it
+/// too.
 #[test]
 fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
     let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
     let both: usize = plays
         .iter()
-        .map(|play| play.used.transitions_with_both_draws)
+        .map(|play| play.used.transitions_with_both_defeats)
         .sum();
     let drawn: usize = plays.iter().map(|play| play.used.drawn).sum();
     let life_out: usize = plays.iter().map(|play| play.used.losses.0).sum();
     assert!(life_out >= 1, "a hit on an empty Life area happens");
     assert_eq!(
         both, 0,
-        "no transition draws from an empty deck and an empty Life area"
+        "no transition hits an empty Life area and empties a deck"
     );
     assert_eq!(drawn, 0, "no Game is drawn");
 }
@@ -1107,62 +1424,6 @@ fn replay_reproduces_a_leader_game() {
         );
         assert_eq!(replay.state.outcome(), game.state.outcome());
     }
-}
-
-// ---- the outcome of the pinned Games (ticket [70])
-
-/// The FNV-1a of the outcome lines (`GameOutcome::line`) of the Seeds `0..PINNED_SEEDS`, in Seed
-/// order, taken on the Leader Ruleset v4, before ticket [70] gave it the original game's terms and
-/// numbers. A change of names and of scale only leaves every Game's winner, loss reason and number
-/// of Actions as it was. No test rewrites it: a later ticket that changes a rule of play removes
-/// this test with its reason.
-const OUTCOMES_BEFORE_THE_RENAME: u64 = 0x30ee_3e6d_de1a_46de;
-
-/// Over the pinned Seeds, every Game has the same winner, loss reason and number of Actions as
-/// before the rename. It reads the Seed Ranges of the other tests and plays nothing again.
-#[test]
-fn the_leader_games_end_as_they_did_before_the_rename() {
-    let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
-    let mut all = FNV_START;
-    let mut ranges = Vec::new();
-    let mut wins: BTreeMap<u32, usize> = BTreeMap::new();
-    let mut reasons: BTreeMap<&str, usize> = BTreeMap::new();
-    let (mut games, mut actions, mut longest) = (0, 0, 0);
-    for (part, play) in plays.iter().enumerate() {
-        let mut range = FNV_START;
-        for outcome in &play.used.outcomes {
-            let line = outcome.line();
-            all = fnv1a(all, line.as_bytes());
-            range = fnv1a(range, line.as_bytes());
-            games += 1;
-            actions += outcome.actions;
-            longest = longest.max(outcome.actions);
-            for winner in &outcome.winners {
-                *wins.entry(*winner).or_default() += 1;
-            }
-            for reason in &outcome.loss_reasons {
-                *reasons.entry(reason).or_default() += 1;
-            }
-        }
-        ranges.push(format!(
-            "Seeds {:?}: {range:016x}",
-            seeds_of_range(PINNED_SEEDS, part)
-        ));
-    }
-    let report = format!(
-        "outcome digest {all:016x}; {games} Games, wins by seat {wins:?}, loss reasons {reasons:?}, {actions} Actions, longest {longest}\n{}",
-        ranges.join("\n")
-    );
-    println!("{report}");
-    assert_eq!(
-        games,
-        usize::try_from(PINNED_SEEDS).expect("a small count"),
-        "one outcome for each pinned Seed"
-    );
-    assert_eq!(
-        all, OUTCOMES_BEFORE_THE_RENAME,
-        "a Game ends otherwise than before the rename: {report}"
-    );
 }
 
 // ---- the Duel Ruleset is frozen since Phase K (ADR-0069)

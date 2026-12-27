@@ -1081,6 +1081,9 @@ pub enum WinConditionWhen {
     /// A draw from this zone found it empty, in the transition being evaluated. The zone exists in
     /// the Ruleset Definition it was validated with.
     DrawFromEmpty(ZoneId),
+    /// The Player has no card in this zone in the GameState the transition produced. The zone exists
+    /// in the Ruleset Definition it was validated with.
+    ZoneEmpty(ZoneId),
     /// `condition` holds for a Player when some card instance of the card type `subject` owned by
     /// that Player makes it true in the GameState the transition produced. Its refs keep the
     /// subject's card type id as their param.
@@ -1097,7 +1100,8 @@ pub enum WinConditionWhen {
 /// Which Player loses when a win condition holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Loser {
-    /// The Player the condition holds for: for `draw_from_empty`, the Player who drew; for an
-    /// expression, the owner of the card instance that makes it true.
+    /// The Player the condition holds for: for `draw_from_empty`, the Player who drew; for
+    /// `zone_empty`, the Player whose zone has no card; for an expression, the owner of the card
+    /// instance that makes it true.
     Owner,
 }

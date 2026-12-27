@@ -68,7 +68,7 @@ fn leader_definition() -> RulesetDefinition {
 #[test]
 fn an_effects_block_declares_several_active_zones() {
     let definition = leader_definition();
-    assert_eq!(definition.meta().version().get(), 5);
+    assert_eq!(definition.meta().version().get(), 6);
     assert_eq!(
         definition.effects_active_zones(),
         zones(&["leader_area", "character_area"]).as_slice()

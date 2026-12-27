@@ -3,6 +3,7 @@
 # Version 5 (ADR-0081) renames the DON!! deck and the DON!! card; no card or count changes.
 # Version 3 (ADR-0075) swaps two copies each of six cards for the six Characters with abilities.
 # Version 4 (ADR-0076) swaps two copies of `copper_beetle` for `tinker_mole` and two of `briar_stag` for `rune_scribe`, in place.
+# Version 6 (ADR-0083) swaps two copies of `lantern_newt` and two of `cinder_wyrm` for `harbor_crane` and `pyre_keeper`.
 
 inputs:
   - input: leader
@@ -15,13 +16,13 @@ inputs:
       - { card: dusk_moth,     count: 2 }
       - { card: tinker_mole,   count: 2 }
       - { card: reed_heron,    count: 2 }
-      - { card: lantern_newt,  count: 3 }
+      - { card: lantern_newt,  count: 1 }
       - { card: rune_scribe,   count: 2 }
       - { card: quartz_golem,  count: 3 }
       - { card: mist_lynx,     count: 4 }
       - { card: ridge_bear,    count: 2 }
       - { card: tide_warden,   count: 4 }
-      - { card: cinder_wyrm,   count: 3 }
+      - { card: cinder_wyrm,   count: 1 }
       - { card: glacier_elk,   count: 3 }
       - { card: thunder_roc,   count: 2 }
       - { card: spark_hound,   count: 2 }
@@ -30,6 +31,8 @@ inputs:
       - { card: raider_wolf,   count: 2 }
       - { card: ash_viper,     count: 2 }
       - { card: banner_squire, count: 2 }
+      - { card: harbor_crane,  count: 2 }
+      - { card: pyre_keeper,   count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

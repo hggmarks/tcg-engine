@@ -484,6 +484,9 @@ fn validate_win_condition(
         WinConditionWhenDraft::DrawFromEmpty { zone } => WinConditionWhen::DrawFromEmpty(
             validate_zone_reference(zone, zones, when_at.key("draw_from_empty"))?,
         ),
+        WinConditionWhenDraft::ZoneEmpty { zone } => WinConditionWhen::ZoneEmpty(
+            validate_zone_reference(zone, zones, when_at.key("zone_empty"))?,
+        ),
     };
     let loser = match condition.loser.as_str() {
         "owner" => Loser::Owner,

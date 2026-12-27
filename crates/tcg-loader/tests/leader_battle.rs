@@ -5,8 +5,12 @@
 //! effect) and `counter` any number of times (move a card with a `counter` value above 0 from the Hand
 //! to the Trash, adding the value to the Battle Bonus). Only the defender acts; the attacker's only
 //! Legal Action while a response of the defender waits is `Pass`, which resolves it. The Battle, a bool
-//! `attacking`, a bool `blocked` and an int `battle_bonus`, is Player state of the attacking (Active)
-//! Player, cleared by the last effects of the attack item itself.
+//! `attacking`, a bool `block_step_over` and an int `battle_bonus`, is Player state of the attacking
+//! (Active) Player, cleared by the last effects of the attack item itself.
+//!
+//! Since ticket [72] (ADR-0083) the block comes before the counters: the cost of a `block` and of a
+//! `counter` both end the Block Step (`block_step_over`), and a Character that is K.O.'d takes the
+//! instance state `knocked_out` before it moves to the trash.
 //!
 //! The tests load the real ruleset with the real catalog plus test-only Characters appended to its
 //! text (`battle_ruleset`): `striker` (power 5000), `plain` (2000), `mid` (4000), `wall` (3000,
@@ -113,6 +117,14 @@ fn tapped(card: CardInstanceId) -> Event {
         card,
         state: StateName::new("tapped"),
         value: FieldValue::Bool(true),
+    }
+}
+
+fn state_became(card: CardInstanceId, state: &str, value: bool) -> Event {
+    Event::CardStateChanged {
+        card,
+        state: StateName::new(state),
+        value: FieldValue::Bool(value),
     }
 }
 
@@ -342,7 +354,7 @@ impl<'a> Game<'a> {
             == Some(&FieldValue::Bool(true))
     }
 
-    /// The Battle of seat 0, the attacking Player: `(attacking, blocked, battle_bonus)`.
+    /// The Battle of seat 0, the attacking Player: `(attacking, block_step_over, battle_bonus)`.
     fn battle(&self) -> (FieldValue, FieldValue, FieldValue) {
         let read = |name: &str| {
             self.state
@@ -350,10 +362,14 @@ impl<'a> Game<'a> {
                 .unwrap_or_else(|| panic!("seat 0 has the Player state `{name}`"))
                 .clone()
         };
-        (read("attacking"), read("blocked"), read("battle_bonus"))
+        (
+            read("attacking"),
+            read("block_step_over"),
+            read("battle_bonus"),
+        )
     }
 
-    /// The Battle at rest: nobody attacking, no block, no bonus.
+    /// The Battle at rest: nobody attacking, the Block Step not over, no bonus.
     fn assert_battle_over(&self, what: &str) {
         assert_eq!(
             self.battle(),
@@ -493,7 +509,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
         events,
         vec![
             tapped(wall),
-            battle_became("blocked", FieldValue::Bool(true)),
+            battle_became("block_step_over", FieldValue::Bool(true)),
             pushed(block_item(wall)),
         ]
     );
@@ -509,7 +525,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
     assert_eq!(game.legal(), vec![pass(0)]);
 
     // The attacker's Pass resolves the block: the blocker is the attack's target now (the same
-    // param, in the zone the blocker is in), the Battle Bonus is reset (it was 0: no Event).
+    // param, in the zone the blocker is in).
     let blocked_item = attack_item(striker, wall, "character_area");
     assert_eq!(
         game.act(pass(0)),
@@ -525,8 +541,10 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
         events,
         vec![
             resolved(blocked_item.clone()),
+            state_became(wall, "tapped", false),
+            state_became(wall, "knocked_out", true),
             moved(wall, 1, "character_area", "trash"),
-            battle_became("blocked", FieldValue::Bool(false)),
+            battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
@@ -543,7 +561,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
         events,
         vec![
             resolved(attack_item(striker, bulwark, "character_area")),
-            battle_became("blocked", FieldValue::Bool(false)),
+            battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
@@ -751,6 +769,7 @@ fn counters_add_up_over_one_battle_and_save_the_defending_card() {
         events,
         vec![
             moved(spark_a, 1, "hand", "trash"),
+            battle_became("block_step_over", FieldValue::Bool(true)),
             pushed(counter_item(spark_a)),
         ]
     );
@@ -772,17 +791,26 @@ fn counters_add_up_over_one_battle_and_save_the_defending_card() {
         one_counter.act(pass(1)),
         vec![
             resolved(attack_item(striker, target, "character_area")),
+            state_became(target, "tapped", false),
+            state_became(target, "knocked_out", true),
             moved(target, 1, "character_area", "trash"),
             battle_became("battle_bonus", FieldValue::Int(0)),
+            battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
     one_counter.assert_battle_over("one counter");
 
-    // The second counter: the bonus is the sum, 4000, before the defender's last Pass. 5000 against
-    // 2000 + 4000:
-    // the striker loses, the character stays, nothing but the clearing happens.
-    game.act(counter(1, spark_b));
+    // The second counter: the Block Step is over already, so its cost only moves the card. The bonus
+    // is the sum, 4000, before the defender's last Pass. 5000 against 2000 + 4000: the striker loses,
+    // the character stays, nothing but the clearing happens.
+    assert_eq!(
+        game.act(counter(1, spark_b)),
+        vec![
+            moved(spark_b, 1, "hand", "trash"),
+            pushed(counter_item(spark_b)),
+        ]
+    );
     game.act(pass(0));
     assert_eq!(bonus(&game), 4000, "counters add up");
     assert_eq!(
@@ -790,6 +818,7 @@ fn counters_add_up_over_one_battle_and_save_the_defending_card() {
         vec![
             resolved(attack_item(striker, target, "character_area")),
             battle_became("battle_bonus", FieldValue::Int(0)),
+            battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
@@ -884,7 +913,7 @@ fn the_battle_bonus_is_gone_after_the_battle_whatever_the_result() {
         game.assert_battle_over(name);
     }
     // After the blocked battle `wall` is gone, so the block of the next battle is shown with another
-    // blocker: the `blocked` flag was cleared.
+    // blocker: the `block_step_over` flag was cleared.
     let mut again = start.clone();
     let bulwark = again.bring("bulwark", 1, "character_area");
     again.run_battle(strikers[0], plain, Some(wall), &[]);
@@ -896,63 +925,172 @@ fn the_battle_bonus_is_gone_after_the_battle_whatever_the_result() {
 }
 
 #[test]
-fn a_counter_applies_to_the_defending_card_of_the_moment_it_is_played() {
-    // `plain` (2000) is attacked by the striker (5000) and `wall` (3000) can block. Two counters give 3000: the
-    // card that defends at the end has the whole bonus only if it was played after the block.
+fn counters_after_a_block_apply_to_the_blocker() {
+    // The striker (5000) attacks the Leader and `wall` (3000) blocks. Two counters, 2000 and 1000,
+    // make 6000: the blocker is the defending card, it is saved, and no Life card moves.
     let (ruleset, decks) = battle_ruleset();
-    let mut start = Game::new(&ruleset, &decks);
-    let striker = start.bring("striker", 0, "character_area");
-    let plain = start.bring("plain", 1, "character_area");
-    start.tap(plain);
-    let wall = start.bring("wall", 1, "character_area");
-    let spark = start.bring("spark", 1, "hand");
-    let ward = start.bring("ward", 1, "hand");
-    start.act(attack(striker, plain));
+    let mut game = Game::new(&ruleset, &decks);
+    let striker = game.bring("striker", 0, "character_area");
+    let wall = game.bring("wall", 1, "character_area");
+    let spark = game.bring("spark", 1, "hand");
+    let ward = game.bring("ward", 1, "hand");
+    let leader = game.leader(1);
+    let life_before = game.zone(1, "life_area");
+    game.act(attack(striker, leader));
 
-    // Counters first, then the block: the block resets the bonus, and the blocker fights at its base
-    // power (3000), which the striker beats.
-    let mut before = start.clone();
-    for card in [spark, ward] {
-        before.act(counter(1, card));
-        before.act(pass(0));
-    }
-    assert_eq!(bonus(&before), 3000);
-    before.act(block(1, wall));
     assert_eq!(
-        before.act(pass(0)),
+        game.act(block(1, wall)),
         vec![
-            resolved(block_item(wall)),
-            rebound(wall),
-            battle_became("battle_bonus", FieldValue::Int(0)),
+            tapped(wall),
+            battle_became("block_step_over", FieldValue::Bool(true)),
+            pushed(block_item(wall)),
         ]
     );
-    assert_eq!(bonus(&before), 0, "the block reset the bonus");
-    let events = before.act(pass(1));
-    assert!(
-        events.contains(&moved(wall, 1, "character_area", "trash")),
-        "the blocker is beaten at its base power: {events:?}"
+    assert_eq!(
+        game.act(pass(0)),
+        vec![resolved(block_item(wall)), rebound(wall)]
     );
 
-    // The block first, then the counters: the blocker is the defending card, and 3000 + 3000 saves it.
-    let mut after = start.clone();
-    after.act(block(1, wall));
-    after.act(pass(0));
-    for card in [spark, ward] {
-        after.act(counter(1, card));
-        after.act(pass(0));
+    for (card, total) in [(spark, 2000), (ward, 3000)] {
+        assert_eq!(
+            game.act(counter(1, card)),
+            vec![moved(card, 1, "hand", "trash"), pushed(counter_item(card))]
+        );
+        assert_eq!(
+            game.act(pass(0)),
+            vec![
+                resolved(counter_item(card)),
+                battle_became("battle_bonus", FieldValue::Int(total)),
+            ]
+        );
     }
-    assert_eq!(bonus(&after), 3000);
-    let events = after.act(pass(1));
-    assert!(
-        !events.contains(&moved(wall, 1, "character_area", "trash")),
-        "the blocker is saved: {events:?}"
-    );
+
     assert_eq!(
-        after.zone(1, "character_area").len(),
-        2,
-        "both characters stay"
+        game.act(pass(1)),
+        vec![
+            resolved(attack_item(striker, wall, "character_area")),
+            battle_became("battle_bonus", FieldValue::Int(0)),
+            battle_became("block_step_over", FieldValue::Bool(false)),
+            battle_became("attacking", FieldValue::Bool(false)),
+        ]
     );
-    after.assert_battle_over("block, then counters");
+    assert_eq!(game.zone(1, "character_area"), vec![wall]);
+    assert_eq!(game.zone(1, "life_area"), life_before);
+    game.assert_battle_over("block, then counters");
+}
+
+/// Whether `block` is among the Legal Actions.
+fn lists_a_block(game: &Game<'_>) -> bool {
+    game.legal().iter().any(
+        |action| matches!(action, Action::Declared { action, .. } if action == &ActionId::new("block")),
+    )
+}
+
+#[test]
+fn a_block_after_a_counter_is_rejected() {
+    let (ruleset, decks) = battle_ruleset();
+    let mut game = Game::new(&ruleset, &decks);
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
+    game.tap(target);
+    let wall = game.bring("wall", 1, "character_area");
+    let spark = game.bring("spark", 1, "hand");
+    game.act(attack(striker, target));
+    assert!(
+        game.legal().contains(&block(1, wall)),
+        "the blocker may block before any counter"
+    );
+
+    // The cost of the counter ends the Block Step, before the counter resolves.
+    game.act(counter(1, spark));
+    assert_eq!(game.battle().1, FieldValue::Bool(true));
+    game.assert_rejected(
+        &block(1, wall),
+        Rejection::NotDecidingPlayer {
+            player: p(1),
+            deciding: p(0),
+        },
+    );
+    assert!(!lists_a_block(&game));
+
+    // After the counter resolved the defender decides again, and the active [Blocker] is refused.
+    game.act(pass(0));
+    assert_eq!(game.state.priority(), Some(p(1)));
+    assert!(!game.is_tapped(wall));
+    game.assert_rejected(
+        &block(1, wall),
+        Rejection::WhereConditionNotMet {
+            param: ParamName::new("blocker"),
+            card: wall,
+        },
+    );
+    assert!(!lists_a_block(&game), "no block is listed");
+}
+
+#[test]
+fn a_block_after_the_defender_declined_is_rejected() {
+    // The defender declines the block by the Pass that resolves the attack.
+    let (ruleset, decks) = battle_ruleset();
+    let mut game = Game::new(&ruleset, &decks);
+    let striker = game.bring("striker", 0, "character_area");
+    let target = game.bring("plain", 1, "character_area");
+    game.tap(target);
+    let wall = game.bring("wall", 1, "character_area");
+    game.act(attack(striker, target));
+    game.act(pass(1));
+    game.assert_battle_over("an unblocked battle");
+
+    // The attacker is back in their Main Phase: the defender does not decide, and `block` is no
+    // Action of the phase.
+    game.assert_rejected(
+        &block(1, wall),
+        Rejection::NotDecidingPlayer {
+            player: p(1),
+            deciding: p(0),
+        },
+    );
+    game.assert_rejected(
+        &block(0, wall),
+        Rejection::ActionNotInCurrentPhase {
+            action: ActionId::new("block"),
+        },
+    );
+    assert!(!lists_a_block(&game));
+}
+
+#[test]
+fn a_block_is_possible_again_in_the_next_battle() {
+    let (ruleset, decks) = battle_ruleset();
+    let mut start = Game::new(&ruleset, &decks);
+    let strikers = [
+        start.bring("striker", 0, "character_area"),
+        start.bring("striker", 0, "character_area"),
+    ];
+    let leader = start.leader(1);
+    let wall = start.bring("wall", 1, "character_area");
+    let bulwark = start.bring("bulwark", 1, "character_area");
+    let spark = start.bring("spark", 1, "hand");
+
+    // After a Battle with only counters, and after one with a block.
+    for (what, blocker, counters) in [
+        ("counters only", None, vec![spark]),
+        ("a block", Some(wall), vec![]),
+    ] {
+        let mut game = start.clone();
+        game.run_battle(strikers[0], leader, blocker, &counters);
+        game.assert_battle_over(what);
+        game.act(attack(strikers[1], leader));
+        assert!(game.legal().contains(&block(1, bulwark)), "{what}");
+        assert_eq!(
+            game.act(block(1, bulwark)),
+            vec![
+                tapped(bulwark),
+                battle_became("block_step_over", FieldValue::Bool(true)),
+                pushed(block_item(bulwark)),
+            ],
+            "{what}"
+        );
+    }
 }
 
 #[test]

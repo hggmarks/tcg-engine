@@ -37,7 +37,7 @@
 //! then its `else` effects, each at its position (`effects[1].then[0]`).
 //!
 //! Win conditions come last, in declaration order: per condition its id (grammar, duplicate), then
-//! its `when` (`draw_from_empty` needs a declared zone; an expression is checked with the card
+//! its `when` (`draw_from_empty` and `zone_empty` need a declared zone; an expression is checked with the card
 //! types as the names a ref may start with, and must read exactly one), then its `loser`. A win
 //! condition is addressed by id (`win_conditions[deck_out].when`).
 //!

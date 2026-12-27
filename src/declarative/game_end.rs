@@ -2,8 +2,9 @@
 //!
 //! The win conditions are evaluated once at the end of every accepted transition and of Game
 //! creation, never one Event at a time: so a loss that happens together with another is not turned
-//! into a win for whoever lost second. `draw_from_empty` reads the Events of that transition; an
-//! expression, of a card type or of Player state, reads the GameState the transition produced.
+//! into a win for whoever lost second. `draw_from_empty` reads the Events of that transition;
+//! `zone_empty` (ADR-0083) and an expression, of a card type or of Player state, read the GameState
+//! the transition produced.
 
 use super::action::Rejection;
 use super::arguments::BoundCards;
@@ -11,7 +12,7 @@ use super::creation::DeclarativeRuleset;
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
-use super::state::Loss;
+use super::state::{ApplyError, Loss};
 use crate::card_catalog::CardId;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{Loser, ParamName, WinCondition, WinConditionWhen};
@@ -65,6 +66,17 @@ fn loses(
                 )
             }))
         }
+        // The Owner of a `zone_empty` is the Player whose zone it is.
+        (WinConditionWhen::ZoneEmpty(zone), Loser::Owner) => execution
+            .state
+            .zone(player, zone)
+            .map(<[_]>::is_empty)
+            .ok_or_else(|| {
+                Rejection::EventRejected(ApplyError::UnknownZone {
+                    player,
+                    zone: zone.clone(),
+                })
+            }),
         // The Owner of a Player-state condition is the Player whose state it reads: it holds for
         // the judged Player when it is true on their own state (ADR-0041).
         (WinConditionWhen::PlayerState(condition), Loser::Owner) => expression::holds(

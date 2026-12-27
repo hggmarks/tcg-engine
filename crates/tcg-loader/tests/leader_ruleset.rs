@@ -18,8 +18,8 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Loss,
-    ObservedEvent, Rejection, Viewer,
+    Action, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
+    GameState, Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -300,7 +300,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 5);
+    assert_eq!(ruleset.definition().meta().version().get(), 6);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -351,6 +351,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
                     "given_don_count",
                     "given_don_power",
                     "ability_used",
+                    "knocked_out",
                 ]
             ),
             ("don", vec!["tapped"]),
@@ -518,6 +519,8 @@ fn the_leader_attacks_a_leader_and_a_rested_character() {
         kill.events.clone(),
         vec![
             tapped(leader_0),
+            untapped(character),
+            state_changed(character, "knocked_out", FieldValue::Bool(true)),
             moved(character, 1, "character_area", "trash")
         ]
     );
@@ -955,6 +958,9 @@ fn the_first_turn_flag_is_a_public_player_state_set_when_a_players_first_turn_en
 }
 
 // ---- the two ways to lose, with a short main deck
+//
+// Since ticket [72] (ADR-0083) `deck_out` is `zone_empty: deck`: a Player with no card left in their
+// deck loses in the transition that emptied it, whatever emptied it.
 
 /// The Leader Ruleset with a main deck of `size` Characters in place of 50, and decks of that size
 /// whose Leaders are `leaders`. Both Players hold `pebble_imp` cards only.
@@ -995,53 +1001,37 @@ fn with_short_decks(size: u32, leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<D
 }
 
 #[test]
-fn a_player_who_draws_from_an_empty_deck_loses_by_deck_out() {
-    // A main deck of 5 is the opening hand: with the Leaders of life 0 the Deck is empty after setup,
-    // nobody has lost, and seat 1 draws on Turn 2.
-    let (ruleset, decks) = with_short_decks(5, ["bare_leader", "bare_leader"]);
+fn a_player_whose_last_deck_card_is_drawn_loses_by_deck_out() {
+    // A main deck of 6 leaves 1 card after the opening hand of 5 (the Leaders have life 0): a deck of
+    // 1 is no loss. Seat 1 draws that card on Turn 2 and loses there, with no draw from an empty zone.
+    let (ruleset, decks) = with_short_decks(6, ["bare_leader", "bare_leader"]);
     let creation = create(&ruleset, &decks, 1);
     let opening = &creation.opening.state;
     for seat in 0..2 {
-        assert!(cards_in(opening, seat, "deck").is_empty());
+        assert_eq!(cards_in(opening, seat, "deck").len(), 1);
         assert!(cards_in(opening, seat, "life_area").is_empty());
     }
     assert!(opening.outcome().is_none());
 
-    // Seat 1's Draw Phase draws from the empty Deck: one fact, one Loss, `deck_out`.
+    let last = cards_in(opening, 1, "deck")[0];
+    let don_deck = cards_in(opening, 1, "don_deck");
+    let [.., next_but_one, next] = don_deck[..] else {
+        panic!("two DON!! cards are left: {don_deck:?}");
+    };
     let turn_2 = take(&ruleset, opening, &pass_turn(0));
-    let events = turn_2.trace.events().to_vec();
-    let phase = |id: &str| Event::PhaseBegan {
-        phase: PhaseId::new(id),
-    };
-    let don_moved = |card: u32| Event::CardMoved {
-        card: CardInstanceId(card),
-        player: p(1),
-        from: zone("don_deck"),
-        to: zone("cost_area"),
-    };
     assert_eq!(
-        events,
-        vec![
-            phase("end"),
-            Event::PlayerStateChanged {
-                player: p(0),
-                state: PlayerStateId::new("first_turn_over"),
-                value: FieldValue::Bool(true),
-            },
-            Event::TurnBegan {
-                player: p(1),
-                turn: TurnNumber::new(2).expect("Turn 2"),
-            },
-            phase("refresh"),
-            phase("draw"),
-            Event::DrawFromEmptyZone {
-                player: p(1),
-                zone: zone("deck"),
-            },
-            phase("don"),
-            don_moved(31),
-            don_moved(30),
-            phase("main"),
+        turn_2.trace.events(),
+        [
+            phase_began("end"),
+            state_changed_of_player(0, "first_turn_over", true),
+            turn_began(1, 2),
+            phase_began("refresh"),
+            phase_began("draw"),
+            moved(last, 1, "deck", "hand"),
+            phase_began("don"),
+            moved(next, 1, "don_deck", "cost_area"),
+            moved(next_but_one, 1, "don_deck", "cost_area"),
+            phase_began("main"),
             Event::GameEnded {
                 losses: vec![loss(1, "deck_out")],
             },
@@ -1054,42 +1044,56 @@ fn a_player_who_draws_from_an_empty_deck_loses_by_deck_out() {
 }
 
 #[test]
-fn a_hit_on_a_player_with_no_deck_and_no_life_is_one_loss_not_a_draw() {
-    // A main deck of 6 and Leaders of life 0: seat 1's last Deck card is drawn on Turn 2, so on
-    // Turn 3 its Deck and its Life area are both empty. The winning hit of seat 0's Leader draws
-    // from the empty Life area: one Loss, for `life_out`; no Draw Phase runs in an `attack`, so no
-    // draw from the empty Deck is made, and the Game is not drawn.
-    let (ruleset, decks) = with_short_decks(6, ["bare_leader", "bare_leader"]);
+fn a_player_whose_when_attacking_draw_empties_the_deck_loses_before_the_attack_resolves() {
+    // Seat 0 has Marshal Veyra (life 4) and a main deck of 11: 2 cards are left after setup and 1
+    // after the draw of Turn 3. Three Characters of cost 1 bring the hand down to 3, so her [When
+    // Attacking] draws the last card: seat 0 loses in the attack's own transition, before the attack
+    // resolves, and seat 1's Leader is not hit.
+    let (ruleset, decks) = with_short_decks(11, ["marshal_veyra", "bare_leader"]);
     let creation = create(&ruleset, &decks, 1);
-    let turn_3 = pass_to_turn(&ruleset, &creation.opening.state, 3);
-    assert!(turn_3.outcome().is_none());
-    assert!(cards_in(&turn_3, 1, "deck").is_empty());
-    assert!(cards_in(&turn_3, 1, "life_area").is_empty());
+    let mut state = pass_to_turn(&ruleset, &creation.opening.state, 3);
+    let (veyra, target) = (leader_of(&state, 0), leader_of(&state, 1));
+    for _ in 0..3 {
+        let imp = cards_in(&state, 0, "hand")[0];
+        state = take(&ruleset, &state, &play(0, imp)).state;
+    }
+    assert_eq!(cards_in(&state, 0, "hand").len(), 3);
+    let deck = cards_in(&state, 0, "deck");
+    assert_eq!(deck.len(), 1);
+    assert!(state.outcome().is_none());
 
-    let (leader_0, leader_1) = (leader_of(&turn_3, 0), leader_of(&turn_3, 1));
-    let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
+    let attacked = take(&ruleset, &state, &attack(0, veyra, target));
+    let item = StackItem {
+        controller: p(0),
+        source: StackSource::Action(ActionId::new("attack")),
+        bound: [("attacker", veyra), ("target", target)]
+            .into_iter()
+            .map(|(param, card)| BoundCard {
+                param: ParamName::new(param),
+                card,
+                zone: zone("leader_area"),
+                left: false,
+            })
+            .collect(),
+    };
     assert_eq!(
-        hit.events.clone(),
-        vec![
-            tapped(leader_0),
-            Event::DrawFromEmptyZone {
-                player: p(1),
-                zone: zone("life_area"),
-            },
+        attacked.trace.events(),
+        [
+            tapped(veyra),
+            state_changed_of_player(0, "attacking", true),
+            Event::ItemPushed { item },
+            moved(deck[0], 0, "deck", "hand"),
             Event::GameEnded {
-                losses: vec![loss(1, "life_out")],
+                losses: vec![loss(0, "deck_out")],
             },
         ]
     );
-    let outcome = hit.state.outcome().expect("the Game ended");
-    assert_eq!(outcome.losses(), [loss(1, "life_out")]);
-    assert_eq!(outcome.winners(), [p(0)]);
-    assert!(!outcome.is_drawn_game());
-
-    // The next `pass_turn`, whose Draw Phase would draw for seat 1 from the empty Deck, is never
-    // reached.
+    // The Game is over: nothing waits on the Stack.
+    assert!(attacked.state.stack().is_empty());
+    let outcome = attacked.state.outcome().expect("the Game ended");
+    assert_eq!(outcome.winners(), [p(1)]);
     assert_eq!(
-        ruleset.transition(&hit.state, &pass_turn(0)),
+        ruleset.transition(&attacked.state, &Action::Pass { player: p(1) }),
         Err(Rejection::GameOver)
     );
 }
@@ -1168,6 +1172,8 @@ fn power_and_counter_take_the_games_scale() {
             ("banner_squire", Character(3, 2000, 1000)),
             ("tinker_mole", Character(2, 1000, 2000)),
             ("rune_scribe", Character(3, 3000, 1000)),
+            ("harbor_crane", Character(4, 5000, 1000)),
+            ("pyre_keeper", Character(4, 5000, 1000)),
             ("don", Don),
         ]
     );
@@ -1220,6 +1226,14 @@ fn power_and_counter_take_the_games_scale() {
             life - usize::from(hits),
             "{given} given DON!! cards against the counters {counters:?}"
         );
+    }
+}
+
+fn state_changed_of_player(seat: u32, state: &str, value: bool) -> Event {
+    Event::PlayerStateChanged {
+        player: p(seat),
+        state: PlayerStateId::new(state),
+        value: FieldValue::Bool(value),
     }
 }
 

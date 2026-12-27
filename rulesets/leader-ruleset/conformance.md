@@ -24,9 +24,9 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-1-1 | A Game has exactly two Players | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 1-2-1 | The Game ends when a Player loses, and the other Player wins | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 1-2-1-1-1 | One defeat condition: a Leader with no Life card left takes damage | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
-| 1-2-1-1-2 | The other defeat condition: a Player has no card left in the deck | deferred | [72] #191 |  |
+| 1-2-1-1-2 | The other defeat condition: a Player has no card left in the deck | done | [72] #191 | `zone_empty::a_player_whose_deck_reaches_0_cards_loses_in_the_transition_that_emptied_it`, `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out` |
 | 1-2-2-1 | A Leader damaged with no Life card left is a defeat | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
-| 1-2-2-2 | An empty deck is a defeat by itself, without a draw | deferred | [72] #191 |  |
+| 1-2-2-2 | An empty deck is a defeat by itself, without a draw | done | [72] #191 | `zone_empty::a_player_whose_deck_reaches_0_cards_loses_in_the_transition_that_emptied_it`, `zone_empty::a_deck_emptied_by_setup_loses_at_creation`, `zone_empty::a_deck_of_1_card_does_not_lose` |
 | 1-2-3 | A Player may concede at any moment and loses at once | deferred | [78] #197 |  |
 | 1-2-4 | No card forces, stops or replaces a concession | deferred | [78] #197 |  |
 | 1-2-5 | A card effect may make a Player win or lose | deferred | after this phase |  |
@@ -87,7 +87,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 3-1-3 | Each Player has one of each area (the Stage area comes with [73]) | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `declarative_game::each_player_has_every_zone_of_the_ruleset_definition`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position` |
 | 3-1-4 | The number of cards in every area is public | done | [63] #166 | `leader_ruleset::life_cards_are_unseen_by_both_players`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position`, `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
 | 3-1-5 | An area is open or secret | done | [63] #166 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
-| 3-1-6 | A card that leaves the Character or Stage area is a new card where it arrives | deferred | [72] #191 |  |
+| 3-1-6 | A card that leaves the Character or Stage area is a new card where it arrives (the Stage area comes with [73]) | done | [72] #191 | `leader_differences::a_character_returned_to_the_hand_has_its_initial_states`, `leader_differences::a_character_that_leaves_the_character_area_keeps_only_whether_it_was_ko_d`, `leader_differences::an_opponent_loses_sight_of_a_character_returned_to_the_hand` |
 | 3-1-6-1 | A DON!! card that changes area keeps no effect applied to it | deferred | [75] #194 |  |
 | 3-1-7 | The owner orders the cards that enter an area together | deferred | [83] #202 |  |
 | 3-1-8 | The other Player does not learn that order when the area is secret | deferred | [83] #202 |  |
@@ -97,7 +97,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 3-2-4 | A shuffle puts the deck in a random order | done | [63] #166 | `create_game::game_creation_shuffles_the_main_deck_with_the_random_state` |
 | 3-3-1 | The DON!! deck starts in its own area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 3-3-2 | The DON!! deck is an open area | different on purpose | [63] #166 | Our DON!! deck is a hidden zone. Its cards are all alike and their number is public, so nothing is kept from a Player. |
-| 3-3-3 | DON!! cards leave their deck one at a time | done | [63] #166 | `leader_ruleset::a_player_who_draws_from_an_empty_deck_loses_by_deck_out` |
+| 3-3-3 | DON!! cards leave their deck one at a time | done | [63] #166 | `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out` |
 | 3-4-1 | Drawn cards go to the hand | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 3-4-2 | A hand is seen by its owner only | done | [65] #168 | `leader_ruleset::a_life_card_that_is_hit_comes_into_sight_of_its_owner_only` |
 | 3-5-1 | Defeated and used cards go to the trash (Event cards come with [76]) | done | [65] #168 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
@@ -186,10 +186,10 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-1-2 | The target is the opponent's Leader or a rested Character of theirs | done | [63] #166 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
 | 7-1-1-3 | Effects of both Players wake when an attack is declared ([When Attacking] is done, see 10-2-5) | deferred | [80] #199 |  |
 | 7-1-1-4 | The battle ends when the attacker or the target leaves in the Attack Step | deferred | [80] #199 |  |
-| 7-1-2-1 | The defender may block once in a battle | done | [65] #168 | `leader_battle::a_second_block_is_rejected` |
+| 7-1-2-1 | The defender may block once in a battle | done | [65] #168 | `leader_battle::a_second_block_is_rejected`, `leader_battle::a_block_after_a_counter_is_rejected`, `leader_battle::a_block_is_possible_again_in_the_next_battle` |
 | 7-1-2-2 | Effects wake when a block is made | deferred | [80] #199 |  |
 | 7-1-2-3 | The battle ends when the attacker or the target leaves in the Block Step | deferred | [80] #199 |  |
-| 7-1-3 | The Counter Step comes after the Block Step | deferred | [72] #191 |  |
+| 7-1-3 | The Counter Step comes after the Block Step | done | [72] #191 | `leader_battle::a_block_after_a_counter_is_rejected`, `leader_battle::a_block_after_the_defender_declined_is_rejected`, `leader_battle::counters_after_a_block_apply_to_the_blocker` |
 | 7-1-3-1-1 | The defender may trash Characters from the hand to add their counter value | different on purpose | [65] #168 | The defender may trash Characters from the hand to add their counter value: that part holds. The rules let the defender choose which of their Leader or Characters gets it. Ours always goes to the defending card (ADR-0074). |
 | 7-1-3-1-2 | The defender may pay for and use Event cards with [Counter] | deferred | [76] #195 |  |
 | 7-1-3-1-3 | The battle ends when the attacker or the target leaves in the Counter Step | deferred | [76] #195 |  |
@@ -259,10 +259,10 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-6-2-1 | A [Trigger] interrupts the damage | deferred | [77] #196 |  |
 | 8-6-3 | An effect woken by another one waits until that one has resolved | done | [67] #170 | `leader_main_abilities::a_phase_activate_wakes_triggers` |
 | 9-1-1 | Some rules apply by themselves when something happens | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
-| 9-1-2 | Such a rule applies at once, even in the middle of an effect | deferred | [72] #191 |  |
-| 9-2-1 | Every Player who meets a defeat condition loses at that moment, both if both do | deferred | [72] #191 |  |
+| 9-1-2 | Such a rule applies at once, even in the middle of an effect | different on purpose | [72] #191 | Win Conditions are judged once, at the end of a transition (ADR-0014, ADR-0083). No card of the ruleset can tell the two apart: nothing puts a card back into a deck, and no transition can empty one Player's deck and defeat the other |
+| 9-2-1 | Every Player who meets a defeat condition loses at that moment, both if both do | done | [72] #191 | `zone_empty::both_decks_reaching_0_cards_in_one_transition_is_a_drawn_game`, `zone_empty::a_player_meeting_two_defeat_conditions_has_one_loss` |
 | 9-2-1-1 | Defeat by damage with no Life card | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
-| 9-2-1-2 | Defeat by an empty deck | deferred | [72] #191 |  |
+| 9-2-1-2 | Defeat by an empty deck | done | [72] #191 | `zone_empty::a_player_whose_deck_reaches_0_cards_loses_in_the_transition_that_emptied_it`, `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out`, `leader_ruleset::a_player_whose_when_attacking_draw_empties_the_deck_loses_before_the_attack_resolves`, `leader_main_abilities::a_phase_activate_draw_of_the_last_deck_card_loses_by_deck_out` |
 | 10-1-1 | [Rush] | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
 | 10-1-2 | [Double Attack] | deferred | [74] #193 |  |
 | 10-1-3 | [Banish] | deferred | [74] #193 |  |
@@ -273,8 +273,8 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-1-5-3 | The card is in no area while its [Trigger] resolves, and is trashed after it unless the effect says otherwise | deferred | [77] #196 |  |
 | 10-1-6 | [Rush: Character] | deferred | [74] #193 |  |
 | 10-1-7 | [Unblockable] | deferred | [74] #193 |  |
-| 10-2-1 | A K.O. is a defeat in battle or by an effect that says so, and no other trashing | deferred | [72] #191 |  |
-| 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed ([72] brings the [On K.O.] part only; "cannot be K.O.'d" is after this phase) | deferred | [72] #191 |  |
+| 10-2-1 | A K.O. is a defeat in battle or by an effect that says so, and no other trashing | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
+| 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed ([72] brings the [On K.O.] part only; "cannot be K.O.'d" comes with [75]) | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise` |
 | 10-2-2 | [Activate: Main], never during a battle | done | [67] #170 | `leader_main_abilities::a_phase_activate_in_the_battle_window_is_rejected` |
 | 10-2-3 | [Main] on an Event card | deferred | [76] #195 |  |
 | 10-2-3-1-1 | A [Trigger] or another effect may use a [Main] effect at another moment | deferred | [77] #196 |  |
@@ -292,12 +292,12 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-2-13-1 | [Once Per Turn]: one use in a Turn | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
 | 10-2-13-2 | [Once Per Turn] is counted for each card | done | [67] #170 | `leader_main_abilities::once_per_turn_is_counted_for_each_card` |
 | 10-2-13-3 | A second use in the Turn is refused, and its cost is not paid | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
-| 10-2-13-4 | A card that left and came back may use its effect again | deferred | [72] #191 |  |
+| 10-2-13-4 | A card that left and came back may use its effect again | done | [72] #191 | `leader_differences::a_character_returned_and_played_again_may_use_its_once_per_turn_ability_again` |
 | 10-2-13-5 | A use lost to a cost that became impossible still counts | deferred | [87] #206 |  |
 | 10-2-14 | Trashing a card chosen from the hand | deferred | [83] #202 |  |
 | 10-2-15 | [On Block] | deferred | [80] #199 |  |
 | 10-2-16 | [On Your Opponent's Attack] | deferred | [80] #199 |  |
-| 10-2-17 | [On K.O.] resolves with its card in the trash (what counts as a K.O. comes with [72]) | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
+| 10-2-17 | [On K.O.] resolves with its card in the trash (what counts as a K.O. is 10-2-1) | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
 | 11-1-1 | What happens to an endless loop | different on purpose | [63] #166 | The Trigger Cap refuses an Action whose effects never end, so no loop has to be settled (decided at checkpoint #171). |
 | 11-2-1 | A card moved between secret areas because of what it is must be shown | deferred | [83] #202 |  |
 | 11-2-2 | A revealed card is hidden again when the effect ends | deferred | [83] #202 |  |
