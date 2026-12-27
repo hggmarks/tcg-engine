@@ -1165,62 +1165,62 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0076 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0083 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            character_plays: 13744,
-            character_attacks_character: 7525,
-            character_attacks_leader: 10930,
-            leader_attacks_character: 4328,
-            leader_attacks_leader: 6180,
-            ties: 4358,
-            failed_attacks: 13239,
-            life_cards_moved: 7145,
-            don_given_to_leader: 26643,
-            don_given_to_character: 49486,
-            given_don_decided_attacks: 3646,
-            hosts_with_given_don_defeated: 5377,
-            given_don_returned_at_refresh: 55387,
-            blocks: 1828,
-            // Ticket [72] (ADR-0083); every count of this list is re-measured over v6.
-            blocks_followed_by_counters: 0,
-            counters_that_ended_the_block_step: 0,
-            counters: 21755,
-            counter_decided_battles: 4909,
-            // Ticket [66]: the counts of abilities (ADR-0075); the counts above are re-measured
-            // over v3 with them.
-            on_play_fired: 789,
-            when_attacking_fired_by_leader: 2976,
-            when_attacking_fired_by_character: 435,
-            ko_fired_after_a_battle: 82,
-            ko_fired_after_an_effect: 7,
-            characters_returned_to_the_hand: 0,
-            returned_characters_played_again: 0,
-            characters_trashed_without_a_ko: 0,
-            on_ko_not_woken: 0,
-            own_turn_attacks: 692,
-            rush_attacks_on_the_turn_of_play: 307,
-            // Ticket [67]: the counts of Main-phase abilities (ADR-0076); every count above is
-            // re-measured over v4.
-            phase_activates_by_leader: 2082,
-            phase_activates_by_character: 866,
-            once_per_turn_reused_on_a_later_turn: 1309,
+            character_plays: 13585,
+            character_attacks_character: 7126,
+            character_attacks_leader: 10845,
+            leader_attacks_character: 4129,
+            leader_attacks_leader: 6364,
+            ties: 4302,
+            failed_attacks: 13090,
+            life_cards_moved: 7105,
+            don_given_to_leader: 27096,
+            don_given_to_character: 49516,
+            given_don_decided_attacks: 3697,
+            hosts_with_given_don_defeated: 5325,
+            given_don_returned_at_refresh: 55322,
+            blocks: 1511,
+            // Ticket [72] (ADR-0083): the two counts of the Block Step. Every count of this list is
+            // re-measured over v6.
+            blocks_followed_by_counters: 614,
+            counters_that_ended_the_block_step: 1670,
+            counters: 23264,
+            counter_decided_battles: 5239,
+            // Ticket [66]: the counts of abilities (ADR-0075); ticket [72] adds those of a Character
+            // that leaves the Character area (ADR-0083).
+            on_play_fired: 1205,
+            when_attacking_fired_by_leader: 3264,
+            when_attacking_fired_by_character: 448,
+            ko_fired_after_a_battle: 56,
+            ko_fired_after_an_effect: 13,
+            characters_returned_to_the_hand: 222,
+            returned_characters_played_again: 57,
+            characters_trashed_without_a_ko: 170,
+            on_ko_not_woken: 20,
+            own_turn_attacks: 672,
+            rush_attacks_on_the_turn_of_play: 331,
+            // Ticket [67]: the counts of Main-phase abilities (ADR-0076).
+            phase_activates_by_leader: 2191,
+            phase_activates_by_character: 858,
+            once_per_turn_reused_on_a_later_turn: 1451,
             fizzled_attacks: 0,
             life_out_losses: 1000,
             // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
             // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100`
             // (ADR-0083).
             deck_out_losses: 0,
-            // Ticket [70] (ADR-0081): the Start phase is three phases. Each began as often as the
-            // Start phase did on v4, once for each Turn of each Game.
-            refresh_phases: 19597,
-            draw_phases: 19597,
-            don_phases: 19597,
+            // Ticket [70] (ADR-0081): the Start phase is three phases, each begun once for each Turn
+            // of each Game.
+            refresh_phases: 19608,
+            draw_phases: 19608,
+            don_phases: 19608,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0076's table, and the three phase counts of ADR-0081"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0083's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
