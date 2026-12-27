@@ -84,11 +84,12 @@ struct WinConditionDto {
     loser: String,
 }
 
-/// The `when` of a win condition: a single-key map. `draw_from_empty: <zone>` is the one condition
-/// that is not an expression; any other key is the operator of an expression, and an unknown
-/// operator is an unknown key of the map.
+/// The `when` of a win condition: a single-key map. `draw_from_empty: <zone>` and
+/// `zone_empty: <zone>` are the conditions that are not expressions; any other key is the operator
+/// of an expression, and an unknown operator is an unknown key of the map.
 enum WinConditionWhenDto {
     DrawFromEmpty(String),
+    ZoneEmpty(String),
     Expression(ExpressionDto),
 }
 
@@ -100,7 +101,7 @@ impl<'de> Deserialize<'de> for WinConditionWhenDto {
             type Value = WinConditionWhenDto;
 
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("`draw_from_empty: <zone>` or an expression")
+                f.write_str("`draw_from_empty: <zone>`, `zone_empty: <zone>` or an expression")
             }
 
             fn visit_map<A: MapAccess<'de>>(
@@ -110,12 +111,14 @@ impl<'de> Deserialize<'de> for WinConditionWhenDto {
                 let Some(key) = map.next_key::<String>()? else {
                     return Err(de::Error::custom("a `when` names one condition"));
                 };
-                if key == "draw_from_empty" {
-                    let zone = map.next_value()?;
-                    only_one_key(&mut map, "a `when` names one condition")?;
-                    return Ok(WinConditionWhenDto::DrawFromEmpty(zone));
-                }
-                read_operator(&key, &mut map).map(WinConditionWhenDto::Expression)
+                let zone_condition: fn(String) -> WinConditionWhenDto = match key.as_str() {
+                    "draw_from_empty" => WinConditionWhenDto::DrawFromEmpty,
+                    "zone_empty" => WinConditionWhenDto::ZoneEmpty,
+                    _ => return read_operator(&key, &mut map).map(WinConditionWhenDto::Expression),
+                };
+                let zone = map.next_value()?;
+                only_one_key(&mut map, "a `when` names one condition")?;
+                Ok(zone_condition(zone))
             }
 
             // A scalar is an expression too: validation rejects what is not a bool.
@@ -1343,6 +1346,7 @@ impl WinConditionDto {
                 WinConditionWhenDto::DrawFromEmpty(zone) => {
                     WinConditionWhenDraft::DrawFromEmpty { zone }
                 }
+                WinConditionWhenDto::ZoneEmpty(zone) => WinConditionWhenDraft::ZoneEmpty { zone },
                 WinConditionWhenDto::Expression(expression) => {
                     WinConditionWhenDraft::Expression(expression.into_draft())
                 }

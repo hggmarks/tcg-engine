@@ -440,6 +440,8 @@ pub struct WinConditionDraft {
 pub enum WinConditionWhenDraft {
     /// `draw_from_empty: <zone>`.
     DrawFromEmpty { zone: String },
+    /// `zone_empty: <zone>`.
+    ZoneEmpty { zone: String },
     /// A condition written as an expression (`lte`, `and`, ...). Its refs start with a card type id.
     Expression(ExpressionDraft),
 }
