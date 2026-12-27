@@ -2,7 +2,7 @@
 # Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
 # the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 6 }
+meta: { ruleset: leader, ruleset_version: 7 }
 
 cards:
   # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
@@ -170,6 +170,23 @@ cards:
           - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
           - move: { card: { ref: chosen }, to: trash }
           - draw: { player: controller, from: deck, to: hand, count: 2 }
+
+  # Stage cards (ticket [73], ADR-0084): each acts from the Stage area, which holds 1.
+  # Banner Hall: [Your Turn], its owner's Characters have +1000 power.
+  - id: banner_hall
+    type: stage
+    fields: { name: "Banner Hall", cost: 2 }
+    effects:
+      - { while: { own_turn: {} }, scope: { zone: character_area, card_type: character }, modify: { field: power, amount: 1000 } }
+  # Archive Tower: [Activate: Main], it rests itself and 1 DON!! card (its cost), and its controller draws a card. Its
+  # rest limits it to once between two Refresh Phases, which set it active, so it has no `ability_used`.
+  - id: archive_tower
+    type: stage
+    fields: { name: "Archive Tower", cost: 1 }
+    effects:
+      - activated:
+          cost: [ { tap: { card: { ref: self } } }, { tap: { zone: cost_area, count: 1 } } ]
+          do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
 
   # DON!!: the DON!! card has no fields, so one definition serves the whole DON!! deck.
   - { id: don, type: don, fields: {} }
