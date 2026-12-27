@@ -235,7 +235,16 @@ fn stat(ruleset: &DeclarativeRuleset, state: &GameState, card: CardInstanceId, f
     }
 }
 
-/// The cards of the hand of `seat` that cost at most `cost`, in hand order.
+/// Whether `card` is a Character, and not a Stage.
+fn is_character(ruleset: &DeclarativeRuleset, state: &GameState, card: CardInstanceId) -> bool {
+    let instance = state.card(card).expect("the card exists");
+    ruleset
+        .catalog()
+        .card(instance.definition())
+        .is_some_and(|definition| definition.card_type().as_str() == "character")
+}
+
+/// The Characters of the hand of `seat` that cost at most `cost`, in hand order.
 fn cheap_characters(
     ruleset: &DeclarativeRuleset,
     state: &GameState,
@@ -244,6 +253,7 @@ fn cheap_characters(
 ) -> Vec<CardInstanceId> {
     cards_in(state, seat, "hand")
         .into_iter()
+        .filter(|&card| is_character(ruleset, state, card))
         .filter(|&card| stat(ruleset, state, card, "cost") <= cost)
         .collect()
 }
@@ -1239,6 +1249,7 @@ fn power_and_counter_take_the_games_scale() {
     let holding = |state: &GameState, value: i64| {
         cards_in(state, 1, "hand")
             .into_iter()
+            .filter(|&card| is_character(&ruleset, state, card))
             .find(|&card| stat(&ruleset, state, card, "counter") == value)
     };
     let creation = find_game(&ruleset, &decks, |state| {
