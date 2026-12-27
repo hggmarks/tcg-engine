@@ -183,6 +183,8 @@ An attack opens the Response Window `battle` for its defender (ADR-0037, ADR-007
 
 **Battle Bonus**: the counter values added to the defending card, `battle_bonus`, read in the comparison as part of the defending power. A block comes before every counter, so the counters apply to the card that defends, the blocker if the attack was blocked. The bonus is stored on the attacking Player (`battle_bonus`, see *Player state*), but it counts for the defending card of the moment, not for the defender or for the card. It is cleared when the attack resolves, so no bonus carries from a Battle to the next, and there is no duration modifier.
 
+One Game ends inside a Battle: a [When Attacking] draw of the last card of the attacker's Deck ends it in the attack's own transition, before the window is played (see *Win Conditions*). The attack never resolves and `attacking` stays true, which nothing can read, as the Game is over. It is not an attack that cannot resolve (see *Not yet*), after which the Game would go on.
+
 Outside an attack no window is open: the Stack is empty and `Pass` is not listed.
 
 ## Abilities
