@@ -6,7 +6,7 @@
 //! one of the two is given. Every error is asserted whole, kind and path.
 //!
 //! The tests edit the text of the real Leader Ruleset (`effects: { active_zones: [leader_area,
-//! character_area] }`) and its real catalog, and name the frozen rulesets that must load as before.
+//! character_area, stage_area] }`) and its real catalog, and name the frozen rulesets that must load as before.
 
 use tcg_engine::card_catalog::{CardId, CatalogError, CatalogErrorKind};
 use tcg_engine::definition_path::DefinitionPath;
@@ -25,7 +25,8 @@ const DUEL_RULESET: &str = include_str!("../../../rulesets/duel-ruleset/duel-rul
 const SMALL_RULESET: &str = include_str!("../../../rulesets/small-ruleset/small-ruleset.yaml");
 
 /// The `effects` block of the Leader Ruleset, as the file writes it.
-const LEADER_EFFECTS: &str = "effects:\n  active_zones: [leader_area, character_area]\n";
+const LEADER_EFFECTS: &str =
+    "effects:\n  active_zones: [leader_area, character_area, stage_area]\n";
 
 /// The window of an attack, as the file writes it.
 const BATTLE_WINDOW: &str = "  - { id: battle, opened_by: [attack], actions: [block, counter] }\n";
@@ -68,13 +69,14 @@ fn leader_definition() -> RulesetDefinition {
 #[test]
 fn an_effects_block_declares_several_active_zones() {
     let definition = leader_definition();
-    assert_eq!(definition.meta().version().get(), 6);
+    assert_eq!(definition.meta().version().get(), 7);
     assert_eq!(
         definition.effects_active_zones(),
-        zones(&["leader_area", "character_area"]).as_slice()
+        zones(&["leader_area", "character_area", "stage_area"]).as_slice()
     );
     assert!(definition.is_effects_active_zone(&ZoneId::new("leader_area")));
     assert!(definition.is_effects_active_zone(&ZoneId::new("character_area")));
+    assert!(definition.is_effects_active_zone(&ZoneId::new("stage_area")));
     for other in [
         "hand",
         "trash",
@@ -90,12 +92,14 @@ fn an_effects_block_declares_several_active_zones() {
     }
 
     // The order is the file's: reversing it reverses the list.
-    let reversed = leader_with_effects("effects:\n  active_zones: [character_area, leader_area]\n");
+    let reversed = leader_with_effects(
+        "effects:\n  active_zones: [stage_area, character_area, leader_area]\n",
+    );
     assert_eq!(
         load_ruleset_definition(&reversed)
             .expect("loads")
             .effects_active_zones(),
-        zones(&["character_area", "leader_area"]).as_slice()
+        zones(&["stage_area", "character_area", "leader_area"]).as_slice()
     );
 }
 

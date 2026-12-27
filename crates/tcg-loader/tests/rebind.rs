@@ -83,6 +83,9 @@ const BLOCK_REBIND: &str = "{ rebind: { param: target, card: { ref: blocker } } 
 const ATTACK_FIRST_EFFECT: &str =
     "    effects:\n      - if:\n          is_card_type: [{ ref: target }, character]\n";
 
+/// The effects of `play_character`, which `replace_character` does not begin with.
+const PLAY_EFFECTS: &str = "    effects:\n      - move: { card: { ref: card }, to: character_area }\n      - set_state: { card: { ref: card }, state: recently_played, value: true }\n";
+
 /// An Action that opens the window `battle` too, in the Leader Ruleset text edited: it takes
 /// `striker`, rests it, and binds `target_param` (one text line, or none).
 fn with_second_opener(target_param: &str) -> String {
@@ -93,8 +96,8 @@ fn with_second_opener(target_param: &str) -> String {
     );
     let yaml = edit(
         &yaml,
-        "actions: [play_character, give_don, attack, pass_turn]",
-        "actions: [play_character, give_don, attack, lunge, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, lunge, pass_turn]",
     );
     edit(
         &yaml,
@@ -112,8 +115,8 @@ fn a_rebind_outside_a_window_action_is_rejected_at_the_effect() {
     // In an action no window lists: `play_character`, whose effects are `move` and `set_state`.
     let yaml = edit(
         LEADER_RULESET,
-        "      - set_state: { card: { ref: card }, state: recently_played, value: true }\n",
-        "      - set_state: { card: { ref: card }, state: recently_played, value: true }\n      - rebind: { param: target, card: { ref: card } }\n",
+        PLAY_EFFECTS,
+        &format!("{PLAY_EFFECTS}      - rebind: {{ param: target, card: {{ ref: card }} }}\n"),
     );
     let error = definition_error(&yaml);
     assert_eq!(error.kind, DefinitionErrorKind::RebindOutsideWindowAction);
@@ -166,8 +169,8 @@ fn placed(placement: Placement) -> String {
     if placement.in_the_main_phase {
         yaml = edit(
             &yaml,
-            "actions: [play_character, give_don, attack, pass_turn]",
-            "actions: [play_character, give_don, attack, lunge, pass_turn]",
+            "actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]",
+            "actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, lunge, pass_turn]",
         );
     }
     if placement.opens_the_window {
@@ -202,8 +205,8 @@ fn shove_ruleset() -> String {
     );
     let yaml = edit(
         &yaml,
-        "actions: [play_character, give_don, attack, pass_turn]",
-        "actions: [play_character, give_don, attack, shove, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, shove, pass_turn]",
     );
     edit(
         &yaml,

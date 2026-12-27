@@ -38,9 +38,9 @@ const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-cata
 
 /// The text of the Main phase of the real ruleset, and the same without `abilities: true`.
 const MAIN_WITH_ABILITIES: &str =
-    "      abilities: true\n      actions: [play_character, give_don, attack, pass_turn]\n";
+    "      abilities: true\n      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]\n";
 const MAIN_WITHOUT_ABILITIES: &str =
-    "      actions: [play_character, give_don, attack, pass_turn]\n";
+    "      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]\n";
 
 /// The cards only these tests need, appended to the real catalog.
 ///
@@ -709,7 +709,7 @@ fn abilities_on_an_automatic_phase_is_a_load_error() {
 fn phase_abilities_without_an_active_zone_is_a_load_error() {
     let text = edit(
         RULESET,
-        "effects:\n  active_zones: [leader_area, character_area]\n",
+        "effects:\n  active_zones: [leader_area, character_area, stage_area]\n",
         "",
     );
     assert_eq!(
@@ -726,8 +726,8 @@ fn phase_abilities_in_a_non_public_active_zone_is_a_load_error() {
     // `hand` is `owner`, not `public`: the first Active Zone that is not public is named.
     let text = edit(
         RULESET,
-        "active_zones: [leader_area, character_area]",
-        "active_zones: [leader_area, hand, character_area]",
+        "active_zones: [leader_area, character_area, stage_area]",
+        "active_zones: [leader_area, hand, character_area, stage_area]",
     );
     assert_eq!(
         definition_error(&text),
@@ -750,7 +750,7 @@ fn a_window_is_checked_before_a_phase_for_its_abilities() {
     );
     let text = edit(
         &text,
-        "active_zones: [leader_area, character_area]",
+        "active_zones: [leader_area, character_area, stage_area]",
         "active_zones: [hand]",
     );
     assert_eq!(
