@@ -2,10 +2,10 @@
 // holds is text: the documents the binding returns, and the text it throws.
 import init, { LocalGame } from './pkg/tcg_wasm.js';
 
-const RULESETS = '../../../rulesets/duel-ruleset/';
+const RULESETS = '../../../rulesets/leader-ruleset/';
 const FILES = {
-  ruleset: RULESETS + 'duel-ruleset.yaml',
-  catalog: RULESETS + 'duel-catalog.yaml',
+  ruleset: RULESETS + 'leader-ruleset.yaml',
+  catalog: RULESETS + 'leader-catalog.yaml',
   decks: [RULESETS + 'decks/deck-a.yaml', RULESETS + 'decks/deck-b.yaml'],
 };
 

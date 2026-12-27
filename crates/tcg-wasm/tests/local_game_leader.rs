@@ -1,5 +1,5 @@
-//! Acceptance tests for ticket #190 [71] (ADR-0082): the Local Game plays the Leader Ruleset, and so
-//! does the check page. The session is the one of ADR-0060, unchanged; the Duel tests stay in
+//! Acceptance tests for ticket #190 [71] (ADR-0082): the Local Game plays the Leader Ruleset, and
+//! so does the check page. The session is the one of ADR-0060, unchanged; the Duel tests stay in
 //! `local_game.rs`.
 //!
 //! The tests talk to the session as a client does: through documents only (an Observed Step out, an
@@ -11,8 +11,9 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use tcg_engine::declarative::{
-    DeclarativeRuleset, ObservedAction, ObservedArgument, ObservedCard, ObservedEvent,
-    ObservedStackItem, ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument,
+    DeclarativeRuleset, ObservedAction, ObservedAnswer, ObservedArgument, ObservedCard,
+    ObservedEvent, ObservedStackItem, ObservedStackSource, ObservedStep, ObservedZone, TakenAction,
+    TakenArgument,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::FieldValue;
@@ -590,8 +591,18 @@ fn assert_the_unseen_zones_are_counts(document: &str, step: &ObservedStep, human
     }
 }
 
+/// The card a card argument of a Taken Action or of an Answer names. No card of the Leader Ruleset
+/// is answered or taken unseen.
+fn named_card(argument: TakenArgument) -> ObservedCard {
+    match argument {
+        TakenArgument::Card(card) => card,
+        TakenArgument::HiddenCard => panic!("a hidden card is taken"),
+    }
+}
+
 /// Asserts that the Visible Cards of `step` are the cards of the zones it sees, that there is no
-/// Concealed Card, and that every card the step's lists name is a Visible Card.
+/// Concealed Card, and that every card the step's lists and its Taken Action name is a Visible
+/// Card.
 fn assert_only_visible_cards_are_named(step: &ObservedStep) {
     let mut in_seen_zones = BTreeSet::new();
     for &player in step.state.players() {
@@ -612,8 +623,23 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
                 }));
             }
             ObservedAction::Activate { card, .. } => named.push(*card),
+            ObservedAction::Answer {
+                answer: ObservedAnswer::Card(argument),
+                ..
+            } => named.push(named_card(*argument)),
             ObservedAction::Answer { .. } | ObservedAction::Pass { .. } => {}
         }
+    }
+    match &step.taken {
+        Some(TakenAction::Declared { arguments, .. }) => {
+            named.extend(arguments.iter().copied().map(named_card));
+        }
+        Some(TakenAction::Activate { card, .. }) => named.push(*card),
+        Some(TakenAction::Answer {
+            answer: ObservedAnswer::Card(argument),
+            ..
+        }) => named.push(named_card(*argument)),
+        Some(TakenAction::Answer { .. } | TakenAction::Pass { .. }) | None => {}
     }
     named.extend(step.derived_reads.iter().map(|(card, _, _)| *card));
     for item in step.state.stack() {

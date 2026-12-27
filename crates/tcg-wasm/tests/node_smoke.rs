@@ -1,13 +1,13 @@
 //! Acceptance test for ticket #143 [60] (ADR-0061): the Node smoke test. It runs only on wasm32,
 //! under `wasm-bindgen-test-runner` and Node (`cargo test -p tcg-wasm --target
 //! wasm32-unknown-unknown --test node_smoke`), and plays a Duel through the real JavaScript
-//! boundary. Since ticket #190 [71] (ADR-0082) it plays a Game of the Leader Ruleset too, the one the
-//! check page plays.
+//! boundary. Since ticket #190 [71] (ADR-0082) it plays a Game of the Leader Ruleset too, the one
+//! the check page plays.
 //!
-//! Rust creates the WASM Binding from the shipped files of the ruleset and hands it to a JavaScript function
-//! that plays the Human Seat with the first Observed Legal Action at every decision, as a page
-//! would. Back in Rust, what JavaScript returns is checked against the same Game driven through
-//! `session::LocalGame` with the same rule.
+//! Rust creates the WASM Binding from the shipped files of the ruleset and hands it to a
+//! JavaScript function that plays the Human Seat with the first Observed Legal Action at every
+//! decision, as a page would. Back in Rust, what JavaScript returns is checked against the same
+//! Game driven through `session::LocalGame` with the same rule.
 #![cfg(target_arch = "wasm32")]
 
 use tcg_engine::declarative::DeclarativeRuleset;
