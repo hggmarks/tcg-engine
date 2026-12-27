@@ -409,3 +409,17 @@ fn a_when_with_zone_empty_and_another_key_is_a_load_error() {
         );
     }
 }
+
+#[test]
+fn a_when_that_is_a_list_names_the_forms_it_expects() {
+    let text = ruleset_text("", "  - { id: emptied, when: [deck], loser: owner }\n");
+    let Err(LoadError::Yaml(error)) = load_ruleset_definition(&text) else {
+        panic!("a list is not a `when`");
+    };
+    assert!(
+        matches!(&error.kind, YamlErrorKind::Malformed { message }
+            if message.contains("`draw_from_empty: <zone>`, `zone_empty: <zone>` or an expression")),
+        "{:?}",
+        error.kind
+    );
+}
