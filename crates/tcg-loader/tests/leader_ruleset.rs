@@ -16,6 +16,7 @@
 #[path = "common/liveness.rs"]
 mod liveness;
 
+use tcg_engine::card_catalog::CardEffect;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
@@ -25,8 +26,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, StateName,
-    WinConditionId, ZoneId,
+    ActionId, CardTypeId, DeckInputId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId,
+    StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -300,7 +301,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 6);
+    assert_eq!(ruleset.definition().meta().version().get(), 7);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -318,6 +319,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
             "leader_area",
             "life_area",
             "given_don",
+            "stage_area",
         ]
     );
     let card_types: Vec<(&str, Vec<&str>)> = definition
@@ -355,6 +357,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
                 ]
             ),
             ("don", vec!["tapped"]),
+            ("stage", vec!["tapped"]),
         ]
     );
     let phases: Vec<&str> = definition
@@ -374,6 +377,9 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
         actions,
         [
             "play_character",
+            "replace_character",
+            "play_stage",
+            "replace_stage",
             "give_don",
             "attack",
             "block",
@@ -387,6 +393,53 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
         .map(|input| input.id().as_str())
         .collect();
     assert_eq!(inputs, ["leader", "main_deck", "don_deck"]);
+    let active_zones: Vec<&str> = definition
+        .effects_active_zones()
+        .iter()
+        .map(ZoneId::as_str)
+        .collect();
+    assert_eq!(
+        active_zones,
+        ["leader_area", "character_area", "stage_area"]
+    );
+
+    // The catalog's Stage cards (ticket [73]): one with a continuous Card Effect and one with an
+    // activated ability, and each sample deck holds 2 of each.
+    let stages: Vec<(&str, Vec<&str>)> = ruleset
+        .catalog()
+        .cards()
+        .iter()
+        .filter(|card| card.card_type().as_str() == "stage")
+        .map(|card| {
+            let shapes = card.effects().iter().map(|effect| match effect {
+                CardEffect::Triggered(_) => "triggered",
+                CardEffect::Continuous(_) => "continuous",
+                CardEffect::Activated(_) => "activated",
+            });
+            (card.id().as_str(), shapes.collect())
+        })
+        .collect();
+    assert_eq!(
+        stages,
+        [
+            ("banner_hall", vec!["continuous"]),
+            ("archive_tower", vec!["activated"]),
+        ]
+    );
+    for deck in &decks {
+        let main_deck = deck
+            .input(&DeckInputId::new("main_deck"))
+            .expect("a deck has a main deck");
+        for stage in ["banner_hall", "archive_tower"] {
+            let copies: u32 = main_deck
+                .entries()
+                .iter()
+                .filter(|entry| entry.card().as_str() == stage)
+                .map(|entry| entry.count().get())
+                .sum();
+            assert_eq!(copies, 2, "`{stage}`");
+        }
+    }
 
     let creation = create(&ruleset, &decks, 1);
     let state = &creation.opening.state;
@@ -458,7 +511,7 @@ fn only_the_card_types_the_rules_name_have_power_counter_cost_and_life() {
     };
     assert_eq!(types_with("power"), ["leader", "character"]);
     assert_eq!(types_with("counter"), ["character"]);
-    assert_eq!(types_with("cost"), ["character"]);
+    assert_eq!(types_with("cost"), ["character", "stage"]);
     assert_eq!(types_with("life"), ["leader"]);
 }
 
@@ -1109,7 +1162,7 @@ fn int_state(state: &GameState, card: CardInstanceId, name: &str) -> i64 {
 }
 
 /// Every card of the catalog, in declared order, with its ints: `(cost, power, counter)` of a
-/// Character, `(power, life)` of a Leader, nothing for the DON!! card. Power and counter are
+/// Character, `(power, life)` of a Leader, the cost of a Stage, nothing for the DON!! card. Power and counter are
 /// multiplied by 1,000; cost and life are not. A given DON!! card adds 1,000 to the attack
 /// comparison: an attacker with `k` of them beats a Battle Bonus of `1000 * k` and not one of
 /// `1000 * (k + 1)`.
@@ -1119,9 +1172,10 @@ fn power_and_counter_take_the_games_scale() {
     enum Numbers {
         Leader(i64, i64),
         Character(i64, i64, i64),
+        Stage(i64),
         Don,
     }
-    use Numbers::{Character, Don, Leader};
+    use Numbers::{Character, Don, Leader, Stage};
 
     let (ruleset, decks) = real();
     let catalog: Vec<(&str, Numbers)> = ruleset
@@ -1136,6 +1190,7 @@ fn power_and_counter_take_the_games_scale() {
             let numbers = match card.card_type().as_str() {
                 "leader" => Leader(int("power"), int("life")),
                 "character" => Character(int("cost"), int("power"), int("counter")),
+                "stage" => Stage(int("cost")),
                 "don" => Don,
                 other => panic!("unknown card type `{other}`"),
             };
@@ -1174,6 +1229,8 @@ fn power_and_counter_take_the_games_scale() {
             ("rune_scribe", Character(3, 3000, 1000)),
             ("harbor_crane", Character(4, 5000, 1000)),
             ("pyre_keeper", Character(4, 5000, 1000)),
+            ("banner_hall", Stage(2)),
+            ("archive_tower", Stage(1)),
             ("don", Don),
         ]
     );
