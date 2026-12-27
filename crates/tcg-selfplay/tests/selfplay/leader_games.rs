@@ -48,8 +48,8 @@ const DIGESTS_PATH: &str = concat!(
 fn the_leader_sample_decks_are_legal() {
     let ruleset = leader();
     for (name, yaml) in [("A", LEADER_DECK_A), ("B", LEADER_DECK_B)] {
-        // The engine's validation accepts the deck: one Leader, 50 Characters with at most 4 copies
-        // of each, 10 DON!! cards.
+        // The engine's validation accepts the deck: one Leader, 50 Characters and Stages with at
+        // most 4 copies of each, 10 DON!! cards.
         let deck = load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
             .unwrap_or_else(|error| panic!("deck {name} is not legal: {error:?}"));
         assert_eq!(deck.inputs().len(), 3);
@@ -120,10 +120,12 @@ struct LeaderUse {
     leader_attacks_character: usize,
     /// `attack` Actions of a Leader on a Leader.
     leader_attacks_leader: usize,
-    /// `attack` Actions whose attacker's power equals its target's (which wins).
+    /// Resolved attacks whose Attack Power equals the defending power (which wins). The Attack Power
+    /// is the attacker's `power`, with its [Your Turn] bonus if it has one, plus its
+    /// `given_don_power`; the defending power is the target's `power` plus the Battle Bonus.
     ties: usize,
-    /// `attack` Actions whose attacker's power is below its target's (which changes nothing but the
-    /// attacker's tap).
+    /// Resolved attacks whose Attack Power is below the defending power (which changes nothing but
+    /// the attacker's tap).
     failed_attacks: usize,
     /// `CardMoved` Events from the Life area: a Life card moved to a hand by a hit.
     life_cards_moved: usize,
@@ -131,10 +133,10 @@ struct LeaderUse {
     don_given_to_leader: usize,
     /// `give_don` Actions onto a Character.
     don_given_to_character: usize,
-    /// `attack` Actions that won (the target went to the trash, a Life card moved, or the Life area
-    /// was empty) whose attacker's base power is below its target's and whose Attack Power (the
-    /// base plus the attacker's `given_don_power`) is at least the target's: a given DON!! card that
-    /// decided the comparison.
+    /// Resolved attacks that won (the target went to the trash, a Life card moved, or the Life area
+    /// was empty) whose attacker's power without its given DON!! cards (its `power` with any
+    /// [Your Turn] bonus) is below the defending power and whose Attack Power is at least it: a given
+    /// DON!! card that decided the comparison.
     given_don_decided_attacks: usize,
     /// `attack` Actions that defeated a Character with `given_don_power` above 0: it had given DON!!
     /// cards, which returned to its owner's cost area.
@@ -1379,43 +1381,43 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     assert_eq!(
         used,
         LeaderUse {
-            character_plays: 13585,
-            character_attacks_character: 7126,
-            character_attacks_leader: 10845,
-            leader_attacks_character: 4129,
-            leader_attacks_leader: 6364,
-            ties: 4302,
-            failed_attacks: 13090,
-            life_cards_moved: 7105,
-            don_given_to_leader: 27096,
-            don_given_to_character: 49516,
-            given_don_decided_attacks: 3697,
-            hosts_with_given_don_defeated: 5325,
-            given_don_returned_at_refresh: 55322,
-            blocks: 1511,
+            character_plays: 13196,
+            character_attacks_character: 5937,
+            character_attacks_leader: 10372,
+            leader_attacks_character: 3754,
+            leader_attacks_leader: 6440,
+            ties: 3989,
+            failed_attacks: 11845,
+            life_cards_moved: 7181,
+            don_given_to_leader: 26213,
+            don_given_to_character: 44957,
+            given_don_decided_attacks: 3604,
+            hosts_with_given_don_defeated: 4647,
+            given_don_returned_at_refresh: 51932,
+            blocks: 1118,
             // Ticket [72] (ADR-0083): the two counts of the Block Step. Every count of this list is
-            // re-measured over v6.
-            blocks_followed_by_counters: 614,
-            counters_that_ended_the_block_step: 1670,
-            counters: 23264,
-            counter_decided_battles: 5239,
+            // re-measured over v7 (ADR-0084).
+            blocks_followed_by_counters: 432,
+            counters_that_ended_the_block_step: 1303,
+            counters: 21238,
+            counter_decided_battles: 4844,
             // Ticket [66]: the counts of abilities (ADR-0075); ticket [72] adds those of a Character
             // that leaves the Character area (ADR-0083).
-            on_play_fired: 1205,
-            when_attacking_fired_by_leader: 3264,
-            when_attacking_fired_by_character: 448,
-            ko_fired_after_a_battle: 56,
-            ko_fired_after_an_effect: 13,
-            characters_returned_to_the_hand: 222,
-            returned_characters_played_again: 57,
-            characters_trashed_without_a_ko: 170,
-            on_ko_not_woken: 20,
-            own_turn_attacks: 672,
-            rush_attacks_on_the_turn_of_play: 331,
+            on_play_fired: 1258,
+            when_attacking_fired_by_leader: 2739,
+            when_attacking_fired_by_character: 527,
+            ko_fired_after_a_battle: 70,
+            ko_fired_after_an_effect: 7,
+            characters_returned_to_the_hand: 225,
+            returned_characters_played_again: 54,
+            characters_trashed_without_a_ko: 797,
+            on_ko_not_woken: 45,
+            own_turn_attacks: 723,
+            rush_attacks_on_the_turn_of_play: 332,
             // Ticket [67]: the counts of Main-phase abilities (ADR-0076).
-            phase_activates_by_leader: 2191,
+            phase_activates_by_leader: 2128,
             phase_activates_by_character: 858,
-            once_per_turn_reused_on_a_later_turn: 1451,
+            once_per_turn_reused_on_a_later_turn: 1326,
             fizzled_attacks: 0,
             life_out_losses: 1000,
             // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
@@ -1424,15 +1426,15 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             deck_out_losses: 0,
             // Ticket [70] (ADR-0081): the Start phase is three phases, each begun once for each Turn
             // of each Game.
-            refresh_phases: 19608,
-            draw_phases: 19608,
-            don_phases: 19608,
+            refresh_phases: 19317,
+            draw_phases: 19317,
+            don_phases: 19317,
             // Ticket [73] (ADR-0084): the counts of the Character limit and of Stage cards.
-            characters_trashed_for_the_limit: 0,
-            stage_plays: 0,
-            stages_replaced: 0,
-            phase_activates_by_stage: 0,
-            stage_modifier_attacks: 0,
+            characters_trashed_for_the_limit: 619,
+            stage_plays: 2510,
+            stages_replaced: 951,
+            phase_activates_by_stage: 1481,
+            stage_modifier_attacks: 4031,
         },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0084's table"
     );
@@ -1554,7 +1556,7 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
         transitions_with_both_defeats, 0,
         "no transition hits an empty Life area and empties a deck"
     );
-    assert_eq!(deck_out, 79, "the deck-outs over Seeds 0..100 are pinned");
+    assert_eq!(deck_out, 81, "the deck-outs over Seeds 0..100 are pinned");
 }
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A

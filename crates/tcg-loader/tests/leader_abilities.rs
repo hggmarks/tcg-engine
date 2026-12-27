@@ -1,6 +1,6 @@
 //! Acceptance tests for ticket [66] (#169, ADR-0075), in the terms and numbers of ticket [70]
 //! (ADR-0081): Character abilities in the Leader Ruleset (`rulesets/leader-ruleset/`). The Leader
-//! area and the Character area are its two Active Zones. The abilities: [On Play] (`enter`), [When
+//! area, the Character area and the Stage area (ADR-0084) are its three Active Zones. The abilities: [On Play] (`enter`), [When
 //! Attacking] (`pushed` on the attack's `attacker`), [On K.O.] (`moved` from the Character area to the
 //! Trash, resolving wherever the card is), continuous [Your Turn] (`own_turn`) and [Rush] (a Character
 //! field `rush` that lets a Character attack on its Turn of play, never on its owner's own first Turn).
@@ -1097,13 +1097,14 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
     let mut game = Game::new(&ruleset, &decks, true);
 
     // A modifier on its own card (+2000 power): the Leader, which starts in the Leader area, read in
-    // each zone it is moved to. The two Active Zones add 2000; the Hand, the Trash and the cost area,
+    // each zone it is moved to. The three Active Zones add 2000; the Hand, the Trash and the cost area,
     // which no ruleset effect names, do not.
     let leader = game.leader(0);
     let mut at = "leader_area";
     for (to, expected) in [
         ("leader_area", 7000),
         ("character_area", 7000),
+        ("stage_area", 7000),
         ("hand", 5000),
         ("trash", 5000),
         ("cost_area", 5000),
@@ -1127,6 +1128,7 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
         ("hand", 1000),
         ("character_area", 3000),
         ("leader_area", 3000),
+        ("stage_area", 3000),
         ("trash", 1000),
         ("character_area", 3000),
     ] {
@@ -1138,7 +1140,7 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
     }
 
     // A modifier over a set (+1000 power to the Characters of its owner's Character area): its carrier
-    // reaches the target from either Active Zone, and from none other.
+    // reaches the target from any Active Zone, and from none other.
     let hound = game.bring("spark_hound", 0, "character_area");
     let aura = game.bring("aura_imp", 0, "hand");
     let mut at = "hand";
@@ -1146,6 +1148,7 @@ fn a_field_modifier_is_active_in_every_active_zone_and_no_other() {
         ("hand", 2000),
         ("character_area", 3000),
         ("leader_area", 3000),
+        ("stage_area", 3000),
         ("trash", 2000),
         ("cost_area", 2000),
     ] {
