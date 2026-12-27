@@ -47,11 +47,11 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-3-10 | When both Players act together, the Turn player acts first | deferred | [84] #203 |  |
 | 2-1-2 | An effect can ask for a card by its name, or by part of it | deferred | [82] #201 |  |
 | 2-1-3 | A card may have further names from its text | deferred | after this phase |  |
-| 2-2-2 | The five kinds of card (Stage cards come with [73]) | deferred | [76] #195 |  |
+| 2-2-2 | The five kinds of card | deferred | [76] #195 |  |
 | 2-2-3 | Leader cards are in the Leader area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 2-2-4 | Character cards are played into the Character area | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 2-2-5 | An Event card is used by moving it from the hand to the trash | deferred | [76] #195 |  |
-| 2-2-6 | Stage cards are played into the Stage area | deferred | [73] #192 |  |
+| 2-2-6 | Stage cards are played into the Stage area | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
 | 2-3-1 | Cards have colours, and effects can ask for them | deferred | [82] #201 |  |
 | 2-3-5 | A card of several colours counts as each of them | deferred | [82] #201 |  |
 | 2-3-6 | Effects can ask whether a card has several colours | deferred | [82] #201 |  |
@@ -67,10 +67,10 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 2-6-3 | An effect may raise or lower power | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only`, `continuous_effects::a_negative_modifier_lowers_the_derived_value` |
 | 2-7-2 | A Character is played by resting as many active DON!! cards as its cost | done | [64] #167 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 2-7-3 | An Event card is paid for, trashed, and then its effect runs | deferred | [76] #195 |  |
-| 2-7-4 | A Stage card is played by paying its cost | deferred | [73] #192 |  |
-| 2-7-5 | Only Characters have a cost among Leaders, Characters and DON!! cards (Event and Stage cards, which have one too, come with [76] and [73]) | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life` |
+| 2-7-4 | A Stage card is played by paying its cost | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
+| 2-7-5 | Among Leaders, Characters, Stage cards and DON!! cards, only Characters and Stage cards have a cost (Event cards, which have one too, come with [76]) | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
 | 2-7-6 | An effect may raise or lower a cost | deferred | [85] #204 |  |
-| 2-8-2 | The text of a Leader or Character works only in its own area (Stage cards come with [73]; the named test also moves cards to areas where no play puts them, and the text works there too) | done | [66] #169 | `leader_abilities::a_field_modifier_is_active_in_every_active_zone_and_no_other` |
+| 2-8-2 | The text of a Leader, Character or Stage card works only in its own area (the named test of the Leaders and Characters also moves cards to areas where no play puts them, and the text works there too) | done | [66] #169 | `leader_abilities::a_field_modifier_is_active_in_every_active_zone_and_no_other`, `leader_limits_and_stages::a_continuous_effect_of_a_stage_acts_from_the_stage_area` |
 | 2-8-3 | The text of a card resolves from top to bottom | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
 | 2-8-5 | An effect can ask for a card printed with no effect | deferred | [86] #205 |  |
 | 2-9-1 | The Leader's Life value sets the number of Life cards | done | [63] #166 | `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
@@ -83,11 +83,11 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 2-10-4 | Of several counter values, only the highest is applied | deferred | after this phase |  |
 | 2-11-1 | The [Trigger] effect of a Life card may be used in place of taking the card | deferred | [77] #196 |  |
 | 2-14-2 | At most four copies of a card are in a deck | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |
-| 3-1-1 | The areas of a Player (the Stage area is missing) | deferred | [73] #192 |  |
-| 3-1-3 | Each Player has one of each area (the Stage area comes with [73]) | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `declarative_game::each_player_has_every_zone_of_the_ruleset_definition`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position` |
+| 3-1-1 | The areas of a Player | done | [73] #192 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
+| 3-1-3 | Each Player has one of each area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `declarative_game::each_player_has_every_zone_of_the_ruleset_definition`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
 | 3-1-4 | The number of cards in every area is public | done | [63] #166 | `leader_ruleset::life_cards_are_unseen_by_both_players`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position`, `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
 | 3-1-5 | An area is open or secret | done | [63] #166 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
-| 3-1-6 | A card that leaves the Character or Stage area is a new card where it arrives (the Stage area comes with [73]) | done | [72] #191 | `leader_differences::a_character_returned_to_the_hand_has_its_initial_states`, `leader_differences::a_character_that_leaves_the_character_area_keeps_only_whether_it_was_ko_d`, `leader_differences::an_opponent_loses_sight_of_a_character_returned_to_the_hand` |
+| 3-1-6 | A card that leaves the Character or Stage area is a new card where it arrives | done | [72] #191 | `leader_differences::a_character_returned_to_the_hand_has_its_initial_states`, `leader_differences::a_character_that_leaves_the_character_area_keeps_only_whether_it_was_ko_d`, `leader_differences::an_opponent_loses_sight_of_a_character_returned_to_the_hand`, `leader_limits_and_stages::a_second_stage_replaces_the_first` |
 | 3-1-6-1 | A DON!! card that changes area keeps no effect applied to it | deferred | [75] #194 |  |
 | 3-1-7 | The owner orders the cards that enter an area together | deferred | [83] #202 |  |
 | 3-1-8 | The other Player does not learn that order when the area is secret | deferred | [83] #202 |  |
@@ -109,12 +109,12 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 3-7-3 | Putting a Character into the Character area is playing it | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 3-7-4 | A Character does not attack on the Turn it is played, unless something says so | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
 | 3-7-5 | A Character enters active | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
-| 3-7-6 | At most five Characters; one is trashed to play a sixth | deferred | [73] #192 |  |
-| 3-7-6-1-1 | The Character trashed for the limit is trashed by a rule, and no effect applies to it | deferred | [73] #192 |  |
-| 3-8-1 | The Stage area is open and holds Stage cards, which enter active | deferred | [73] #192 |  |
-| 3-8-3 | Putting a Stage card into the Stage area is playing it | deferred | [73] #192 |  |
-| 3-8-4 | A Stage card enters active | deferred | [73] #192 |  |
-| 3-8-5 | At most one Stage; the old one is trashed to play another | deferred | [73] #192 |  |
+| 3-7-6 | At most five Characters; one is trashed to play a sixth | done | [73] #192 | `leader_limits_and_stages::a_sixth_character_is_played_only_by_trashing_one_of_the_players_own`, `leader_games::area_limit_failure_names_a_state_with_a_sixth_character_or_a_second_stage` |
+| 3-7-6-1-1 | The Character trashed for the limit is trashed by a rule, and no effect applies to it | done | [73] #192 | `leader_limits_and_stages::a_character_trashed_for_the_limit_returns_its_given_don_rested_and_is_not_ko_d` |
+| 3-8-1 | The Stage area is open and holds Stage cards, which enter active | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area`, `leader_limits_and_stages::a_stage_cannot_attack_block_be_attacked_counter_or_be_given_a_don_card` |
+| 3-8-3 | Putting a Stage card into the Stage area is playing it | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
+| 3-8-4 | A Stage card enters active | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
+| 3-8-5 | At most one Stage; the old one is trashed to play another | done | [73] #192 | `leader_limits_and_stages::a_second_stage_replaces_the_first` |
 | 3-9-1 | DON!! cards are placed in the cost area | done | [63] #166 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 3-9-2 | The cost area is open, and its Player chooses which cards pay | different on purpose | [63] #166 | The cost area is open, and its Player may reorder it and chooses which cards pay. The engine rests the first active DON!! cards, and no Action reorders the area. The cards are all alike, so neither choice changes anything. |
 | 3-9-3 | A DON!! card enters the cost area active | done | [63] #166 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
@@ -142,7 +142,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 4-12-1 | Setting power to zero takes away the power the card has at that moment, for a time | deferred | [75] #194 |  |
 | 4-12-2 | Setting power to zero does nothing to a negative power | deferred | [75] #194 |  |
 | 5-1-2 | A Player brings one Leader, a deck of 50 cards and 10 DON!! cards | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal`, `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
-| 5-1-2-1 | A deck holds Characters, Events and Stages (Stages come with [73]) | deferred | [76] #195 |  |
+| 5-1-2-1 | A deck holds Characters, Events and Stages | deferred | [76] #195 |  |
 | 5-1-2-2 | A deck holds only colours of its Leader | deferred | [82] #201 |  |
 | 5-1-2-3 | A deck holds at most four cards of one number | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |
 | 5-1-2-4 | An effect may change the rules for building a deck | deferred | after this phase |  |
@@ -167,7 +167,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-4-3 | An empty DON!! deck places nothing | done | [67] #170 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 6-5-1 | Effects at the start of the Main Phase | deferred | [80] #199 |  |
 | 6-5-2 | The actions of the Main Phase are taken in any order, any number of times, until its Player ends it | done | [67] #170 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
-| 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase (Stages come with [73]) | deferred | [76] #195 |  |
+| 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase | deferred | [76] #195 |  |
 | 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
 | 6-5-5-1 | An active DON!! card may be given to a Leader or a Character | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
 | 6-5-5-2 | Each given DON!! card adds 1000 power during its owner's Turn | done | [70] #189 | `leader_given_don::an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without`, `leader_given_don::a_given_don_card_does_not_count_during_the_opponents_turn`, `leader_ruleset::power_and_counter_take_the_games_scale` |
