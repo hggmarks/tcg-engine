@@ -1,12 +1,13 @@
-# The Leader Ruleset v5 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
+# The Leader Ruleset v6 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072
 # and ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076;
-# v5 is ticket [70] of the Phase L roadmap, ADR-0081): a Leader that attacks, Life cards, a first Turn
+# v5 is ticket [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083): a Leader that attacks, Life cards, a first Turn
 # without attacks, DON!! cards (one on the first Turn, two after), DON!! cards given to a Leader or a
 # Character, blockers and counters in the defender's window, Character and Leader abilities ([On Play],
 # [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities, once per Turn or
-# not. The terms and the numbers are those of the game it follows; the card names are our own.
+# not. A Player whose deck has no card left loses; the block comes before the counters; only a K.O.
+# wakes [On K.O.]; and a Character that leaves the Character area is a new card where it arrives. The terms and the numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 5 }
+meta: { id: leader, version: 6 }
 
 parameters:
   players: 2
@@ -66,6 +67,12 @@ card_types:
       - { name: given_don_power, type: int,  init: 0 }
       # The same as the Leader's `ability_used` (ADR-0076): a Character's [Once Per Turn] ability.
       - { name: ability_used,    type: bool, init: false }
+      # How the card left the Character area: true from a K.O. (the attack, `ash_viper`), which
+      # [On K.O.] reads in the trash, and false from every other way out. Every effect that takes a
+      # Character out of the Character area returns its given DON!! cards rested, sets every state
+      # above to its initial value and this one, and only then moves it (ADR-0083). It is the one
+      # state that stays in the trash: a ticket that takes a card out of the trash must clear it.
+      - { name: knocked_out,     type: bool, init: false }
     effects: true
   - id: don
     fields: []
@@ -77,12 +84,12 @@ card_types:
 # Turn 2 for Player 1). `first_turn` is the Game's Turn 1 only, so it cannot say this.
 player_state:
   - { id: first_turn_over, type: bool, init: false }
-  # The current Battle (ADR-0074), kept on the attacking Player, who is the Active Player: whether
-  # their attack is in its window, whether it was blocked, and the counter values added since the
-  # defending card last changed. The attack item clears all three as its last effects.
-  - { id: attacking,    type: bool, init: false }
-  - { id: blocked,      type: bool, init: false }
-  - { id: battle_bonus, type: int,  init: 0 }
+  # The current Battle (ADR-0074, ADR-0083), kept on the attacking Player, who is the Active Player:
+  # whether their attack is in its window, whether the defender can no longer block in it (the Block
+  # Step is over), and the counter values added. The attack item clears all three as its last effects.
+  - { id: attacking,       type: bool, init: false }
+  - { id: block_step_over, type: bool, init: false }
+  - { id: battle_bonus,    type: int,  init: 0 }
 
 inputs:
   - { id: leader,    card_types: [leader],    size: 1,  zone: leader_area }
@@ -178,7 +185,8 @@ actions:
   # defender's Pass, the attacker's power is its `power` plus its `given_don_power` (the Attack Power)
   # and the target's is its `power` plus the Battle Bonus. A Character is K.O.'d when the Attack Power
   # is at least that, and goes to the top of its owner's trash after as many of its owner's given DON!!
-  # cards as its `given_don_count` returned to its owner's cost area (rested); a Leader hit that way
+  # cards as its `given_don_count` returned to its owner's cost area (rested), its states reset and its
+  # `knocked_out` set (ADR-0083); a Leader hit that way
   # sends the top card of its owner's Life area to its owner's Hand, and a hit on an empty Life area is
   # a draw from an empty zone, which loses (`life_out`). The `target` a block rebound is the one
   # compared. The last three effects clear the Battle, after both branches, whatever the result.
@@ -223,21 +231,25 @@ actions:
               - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: target.given_don_count } }
               - set_state: { card: { ref: target }, state: given_don_count, value: 0 }
               - set_state: { card: { ref: target }, state: given_don_power, value: 0 }
+              - set_state: { card: { ref: target }, state: tapped, value: false }
+              - set_state: { card: { ref: target }, state: recently_played, value: false }
+              - set_state: { card: { ref: target }, state: ability_used, value: false }
+              - set_state: { card: { ref: target }, state: knocked_out, value: true }
               - move: { card: { ref: target }, to: trash }
         else:
           - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
             then: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
       - set_state: { player: active, state: battle_bonus, value: 0 }
-      - set_state: { player: active, state: blocked, value: false }
+      - set_state: { player: active, state: block_step_over, value: false }
       - set_state: { player: active, state: attacking, value: false }
 
-  # A response of the defender in the window `battle` (ADR-0074), once per Battle: an active Character
-  # of the acting Player with [Blocker] becomes the attack's target. `player: active` is the attacker,
-  # whose Player state holds the Battle; `opponent` is the attacker when the defender acts, so only the
-  # defender may block (the attacker's `attacking` is true, the defender's is not). The cost rests the
-  # blocker (a rested one is refused by the cost) and records the block. The effects run when the
-  # attacker passes: the blocker is the target now, and the Battle Bonus starts again, so a counter
-  # applies to the defending card of the moment it is played.
+  # A response of the defender in the window `battle` (ADR-0074), once per Battle and before any
+  # counter (ADR-0083): an active Character of the acting Player with [Blocker] becomes the attack's
+  # target. `player: active` is the attacker, whose Player state holds the Battle; `opponent` is the
+  # attacker when the defender acts, so only the defender may block (the attacker's `attacking` is
+  # true, the defender's is not). The cost rests the blocker (a rested one is refused by the cost) and
+  # ends the Block Step. The effects run when the attacker passes: the blocker is the target now. The
+  # defender declines to block by countering, or by the Pass that resolves the attack.
   - id: block
     params:
       - name: blocker
@@ -247,15 +259,16 @@ actions:
           and:
             - { eq: [{ ref: blocker.blocker }, true] }
             - { eq: [{ ref: player.attacking, player: opponent }, true] }
-            - { eq: [{ ref: player.blocked, player: active }, false] }
+            - { eq: [{ ref: player.block_step_over, player: active }, false] }
     cost:
       - tap: { card: { ref: blocker } }
-      - set_state: { player: active, state: blocked, value: true }
-    effects: [ { rebind: { param: target, card: { ref: blocker } } }, { set_state: { player: active, state: battle_bonus, value: 0 } } ]
+      - set_state: { player: active, state: block_step_over, value: true }
+    effects: [ { rebind: { param: target, card: { ref: blocker } } } ]
 
   # A response of the defender, any number of times: a Character of the acting Player's Hand with a
   # `counter` above 0 goes to the Trash (a public zone, so the Stack shows it) and adds its `counter`
-  # to the Battle Bonus when the attacker passes (ADR-0074).
+  # to the Battle Bonus when the attacker passes (ADR-0074). The cost ends the Block Step: after a
+  # counter nobody blocks in this Battle (ADR-0083).
   - id: counter
     params:
       - name: card
@@ -267,6 +280,7 @@ actions:
             - { eq: [{ ref: player.attacking, player: opponent }, true] }
     cost:
       - move: { card: { ref: card }, to: trash }
+      - set_state: { player: active, state: block_step_over, value: true }
     effects:
       - add_state: { player: active, state: battle_bonus, amount: { ref: card.counter } }
 
@@ -278,20 +292,22 @@ actions:
 windows:
   - { id: battle, opened_by: [attack], actions: [block, counter] }
 
-# A Player loses by drawing from an empty Life area (a hit on a Leader whose Life area is empty) or
-# from an empty main deck. Neither Player can lose both ways in one transition: a main deck draw is
-# the Draw Phase of an `end_turn` transition or an ability of the Player who acts (a [When Attacking]
-# draw in their own `attack`, an [On Play] draw in their own `play_character`, the draw of
-# `keeper_odran` in their own Phase Activate), a Life area draw is the resolution of an `attack`, in
-# the Pass of its defender, and no ability draws from the deck in a Pass (an [On K.O.] ability and
-# `tinker_mole` draw from the DON!! deck, which has no win condition), so no transition ends the Game
-# as a draw.
+# A Player loses by drawing from an empty Life area (a hit on a Leader whose Life area is empty), or
+# by having no card in their main deck, whatever emptied it, without waiting for a draw (ADR-0083).
+# Both are judged once, at the end of a transition. Neither Player can lose both ways in one
+# transition, and no transition empties one Player's deck and defeats the other: a card leaves a deck
+# only by a draw or a move of the Player who acts or whose Turn begins (the Draw Phase, an [On Play]
+# or [When Attacking] draw, `pyre_keeper`, `keeper_odran` in their own Phase Activate), a Life card
+# moves in the Pass that resolves an attack, and no ability draws from the deck in that Pass (an
+# [On K.O.] ability draws from the DON!! deck, which has no win condition). So no transition ends the
+# Game as a draw. A [When Attacking] draw of the last card ends the Game before the attack resolves:
+# `attacking` stays set, which nothing can read, as the Game is over.
 win_conditions:
   - id: life_out
     when: { draw_from_empty: life_area }
     loser: owner
   - id: deck_out
-    when: { draw_from_empty: deck }
+    when: { zone_empty: deck }
     loser: owner
 
 # Card Effects act in the Leader area and in the Character area, the two Active Zones, in this order

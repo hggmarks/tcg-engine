@@ -4,6 +4,7 @@
 # Version 3 (ADR-0075) swaps two copies each of six cards for the six Characters with abilities.
 # Version 4 (ADR-0076) swaps the Leader for `keeper_odran` (life 5 as before), two copies of `copper_beetle` for
 # `tinker_mole` and two of the three `briar_stag` for `rune_scribe`, in place.
+# Version 6 (ADR-0083) swaps two copies of `reed_heron` and two of `ridge_bear` for `harbor_crane` and `pyre_keeper`.
 
 inputs:
   - input: leader
@@ -15,13 +16,13 @@ inputs:
       - { card: thistle_fox,   count: 2 }
       - { card: dusk_moth,     count: 3 }
       - { card: tinker_mole,   count: 2 }
-      - { card: reed_heron,    count: 3 }
+      - { card: reed_heron,    count: 1 }
       - { card: lantern_newt,  count: 2 }
       - { card: briar_stag,    count: 1 }
       - { card: rune_scribe,   count: 2 }
       - { card: quartz_golem,  count: 2 }
       - { card: mist_lynx,     count: 3 }
-      - { card: ridge_bear,    count: 3 }
+      - { card: ridge_bear,    count: 1 }
       - { card: ember_ox,      count: 2 }
       - { card: glacier_elk,   count: 4 }
       - { card: cinder_wyrm,   count: 2 }
@@ -33,6 +34,8 @@ inputs:
       - { card: ash_viper,     count: 2 }
       - { card: raider_wolf,   count: 2 }
       - { card: banner_squire, count: 2 }
+      - { card: harbor_crane,  count: 2 }
+      - { card: pyre_keeper,   count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }
