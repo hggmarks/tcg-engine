@@ -38,9 +38,9 @@ card_types:
       - { name: life,  type: int }
     instance_state:
       - { name: tapped, type: bool, init: false }
-      # How many DON!! cards are given to it, which a K.O. (the attack, `ash_viper`) reads to return
-      # them and its owner's Refresh Phase resets; and the power they add, 1,000 each, to the attack
-      # comparison only. The two change together, so `given_don_power` is 1000 times `given_don_count`
+      # How many DON!! cards are given to it, which every way out of the Character area (the attack,
+      # `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh Phase
+      # resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so `given_don_power` is 1000 times `given_don_count`
       # (ADR-0081: there is no multiplication).
       - { name: given_don_count, type: int, init: 0 }
       - { name: given_don_power, type: int, init: 0 }
@@ -297,7 +297,8 @@ windows:
 # Both are judged once, at the end of a transition. Neither Player can lose both ways in one
 # transition, and no transition empties one Player's deck and defeats the other: a card leaves a deck
 # only by a draw or a move of the Player who acts or whose Turn begins (the Draw Phase, an [On Play]
-# or [When Attacking] draw, `pyre_keeper`, `keeper_odran` in their own Phase Activate), a Life card
+# or [When Attacking] draw, `pyre_keeper` in the Answer to its Card Choice, `keeper_odran` in their
+# own Phase Activate), a Life card
 # moves in the Pass that resolves an attack, and no ability draws from the deck in that Pass (an
 # [On K.O.] ability draws from the DON!! deck, which has no win condition). So no transition ends the
 # Game as a draw. A [When Attacking] draw of the last card ends the Game before the attack resolves:

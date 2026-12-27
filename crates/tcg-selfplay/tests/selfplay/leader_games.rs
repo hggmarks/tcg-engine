@@ -17,7 +17,7 @@ use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, StackSource};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset_definition::{FieldName, FieldValue};
+use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
 use tcg_selfplay::{self_play, Checks, SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{
@@ -686,17 +686,25 @@ fn moves_a_don_card_in(events: &[Event]) -> bool {
     })
 }
 
-/// The instance states of a Character and their initial values. `knocked_out` is the one a card
-/// keeps after it left the Character area by a K.O.
-fn initial_states() -> [(&'static str, FieldValue); 6] {
-    [
-        ("tapped", FieldValue::Bool(false)),
-        ("recently_played", FieldValue::Bool(false)),
-        ("given_don_count", FieldValue::Int(0)),
-        ("given_don_power", FieldValue::Int(0)),
-        ("ability_used", FieldValue::Bool(false)),
-        ("knocked_out", FieldValue::Bool(false)),
-    ]
+/// The instance states of a Character and their initial values, read from its Card Type, so a state
+/// that the ruleset adds later is checked too. `knocked_out` is the one a card keeps after it left
+/// the Character area by a K.O.
+fn initial_states(ruleset: &DeclarativeRuleset) -> Vec<(&str, FieldValue)> {
+    ruleset
+        .definition()
+        .card_type(&CardTypeId::new("character"))
+        .expect("the Leader Ruleset has Characters")
+        .instance_state()
+        .iter()
+        .map(|state| match state.init() {
+            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
+            Initializer::FromField(field) => panic!(
+                "`{}` starts at the field `{}`, which this check does not read",
+                state.name().as_str(),
+                field.as_str()
+            ),
+        })
+        .collect()
 }
 
 /// The Invariant of a new card (ADR-0083), over every transition of one Game: every Character that a
@@ -704,7 +712,8 @@ fn initial_states() -> [(&'static str, FieldValue); 6] {
 /// `knocked_out` excepted, and `knocked_out` is true exactly for the K.O.s. The states are followed
 /// from the `CardStateChanged` Events, and only the moved cards are read. A `grave_beetle` that is
 /// trashed without a K.O. moves no DON!! card.
-fn new_card_failures(game: &SelfPlayGame) -> Vec<String> {
+fn new_card_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
+    let states_of_a_character = initial_states(ruleset);
     let definitions = definitions_of(game);
     let owners = owners_of(game);
     let mut states: BTreeMap<(CardInstanceId, &str), &FieldValue> = BTreeMap::new();
@@ -724,13 +733,13 @@ fn new_card_failures(game: &SelfPlayGame) -> Vec<String> {
         }
         let knocked_out = knocked_out_in(action, trace.events(), &owners);
         for card in left {
-            for (name, initial) in initial_states() {
+            for &(name, ref initial) in &states_of_a_character {
                 let expected = if name == "knocked_out" {
                     FieldValue::Bool(knocked_out.contains(&card))
                 } else {
                     initial.clone()
                 };
-                let found = states.get(&(card, name)).copied().unwrap_or(&initial);
+                let found = states.get(&(card, name)).copied().unwrap_or(initial);
                 if *found != expected {
                     failures.push(format!(
                         "step {step}: {card:?} left the Character area with `{name}` {found:?}, not {expected:?}"
@@ -930,7 +939,7 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                         .map(|failure| format!("seed {seed}: {failure}")),
                 );
                 play.failures.extend(
-                    new_card_failures(&game)
+                    new_card_failures(&ruleset, &game)
                         .into_iter()
                         .map(|failure| format!("seed {seed}: {failure}")),
                 );
@@ -1297,6 +1306,7 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
 
     let mut failures = Vec::new();
     let (mut deck_out, mut life_out, mut drawn) = (0, 0, 0);
+    let mut transitions_with_both_defeats = 0;
     for seed in 0..100 {
         let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly)
             .unwrap_or_else(|failure| panic!("{failure}"));
@@ -1304,9 +1314,13 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
             given_don_failure(&ruleset, &game.state)
                 .into_iter()
                 .chain(battle_failure(game.record.actions().last(), &game.state))
-                .chain(new_card_failures(&game))
+                .chain(new_card_failures(&ruleset, &game))
                 .map(|failure| format!("seed {seed}: {failure}")),
         );
+        transitions_with_both_defeats += std::iter::once(game.creation.opening.trace.events())
+            .chain(game.traces.iter().map(|trace| trace.events()))
+            .filter(|events| hits_and_decks_out(events))
+            .count();
         match game.state.outcome() {
             None => failures.push(format!("seed {seed}: the Game has no Terminal Outcome")),
             Some(outcome) => {
@@ -1326,15 +1340,27 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
     assert_eq!(drawn, 0, "no Game is drawn");
     assert_eq!(deck_out + life_out, 100, "every Game ends in one Loss");
     assert!(deck_out >= 1, "no Game ended by a deck-out");
+    assert!(
+        life_out >= 1,
+        "no Game ended by a hit on an empty Life area"
+    );
+    assert_eq!(
+        transitions_with_both_defeats, 0,
+        "no transition hits an empty Life area and empties a deck"
+    );
     assert_eq!(deck_out, 79, "the deck-outs over Seeds 0..100 are pinned");
 }
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A
 /// deck is emptied only by a draw of the Player who acts or whose Turn begins (the Draw Phase, an
-/// [On Play] or [When Attacking] draw, `pyre_keeper`, `keeper_odran`), and a draw from an empty
-/// `life_area` is made by the Pass that resolves a winning `attack`, which draws from no deck. So no
-/// transition holds both, and each holds one Player's loss at most. The test shows it over the 1,000
-/// Seeds, and that a hit on an empty Life area happens, so the absence means something.
+/// [On Play] or [When Attacking] draw, `pyre_keeper` in the `Answer` to its Card Choice,
+/// `keeper_odran`), and a draw from an empty `life_area` is made by the Pass that resolves a winning
+/// `attack`, which draws from no deck. So no transition holds both, and each holds one Player's loss
+/// at most. This test shows it over the 1,000 Seeds of the shipped decks, where a hit on an empty
+/// Life area happens and no Game ends by a deck-out. The absence of both at once means something
+/// only where both happen:
+/// `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100` asserts it
+/// too.
 #[test]
 fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
     let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);

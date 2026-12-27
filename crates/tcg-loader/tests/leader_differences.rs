@@ -28,7 +28,9 @@ use tcg_engine::declarative::{
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
-use tcg_engine::ruleset_definition::{ActionId, FieldValue, PlayerStateId, StateName, ZoneId};
+use tcg_engine::ruleset_definition::{
+    ActionId, CardTypeId, FieldValue, Initializer, PlayerStateId, StateName, ZoneId,
+};
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
@@ -45,17 +47,27 @@ const DECK_COUNTS: [(&str, u32); 7] = [
     ("pebble_imp", 12),
 ];
 
-/// The instance states of a Character, as a card that was never in the Character area has them.
-const INITIAL_STATES: [(&str, FieldValue); 6] = [
-    ("tapped", FieldValue::Bool(false)),
-    ("recently_played", FieldValue::Bool(false)),
-    ("given_don_count", FieldValue::Int(0)),
-    ("given_don_power", FieldValue::Int(0)),
-    ("ability_used", FieldValue::Bool(false)),
-    ("knocked_out", FieldValue::Bool(false)),
-];
-
 // ---- helpers
+
+/// The instance states of a Character, as a card that was never in the Character area has them: the
+/// names and the initial values of its Card Type, so a state the ruleset adds later is checked too.
+fn initial_states(ruleset: &DeclarativeRuleset) -> Vec<(&str, FieldValue)> {
+    ruleset
+        .definition()
+        .card_type(&CardTypeId::new("character"))
+        .expect("the Leader Ruleset has Characters")
+        .instance_state()
+        .iter()
+        .map(|state| match state.init() {
+            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
+            Initializer::FromField(field) => panic!(
+                "`{}` starts at the field `{}`, which this check does not read",
+                state.name().as_str(),
+                field.as_str()
+            ),
+        })
+        .collect()
+}
 
 fn p(seat: u32) -> PlayerId {
     PlayerId(seat)
@@ -309,7 +321,7 @@ impl<'a> Game<'a> {
     /// Asserts that every instance state of `card` is its initial one, `knocked_out` apart, which is
     /// `ko`.
     fn assert_new_card(&self, card: CardInstanceId, ko: bool, what: &str) {
-        for (name, initial) in INITIAL_STATES {
+        for (name, initial) in initial_states(self.ruleset) {
             let expected = if name == "knocked_out" {
                 FieldValue::Bool(ko)
             } else {
@@ -686,9 +698,9 @@ fn an_opponent_loses_sight_of_a_character_returned_to_the_hand() {
     };
     assert_eq!(definition.as_str(), "rune_scribe");
     assert_ne!(*card, seen, "a retired handle is never named again");
-    let initial: Vec<(StateName, FieldValue)> = INITIAL_STATES
-        .iter()
-        .map(|(name, value)| (StateName::new(*name), value.clone()))
+    let initial: Vec<(StateName, FieldValue)> = initial_states(&ruleset)
+        .into_iter()
+        .map(|(name, value)| (StateName::new(name), value))
         .collect();
     assert_eq!(state, &initial);
 }
