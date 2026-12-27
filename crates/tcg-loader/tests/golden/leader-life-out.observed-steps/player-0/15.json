@@ -6,12 +6,25 @@
   },
   "events": [
     {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "turn_began",
+      "player": 1,
+      "turn": 6
+    },
+    {
+      "kind": "phase_began",
+      "phase": "refresh"
+    },
+    {
       "kind": "card_state_changed",
       "card": 8,
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
@@ -20,7 +33,7 @@
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
@@ -29,7 +42,7 @@
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
@@ -38,63 +51,42 @@
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
       "kind": "card_state_changed",
-      "card": 19,
-      "state": "tapped",
+      "card": 15,
+      "state": "recently_played",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 21,
+      "kind": "phase_began",
+      "phase": "draw"
+    },
+    {
+      "kind": "unseen_card_moved",
       "player": 1,
-      "from": "hand",
-      "to": "character_area",
-      "definition": "glacier_elk",
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "don"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 19,
+      "player": 1,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
       "state": [
         {
           "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
           "value": {
             "kind": "bool",
             "value": false
@@ -103,25 +95,32 @@
       ]
     },
     {
-      "kind": "card_state_changed",
-      "card": 21,
-      "state": "recently_played",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "kind": "card_moved_into_sight",
+      "card": 20,
+      "player": 1,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 1,
-    "action": "play_character",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 21
-      }
-    ]
+    "player": 0,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -216,9 +215,9 @@
             "zone": "hand",
             "cards": [
               2,
-              4,
-              5,
+              3,
               6,
+              10,
               16
             ]
           },
@@ -226,8 +225,8 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              10,
-              3
+              5,
+              4
             ]
           },
           {
@@ -247,8 +246,7 @@
               7,
               11,
               12,
-              17,
-              18
+              17
             ]
           },
           {
@@ -266,7 +264,9 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": []
+            "cards": [
+              18
+            ]
           },
           {
             "kind": "seen",
@@ -286,14 +286,13 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 9
+            "count": 10
           },
           {
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              15,
-              21
+              15
             ]
           },
           {
@@ -357,6 +356,13 @@
             }
           },
           {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
             "state": "given_don_count",
             "value": {
               "kind": "int",
@@ -387,6 +393,13 @@
         "state": [
           {
             "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
             "value": {
               "kind": "bool",
               "value": false
@@ -469,7 +482,57 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "raider_wolf",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "knocked_out",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 4,
+        "owner": 0,
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -517,65 +580,15 @@
         "face": "up"
       },
       {
-        "card": 4,
-        "owner": 0,
-        "definition": "banner_squire",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
         "card": 5,
         "owner": 0,
-        "definition": "quartz_golem",
+        "definition": "dune_jackal",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -589,14 +602,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -619,7 +632,7 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "twin_boar",
         "state": [
           {
             "state": "tapped",
@@ -690,7 +703,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -705,7 +718,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -714,13 +727,13 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "quartz_golem",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -800,7 +813,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -815,7 +828,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -874,7 +887,7 @@
       {
         "card": 16,
         "owner": 0,
-        "definition": "herald_finch",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -960,7 +973,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -973,56 +986,6 @@
         "state": [
           {
             "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 21,
-        "owner": 1,
-        "definition": "glacier_elk",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -1073,7 +1036,7 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "5"
+      "value": "4"
     },
     {
       "card": 3,
@@ -1083,17 +1046,17 @@
     {
       "card": 3,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     },
     {
       "card": 4,
       "field": "cost",
-      "value": "3"
+      "value": "4"
     },
     {
       "card": 4,
       "field": "power",
-      "value": "2000"
+      "value": "5000"
     },
     {
       "card": 4,
@@ -1107,38 +1070,38 @@
     },
     {
       "card": 5,
+      "field": "power",
+      "value": "4000"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "6000"
+    },
+    {
+      "card": 6,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 10,
       "field": "power",
       "value": "3000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 6,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 6,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 6,
-      "field": "counter",
-      "value": "0"
-    },
-    {
-      "card": 10,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 10,
-      "field": "power",
-      "value": "5000"
     },
     {
       "card": 10,
@@ -1163,30 +1126,15 @@
     {
       "card": 16,
       "field": "cost",
-      "value": "2"
-    },
-    {
-      "card": 16,
-      "field": "power",
-      "value": "2000"
-    },
-    {
-      "card": 16,
-      "field": "counter",
-      "value": "2000"
-    },
-    {
-      "card": 21,
-      "field": "cost",
       "value": "5"
     },
     {
-      "card": 21,
+      "card": 16,
       "field": "power",
       "value": "5000"
     },
     {
-      "card": 21,
+      "card": 16,
       "field": "counter",
       "value": "0"
     }

@@ -6,54 +6,64 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 25,
-      "state": "tapped",
+      "kind": "item_resolved",
+      "item": {
+        "controller": 1,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "character_area",
+            "card": 6
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 0
+          }
+        ]
+      }
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "life_area",
+      "to": "hand"
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 1,
+      "state": "battle_bonus",
+      "value": {
+        "kind": "int",
+        "value": "0"
+      }
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 1,
+      "state": "block_step_over",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "card_moved",
-      "card": 25,
+      "kind": "player_state_changed",
       "player": 1,
-      "from": "cost_area",
-      "to": "given_don"
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 8,
-      "state": "given_don_count",
+      "state": "attacking",
       "value": {
-        "kind": "int",
-        "value": "1"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 8,
-      "state": "given_don_power",
-      "value": {
-        "kind": "int",
-        "value": "1000"
+        "kind": "bool",
+        "value": false
       }
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 1,
-    "action": "give_don",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 25
-      },
-      {
-        "kind": "card",
-        "card": 8
-      }
-    ]
+    "kind": "pass",
+    "player": 0
   },
   "state": {
     "players": [
@@ -175,8 +185,7 @@
               7,
               11,
               12,
-              18,
-              19
+              18
             ]
           },
           {
@@ -194,7 +203,9 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": []
+            "cards": [
+              19
+            ]
           },
           {
             "kind": "seen",
@@ -215,12 +226,12 @@
             "kind": "seen",
             "zone": "hand",
             "cards": [
-              2,
               3,
               4,
               5,
-              6,
+              8,
               13,
+              15,
               21,
               22,
               23
@@ -230,8 +241,8 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              8,
-              15
+              6,
+              2
             ]
           },
           {
@@ -252,7 +263,8 @@
               10,
               16,
               17,
-              24
+              24,
+              25
             ]
           },
           {
@@ -270,9 +282,7 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": [
-              25
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -293,6 +303,13 @@
             "value": {
               "kind": "bool",
               "value": true
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
             }
           },
           {
@@ -332,6 +349,13 @@
             }
           },
           {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
             "state": "given_don_count",
             "value": {
               "kind": "int",
@@ -358,7 +382,7 @@
       {
         "card": 2,
         "owner": 1,
-        "definition": "grave_beetle",
+        "definition": "glacier_elk",
         "state": [
           {
             "state": "tapped",
@@ -371,7 +395,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -407,71 +431,6 @@
       },
       {
         "card": 3,
-        "owner": 1,
-        "definition": "archive_tower",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 4,
-        "owner": 1,
-        "definition": "ash_viper",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 5,
         "owner": 1,
         "definition": "raider_wolf",
         "state": [
@@ -521,15 +480,115 @@
         "face": "up"
       },
       {
-        "card": 6,
+        "card": 4,
         "owner": 1,
-        "definition": "briar_stag",
+        "definition": "quartz_golem",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
               "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "knocked_out",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 5,
+        "owner": 1,
+        "definition": "dune_jackal",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "given_don_count",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "given_don_power",
+            "value": {
+              "kind": "int",
+              "value": "0"
+            }
+          },
+          {
+            "state": "ability_used",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "knocked_out",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          }
+        ],
+        "face": "up"
+      },
+      {
+        "card": 6,
+        "owner": 1,
+        "definition": "ember_ox",
+        "state": [
+          {
+            "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": true
             }
           },
           {
@@ -588,13 +647,13 @@
       {
         "card": 8,
         "owner": 1,
-        "definition": "ember_ox",
+        "definition": "briar_stag",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -608,14 +667,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -698,7 +757,7 @@
       {
         "card": 13,
         "owner": 1,
-        "definition": "pebble_imp",
+        "definition": "mist_adder",
         "state": [
           {
             "state": "tapped",
@@ -748,7 +807,7 @@
       {
         "card": 14,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "dune_jackal",
         "state": [
           {
             "state": "tapped",
@@ -768,14 +827,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -798,45 +857,10 @@
       {
         "card": 15,
         "owner": 1,
-        "definition": "glacier_elk",
+        "definition": "archive_tower",
         "state": [
           {
             "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -908,7 +932,7 @@
       {
         "card": 20,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -958,7 +982,7 @@
       {
         "card": 21,
         "owner": 1,
-        "definition": "rune_scribe",
+        "definition": "hollow_titan",
         "state": [
           {
             "state": "tapped",
@@ -1008,7 +1032,7 @@
       {
         "card": 22,
         "owner": 1,
-        "definition": "rune_scribe",
+        "definition": "spark_hound",
         "state": [
           {
             "state": "tapped",
@@ -1058,7 +1082,7 @@
       {
         "card": 23,
         "owner": 1,
-        "definition": "spark_hound",
+        "definition": "cinder_wyrm",
         "state": [
           {
             "state": "tapped",
@@ -1129,7 +1153,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -1212,22 +1236,32 @@
     {
       "card": 2,
       "field": "cost",
-      "value": "2"
+      "value": "5"
     },
     {
       "card": 2,
       "field": "power",
-      "value": "3000"
+      "value": "5000"
     },
     {
       "card": 2,
       "field": "counter",
-      "value": "2000"
+      "value": "0"
     },
     {
       "card": 3,
       "field": "cost",
-      "value": "1"
+      "value": "4"
+    },
+    {
+      "card": 3,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 3,
+      "field": "counter",
+      "value": "1000"
     },
     {
       "card": 4,
@@ -1247,29 +1281,29 @@
     {
       "card": 5,
       "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 5,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 6,
-      "field": "cost",
       "value": "3"
     },
     {
-      "card": 6,
+      "card": 5,
       "field": "power",
       "value": "4000"
     },
     {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "6000"
+    },
+    {
       "card": 6,
       "field": "counter",
       "value": "1000"
@@ -1277,122 +1311,112 @@
     {
       "card": 8,
       "field": "cost",
-      "value": "4"
+      "value": "3"
     },
     {
       "card": 8,
+      "field": "power",
+      "value": "4000"
+    },
+    {
+      "card": 8,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 13,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 13,
+      "field": "power",
+      "value": "3000"
+    },
+    {
+      "card": 13,
+      "field": "counter",
+      "value": "2000"
+    },
+    {
+      "card": 14,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 14,
+      "field": "power",
+      "value": "4000"
+    },
+    {
+      "card": 14,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 15,
+      "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 20,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 20,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 20,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 21,
+      "field": "cost",
+      "value": "6"
+    },
+    {
+      "card": 21,
+      "field": "power",
+      "value": "8000"
+    },
+    {
+      "card": 21,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 22,
+      "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 22,
+      "field": "power",
+      "value": "2000"
+    },
+    {
+      "card": 22,
+      "field": "counter",
+      "value": "2000"
+    },
+    {
+      "card": 23,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 23,
       "field": "power",
       "value": "6000"
     },
     {
-      "card": 8,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 13,
-      "field": "cost",
-      "value": "1"
-    },
-    {
-      "card": 13,
-      "field": "power",
-      "value": "1000"
-    },
-    {
-      "card": 13,
-      "field": "counter",
-      "value": "2000"
-    },
-    {
-      "card": 14,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 14,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 14,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 15,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 15,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 15,
+      "card": 23,
       "field": "counter",
       "value": "0"
-    },
-    {
-      "card": 20,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 20,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 20,
-      "field": "counter",
-      "value": "0"
-    },
-    {
-      "card": 21,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 21,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 21,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 22,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 22,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 22,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 23,
-      "field": "cost",
-      "value": "1"
-    },
-    {
-      "card": 23,
-      "field": "power",
-      "value": "2000"
-    },
-    {
-      "card": 23,
-      "field": "counter",
-      "value": "2000"
     },
     {
       "card": 26,
@@ -1411,6 +1435,73 @@
     }
   ],
   "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 22
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_stage",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 15
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 25
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 25
+        },
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 25
+        },
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
     {
       "kind": "declared",
       "player": 1,
