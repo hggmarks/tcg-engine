@@ -167,7 +167,7 @@ const FIVE: [&str; 5] = [
     "pebble_imp",
     "quartz_golem",
     "quartz_golem",
-    "pebble_imp",
+    "tinker_mole",
 ];
 
 // ---- the Character limit
@@ -178,8 +178,8 @@ fn a_sixth_character_is_played_only_by_trashing_one_of_the_players_own() {
     let mut game = new_game(&ruleset, &decks);
     let theirs = game.bring("pebble_imp", 1, "character_area");
     let mut own = game.fill(&FOUR);
-    let first = game.bring("thistle_fox", 0, "hand");
-    let second = game.bring("thistle_fox", 0, "hand");
+    let first = game.bring("spark_hound", 0, "hand");
+    let second = game.bring("spark_hound", 0, "hand");
     let dear = game.bring("storm_maw", 0, "hand");
 
     // With 4 Characters no trash is asked.
@@ -192,7 +192,7 @@ fn a_sixth_character_is_played_only_by_trashing_one_of_the_players_own() {
     );
 
     // With 5, a Character is played only by trashing one of the Player's own.
-    own.push(game.bring("pebble_imp", 0, "character_area"));
+    own.push(game.bring("tinker_mole", 0, "character_area"));
     assert_eq!(game.listed("play_character"), []);
     let mut hand = [first, second];
     hand.sort();
@@ -236,7 +236,7 @@ fn a_character_trashed_for_the_limit_returns_its_given_don_rested_and_is_not_ko_
     game.use_up(beetle);
     game.arrange(vec![set(beetle, "knocked_out", true)]);
     let finch = game.bring("herald_finch", 0, "hand");
-    let fox = game.bring("thistle_fox", 0, "hand");
+    let hound = game.bring("spark_hound", 0, "hand");
     let paid = game.top(0, "cost_area");
     let don_deck = game.zone(0, "don_deck");
 
@@ -244,7 +244,7 @@ fn a_character_trashed_for_the_limit_returns_its_given_don_rested_and_is_not_ko_
     game.assert_refused(&replace_character(finch, beetle), too_few_don(2, 1));
 
     assert_eq!(
-        game.act(replace_character(fox, beetle)),
+        game.act(replace_character(hound, beetle)),
         vec![
             set(paid, "tapped", true),
             moved(given[1], 0, "given_don", "cost_area"),
@@ -256,8 +256,8 @@ fn a_character_trashed_for_the_limit_returns_its_given_don_rested_and_is_not_ko_
             set(beetle, "ability_used", false),
             set(beetle, "knocked_out", false),
             moved(beetle, 0, "character_area", "trash"),
-            moved(fox, 0, "hand", "character_area"),
-            set(fox, "recently_played", true),
+            moved(hound, 0, "hand", "character_area"),
+            set(hound, "recently_played", true),
         ],
         "no K.O.: the [On K.O.] of the beetle moves no DON!! card"
     );

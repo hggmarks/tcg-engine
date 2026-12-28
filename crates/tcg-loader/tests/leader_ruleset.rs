@@ -311,7 +311,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 9);
+    assert_eq!(ruleset.definition().meta().version().get(), 10);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -369,6 +369,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
             ),
             ("don", vec!["tapped"]),
             ("stage", vec!["tapped"]),
+            ("event_card", vec![]),
         ]
     );
     let phases: Vec<&str> = definition
@@ -391,10 +392,12 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
             "replace_character",
             "play_stage",
             "replace_stage",
+            "use_event_card",
             "give_don",
             "attack",
             "block",
             "counter",
+            "counter_with_event_card",
             "pass_turn"
         ]
     );
@@ -522,7 +525,7 @@ fn only_the_card_types_the_rules_name_have_power_counter_cost_and_life() {
     };
     assert_eq!(types_with("power"), ["leader", "character"]);
     assert_eq!(types_with("counter"), ["character"]);
-    assert_eq!(types_with("cost"), ["character", "stage"]);
+    assert_eq!(types_with("cost"), ["character", "stage", "event_card"]);
     assert_eq!(types_with("life"), ["leader"]);
 }
 
@@ -1184,9 +1187,10 @@ fn power_and_counter_take_the_games_scale() {
         Leader(i64, i64),
         Character(i64, i64, i64),
         Stage(i64),
+        EventCard(i64),
         Don,
     }
-    use Numbers::{Character, Don, Leader, Stage};
+    use Numbers::{Character, Don, EventCard, Leader, Stage};
 
     let (ruleset, decks) = real();
     let catalog: Vec<(&str, Numbers)> = ruleset
@@ -1202,6 +1206,7 @@ fn power_and_counter_take_the_games_scale() {
                 "leader" => Leader(int("power"), int("life")),
                 "character" => Character(int("cost"), int("power"), int("counter")),
                 "stage" => Stage(int("cost")),
+                "event_card" => EventCard(int("cost")),
                 "don" => Don,
                 other => panic!("unknown card type `{other}`"),
             };
@@ -1255,6 +1260,11 @@ fn power_and_counter_take_the_games_scale() {
             ("frost_binder", Character(3, 3000, 1000)),
             ("stone_ward", Character(3, 3000, 1000)),
             ("cairn_wisp", Character(2, 2000, 2000)),
+            ("ember_volley", EventCard(3)),
+            ("scouts_ledger", EventCard(1)),
+            ("shield_hymn", EventCard(1)),
+            ("undertow", EventCard(2)),
+            ("vanishing_act", EventCard(1)),
             ("don", Don),
         ]
     );

@@ -255,8 +255,8 @@ fn ruleset_text(abilities: bool) -> String {
     if abilities {
         edit(
             &text,
-            "  - { id: battle, opened_by: [attack], actions: [block, counter] }\n",
-            "  - { id: battle, opened_by: [attack], actions: [block, counter], abilities: true }\n",
+            "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }\n",
+            "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], abilities: true }\n",
         )
     } else {
         text

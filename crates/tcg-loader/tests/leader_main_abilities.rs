@@ -38,9 +38,9 @@ const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-cata
 
 /// The text of the Main phase of the real ruleset, and the same without `abilities: true`.
 const MAIN_WITH_ABILITIES: &str =
-    "      abilities: true\n      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]\n";
+    "      abilities: true\n      actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]\n";
 const MAIN_WITHOUT_ABILITIES: &str =
-    "      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]\n";
+    "      actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]\n";
 
 /// The cards only these tests need, appended to the real catalog.
 ///
@@ -745,8 +745,8 @@ fn a_window_is_checked_before_a_phase_for_its_abilities() {
     // Both declare abilities: the window's path comes first.
     let text = edit(
         RULESET,
-        "  - { id: battle, opened_by: [attack], actions: [block, counter] }\n",
-        "  - { id: battle, opened_by: [attack], actions: [block, counter], abilities: true }\n",
+        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }\n",
+        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], abilities: true }\n",
     );
     let text = edit(
         &text,
