@@ -99,7 +99,7 @@ No Game is drawn; the longest has 348 Actions (the Step Cap is 1,000 and `longes
 
 The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed snapshots, the Golden Record and the Golden Observed Steps are re-taken, because the decks and the version changed. The Golden Game keeps the shape of its script, found again at Seed 2611 (it was Seed 1209). The test of the Local Game in `tcg-wasm` plays Seeds `0..10` (it was `30..40`), which reach each situation it looks for under these decks. Scripted tests that named a card a deck has fewer of name another, or create their Game at another Seed.
 
-**The test time.** TEST_TIME
+**The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v10 `selfplay` binary measured 71.1 s of wall time at a reference of 14.5 s, **52.5 s normalised** (v9 had measured 48.8 s). The new counts are read from the records, traces and states already walked, so no Game is replayed once more. The CI job `selfplay-time-budget` judges the pull request.
 
 **Conflicts, amended in place.** ADR-0069, ADR-0074, ADR-0075, ADR-0076, ADR-0083, ADR-0084, ADR-0085 and ADR-0087 carry an `Amended by ADR-0089:` line under their titles and a marker where each statement stands. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` state v10.
 
