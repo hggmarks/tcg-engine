@@ -109,6 +109,9 @@ fn evaluate(
                 state.turn_number().is_some() && state.active_player() == owner,
             ))
         }
+        Expression::Prohibited { card, prohibition } => Ok(FieldValue::Bool(
+            state.is_prohibited(bound.card(card.param())?, prohibition),
+        )),
         Expression::Eq(left, right) => {
             let left = evaluate(ruleset, state, bound, left, mode)?;
             let right = evaluate(ruleset, state, bound, right, mode)?;

@@ -19,6 +19,64 @@ fn read(path: &str) -> String {
     fs::read_to_string(&full).unwrap_or_else(|error| panic!("{path}: {error}"))
 }
 
+/// The `meta.version` of a ruleset text: the `version:` of its `meta:` line.
+fn meta_version(yaml: &str) -> Option<u32> {
+    let line = yaml.lines().find(|line| line.starts_with("meta:"))?;
+    let after = line.split_once("version:")?.1.trim_start();
+    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+/// The *Not yet* section of a spec: from its heading to the next heading of the same level.
+fn not_yet_section(spec: &str) -> Option<&str> {
+    let heading = "## Not yet\n";
+    let body = &spec[spec.find(heading)?..];
+    let end = body[heading.len()..]
+        .find("\n## ")
+        .map_or(body.len(), |at| heading.len() + at);
+    Some(&body[..end])
+}
+
+/// The `//!` lines of a source file, without the marker.
+fn module_doc(source: &str) -> String {
+    source
+        .lines()
+        .filter_map(|line| line.strip_prefix("//!"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Every version `text` names that is not `current`, in order: a word `vN`, or the word `version`
+/// followed by a number.
+fn other_versions(text: &str, current: u32) -> Vec<String> {
+    let words: Vec<&str> = text
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let number = |digits: &str| {
+        digits
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| digits.parse::<u32>().ok())
+            .flatten()
+    };
+    words
+        .iter()
+        .enumerate()
+        .filter_map(|(at, word)| {
+            let (found, named) = match word.strip_prefix('v').and_then(number) {
+                Some(found) => (found, (*word).to_string()),
+                None if word.eq_ignore_ascii_case("version") => {
+                    let found = words.get(at + 1).and_then(|next| number(next))?;
+                    (found, format!("version {found}"))
+                }
+                None => return None,
+            };
+            (found != current).then_some(named)
+        })
+        .collect()
+}
+
 #[test]
 fn the_current_version_is_the_meta_version_of_the_ruleset() {
     let yaml = "# The Leader Ruleset v8.\nmeta: { id: leader, version: 9 }\n\nparameters:\n";

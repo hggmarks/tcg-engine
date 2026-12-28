@@ -78,6 +78,7 @@ fn decks() -> Vec<DeckList> {
 
 fn untap_step(player: &str, zones: &[&str]) -> AutomaticStepDraft {
     AutomaticStepDraft::Untap {
+        unless_prohibited: None,
         player: player.to_string(),
         zones: zones.iter().map(|zone| zone.to_string()).collect(),
     }

@@ -509,6 +509,9 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
         | Event::OpeningItemRebound { card, .. } => {
             *card = map(*card);
         }
+        Event::LastingEffectBegan { effect } | Event::LastingEffectEnded { effect } => {
+            effect.card = map(effect.card);
+        }
         Event::ZoneShuffled { order, .. } => {
             for card in order.iter_mut() {
                 *card = map(*card);

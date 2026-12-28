@@ -10,12 +10,14 @@ use super::viewer::{ObservedCard, Viewer};
 use crate::card_catalog::CardId;
 use crate::declarative::creation::DeclarativeRuleset;
 use crate::declarative::decision::DecisionKind;
+use crate::declarative::lasting::{ActiveChange, LastingEffect};
 use crate::declarative::stack::{StackItem, StackSource};
 use crate::declarative::state::CardInstanceId;
 use crate::declarative::state::{GameState, TerminalOutcome};
 use crate::player::{PlayerId, PlayerOrder};
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
+    ActionId, CardTypeId, DurationId, Face, FieldValue, ParamName, PhaseId, PlayerStateId,
+    StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -38,6 +40,8 @@ pub struct ObservedGameState {
     cards: Vec<VisibleCard>,
     /// The face-down cards of a public zone that the Viewer does not own, by ascending handle.
     concealed: Vec<ConcealedCard>,
+    /// The Lasting Effects on the cards the Viewer holds, in the order they began (ADR-0086).
+    lasting_effects: Vec<ObservedLastingEffect>,
 }
 
 /// The fields of an [`ObservedGameState`], for building one from what a Wire Format document holds
@@ -60,6 +64,34 @@ pub struct ObservedGameStateParts {
     pub cards: Vec<VisibleCard>,
     /// By ascending Observed Card.
     pub concealed: Vec<ConcealedCard>,
+    /// In the order they began.
+    pub lasting_effects: Vec<ObservedLastingEffect>,
+}
+
+/// A Lasting Effect as a Viewer that holds its card sees it (ADR-0086): the effect, with the
+/// Observed Card for the card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObservedLastingEffect {
+    pub card: ObservedCard,
+    pub controller: PlayerId,
+    pub duration: DurationId,
+    pub change: ActiveChange,
+    /// The Turn it began in.
+    pub turn: TurnNumber,
+}
+
+/// The Observed Lasting Effect of `effect`, on the Observed Card `card`.
+pub(super) fn observed_lasting_effect(
+    card: ObservedCard,
+    effect: &LastingEffect,
+) -> ObservedLastingEffect {
+    ObservedLastingEffect {
+        card,
+        controller: effect.controller,
+        duration: effect.duration.clone(),
+        change: effect.change.clone(),
+        turn: effect.turn,
+    }
 }
 
 impl ObservedGameState {
@@ -81,6 +113,7 @@ impl ObservedGameState {
             zones: parts.zones,
             cards: parts.cards,
             concealed: parts.concealed,
+            lasting_effects: parts.lasting_effects,
         }
     }
 
@@ -99,6 +132,7 @@ impl ObservedGameState {
             zones: self.zones.clone(),
             cards: self.cards.clone(),
             concealed: self.concealed.clone(),
+            lasting_effects: self.lasting_effects.clone(),
         }
     }
 }
@@ -315,6 +349,11 @@ impl ObservedGameState {
             .binary_search_by_key(&card, |concealed| concealed.card)
             .ok()
             .and_then(|position| self.concealed.get(position))
+    }
+
+    /// The Lasting Effects on the cards the Viewer holds, in the order they began (ADR-0086).
+    pub fn lasting_effects(&self) -> &[ObservedLastingEffect] {
+        &self.lasting_effects
     }
 
     /// Whether the Viewer holds `card`, as a Visible Card or as a Concealed Card.
@@ -804,6 +843,22 @@ impl ObservedGameState {
                 self.stack.push(item.clone());
                 Ok(())
             }
+            ObservedEvent::LastingEffectBegan { effect } => {
+                if !self.holds(effect.card) || !self.player_order.contains(effect.controller) {
+                    return Err(misfit);
+                }
+                self.lasting_effects.push(effect.clone());
+                Ok(())
+            }
+            ObservedEvent::LastingEffectEnded { effect } => {
+                let position = self
+                    .lasting_effects
+                    .iter()
+                    .position(|held| held == effect)
+                    .ok_or(misfit)?;
+                self.lasting_effects.remove(position);
+                Ok(())
+            }
             ObservedEvent::ItemResolved { item } => self.pop_top(item, false),
             ObservedEvent::ItemFizzled { item } => self.pop_top(item, true),
             ObservedEvent::OpeningItemRebound { param, card, zone } => {
@@ -840,8 +895,10 @@ impl ObservedGameState {
         Ok(())
     }
 
-    /// A card the Viewer saw moved: every Stack Item that bound it shows it as gone.
+    /// A card the Viewer saw moved: every Stack Item that bound it shows it as gone, and no
+    /// Lasting Effect follows it (ADR-0086).
     fn mark_left(&mut self, card: ObservedCard) {
+        self.lasting_effects.retain(|effect| effect.card != card);
         for item in &mut self.stack {
             for bound in &mut item.bound {
                 if bound.card == Some(card) {
@@ -1270,7 +1327,19 @@ pub(super) fn observe(
         }
     }
 
+    // A card the Viewer does not hold shows no Lasting Effect.
+    let lasting_effects = state
+        .lasting_effects()
+        .iter()
+        .filter_map(|effect| {
+            observer
+                .observed_card(effect.card)
+                .map(|card| observed_lasting_effect(card, effect))
+        })
+        .collect();
+
     Ok(ObservedGameState {
+        lasting_effects,
         viewer,
         player_order: state.player_order().clone(),
         active_player: state.active_player(),

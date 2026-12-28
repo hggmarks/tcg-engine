@@ -55,18 +55,20 @@ pub(crate) use validate::SelfScope;
 pub use draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
     EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, InitializerDraft,
-    InstanceStateDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft,
-    ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft, SetupCountDraft,
-    SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
+    InstanceStateDraft, LastingChangeDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft,
+    ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft,
+    SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft,
+    WindowDraft, ZoneDraft,
 };
 pub use error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 pub use model::{
     ActionDefinition, ActionId, Amount, AutomaticStep, CardRef, CardType, CardTypeId, CardValue,
-    Condition, Cost, Decider, DeckInput, DeckInputId, DrawCount, Effect, EffectPlayer, Expression,
-    Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema, Loser,
-    Meta, Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind,
-    PlayerCount, PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId,
-    PlayerStateSchema, PlayerTarget, Position, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupCount, SetupStep, StateName, TapCount, TurnStructure, ValueRef, Visibility, WinCondition,
-    WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
+    Condition, Cost, Decider, DeckInput, DeckInputId, DrawCount, DurationId, Effect, EffectPlayer,
+    EndLasting, Expression, Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer,
+    InstanceStateSchema, LastingChange, Loser, Meta, Param, ParamAlternative, ParamName,
+    ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerRef,
+    PlayerRefSelector, PlayerSelector, PlayerStateId, PlayerStateSchema, PlayerTarget, Position,
+    ProhibitionId, RulesetDefinition, RulesetId, RulesetVersion, SetupCount, SetupStep, StateName,
+    TapCount, TurnStructure, ValueRef, Visibility, WinCondition, WinConditionId, WinConditionWhen,
+    Window, WindowId, Zone, ZoneCount, ZoneId,
 };

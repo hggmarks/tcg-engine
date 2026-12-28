@@ -8,9 +8,9 @@
 use super::draft::{ExpressionDraft, RefDraft};
 use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 use super::model::{
-    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, Expression, FieldName,
-    FieldType, FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector,
-    PlayerStateSchema, PlayerTarget, TapCount, ValueRef, Zone, ZoneCount, ZoneId,
+    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, DurationId, Expression,
+    FieldName, FieldType, FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector,
+    PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount, ValueRef, Zone, ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -63,6 +63,9 @@ pub(super) enum Scope {
 pub(super) struct Refs<'a> {
     pub(super) zones: &'a [Zone],
     pub(super) card_types: &'a [CardType],
+    /// The declared Durations and Prohibitions (ADR-0086).
+    pub(super) durations: &'a [DurationId],
+    pub(super) prohibitions: &'a [ProhibitionId],
     pub(super) player_state: &'a [PlayerStateSchema],
     /// The number of Players of the ruleset: `opponent` is defined for exactly 2.
     pub(super) players: u32,
@@ -571,6 +574,51 @@ fn check_expression(
                 FieldType::Bool,
             ))
         }
+        ExpressionDraft::Prohibited { card, prohibition } => {
+            let at = at.key("prohibited");
+            let card = validate_card_ref(card, refs, at.clone().index(0))?;
+            let prohibition = check_prohibition(prohibition, refs.prohibitions, at.index(1))?;
+            Ok((
+                Expression::Prohibited { card, prohibition },
+                FieldType::Bool,
+            ))
+        }
+    }
+}
+
+/// The declared Duration `id` (ADR-0086), or the dangling reference at `at`.
+pub(super) fn check_duration(
+    id: &str,
+    durations: &[DurationId],
+    at: DefinitionPath,
+) -> Result<DurationId, DefinitionError> {
+    match durations.iter().find(|duration| duration.as_str() == id) {
+        Some(duration) => Ok(duration.clone()),
+        None => fail(
+            at,
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::Duration,
+                id: id.to_string(),
+            },
+        ),
+    }
+}
+
+/// The declared Prohibition `id` (ADR-0086), or the dangling reference at `at`.
+pub(super) fn check_prohibition(
+    id: &str,
+    prohibitions: &[ProhibitionId],
+    at: DefinitionPath,
+) -> Result<ProhibitionId, DefinitionError> {
+    match prohibitions.iter().find(|one| one.as_str() == id) {
+        Some(prohibition) => Ok(prohibition.clone()),
+        None => fail(
+            at,
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::Prohibition,
+                id: id.to_string(),
+            },
+        ),
     }
 }
 
@@ -801,7 +849,8 @@ pub(super) fn reads_player_state(expression: &Expression) -> bool {
         | Expression::IsCardType { .. }
         | Expression::ZoneCount(_)
         | Expression::FirstTurn
-        | Expression::OwnTurn => false,
+        | Expression::OwnTurn
+        | Expression::Prohibited { .. } => false,
         Expression::Eq(left, right)
         | Expression::Gt(left, right)
         | Expression::Gte(left, right)
@@ -829,7 +878,9 @@ pub(super) fn params_read(expression: &Expression) -> Vec<&ParamName> {
             | Expression::FirstTurn
             | Expression::OwnTurn => {}
             Expression::Value(value) => note(found, &value.param),
-            Expression::IsCardType { card, .. } => note(found, &card.param),
+            Expression::IsCardType { card, .. } | Expression::Prohibited { card, .. } => {
+                note(found, &card.param);
+            }
             Expression::Eq(left, right)
             | Expression::Gt(left, right)
             | Expression::Gte(left, right)
@@ -864,6 +915,8 @@ mod tests {
         Refs {
             zones: &[],
             card_types: &[],
+            durations: &[],
+            prohibitions: &[],
             player_state: &[],
             players: 2,
             scope: Scope::Action,

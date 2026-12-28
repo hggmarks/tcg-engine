@@ -151,6 +151,28 @@ pub(crate) fn take<'a, const N: usize>(
     path: &DefinitionPath,
     declared: [&'static str; N],
 ) -> Result<[&'a Node; N], WireError> {
+    check_names(members, path, &declared, None)?;
+    values(members, path, declared)
+}
+
+/// Like [`take`], for an object that may also have the field `optional`: `None` when it is absent.
+pub(crate) fn take_with_optional<'a, const N: usize>(
+    members: &'a [(String, Node)],
+    path: &DefinitionPath,
+    declared: [&'static str; N],
+    optional: &'static str,
+) -> Result<([&'a Node; N], Option<&'a Node>), WireError> {
+    check_names(members, path, &declared, Some(optional))?;
+    Ok((values(members, path, declared)?, find(members, optional)))
+}
+
+/// No field of the object is given twice and none is unknown, in document order.
+fn check_names(
+    members: &[(String, Node)],
+    path: &DefinitionPath,
+    declared: &[&'static str],
+    optional: Option<&'static str>,
+) -> Result<(), WireError> {
     let mut seen = BTreeSet::new();
     for (name, _) in members {
         if !seen.insert(name.as_str()) {
@@ -163,7 +185,7 @@ pub(crate) fn take<'a, const N: usize>(
         }
     }
     for (name, _) in members {
-        if !declared.contains(&name.as_str()) {
+        if !declared.contains(&name.as_str()) && optional != Some(name.as_str()) {
             return fail(
                 path,
                 WireErrorKind::UnknownField {
@@ -172,6 +194,15 @@ pub(crate) fn take<'a, const N: usize>(
             );
         }
     }
+    Ok(())
+}
+
+/// The values of the declared fields, none of which is missing.
+fn values<'a, const N: usize>(
+    members: &'a [(String, Node)],
+    path: &DefinitionPath,
+    declared: [&'static str; N],
+) -> Result<[&'a Node; N], WireError> {
     let found = declared.map(|name| find(members, name));
     for (name, value) in declared.iter().zip(&found) {
         if value.is_none() {

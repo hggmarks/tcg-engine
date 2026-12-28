@@ -21,7 +21,7 @@ use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
     ActionId, DefinitionError, DefinitionErrorKind, DurationId, FieldName, FieldType,
-    ProhibitionId, RefType, ReferenceTarget, ZoneId,
+    ProhibitionId, ReferenceTarget, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{
@@ -966,9 +966,10 @@ fn a_lasting_modifier_changes_an_int_field_by_an_int_amount() {
         shipped,
         "modify: { field: power, amount: { ref: card.name } } }",
         amount,
-        DefinitionErrorKind::ReferenceTypeMismatch {
-            expected: RefType::Value(FieldType::Int),
-            found: RefType::Value(FieldType::Text),
+        // The amount is an Expression, so this is the Expression's own mismatch (ADR-0043).
+        DefinitionErrorKind::ExpressionTypeMismatch {
+            expected: FieldType::Int,
+            found: FieldType::Text,
         },
     );
 }

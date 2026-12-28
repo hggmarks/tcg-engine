@@ -13,22 +13,24 @@
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    ConcealedCard, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedArgument,
-    ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState, ObservedGameStateParts,
-    ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedStep, ObservedZone,
-    TakenAction, TakenArgument, TerminalOutcome, Viewer, VisibleCard,
+    ActiveChange, ConcealedCard, DecisionKind, Loss, ObservedAction, ObservedAnswer,
+    ObservedArgument, ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState,
+    ObservedGameStateParts, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
+    ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument, TerminalOutcome,
+    Viewer, VisibleCard,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::{PlayerId, PlayerOrder};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId,
-    StateName, WinConditionId, ZoneId,
+    ActionId, CardTypeId, DurationId, Face, FieldName, FieldValue, ParamName, PhaseId,
+    PlayerStateId, ProhibitionId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 
 use crate::error::{WireError, WireErrorKind};
 use crate::fields::{
-    array, boolean, decimal_i64, kind, object, present, string, take, unknown_kind, unsigned_32,
+    array, boolean, decimal_i64, kind, object, present, string, take, take_with_optional,
+    unknown_kind, unsigned_32,
 };
 use crate::node::Node;
 use crate::read::open;
@@ -675,6 +677,15 @@ impl Reader {
                 let value = self.value(value, &key("value"))?;
                 Ok(ObservedEvent::CardStateChanged { card, state, value })
             }
+            "lasting_effect_began" | "lasting_effect_ended" => {
+                let [_, effect] = take(members, at, ["kind", "effect"])?;
+                let effect = self.lasting_effect(effect, &key("effect"))?;
+                Ok(if name == "lasting_effect_began" {
+                    ObservedEvent::LastingEffectBegan { effect }
+                } else {
+                    ObservedEvent::LastingEffectEnded { effect }
+                })
+            }
             "player_state_changed" => {
                 let [_, player, state, value] =
                     take(members, at, ["kind", "player", "state", "value"])?;
@@ -759,6 +770,56 @@ impl Reader {
 
     // ---- the Observed GameState
 
+    fn lasting_effect(
+        &mut self,
+        node: &Node,
+        at: &DefinitionPath,
+    ) -> Result<ObservedLastingEffect, WireError> {
+        let [card, controller, duration, change, turn] = take(
+            object(node, at)?,
+            at,
+            ["card", "controller", "duration", "change", "turn"],
+        )?;
+        let key = |field: &str| at.clone().key(field);
+        let card = Self::card(card, &key("card"))?;
+        let controller = Self::player(controller, &key("controller"))?;
+        let duration = self.ident(duration, &key("duration"), DurationId::parse, |text| {
+            DurationId::new(text)
+        })?;
+        let change = self.change(change, &key("change"))?;
+        let turn = Self::turn(turn, &key("turn"))?;
+        Ok(ObservedLastingEffect {
+            card,
+            controller,
+            duration,
+            change,
+            turn,
+        })
+    }
+
+    fn change(&mut self, node: &Node, at: &DefinitionPath) -> Result<ActiveChange, WireError> {
+        let members = object(node, at)?;
+        match kind(members, at)? {
+            "modify" => {
+                let [_, field, amount] = take(members, at, ["kind", "field", "amount"])?;
+                let field = self.field(field, &at.clone().key("field"))?;
+                let amount = decimal_i64(amount, &at.clone().key("amount"))?;
+                Ok(ActiveChange::Modify { field, amount })
+            }
+            "prohibit" => {
+                let [_, prohibition] = take(members, at, ["kind", "prohibition"])?;
+                let prohibition = self.ident(
+                    prohibition,
+                    &at.clone().key("prohibition"),
+                    ProhibitionId::parse,
+                    |text| ProhibitionId::new(text),
+                )?;
+                Ok(ActiveChange::Prohibit { prohibition })
+            }
+            other => Err(unknown_kind(other, at)),
+        }
+    }
+
     fn zone_view(&mut self, node: &Node, at: &DefinitionPath) -> Result<ObservedZone, WireError> {
         let members = object(node, at)?;
         match kind(members, at)? {
@@ -791,24 +852,27 @@ impl Reader {
         node: &Node,
         at: &DefinitionPath,
     ) -> Result<Result<ObservedGameState, WireError>, WireError> {
-        let [players, active_player, turn_number, phase, outcome, pending, stack, player_state, zones, cards, concealed] =
-            take(
-                object(node, at)?,
-                at,
-                [
-                    "players",
-                    "active_player",
-                    "turn_number",
-                    "phase",
-                    "outcome",
-                    "pending",
-                    "stack",
-                    "player_state",
-                    "zones",
-                    "cards",
-                    "concealed",
-                ],
-            )?;
+        let (
+            [players, active_player, turn_number, phase, outcome, pending, stack, player_state, zones, cards, concealed],
+            lasting_effects,
+        ) = take_with_optional(
+            object(node, at)?,
+            at,
+            [
+                "players",
+                "active_player",
+                "turn_number",
+                "phase",
+                "outcome",
+                "pending",
+                "stack",
+                "player_state",
+                "zones",
+                "cards",
+                "concealed",
+            ],
+            "lasting_effects",
+        )?;
         let key = |field: &str| at.clone().key(field);
 
         let players_at = key("players");
@@ -939,6 +1003,13 @@ impl Reader {
             let state = self.entries(state, &one_at.key("state"))?;
             hidden.push(ConcealedCard::new(card, owner, card_type, state));
         }
+        let effects_at = key("lasting_effects");
+        let mut effects = Vec::new();
+        if let Some(node) = lasting_effects {
+            for (index, one) in array(node, &effects_at)?.iter().enumerate() {
+                effects.push(self.lasting_effect(one, &effects_at.clone().index(index))?);
+            }
+        }
 
         Ok(order.map(|player_order| {
             ObservedGameState::from_parts(ObservedGameStateParts {
@@ -954,6 +1025,7 @@ impl Reader {
                 zones: held_zones,
                 cards: visible,
                 concealed: hidden,
+                lasting_effects: effects,
             })
         }))
     }

@@ -12,11 +12,12 @@
 use super::action::Rejection;
 use super::event::Event;
 use super::execution::{Execution, StepError};
+use super::lasting;
 use super::state::ApplyError;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    AutomaticStep, Condition, FieldValue, Phase, PhaseKind, Position, RulesetDefinition, StateName,
-    ZoneId,
+    AutomaticStep, Condition, EffectPlayer, FieldValue, Phase, PhaseKind, Position, ProhibitionId,
+    RulesetDefinition, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -146,13 +147,41 @@ fn run_step(execution: &mut Execution, step: &AutomaticStep) -> Result<(), StepE
                 execution.add_player_state(player, state, *amount)?;
             }
         }
-        AutomaticStep::Untap { player, zones } => {
+        AutomaticStep::Untap {
+            player,
+            zones,
+            unless_prohibited,
+        } => {
             let tapped = StateName::new("tapped");
             for player in execution.select(*player) {
                 for zone in zones {
-                    set_state_in_zone(execution, player, zone, &tapped, &FieldValue::Bool(false))?;
+                    set_state_in_zone(
+                        execution,
+                        player,
+                        zone,
+                        &tapped,
+                        &FieldValue::Bool(false),
+                        unless_prohibited.as_ref(),
+                    )?;
                 }
             }
+        }
+        AutomaticStep::EndLasting(end) => {
+            let active = execution.state.active_player();
+            let controller = match end.controller() {
+                // A loaded step never holds `controller`, which only a Card Effect has.
+                EffectPlayer::Active | EffectPlayer::Controller => active,
+                EffectPlayer::Opponent => execution
+                    .state
+                    .opponent_of(active)
+                    .ok_or(ApplyError::UnknownPlayer { player: active })?,
+            };
+            lasting::end(
+                execution,
+                controller,
+                end.duration(),
+                end.from_earlier_turns(),
+            )?;
         }
         AutomaticStep::SetState {
             player,
@@ -161,7 +190,7 @@ fn run_step(execution: &mut Execution, step: &AutomaticStep) -> Result<(), StepE
             value,
         } => {
             for player in execution.select(*player) {
-                set_state_in_zone(execution, player, zone, state, value)?;
+                set_state_in_zone(execution, player, zone, state, value, None)?;
             }
         }
         AutomaticStep::Draw {
@@ -257,13 +286,14 @@ fn move_top_card(
 }
 
 /// Sets `state` to `value` on the cards of a zone, bottom first, that have the state and do not
-/// have that value yet.
+/// have that value yet, except those a Lasting Effect forbids `unless_prohibited` (ADR-0086).
 fn set_state_in_zone(
     execution: &mut Execution,
     player: PlayerId,
     zone: &ZoneId,
     state: &StateName,
     value: &FieldValue,
+    unless_prohibited: Option<&ProhibitionId>,
 ) -> Result<(), ApplyError> {
     let changing: Vec<_> = execution
         .cards_of(player, zone)?
@@ -274,6 +304,8 @@ fn set_state_in_zone(
                 .card(card)
                 .and_then(|instance| instance.state_value(state))
                 .is_some_and(|current| current != value)
+                && !unless_prohibited
+                    .is_some_and(|prohibition| execution.state.is_prohibited(card, prohibition))
         })
         .collect();
     for card in changing {

@@ -153,6 +153,8 @@ fn draft_with(
         ],
     });
     RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         win_conditions,
         ..draft
     }

@@ -102,6 +102,7 @@ fn turn_and_actions_are_loaded_from_yaml() {
                     id: "start".to_string(),
                     automatic: Some(vec![
                         AutomaticStepDraft::Untap {
+                            unless_prohibited: None,
                             player: "active".to_string(),
                             zones: vec!["mana_zone".to_string(), "field".to_string()],
                         },

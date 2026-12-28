@@ -606,7 +606,9 @@ fn find_phase_leaving(
             | EffectDraft::SetPlayerState { .. }
             | EffectDraft::AddPlayerState { .. }
             | EffectDraft::MalformedStateTarget { .. }
-            | EffectDraft::Draw { .. } => {}
+            | EffectDraft::Draw { .. }
+            | EffectDraft::Lasting { .. }
+            | EffectDraft::EndLasting { .. } => {}
         }
     }
     None

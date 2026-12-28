@@ -10,7 +10,7 @@ use super::error::ObservationError;
 use super::observed_event::{
     ObservedAnswer, ObservedEvent, ObservedTransition, TakenAction, TakenArgument,
 };
-use super::observed_state::{self, observed_item};
+use super::observed_state::{self, observed_item, observed_lasting_effect};
 use super::observer::{conceals, sees, Observer, Sight};
 use super::viewer::Viewer;
 use crate::declarative::action::{Action, Argument};
@@ -25,7 +25,8 @@ use crate::ruleset_definition::{CardTypeId, Face, ZoneId};
 impl DeclarativeRuleset {
     /// Folds `events`, which apply in order to `previous` (the GameState `observer` has followed),
     /// into `observer`; returns their Observed Events in trace order. Every Event gives one Observed
-    /// Event, except a state change of a card the Viewer cannot see, which gives none.
+    /// Event, except a state change or a Lasting Effect of a card the Viewer cannot see, which
+    /// gives none.
     ///
     /// All-or-nothing: on `Err` (`ObserverOutOfStep` for an Event that does not apply to the
     /// GameState or does not fit the Observer, or `ObservedCardOverflow`) the Observer is what it
@@ -144,7 +145,8 @@ impl DeclarativeRuleset {
     }
 
     /// The Observed Event of `event` given what it did to the Viewer's sight; `working` is the
-    /// GameState after `event`. `None` for a state change of a card the Viewer cannot see.
+    /// GameState after `event`. `None` for a state change or a Lasting Effect of a card the Viewer
+    /// cannot see.
     fn project_event(
         &self,
         observer: &Observer,
@@ -396,6 +398,20 @@ impl DeclarativeRuleset {
                 }
             }
             (Event::CardStateChanged { .. }, Sight::Unseen) => return Ok(None),
+            (Event::LastingEffectBegan { effect }, Sight::Kept(card)) => {
+                ObservedEvent::LastingEffectBegan {
+                    effect: observed_lasting_effect(card, effect),
+                }
+            }
+            (Event::LastingEffectEnded { effect }, Sight::Kept(card)) => {
+                ObservedEvent::LastingEffectEnded {
+                    effect: observed_lasting_effect(card, effect),
+                }
+            }
+            (
+                Event::LastingEffectBegan { .. } | Event::LastingEffectEnded { .. },
+                Sight::Unseen,
+            ) => return Ok(None),
             (
                 Event::PlayerStateChanged {
                     player,
@@ -508,6 +524,8 @@ mod tests {
     /// Two Players, a `field` every Viewer sees and a `hand` only its owner sees; no cards defined.
     fn ruleset() -> DeclarativeRuleset {
         let definition = RulesetDefinition::validate(RulesetDraft {
+            durations: Vec::new(),
+            prohibitions: Vec::new(),
             meta: MetaDraft {
                 id: "unit".to_string(),
                 version: 1,

@@ -125,6 +125,9 @@ impl Observer {
             Event::CardStateChanged { card, .. } | Event::CardTurned { card, .. } => {
                 Ok(self.observed_card(*card).map_or(Sight::Unseen, Sight::Kept))
             }
+            Event::LastingEffectBegan { effect } | Event::LastingEffectEnded { effect } => Ok(self
+                .observed_card(effect.card)
+                .map_or(Sight::Unseen, Sight::Kept)),
             Event::ZoneShuffled { .. }
             | Event::PlayerStateChanged { .. }
             | Event::TurnBegan { .. }
@@ -249,6 +252,8 @@ mod tests {
     /// Two Players, a `field` every Viewer sees and a `hand` only its owner sees; no cards defined.
     fn ruleset() -> DeclarativeRuleset {
         let definition = RulesetDefinition::validate(RulesetDraft {
+            durations: Vec::new(),
+            prohibitions: Vec::new(),
             meta: MetaDraft {
                 id: "unit".to_string(),
                 version: 1,

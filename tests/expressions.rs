@@ -71,6 +71,8 @@ fn base() -> RulesetDraft {
         ordered: false,
     };
     RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,

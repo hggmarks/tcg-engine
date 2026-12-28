@@ -15,6 +15,7 @@ mod event;
 mod execution;
 mod expression;
 mod game_end;
+mod lasting;
 mod legal_actions;
 mod modifiers;
 mod observation;
@@ -31,12 +32,13 @@ pub use decision::{
     PendingDecision, QueuedTrigger,
 };
 pub use event::Event;
+pub use lasting::{ActiveChange, LastingEffect};
 pub use observation::{
     ConcealedCard, ObservationError, ObservedAction, ObservedAnswer, ObservedApplyError,
     ObservedArgument, ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState,
-    ObservedGameStateParts, ObservedPendingDecision, ObservedStackItem, ObservedStackSource,
-    ObservedStep, ObservedTransition, ObservedZone, Observer, TakenAction, TakenArgument, Viewer,
-    VisibleCard,
+    ObservedGameStateParts, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
+    ObservedStackSource, ObservedStep, ObservedTransition, ObservedZone, Observer, TakenAction,
+    TakenArgument, Viewer, VisibleCard,
 };
 pub use record::{GameRecord, Replay, ReplayError};
 pub use stack::{BoundCard, StackItem, StackSource};
