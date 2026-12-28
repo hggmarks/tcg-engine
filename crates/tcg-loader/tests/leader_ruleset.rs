@@ -1250,11 +1250,11 @@ fn power_and_counter_take_the_games_scale() {
             ("gale_piper", Character(3, 4000, 1000)),
             ("frost_weaver", Character(3, 3000, 1000)),
             ("null_sage", Character(4, 4000, 1000)),
-            ("hush_moth", Character(2, 3000, 1000)),
+            ("hush_moth", Character(2, 3000, 2000)),
             ("chain_warden", Character(3, 3000, 1000)),
             ("frost_binder", Character(3, 3000, 1000)),
             ("stone_ward", Character(3, 3000, 1000)),
-            ("cairn_wisp", Character(2, 2000, 1000)),
+            ("cairn_wisp", Character(2, 2000, 2000)),
             ("don", Don),
         ]
     );

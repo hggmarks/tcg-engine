@@ -515,3 +515,20 @@ fn deck_list_checks_inputs_in_file_order_and_missing_inputs_last() {
         }
     );
 }
+
+#[test]
+fn a_dangling_duration_or_prohibition_is_named_in_the_message() {
+    for (target, message) in [
+        (ReferenceTarget::Duration, "no duration has the id `x`"),
+        (
+            ReferenceTarget::Prohibition,
+            "no prohibition has the id `x`",
+        ),
+    ] {
+        let kind = DeckErrorKind::DanglingReference {
+            target,
+            id: "x".to_string(),
+        };
+        assert_eq!(kind.to_string(), message);
+    }
+}

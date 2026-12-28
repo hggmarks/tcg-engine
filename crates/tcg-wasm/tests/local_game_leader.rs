@@ -12,8 +12,8 @@ use std::ops::Range;
 
 use tcg_engine::declarative::{
     ActiveChange, DeclarativeRuleset, ObservedAction, ObservedAnswer, ObservedArgument,
-    ObservedCard, ObservedEvent, ObservedStackItem, ObservedStackSource, ObservedStep,
-    ObservedZone, TakenAction, TakenArgument,
+    ObservedCard, ObservedEvent, ObservedGameStateParts, ObservedStackItem, ObservedStackSource,
+    ObservedStep, ObservedZone, TakenAction, TakenArgument,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::FieldValue;
@@ -648,6 +648,24 @@ fn named_card(argument: TakenArgument) -> ObservedCard {
 /// Card, but for one: the card an Answer chose that the step's events moved out of sight, a
 /// Character `harbor_crane` returned to the other Player's Hand (ADR-0083).
 fn assert_only_visible_cards_are_named(step: &ObservedStep) {
+    // Every member of the Observed GameState is named here with no `..`, so that a new one does not
+    // compile until this check says whether it names a card (guardrail #222).
+    let ObservedGameStateParts {
+        viewer: _,
+        player_order: _,
+        active_player: _,
+        turn_number: _,
+        phase: _,
+        outcome: _,
+        // A Pending Decision names no card.
+        pending: _,
+        stack: _,
+        player_state: _,
+        zones: _,
+        cards: _,
+        concealed: _,
+        lasting_effects,
+    } = step.state.to_parts();
     let mut in_seen_zones = BTreeSet::new();
     for &player in step.state.players() {
         for zone in step.state.zones(player).expect("a Player") {
@@ -694,6 +712,7 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
         Some(TakenAction::Answer { .. } | TakenAction::Pass { .. }) | None => {}
     }
     named.extend(step.derived_reads.iter().map(|(card, _, _)| *card));
+    named.extend(lasting_effects.iter().map(|effect| effect.card));
     for item in step.state.stack() {
         named.extend(item.bound.iter().filter_map(|bound| bound.card));
         if let ObservedStackSource::Ability { card, .. } = &item.source {

@@ -988,6 +988,53 @@ fn the_observation_checks_name_a_player_state_that_differs() {
     );
 }
 
+/// Ticket #194, ADR-0086, guardrail #222: a difference in the Lasting Effects alone is named.
+#[test]
+fn the_observation_checks_name_a_lasting_effect_that_differs() {
+    use tcg_engine::declarative::{ActiveChange, ObservedEvent, ObservedLastingEffect};
+    use tcg_engine::ruleset_definition::{DurationId, ProhibitionId};
+    use tcg_engine::turn::TurnNumber;
+
+    let game = state_game();
+    let who = viewer(0);
+    let (events, action) = game.up_to(Some(0));
+    let observed = replay_observed_step(
+        &game.ruleset,
+        who,
+        &game.creation.empty,
+        events.clone(),
+        action,
+    )
+    .expect("the Game replays");
+
+    // The same step with one Lasting Effect on a card it sees, and nothing else.
+    let effect = ObservedLastingEffect {
+        card: observed.step.state.cards()[0].card(),
+        controller: PlayerId(1),
+        duration: DurationId::new("turn"),
+        change: ActiveChange::Prohibit {
+            prohibition: ProhibitionId::new("attack"),
+        },
+        turn: TurnNumber::new(1).expect("a Turn Number is at least 1"),
+    };
+    let mut tampered = observed.step.clone();
+    tampered.state = observed
+        .step
+        .state
+        .apply_events(&[ObservedEvent::LastingEffectBegan { effect }])
+        .expect("the change applies");
+
+    let violations = check_hidden_cards_ignored(&observed.step, &tampered);
+    assert_eq!(violations.len(), 1, "{violations:?}");
+    assert!(
+        violations[0]
+            .detail
+            .contains("the Lasting Effects are [] in observed and [ObservedLastingEffect {"),
+        "{}",
+        violations[0].detail
+    );
+}
+
 /// Ticket #188, ADR-0080: the Hidden Cards followed one trace at a time are the Hidden Cards
 /// computed from every Event of the Game so far, at every step and for both Viewers.
 #[test]

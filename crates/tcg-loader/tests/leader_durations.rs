@@ -378,6 +378,24 @@ fn an_effect_until_the_end_of_the_opponents_next_turn_lasts_through_that_turn() 
 }
 
 #[test]
+fn an_effect_given_in_the_opponents_turn_outlasts_that_turns_end_phase() {
+    let (ruleset, decks) = real();
+    let mut game = new_game(&ruleset, &decks);
+    let beetle = game.bring("grave_beetle", 0, "character_area");
+    // No card of the Leader Ruleset gives one in the opponent's Turn, so it is arranged: the
+    // effect is of seat 1, whose opponent's Turn 1 this is.
+    let effect = lasting(beetle, 1, "opponents_next_turn", prohibit("attack"), 1);
+    game.arrange(vec![began(&effect)]);
+
+    // Not this Turn's End Phase, and not the one of its controller's own Turn.
+    assert_eq!(ends(&game.act(pass_turn(0))), []);
+    assert_eq!(ends(&game.act(pass_turn(1))), []);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&effect));
+    // The End Phase of the next Turn of its controller's opponent.
+    assert_eq!(ends(&game.act(pass_turn(0))), [effect]);
+}
+
+#[test]
 fn an_effect_until_the_start_of_your_next_turn_ends_before_the_refresh() {
     let (ruleset, decks) = real();
     let mut game = new_game(&ruleset, &decks);

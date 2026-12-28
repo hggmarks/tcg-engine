@@ -597,10 +597,12 @@ fn an_ended_effect_removes_the_first_equal_entry_and_an_absent_one_is_a_typed_er
     assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&two));
 
     let before = game.state.clone();
+    let absent = ApplyError::LastingEffectNotFound { card: alpha };
     assert_eq!(
-        game.state.apply(&ended(one)),
-        Err(ApplyError::LastingEffectNotFound { card: alpha })
+        absent.to_string(),
+        format!("card instance {} has no such Lasting Effect", alpha.0)
     );
+    assert_eq!(game.state.apply(&ended(one)), Err(absent));
     assert_eq!(game.state, before);
 
     let mut unknown_card = two.clone();
@@ -996,6 +998,53 @@ fn a_lasting_effect_has_exactly_one_of_modify_and_prohibit() {
             error.kind
         );
     }
+}
+
+#[test]
+fn an_end_lasting_of_the_opponent_needs_exactly_two_players() {
+    // `sap` names an opponent's card, which three Players refuse first.
+    let three = edit(
+        &edit(RULESET, "players: 2", "players: 3"),
+        "card_type: unit, owner: opponent }",
+        "card_type: unit }",
+    );
+    let expected = DefinitionErrorKind::OpponentNeedsTwoPlayers { players: 3 };
+
+    // In an action.
+    let error = definition_error(&three);
+    assert_eq!(
+        error.path,
+        action_effect("cancel", "end_lasting").key("controller")
+    );
+    assert_eq!(error.kind, expected);
+
+    // In an automatic step, once the action names no opponent.
+    let error = definition_error(&edit(
+        &three,
+        "- end_lasting: { duration: turn, controller: opponent }\n  - id: strike",
+        "- end_lasting: { duration: turn, controller: active }\n  - id: strike",
+    ));
+    assert_eq!(
+        error.path,
+        phase_step("end", 0, "end_lasting").key("controller")
+    );
+    assert_eq!(error.kind, expected);
+}
+
+#[test]
+fn a_prohibited_expression_without_its_operands_says_what_it_takes() {
+    let error = yaml_error(&edit(
+        RULESET,
+        "{ prohibited: [ { ref: card }, attack ] }",
+        "{ prohibited: [] }",
+    ));
+    let YamlErrorKind::Malformed { message } = &error.kind else {
+        panic!("expected a malformed document, got {:?}", error.kind);
+    };
+    assert!(
+        message.contains("a list of a card ref and a prohibition id"),
+        "{message}"
+    );
 }
 
 #[test]

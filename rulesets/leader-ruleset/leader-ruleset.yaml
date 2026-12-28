@@ -435,7 +435,8 @@ actions:
     effects: [ { end_turn: {} } ]
 
 # The window of an attack (ADR-0037, ADR-0074): the defender, who holds Priority, blocks or counters
-# or passes, and a pass resolves the top item. The attacker's only Legal Action is Pass.
+# or passes, and a pass resolves the top item. The attacker's only Legal Action is Pass, once they have
+# answered the Card Choice of a [When Attacking] ability.
 windows:
   - { id: battle, opened_by: [attack], actions: [block, counter] }
 

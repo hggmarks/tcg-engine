@@ -243,7 +243,7 @@ cards:
   # Hush Moth: [When Attacking], a Character of an opponent cannot block during this turn.
   - id: hush_moth
     type: character
-    fields: { name: "Hush Moth", cost: 2, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Hush Moth", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do:
@@ -280,7 +280,7 @@ cards:
   # Cairn Wisp: [On K.O.], a Character of an opponent has -1000 power during this turn.
   - id: cairn_wisp
     type: character
-    fields: { name: "Cairn Wisp", cost: 2, power: 2000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Cairn Wisp", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
     effects:
       - on: { moved: { from: character_area, to: trash } }
         if: { eq: [ { ref: self.knocked_out }, true ] }

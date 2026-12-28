@@ -34,7 +34,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-3-2 | The impossible part of an instruction is skipped and the rest is carried out | deferred | [83] #202 |  |
 | 1-3-2-1 | Changing a card to the state it is already in does nothing | deferred | [83] #202 |  |
 | 1-3-2-2 | Doing something zero or fewer times does nothing | deferred | [83] #202 |  |
-| 1-3-3 | A prohibition beats an effect that asks for the forbidden thing | done | [75] #194 | `leader_durations::a_character_that_cannot_attack_is_no_attacker`, `leader_durations::a_rush_card_and_the_leader_that_cannot_attack_are_no_attackers`, `leader_durations::rune_scribe_under_that_prohibition_stays_rested` |
+| 1-3-3 | A prohibition beats an effect that asks for the forbidden thing | done | [75] #194 | `leader_durations::a_character_that_cannot_attack_is_no_attacker`, `leader_durations::a_rush_card_and_the_leader_that_cannot_attack_are_no_attackers`, `leader_durations::rune_scribe_under_that_prohibition_stays_rested`, `leader_durations::a_character_that_cannot_block_is_no_blocker`, `leader_durations::a_character_that_cannot_be_made_active_stays_rested_in_the_refresh_phase` |
 | 1-3-4 | When both Players choose together, the Turn player chooses first | deferred | [84] #203 |  |
 | 1-3-5 | A chosen number is a whole number, zero or more; "up to" allows zero | deferred | [83] #202 |  |
 | 1-3-6 | A changed number that is not power counts as zero when it falls below zero | deferred | [85] #204 |  |

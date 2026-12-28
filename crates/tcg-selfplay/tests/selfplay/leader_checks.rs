@@ -1,6 +1,7 @@
 //! Every check of the Leader Games (guardrail #220): `leader_game_checks` is the one function of
 //! this module that the tests of `leader_games.rs` see, so no test runs one check and leaves another
-//! out. Each check, and the coverage counts it reads, is private here, with its own failure tests.
+//! out. Each check is private here, with its own failure tests; the coverage counts it reads,
+//! `LeaderUse`, are `pub(crate)`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
