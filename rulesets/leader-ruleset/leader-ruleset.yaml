@@ -357,7 +357,9 @@ actions:
   # attacker when the defender acts, so only the defender may block (the attacker's `attacking` is
   # true, the defender's is not). The cost rests the blocker (a rested one is refused by the cost) and
   # ends the Block Step. The effects run when the attacker passes: the blocker is the target now. The
-  # defender declines to block by countering, or by the Pass that resolves the attack.
+  # defender declines to block by countering, or by the Pass that resolves the attack. Against an
+  # [Unblockable] attacker the card's effect ends the Block Step as the attack is declared, so no
+  # `block` is a candidate (ADR-0085).
   - id: block
     params:
       - name: blocker

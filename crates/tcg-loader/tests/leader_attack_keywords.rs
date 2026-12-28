@@ -42,10 +42,11 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 
 // ---- helpers
 
-/// The real Leader Ruleset with the sample decks `decks`, one per seat.
-fn real_with(decks: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
+/// The real Leader Ruleset with the catalog text `catalog` and the sample decks `decks`, one per
+/// seat.
+fn loaded(catalog: &str, decks: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
     let definition = load_ruleset_definition(RULESET).expect("the Leader Ruleset loads");
-    let catalog = load_card_catalog(&definition, CATALOG).expect("the catalog loads");
+    let catalog = load_card_catalog(&definition, catalog).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
     let decks: Vec<DeckList> = decks
         .iter()
@@ -58,9 +59,24 @@ fn real_with(decks: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
     (ruleset, decks)
 }
 
+/// The real Leader Ruleset with the real catalog and the sample decks `decks`.
+fn real_with(decks: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
+    loaded(CATALOG, decks)
+}
+
 /// The real Leader Ruleset with deck A for seat 0 and deck B for seat 1.
 fn real() -> (DeclarativeRuleset, Vec<DeckList>) {
     real_with([DECK_A, DECK_B])
+}
+
+/// As `real`, over a catalog whose text `shipped`, found once, is `edited`.
+fn real_with_catalog_edit(shipped: &str, edited: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
+    assert_eq!(
+        CATALOG.matches(shipped).count(),
+        1,
+        "the catalog holds `{shipped}` once"
+    );
+    loaded(&CATALOG.replace(shipped, edited), [DECK_A, DECK_B])
 }
 
 /// The scene over a new Game of `decks`.
@@ -763,4 +779,70 @@ fn a_rush_attacker_and_the_leader_still_attack_a_leader() {
     );
     assert_eq!(game.zone(1, "life_area").len(), 3, "one card for each hit");
     assert!(game.state.outcome().is_none());
+}
+
+// ---- keywords that no shipped card combines
+
+#[test]
+fn a_character_with_rush_and_rush_character_attacks_the_leader_on_the_turn_it_was_played() {
+    let (ruleset, decks) = real_with_catalog_edit(
+        "rush: false, rush_character: true",
+        "rush: true, rush_character: true",
+    );
+    let mut game = new_game(&ruleset, &decks);
+    let jackal = game.bring("dune_jackal", 0, "hand");
+    let leader = game.leader(1);
+    // With the 1 of Turn 1, the 3 DON!! cards it costs, and 1 to give: 5000 against 5000.
+    game.add_don(0, 2);
+    game.act(play(jackal));
+    assert_eq!(
+        game.value(jackal, "recently_played"),
+        FieldValue::Bool(true)
+    );
+    game.give(0, jackal, 1);
+    let top = game.top(1, "life_area");
+
+    assert!(game.listed("attack").contains(&attack(0, jackal, leader)));
+    assert_eq!(
+        game.hit(jackal, leader),
+        vec![
+            hit_resolves(jackal, leader),
+            moved(top, 1, "life_area", "hand"),
+            battle_cleared(),
+        ]
+    );
+}
+
+#[test]
+fn a_leader_with_double_attack_and_banish_sends_two_life_cards_to_the_trash() {
+    let (ruleset, decks) = real_with_catalog_edit(
+        "life: 4, double_attack: false, banish: false",
+        "life: 4, double_attack: true, banish: true",
+    );
+    let mut game = new_game(&ruleset, &decks);
+    let own = game.leader(0);
+    let leader = game.leader(1);
+    let life = game.zone(1, "life_area");
+
+    // 5000 against 5000.
+    let item = StackItem {
+        controller: p(0),
+        source: StackSource::Action(ActionId::new("attack")),
+        bound: vec![
+            bound("attacker", own, "leader_area"),
+            bound("target", leader, "leader_area"),
+        ],
+    };
+    assert_eq!(
+        game.hit(own, leader),
+        vec![
+            Event::ItemResolved { item },
+            moved(life[4], 1, "life_area", "trash"),
+            moved(life[3], 1, "life_area", "trash"),
+            battle_cleared(),
+        ]
+    );
+    assert_eq!(game.zone(1, "trash"), vec![life[4], life[3]]);
+    assert_eq!(game.zone(1, "life_area"), life[..3].to_vec());
+    assert!(game.zone(1, "hand").is_empty());
 }

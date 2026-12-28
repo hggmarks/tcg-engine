@@ -1,6 +1,7 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; given DON!! cards
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
-//! numbers of ADR-0081; the Seed and the ids of v7, ADR-0084), defined once: `leader_golden_game.rs` plays it against its snapshots,
+//! numbers of ADR-0081; the Seed and the ids of v8, ADR-0085), defined once: `leader_golden_game.rs`
+//! plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
 //! dead code.

@@ -339,9 +339,10 @@ fn owners_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, PlayerId> {
 /// What a hit on a Leader must do (ADR-0085), judged from the Life cards its defender had before the
 /// Pass that resolves it and from that Pass's Events: it moves as many Life cards as its damage (2
 /// with [Double Attack], 1 without) or as there were, if fewer, each to the trash with [Banish] and
-/// to the hand without, and it draws from the empty Life area exactly when there was none. `None`
-/// when the Events do that.
+/// to the hand without, and it draws from the empty Life area exactly when there was none. Each move
+/// and draw is the defender's. `None` when the Events do that.
 fn hit_failure(
+    defender: PlayerId,
     life_before: usize,
     double_attack: bool,
     banish: bool,
@@ -349,25 +350,32 @@ fn hit_failure(
 ) -> Option<String> {
     let damage = if double_attack { 2 } else { 1 };
     let destination = if banish { "trash" } else { "hand" };
-    let moved: Vec<&str> = events
+    // Each Life card that moved, by its Player and the zone it went to.
+    let moved: Vec<(PlayerId, &str)> = events
         .iter()
         .filter_map(|event| match event {
-            Event::CardMoved { from, to, .. } if from.as_str() == "life_area" => Some(to.as_str()),
+            Event::CardMoved {
+                player, from, to, ..
+            } if from.as_str() == "life_area" => Some((*player, to.as_str())),
             _ => None,
         })
         .collect();
-    let empty_draws = events
+    // The Player of each draw from an empty Life area.
+    let empty_draws: Vec<PlayerId> = events
         .iter()
-        .filter(|event| {
-            matches!(event, Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life_area")
+        .filter_map(|event| match event {
+            Event::DrawFromEmptyZone { player, zone } if zone.as_str() == "life_area" => {
+                Some(*player)
+            }
+            _ => None,
         })
-        .count();
-    let expected = vec![destination; life_before.min(damage)];
-    let expected_draws = usize::from(life_before == 0);
+        .collect();
+    let expected = vec![(defender, destination); life_before.min(damage)];
+    let expected_draws = vec![defender; usize::from(life_before == 0)];
     (moved != expected || empty_draws != expected_draws).then(|| {
         format!(
-            "a hit on {life_before} Life cards moved them to {moved:?} with {empty_draws} empty \
-             draws, not to {expected:?} with {expected_draws}"
+            "a hit on {life_before} Life cards of {defender:?} moved {moved:?} with empty draws of \
+             {empty_draws:?}, not {expected:?} with {expected_draws:?}"
         )
     })
 }
@@ -376,17 +384,19 @@ fn hit_failure(
 fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
     use tcg_engine::ruleset_definition::ZoneId;
     let zone = |id: &str| ZoneId::new(id);
-    let life_to = |to: &str| Event::CardMoved {
+    let (defender, attacker) = (PlayerId(1), PlayerId(0));
+    let life_of = |player: PlayerId, to: &str| Event::CardMoved {
         card: CardInstanceId(1),
-        player: PlayerId(1),
+        player,
         from: zone("life_area"),
         to: zone(to),
     };
-    let empty = Event::DrawFromEmptyZone {
-        player: PlayerId(1),
+    let empty_of = |player: PlayerId| Event::DrawFromEmptyZone {
+        player,
         zone: zone("life_area"),
     };
-    let (hand, trash) = (life_to("hand"), life_to("trash"));
+    let empty = empty_of(defender);
+    let (hand, trash) = (life_of(defender, "hand"), life_of(defender, "trash"));
 
     // (Life cards before, [Double Attack], [Banish], the Events of the Pass, whether they hold).
     let cases = [
@@ -403,6 +413,16 @@ fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
         (3, false, true, vec![hand.clone()], false),
         (3, false, false, vec![trash.clone()], false),
         (3, true, true, vec![trash, hand.clone()], false),
+        // The attacker's own Life card, alone or as the second, and an empty draw of the attacker.
+        (3, false, false, vec![life_of(attacker, "hand")], false),
+        (
+            3,
+            true,
+            false,
+            vec![hand.clone(), life_of(attacker, "hand")],
+            false,
+        ),
+        (0, false, false, vec![empty_of(attacker)], false),
         // A second damage that draws from the empty Life area, a lost hit that draws nothing and
         // a loss judged twice.
         (1, true, false, vec![hand, empty.clone()], false),
@@ -410,7 +430,7 @@ fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
         (0, true, false, vec![empty.clone(), empty], false),
     ];
     for (life, double_attack, banish, events, holds) in cases {
-        let failure = hit_failure(life, double_attack, banish, &events);
+        let failure = hit_failure(defender, life, double_attack, banish, &events);
         assert_eq!(
             failure.is_none(),
             holds,
@@ -645,11 +665,16 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     let (double_attack, banish) =
                         (has(attacker, "double_attack"), has(attacker, "banish"));
                     failures.extend(
-                        hit_failure(life_before, double_attack, banish, trace.events()).map(
-                            |failure| {
-                                format!("seed {:?}, step {step}: {failure}", game.record.seed())
-                            },
-                        ),
+                        hit_failure(
+                            owners[target],
+                            life_before,
+                            double_attack,
+                            banish,
+                            trace.events(),
+                        )
+                        .map(|failure| {
+                            format!("seed {:?}, step {step}: {failure}", game.record.seed())
+                        }),
                     );
                     used.double_attack_hits_on_two_or_more_life_cards +=
                         usize::from(double_attack && life_before >= 2);
@@ -737,9 +762,22 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 }
                 "attack" => {
                     blocked_uncountered = false;
-                    let [tcg_engine::declarative::Argument::Card(attacker), _] = arguments else {
+                    let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
+                        arguments
+                    else {
                         panic!("an `attack` names an attacker and a target: {arguments:?}");
                     };
+                    // On the Turn it was played, a [Rush: Character] card without [Rush] attacks
+                    // Characters alone (ADR-0085).
+                    assert!(
+                        !(has(attacker, "rush_character")
+                            && !has(attacker, "rush")
+                            && recently_played.contains(attacker)
+                            && facts(target).0),
+                        "seed {:?}, step {step}: {attacker:?} attacks a Leader on the Turn it was \
+                         played",
+                        game.record.seed()
+                    );
                     // A when-attacking ability fires in the attack's own transition, after the
                     // push of the item. So does the end of the Block Step that [Unblockable] writes
                     // on the same matcher (ADR-0085), which is no [When Attacking] ability.
@@ -1271,6 +1309,26 @@ fn hits_and_decks_out(events: &[Event]) -> bool {
     hit && decked_out
 }
 
+/// Every check of the Leader Games over one Game, for each caller that plays them: the coverage
+/// counts `leader_use` reads, with the assertions it makes on the way, and every failure, each
+/// naming its Seed.
+fn leader_game_checks(
+    ruleset: &DeclarativeRuleset,
+    seed: u64,
+    game: &SelfPlayGame,
+) -> (LeaderUse, Vec<String>) {
+    let (counts, mut failures) = leader_use(ruleset, game);
+    failures.extend(
+        given_don_failure(ruleset, &game.state)
+            .into_iter()
+            .chain(battle_failure(game.record.actions().last(), &game.state))
+            .chain(new_card_failures(ruleset, game))
+            .chain(area_limit_failures(game))
+            .map(|failure| format!("seed {seed}: {failure}")),
+    );
+    (counts, failures)
+}
+
 /// What the Games of one Leader Seed Range gave beyond the shared `SeedRangePlay`: the coverage
 /// counts, the drawn Games, the Losses by reason and the transitions that would end in a draw.
 #[derive(Debug, Default, Clone)]
@@ -1305,27 +1363,9 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                 play.round_trips += 1;
                 play.failures
                     .extend(record_round_trip_failure(&ruleset, &game.record));
-                let (counts, hit_failures) = leader_use(&ruleset, &game);
+                let (counts, failures) = leader_game_checks(&ruleset, seed, &game);
                 play.used.counts.add(counts);
-                play.failures.extend(hit_failures);
-                play.failures.extend(
-                    given_don_failure(&ruleset, &game.state)
-                        .map(|failure| format!("seed {seed}: {failure}")),
-                );
-                play.failures.extend(
-                    area_limit_failures(&game)
-                        .into_iter()
-                        .map(|failure| format!("seed {seed}: {failure}")),
-                );
-                play.failures.extend(
-                    battle_failure(game.record.actions().last(), &game.state)
-                        .map(|failure| format!("seed {seed}: {failure}")),
-                );
-                play.failures.extend(
-                    new_card_failures(&ruleset, &game)
-                        .into_iter()
-                        .map(|failure| format!("seed {seed}: {failure}")),
-                );
+                play.failures.extend(failures);
                 for events in std::iter::once(game.creation.opening.trace.events())
                     .chain(game.traces.iter().map(|trace| trace.events()))
                 {
@@ -1697,9 +1737,8 @@ const SHORT_MAIN_DECK: [(&str, u32); 7] = [
 
 /// A deck-out over Seeds (ADR-0083). The shipped decks of 50 cards give none over the pinned Seeds,
 /// so this plays the real Leader Ruleset with one edit of its text, a main deck of 25 cards, over
-/// the shipped catalog, with the same engine Invariants and the same four checks of the Leader
-/// Games, that of the limits of Characters and Stage cards included. Every Game ends, none is drawn,
-/// and the count of deck-outs is pinned.
+/// the shipped catalog, with the same engine Invariants and every check of the Leader Games
+/// (`leader_game_checks`). Every Game ends, none is drawn, and the count of deck-outs is pinned.
 #[test]
 fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100() {
     let text = edit(
@@ -1738,14 +1777,7 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
     for seed in 0..100 {
         let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::EngineOnly)
             .unwrap_or_else(|failure| panic!("{failure}"));
-        failures.extend(
-            given_don_failure(&ruleset, &game.state)
-                .into_iter()
-                .chain(battle_failure(game.record.actions().last(), &game.state))
-                .chain(new_card_failures(&ruleset, &game))
-                .chain(area_limit_failures(&game))
-                .map(|failure| format!("seed {seed}: {failure}")),
-        );
+        failures.extend(leader_game_checks(&ruleset, seed, &game).1);
         transitions_with_both_defeats += std::iter::once(game.creation.opening.trace.events())
             .chain(game.traces.iter().map(|trace| trace.events()))
             .filter(|events| hits_and_decks_out(events))
