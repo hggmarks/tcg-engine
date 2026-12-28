@@ -666,3 +666,20 @@ fn a_later_cards_field_error_is_returned_before_an_earlier_cards_undeclared_from
         names_no_declared_param(below_path("goblin", 0, "victim"), "nowhere")
     );
 }
+
+#[test]
+fn a_dangling_duration_or_prohibition_is_named_in_the_message() {
+    for (target, message) in [
+        (ReferenceTarget::Duration, "no duration has the id `x`"),
+        (
+            ReferenceTarget::Prohibition,
+            "no prohibition has the id `x`",
+        ),
+    ] {
+        let kind = CatalogErrorKind::DanglingReference {
+            target,
+            id: "x".to_string(),
+        };
+        assert_eq!(kind.to_string(), message);
+    }
+}

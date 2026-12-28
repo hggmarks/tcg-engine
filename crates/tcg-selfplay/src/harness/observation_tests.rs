@@ -600,13 +600,25 @@ fn relabelled_events_digest(ruleset: &DeclarativeRuleset, game: &SelfPlayGame, s
     digest
 }
 
+/// `debug` without the empty list of Lasting Effects that the states of the frozen rulesets hold
+/// (ADR-0086): a member added after the digests were taken, and none of the Relabelling.
+fn without_lasting_effects(debug: String) -> String {
+    debug.replace(", lasting_effects: [] }", " }")
+}
+
 /// The digest of the Relabelled Games that the harness hands the leak check: the GameState of each
 /// and the Observed Step that is compared.
 fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], seed: Seed) -> u64 {
     let digest = Cell::new(EMPTY_DIGEST);
     let hidden_cards = |_: &ObservedStep, replayed: &ReplayedStep| {
-        let state = digest_of(digest.get(), &format!("{:?}\n", replayed.state));
-        digest.set(digest_of(state, &format!("{:?}\n", replayed.step)));
+        let state = digest_of(
+            digest.get(),
+            &without_lasting_effects(format!("{:?}\n", replayed.state)),
+        );
+        digest.set(digest_of(
+            state,
+            &without_lasting_effects(format!("{:?}\n", replayed.step)),
+        ));
         Vec::new()
     };
     let checker = Checker {

@@ -8,9 +8,10 @@
 //! Outcome, and the Observed GameState's viewer inside an Observed Step (the step's `viewer`).
 
 use tcg_engine::declarative::{
-    DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedArgument, ObservedCard,
-    ObservedEvent, ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedStep,
-    ObservedZone, TakenAction, TakenArgument, TerminalOutcome, Viewer,
+    ActiveChange, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedArgument,
+    ObservedCard, ObservedEvent, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
+    ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument, TerminalOutcome,
+    Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::{Face, FieldValue, StateName};
@@ -437,6 +438,14 @@ fn event_out(event: &ObservedEvent) -> Out {
                 ("value", value_out(value)),
             ],
         ),
+        ObservedEvent::LastingEffectBegan { effect } => tagged(
+            "lasting_effect_began",
+            vec![("effect", lasting_effect_out(effect))],
+        ),
+        ObservedEvent::LastingEffectEnded { effect } => tagged(
+            "lasting_effect_ended",
+            vec![("effect", lasting_effect_out(effect))],
+        ),
         ObservedEvent::PlayerStateChanged {
             player,
             state,
@@ -522,6 +531,29 @@ fn move_fields(
 
 // ---- the Observed GameState
 
+fn lasting_effect_out(effect: &ObservedLastingEffect) -> Out {
+    let change = match &effect.change {
+        ActiveChange::Modify { field, amount } => tagged(
+            "modify",
+            vec![
+                ("field", text(field.as_str())),
+                ("amount", int_out(*amount)),
+            ],
+        ),
+        ActiveChange::Prohibit { prohibition } => tagged(
+            "prohibit",
+            vec![("prohibition", text(prohibition.as_str()))],
+        ),
+    };
+    Out::Object(vec![
+        ("card", card_out(effect.card)),
+        ("controller", player_out(effect.controller)),
+        ("duration", text(effect.duration.as_str())),
+        ("change", change),
+        ("turn", Out::Number(effect.turn.get())),
+    ])
+}
+
 fn pending_out(pending: &ObservedPendingDecision) -> Out {
     Out::Object(vec![
         ("decider", player_out(pending.decider)),
@@ -559,7 +591,7 @@ fn zone_out(zone: &ObservedZone) -> Out {
 /// The Observed GameState of `step`. Its viewer is the step's, so it is not written again.
 fn state_out(step: &ObservedStep) -> Out {
     let parts = step.state.to_parts();
-    Out::Object(vec![
+    let mut fields = vec![
         (
             "players",
             list(parts.player_order.players(), |player| player_out(*player)),
@@ -625,5 +657,13 @@ fn state_out(step: &ObservedStep) -> Out {
                 ])
             }),
         ),
-    ])
+    ];
+    // Written only when there is one, so a state without them is written as before (ADR-0086).
+    if !parts.lasting_effects.is_empty() {
+        fields.push((
+            "lasting_effects",
+            list(&parts.lasting_effects, lasting_effect_out),
+        ));
+    }
+    Out::Object(fields)
 }

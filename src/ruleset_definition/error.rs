@@ -29,6 +29,10 @@ pub enum ReferenceTarget {
     FieldOrInstanceState,
     /// A Player state that the ruleset's `player_state` does not declare (ADR-0041).
     PlayerState,
+    /// A Duration that the ruleset's `durations` does not declare (ADR-0086).
+    Duration,
+    /// A Prohibition that the ruleset's `prohibitions` does not declare (ADR-0086).
+    Prohibition,
 }
 
 /// What a ref evaluates to, or what a slot needs.
@@ -94,6 +98,14 @@ pub enum DefinitionErrorKind {
     /// `actions[study].effects[0].if`: it reads the owner of `self`, which only a Card Effect has
     /// (ADR-0075).
     OwnTurnOutsideCardEffect,
+    /// The `field` of a `lasting` effect's `modify`, such as
+    /// `actions[boost].effects[0].lasting.modify.field`: a field of the card that is not an int
+    /// (ADR-0086).
+    LastingFieldNotInt { field: String, found: FieldType },
+    /// An `end_lasting` in a Card Effect, at its own path, such as
+    /// `cards[x].effects[0].do[0].end_lasting`: ending Lasting Effects is for the ruleset's actions
+    /// and automatic steps (ADR-0086).
+    EndLastingInCardEffect,
     /// The source of a shuffle, a draw or a move (ADR-0013): a zone with `ordered: false`, such as
     /// `setup[0].shuffle.zone` or `turn.phases[start].automatic[2].else[0].draw.from`.
     ZoneNotOrdered { zone: String },
@@ -372,6 +384,8 @@ impl fmt::Display for DefinitionErrorKind {
                     ReferenceTarget::Param => "param",
                     ReferenceTarget::FieldOrInstanceState => "field or instance state",
                     ReferenceTarget::PlayerState => "player state",
+                    ReferenceTarget::Duration => "duration",
+                    ReferenceTarget::Prohibition => "prohibition",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -387,6 +401,13 @@ impl fmt::Display for DefinitionErrorKind {
             Self::ControllerOutsideCardEffect => write!(
                 f,
                 "`controller` is the owner of `self`, which only a Card Effect has"
+            ),
+            Self::LastingFieldNotInt { field, found } => write!(
+                f,
+                "a Lasting Effect modifies an int field, and `{field}` is {found:?}"
+            ),
+            Self::EndLastingInCardEffect => f.write_str(
+                "`end_lasting` stands only in an action's effects and in an automatic step, not in a Card Effect",
             ),
             Self::OwnTurnOutsideCardEffect => write!(
                 f,

@@ -7,15 +7,15 @@
 use std::fmt;
 
 use crate::scalar::{self, ScalarDto};
-use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use tcg_engine::content_hash::ContentHash;
 use tcg_engine::ruleset_definition::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
     EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, FieldValue,
-    InitializerDraft, InstanceStateDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft,
-    ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft,
-    SetupCountDraft, SetupStepDraft, TurnDraft, Visibility, WinConditionDraft,
+    InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft, ParamAlternativeDraft,
+    ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft,
+    RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, Visibility, WinConditionDraft,
     WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 
@@ -44,6 +44,11 @@ pub(crate) struct RulesetDto {
     // An absent key is `None`; a present key must be a block.
     #[serde(default, deserialize_with = "some")]
     effects: Option<EffectsDto>,
+    // The Duration and Prohibition ids (ADR-0086).
+    #[serde(default)]
+    durations: Vec<String>,
+    #[serde(default)]
+    prohibitions: Vec<String>,
 }
 
 /// A Player-State Schema: `{ id, type, init }`. `init` is a scalar that keeps its YAML type; the
@@ -184,6 +189,8 @@ pub(crate) enum ExpressionDto {
     FirstTurn,
     /// `own_turn: {}` (ADR-0075).
     OwnTurn,
+    /// `prohibited: [<card ref>, <prohibition id>]` (ADR-0086).
+    Prohibited(String, String),
 }
 
 /// The map of `count`: the zone and, which validation requires, the `player` whose zone it is.
@@ -211,6 +218,7 @@ const EXPRESSION_KEYS: &[&str] = &[
     "count",
     "first_turn",
     "own_turn",
+    "prohibited",
 ];
 
 /// Reads the value of the operator `key`, whose key was just read from `map`, and checks that it
@@ -269,8 +277,14 @@ fn read_operator<'de, A: MapAccess<'de>>(
         }
         "and" => ExpressionDto::And(map.next_value()?),
         "is_card_type" => {
-            let CardTypeTest(card, card_type) = map.next_value()?;
+            let (card, card_type) =
+                map.next_value_seed(CardAndId("a list of a card ref and a card type id"))?;
             ExpressionDto::IsCardType(card, card_type)
+        }
+        "prohibited" => {
+            let (card, prohibition) =
+                map.next_value_seed(CardAndId("a list of a card ref and a prohibition id"))?;
+            ExpressionDto::Prohibited(card, prohibition)
         }
         "count" => ExpressionDto::Count(map.next_value()?),
         "first_turn" => {
@@ -358,35 +372,36 @@ impl<'de> Deserialize<'de> for Pair {
     }
 }
 
-/// The operands of `is_card_type`: a list of exactly a card ref and a card type id.
-struct CardTypeTest(String, String);
+/// The operands of `is_card_type` and of `prohibited`: a list of exactly a card ref and an id. The
+/// text is what the error of another shape says it expected.
+struct CardAndId(&'static str);
 
-impl<'de> Deserialize<'de> for CardTypeTest {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct TestVisitor;
+impl<'de> DeserializeSeed<'de> for CardAndId {
+    type Value = (String, String);
 
-        impl<'de> Visitor<'de> for TestVisitor {
-            type Value = CardTypeTest;
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
 
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a list of a card ref and a card type id")
-            }
+impl<'de> Visitor<'de> for CardAndId {
+    type Value = (String, String);
 
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<CardTypeTest, A::Error> {
-                let card: RefDto = seq
-                    .next_element()?
-                    .ok_or_else(|| de::Error::invalid_length(0, &self))?;
-                let card_type = seq
-                    .next_element()?
-                    .ok_or_else(|| de::Error::invalid_length(1, &self))?;
-                if seq.next_element::<IgnoredAny>()?.is_some() {
-                    return Err(de::Error::invalid_length(3, &self));
-                }
-                Ok(CardTypeTest(card.reference, card_type))
-            }
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let card: RefDto = seq
+            .next_element()?
+            .ok_or_else(|| de::Error::invalid_length(0, &self))?;
+        let id = seq
+            .next_element()?
+            .ok_or_else(|| de::Error::invalid_length(1, &self))?;
+        if seq.next_element::<IgnoredAny>()?.is_some() {
+            return Err(de::Error::invalid_length(3, &self));
         }
-
-        deserializer.deserialize_seq(TestVisitor)
+        Ok((card.reference, id))
     }
 }
 
@@ -423,6 +438,10 @@ impl ExpressionDto {
             },
             Self::FirstTurn => ExpressionDraft::FirstTurn,
             Self::OwnTurn => ExpressionDraft::OwnTurn,
+            Self::Prohibited(card, prohibition) => ExpressionDraft::Prohibited {
+                card: RefDraft(card),
+                prohibition,
+            },
         }
     }
 }
@@ -791,6 +810,73 @@ pub(crate) enum EffectDto {
     },
     ChooseOne(ChooseOneDto),
     ChooseCard(ChooseCardDto),
+    Lasting(LastingDto),
+    EndLasting(EndLastingDto),
+}
+
+/// `lasting: { card, duration, modify | prohibit }` (ADR-0086). The keys are read into
+/// `RawLastingDto`, and exactly one of `modify` and `prohibit` is checked when it becomes a
+/// `LastingDto`, so a wrong one is a syntax error at the `lasting`.
+pub(crate) struct LastingDto {
+    card: RefDto,
+    duration: String,
+    change: LastingChangeDto,
+}
+
+enum LastingChangeDto {
+    Modify(ModifyDto),
+    Prohibit(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLastingDto {
+    card: RefDto,
+    duration: String,
+    #[serde(default, deserialize_with = "some")]
+    modify: Option<ModifyDto>,
+    #[serde(default, deserialize_with = "some")]
+    prohibit: Option<String>,
+}
+
+/// `modify: { field, amount }` of a `lasting` effect: `amount` is an int Expression.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModifyDto {
+    field: String,
+    amount: ExpressionDto,
+}
+
+impl<'de> Deserialize<'de> for LastingDto {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = RawLastingDto::deserialize(deserializer)?;
+        let change = match (raw.modify, raw.prohibit) {
+            (Some(modify), None) => LastingChangeDto::Modify(modify),
+            (None, Some(prohibition)) => LastingChangeDto::Prohibit(prohibition),
+            _ => {
+                return Err(de::Error::custom(
+                    "a `lasting` effect takes exactly one of `modify` and `prohibit`",
+                ))
+            }
+        };
+        Ok(LastingDto {
+            card: raw.card,
+            duration: raw.duration,
+            change,
+        })
+    }
+}
+
+/// `end_lasting: { duration, controller, from_earlier_turns? }`, an effect of an action or an
+/// automatic step (ADR-0086). The engine checks the controller.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EndLastingDto {
+    duration: String,
+    controller: String,
+    /// An unquoted bool; absent is false.
+    #[serde(default, deserialize_with = "scalar::strict_bool")]
+    from_earlier_turns: bool,
 }
 
 /// `choose_one: { decider, options }`: each option is a list of effects. The engine checks the
@@ -878,6 +964,8 @@ const EFFECT_KEYS: &[&str] = &[
     "draw",
     "choose_one",
     "choose_card",
+    "lasting",
+    "end_lasting",
     "if",
     "then",
     "else",
@@ -920,6 +1008,8 @@ impl<'de> Deserialize<'de> for EffectDto {
                         "draw" => Some(EffectDto::Draw(map.next_value()?)),
                         "choose_one" => Some(EffectDto::ChooseOne(map.next_value()?)),
                         "choose_card" => Some(EffectDto::ChooseCard(map.next_value()?)),
+                        "lasting" => Some(EffectDto::Lasting(map.next_value()?)),
+                        "end_lasting" => Some(EffectDto::EndLasting(map.next_value()?)),
                         "if" => {
                             condition = Some(map.next_value()?);
                             None
@@ -1005,6 +1095,9 @@ enum ConditionDto {
 struct UntapDto {
     player: String,
     zones: Vec<String>,
+    /// The Prohibition that keeps a card as it is (ADR-0086).
+    #[serde(default, deserialize_with = "some")]
+    unless_prohibited: Option<String>,
 }
 
 /// `set_state: { player, zone, state, value }` sets an instance state on the cards of `zone`;
@@ -1039,6 +1132,7 @@ enum AutomaticStepDto {
     AddState(AddPlayerStateDto),
     Draw(DrawDto),
     Move(MoveDto),
+    EndLasting(EndLastingDto),
     If {
         condition: ConditionDto,
         then: Vec<AutomaticStepDto>,
@@ -1053,6 +1147,7 @@ const STEP_KEYS: &[&str] = &[
     "add_state",
     "draw",
     "move",
+    "end_lasting",
     "if",
     "then",
     "else",
@@ -1087,6 +1182,7 @@ impl<'de> Deserialize<'de> for AutomaticStepDto {
                         "add_state" => Some(AutomaticStepDto::AddState(map.next_value()?)),
                         "draw" => Some(AutomaticStepDto::Draw(map.next_value()?)),
                         "move" => Some(AutomaticStepDto::Move(map.next_value()?)),
+                        "end_lasting" => Some(AutomaticStepDto::EndLasting(map.next_value()?)),
                         "if" => {
                             condition = Some(map.next_value()?);
                             None
@@ -1279,6 +1375,8 @@ struct InputDto {
 impl RulesetDto {
     pub(crate) fn into_draft(self, content_hash: ContentHash) -> RulesetDraft {
         RulesetDraft {
+            durations: self.durations,
+            prohibitions: self.prohibitions,
             meta: MetaDraft {
                 id: self.meta.id,
                 version: self.meta.version,
@@ -1468,6 +1566,24 @@ impl EffectDto {
                 decider: choice.decider,
                 param: choice.param,
             },
+            Self::Lasting(lasting) => EffectDraft::Lasting {
+                card: RefDraft(lasting.card.reference),
+                duration: lasting.duration,
+                change: match lasting.change {
+                    LastingChangeDto::Modify(modify) => LastingChangeDraft::Modify {
+                        field: modify.field,
+                        amount: modify.amount.into_draft(),
+                    },
+                    LastingChangeDto::Prohibit(prohibition) => {
+                        LastingChangeDraft::Prohibit(prohibition)
+                    }
+                },
+            },
+            Self::EndLasting(end) => EffectDraft::EndLasting {
+                duration: end.duration,
+                controller: end.controller,
+                from_earlier_turns: end.from_earlier_turns,
+            },
             Self::ChooseOne(choice) => EffectDraft::ChooseOne {
                 decider: choice.decider,
                 options: choice.options.into_iter().map(Self::into_drafts).collect(),
@@ -1508,6 +1624,12 @@ impl AutomaticStepDto {
             Self::Untap(step) => AutomaticStepDraft::Untap {
                 player: step.player,
                 zones: step.zones,
+                unless_prohibited: step.unless_prohibited,
+            },
+            Self::EndLasting(step) => AutomaticStepDraft::EndLasting {
+                duration: step.duration,
+                controller: step.controller,
+                from_earlier_turns: step.from_earlier_turns,
             },
             Self::SetState(step) => match step.zone {
                 Some(zone) => AutomaticStepDraft::SetState {

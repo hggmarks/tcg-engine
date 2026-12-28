@@ -321,6 +321,16 @@ fn describe(game: &SelfPlayGame, event: &Event) -> String {
             param.as_str(),
             card_name(game, *card)
         ),
+        Event::LastingEffectBegan { effect } => format!(
+            "a {} effect on {} begins",
+            effect.duration.as_str(),
+            card_name(game, effect.card)
+        ),
+        Event::LastingEffectEnded { effect } => format!(
+            "a {} effect on {} ends",
+            effect.duration.as_str(),
+            card_name(game, effect.card)
+        ),
     }
 }
 

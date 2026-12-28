@@ -642,6 +642,11 @@ struct LeaderObservationCoverage {
     /// `CardMovedIntoSight` Observed Events from the Life area to the trash, over both Viewers: each
     /// banished Life card counts twice.
     life_cards_banished_into_sight: usize,
+    /// `LastingEffectBegan` Observed Events, over both Viewers: the effects a Viewer saw begin, on a
+    /// card it sees (ADR-0086).
+    lasting_effects_seen_beginning: usize,
+    /// `LastingEffectEnded` Observed Events, over both Viewers.
+    lasting_effects_seen_ending: usize,
 }
 
 impl AddAssign for LeaderObservationCoverage {
@@ -650,6 +655,8 @@ impl AddAssign for LeaderObservationCoverage {
         self.life_cards_moved_to_a_hand_unseen += other.life_cards_moved_to_a_hand_unseen;
         self.life_cards_moved_into_sight += other.life_cards_moved_into_sight;
         self.life_cards_banished_into_sight += other.life_cards_banished_into_sight;
+        self.lasting_effects_seen_beginning += other.lasting_effects_seen_beginning;
+        self.lasting_effects_seen_ending += other.lasting_effects_seen_ending;
     }
 }
 
@@ -682,6 +689,12 @@ fn leader_coverage(
                         "a Life card comes into sight in a hand or the trash"
                     );
                     used.life_cards_banished_into_sight += 1;
+                }
+                ObservedEvent::LastingEffectBegan { .. } => {
+                    used.lasting_effects_seen_beginning += 1;
+                }
+                ObservedEvent::LastingEffectEnded { .. } => {
+                    used.lasting_effects_seen_ending += 1;
                 }
                 _ => {}
             }
@@ -743,6 +756,14 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
                 "life_cards_banished_into_sight",
                 used.life_cards_banished_into_sight,
             ),
+            (
+                "lasting_effects_seen_beginning",
+                used.lasting_effects_seen_beginning,
+            ),
+            (
+                "lasting_effects_seen_ending",
+                used.lasting_effects_seen_ending,
+            ),
         ],
     );
     // Each of the 100 Games deals 4 + 5 Life cards, and each of the two Viewers sees every one of
@@ -755,10 +776,12 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_moved_to_a_hand_unseen: 639,
-            life_cards_moved_into_sight: 639,
-            life_cards_banished_into_sight: 132,
+            life_cards_moved_to_a_hand_unseen: 721,
+            life_cards_moved_into_sight: 721,
+            life_cards_banished_into_sight: 56,
+            lasting_effects_seen_beginning: 4936,
+            lasting_effects_seen_ending: 4640,
         },
-        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0085's table"
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0087's table"
     );
 }

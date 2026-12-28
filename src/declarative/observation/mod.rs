@@ -26,7 +26,8 @@ pub use observed_event::{
 };
 pub use observed_state::{
     ConcealedCard, ObservedBoundCard, ObservedGameState, ObservedGameStateParts,
-    ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedZone, VisibleCard,
+    ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem, ObservedStackSource,
+    ObservedZone, VisibleCard,
 };
 pub use observed_step::ObservedStep;
 pub use observer::Observer;

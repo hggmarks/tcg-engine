@@ -451,6 +451,123 @@ fn an_observed_step_with_a_missing_field_is_rejected() {
     );
 }
 
+const MODIFY: &str = r#"{"kind":"modify","field":"power","amount":"-2000"}"#;
+const PROHIBIT: &str = r#"{"kind":"prohibit","prohibition":"attack"}"#;
+
+/// A Lasting Effect with `overrides`.
+fn lasting_effect(overrides: &[(&str, &str)]) -> String {
+    object(
+        &[
+            ("card", "0"),
+            ("controller", "0"),
+            ("duration", r#""turn""#),
+            ("change", MODIFY),
+            ("turn", "1"),
+        ],
+        overrides,
+    )
+}
+
+/// A step whose Observed GameState holds the one Lasting Effect `effect`, and a step whose one
+/// Event is `effect` beginning, each with the path of the effect in it.
+fn holding(effect: &str) -> [(String, Vec<&'static str>); 2] {
+    [
+        (
+            with_state(&[("lasting_effects", &format!("[{effect}]"))]),
+            vec!["state", "lasting_effects", "0"],
+        ),
+        (
+            with_events(&[&format!(
+                r#"{{"kind":"lasting_effect_began","effect":{effect}}}"#
+            )]),
+            vec!["events", "0", "effect"],
+        ),
+    ]
+}
+
+/// Reading an effect `effect` fails below the effect at `below` with `kind`, both in the Observed
+/// GameState and in an Observed Event.
+fn assert_effect_error(effect: &str, below: &[&'static str], kind: WireErrorKind) {
+    for (text, at) in holding(effect) {
+        let segments: Vec<&str> = at.into_iter().chain(below.iter().copied()).collect();
+        assert_step_error(&text, &segments, kind.clone());
+    }
+}
+
+#[test]
+fn an_empty_list_of_lasting_effects_reads_as_none() {
+    let read = read_step(&with_state(&[("lasting_effects", "[]")]));
+    assert!(read.state.lasting_effects().is_empty());
+    assert_eq!(read, read_step(&step(&[])));
+    // The effects these tests break are valid unbroken.
+    for effect in [lasting_effect(&[]), lasting_effect(&[("change", PROHIBIT)])] {
+        for (text, _) in holding(&effect) {
+            read_step(&text);
+        }
+    }
+}
+
+#[test]
+fn a_lasting_effect_with_an_unknown_change_kind_is_rejected() {
+    assert_effect_error(
+        &lasting_effect(&[("change", r#"{"kind":"replace","field":"power"}"#)]),
+        &["change", "kind"],
+        unknown_kind("replace"),
+    );
+}
+
+#[test]
+fn a_lasting_effect_with_a_missing_field_is_rejected() {
+    for name in ["card", "controller", "duration", "change", "turn"] {
+        assert_effect_error(&lasting_effect(&[(name, REMOVE)]), &[], missing(name));
+    }
+    for (change, name) in [
+        (r#"{"kind":"modify","amount":"1"}"#, "field"),
+        (r#"{"kind":"modify","field":"power"}"#, "amount"),
+        (r#"{"kind":"prohibit"}"#, "prohibition"),
+        (r#"{"field":"power","amount":"1"}"#, "kind"),
+    ] {
+        assert_effect_error(
+            &lasting_effect(&[("change", change)]),
+            &["change"],
+            missing(name),
+        );
+    }
+    assert_step_error(
+        &with_events(&[r#"{"kind":"lasting_effect_ended"}"#]),
+        &["events", "0"],
+        missing("effect"),
+    );
+}
+
+#[test]
+fn an_unknown_member_beside_the_lasting_effects_is_still_rejected() {
+    for overrides in [
+        [("lasting_effects", "[]"), ("lasting_effect", "[]")],
+        [("lasting_effect", "[]"), ("winner", "0")],
+    ] {
+        assert_step_error(
+            &with_state(&overrides),
+            &["state"],
+            unknown_field("lasting_effect"),
+        );
+    }
+    assert_effect_error(
+        &lasting_effect(&[("source", "0")]),
+        &[],
+        unknown_field("source"),
+    );
+    // A field of the other change is unknown to this one.
+    assert_effect_error(
+        &lasting_effect(&[(
+            "change",
+            r#"{"kind":"prohibit","prohibition":"attack","field":"power"}"#,
+        )]),
+        &["change"],
+        unknown_field("field"),
+    );
+}
+
 #[test]
 fn an_observed_step_with_a_duplicate_field_is_rejected() {
     assert_step_error(&step(&[("+viewer", VIEWER)]), &[], duplicate("viewer"));

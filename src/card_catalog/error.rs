@@ -119,6 +119,8 @@ impl fmt::Display for CatalogErrorKind {
                     ReferenceTarget::Param => "param",
                     ReferenceTarget::FieldOrInstanceState => "field or instance state",
                     ReferenceTarget::PlayerState => "player state",
+                    ReferenceTarget::Duration => "duration",
+                    ReferenceTarget::Prohibition => "prohibition",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }

@@ -1,7 +1,7 @@
-# The Leader Ruleset v8 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# The Leader Ruleset v9 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
 # ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
 # [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084; v8 is ticket
-# [74], ADR-0085): a Leader
+# [74], ADR-0085; v9 is ticket [75], ADR-0087): a Leader
 # that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
 # cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
 # abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
@@ -10,9 +10,11 @@
 # has at most 5 Characters and 1 Stage, and plays another one only by trashing one of theirs. An attacker may have
 # [Double Attack] (a hit on a Leader deals 2 damage, each one Life card), [Banish] (the Life card goes to the
 # trash), [Rush: Character] (Characters only, on the Turn it was played) and, written on its card,
-# [Unblockable]. The terms and the numbers are those of the game it follows; the card names are our own.
+# [Unblockable]. A card's power or what it may do is changed for a battle, for a Turn or until a later
+# Turn by a Lasting Effect (ADR-0086), which is what a counter gives the card it helps. The terms and the
+# numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 8 }
+meta: { id: leader, version: 9 }
 
 parameters:
   players: 2
@@ -36,6 +38,14 @@ zones:
   - { id: given_don,      visibility: public, ordered: true }
   # The Stage area: at most 1 Stage card (`play_stage`, `replace_stage`, ADR-0084).
   - { id: stage_area,     visibility: public, ordered: false }
+
+# The Durations of the Lasting Effects (ADR-0086): the engine ends none by itself, the `end_lasting`
+# steps below do. `battle`: until the attack that is resolving ends. `turn`: until the End Phase.
+# `opponents_next_turn`: until the end of the next Turn of the opponent of the Player whose effect it
+# is. `own_next_turn`: until the start of that Player's own next Turn.
+durations: [battle, turn, opponents_next_turn, own_next_turn]
+# What a Lasting Effect may forbid a card: each is read where the rule it forbids is written.
+prohibitions: [attack, block, become_active, be_koed]
 
 card_types:
   - id: leader
@@ -70,7 +80,8 @@ card_types:
       - { name: name,  type: text }
       - { name: cost,  type: int }
       - { name: power, type: int }
-      # `counter`: the value a card adds to the Battle Bonus when it counters from the Hand (0 cannot).
+      # `counter`: the power a card gives, during this battle, the Leader or Character it names when it
+      # counters from the Hand (0 cannot).
       # `blocker`: whether the Character has [Blocker] (ADR-0074). `rush`: whether it has [Rush], so it
       # may attack on the Turn it was played, never on its owner's own first Turn (ADR-0075).
       # `rush_character`: whether it has [Rush: Character], so it may attack a Character, and not a
@@ -119,11 +130,10 @@ card_types:
 player_state:
   - { id: first_turn_over, type: bool, init: false }
   # The current Battle (ADR-0074, ADR-0083), kept on the attacking Player, who is the Active Player:
-  # whether their attack is in its window, whether the defender can no longer block in it (the Block
-  # Step is over), and the counter values added. The attack item clears all three as its last effects.
+  # whether their attack is in its window, and whether the defender can no longer block in it (the Block
+  # Step is over). The attack item clears both as its last effects.
   - { id: attacking,       type: bool, init: false }
   - { id: block_step_over, type: bool, init: false }
-  - { id: battle_bonus,    type: int,  init: 0 }
 
 inputs:
   - { id: leader,    card_types: [leader],    size: 1,  zone: leader_area }
@@ -144,6 +154,8 @@ turn:
     # (ADR-0081).
     - id: refresh
       automatic:
+        # What lasted until the start of the Active Player's Turn ends first (ADR-0087).
+        - end_lasting: { duration: own_next_turn, controller: active }
         # The Active Player's given DON!! cards go back to the cost area, and their hosts count none
         # (ADR-0073). 10 is the DON!! deck's input size: the step moves the cards there are. It runs
         # before the untap, so the returned cards become active with the rest.
@@ -152,7 +164,8 @@ turn:
         - set_state: { player: active, zone: character_area, state: given_don_power, value: 0 }
         - set_state: { player: active, zone: leader_area, state: given_don_count, value: 0 }
         - set_state: { player: active, zone: leader_area, state: given_don_power, value: 0 }
-        - untap: { player: active, zones: [cost_area, character_area, leader_area, stage_area] }
+        # A card under `become_active` stays rested (ADR-0087).
+        - untap: { player: active, zones: [cost_area, character_area, leader_area, stage_area], unless_prohibited: become_active }
         - set_state: { player: active, zone: character_area, state: recently_played, value: false }
     - id: draw
       automatic:
@@ -182,6 +195,13 @@ turn:
         # Their [Once Per Turn] abilities may be used again on their next Turn (ADR-0076).
         - set_state: { player: active, zone: leader_area, state: ability_used, value: false }
         - set_state: { player: active, zone: character_area, state: ability_used, value: false }
+        # What lasted until the end of this Turn ends (ADR-0087). First what the other Player gave until
+        # the end of their opponent's next Turn, which this one is: one they gave during this Turn
+        # lasts for the Turn after it (`from_earlier_turns`). Then every `turn` effect, the Turn
+        # Player's first.
+        - end_lasting: { duration: opponents_next_turn, controller: opponent, from_earlier_turns: true }
+        - end_lasting: { duration: turn, controller: active }
+        - end_lasting: { duration: turn, controller: opponent }
 
 actions:
   # A Character is played by resting as many active DON!! cards as its cost, while its Player has fewer
@@ -266,11 +286,13 @@ actions:
   # Player's own first Turn is over. The target is a rested Character of an opponent or an opponent's
   # Leader; a Leader only for an attacker that was not played this Turn or that has `rush`, the two
   # alternatives there being its `or` (ADR-0085). The cost rests the
-  # attacker, even when nothing else happens, and begins the Battle (`attacking`); the rest is pushed
+  # attacker, even when nothing else happens, and begins the Battle (`attacking`); an attacker under the
+  # prohibition `attack` is none (ADR-0087). The rest is pushed
   # onto the Stack and opens the window `battle` for the defender (ADR-0074). When it resolves, on the
   # defender's Pass, the attacker's power is its `power` plus its `given_don_power` (the Attack Power)
-  # and the target's is its `power` plus the Battle Bonus. A Character is K.O.'d when the Attack Power
-  # is at least that, and goes to the top of its owner's trash after as many of its owner's given DON!!
+  # and the target's is its `power`, each with the Lasting Effects on it. A Character is K.O.'d when the
+  # Attack Power is at least that, unless it is under the prohibition `be_koed`, and goes to the top of
+  # its owner's trash after as many of its owner's given DON!!
   # cards as its `given_don_count` returned to its owner's cost area (rested), its states reset and its
   # `knocked_out` set (ADR-0083); a Leader hit that way
   # sends the top card of its owner's Life area to its owner's Hand, or to their trash when the attacker
@@ -278,8 +300,9 @@ actions:
   # With `double_attack` the hit deals a second damage, one more card moved the same way, after the
   # first one and only while a Life card is left: so defeat is judged once, before the damage, and a hit
   # against exactly 1 Life card moves it and the Game goes on (ADR-0085). The two are two `draw`s of 1,
-  # never one of 2. The `target` a block rebound is the one compared. The last three effects clear the
-  # Battle, after both branches, whatever the result.
+  # never one of 2. The `target` a block rebound is the one compared. The last four effects end the
+  # `battle` effects, the attacker's first, and clear the Battle, after both branches, whatever the
+  # result.
   - id: attack
     params:
       - name: attacker
@@ -289,6 +312,7 @@ actions:
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ prohibited: [{ ref: attacker }, attack] }, false] }
                 - { eq: [{ ref: attacker.rush }, false] }
                 - { eq: [{ ref: attacker.recently_played }, false] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
@@ -297,6 +321,7 @@ actions:
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ prohibited: [{ ref: attacker }, attack] }, false] }
                 - { eq: [{ ref: attacker.rush }, true] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
           - zone: character_area
@@ -304,6 +329,7 @@ actions:
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ prohibited: [{ ref: attacker }, attack] }, false] }
                 - { eq: [{ ref: attacker.rush_character }, true] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
           - zone: leader_area
@@ -311,6 +337,7 @@ actions:
             where:
               and:
                 - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ prohibited: [{ ref: attacker }, attack] }, false] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
       - name: target
         one_of:
@@ -324,7 +351,10 @@ actions:
       - if:
           is_card_type: [{ ref: target }, character]
         then:
-          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
+          - if:
+              and:
+                - { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { ref: target.power }] }
+                - { eq: [{ prohibited: [{ ref: target }, be_koed] }, false] }
             then:
               - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: target.given_don_count } }
               - set_state: { card: { ref: target }, state: given_don_count, value: 0 }
@@ -335,7 +365,7 @@ actions:
               - set_state: { card: { ref: target }, state: knocked_out, value: true }
               - move: { card: { ref: target }, to: trash }
         else:
-          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
+          - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { ref: target.power }] }
             then:
               # The first damage.
               - if: { eq: [{ ref: attacker.banish }, true] }
@@ -347,7 +377,8 @@ actions:
                   - if: { eq: [{ ref: attacker.banish }, true] }
                     then: [ { draw: { player: opponent, from: life_area, to: trash, count: 1 } } ]
                     else: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
-      - set_state: { player: active, state: battle_bonus, value: 0 }
+      - end_lasting: { duration: battle, controller: active }
+      - end_lasting: { duration: battle, controller: opponent }
       - set_state: { player: active, state: block_step_over, value: false }
       - set_state: { player: active, state: attacking, value: false }
 
@@ -368,6 +399,7 @@ actions:
         where:
           and:
             - { eq: [{ ref: blocker.blocker }, true] }
+            - { eq: [{ prohibited: [{ ref: blocker }, block] }, false] }
             - { eq: [{ ref: player.attacking, player: opponent }, true] }
             - { eq: [{ ref: player.block_step_over, player: active }, false] }
     cost:
@@ -376,9 +408,10 @@ actions:
     effects: [ { rebind: { param: target, card: { ref: blocker } } } ]
 
   # A response of the defender, any number of times: a Character of the acting Player's Hand with a
-  # `counter` above 0 goes to the Trash (a public zone, so the Stack shows it) and adds its `counter`
-  # to the Battle Bonus when the attacker passes (ADR-0074). The cost ends the Block Step: after a
-  # counter nobody blocks in this Battle (ADR-0083).
+  # `counter` above 0 goes to the Trash (a public zone, so the Stack shows it), and when the attacker
+  # passes, the Leader or Character of the acting Player that the Action names (`helped`, which may be
+  # any of them, not only the target) has that much more power during this battle (ADR-0087). The cost
+  # ends the Block Step: after a counter nobody blocks in this Battle (ADR-0083).
   - id: counter
     params:
       - name: card
@@ -388,17 +421,22 @@ actions:
           and:
             - { gt: [{ ref: card.counter }, 0] }
             - { eq: [{ ref: player.attacking, player: opponent }, true] }
+      - name: helped
+        one_of:
+          - { zone: leader_area, card_type: leader }
+          - { zone: character_area, card_type: character }
     cost:
       - move: { card: { ref: card }, to: trash }
       - set_state: { player: active, state: block_step_over, value: true }
     effects:
-      - add_state: { player: active, state: battle_bonus, amount: { ref: card.counter } }
+      - lasting: { card: { ref: helped }, duration: battle, modify: { field: power, amount: { ref: card.counter } } }
 
   - id: pass_turn
     effects: [ { end_turn: {} } ]
 
 # The window of an attack (ADR-0037, ADR-0074): the defender, who holds Priority, blocks or counters
-# or passes, and a pass resolves the top item. The attacker's only Legal Action is Pass.
+# or passes, and a pass resolves the top item. The attacker's only Legal Action is Pass, once they have
+# answered the Card Choice of a [When Attacking] ability.
 windows:
   - { id: battle, opened_by: [attack], actions: [block, counter] }
 

@@ -83,6 +83,8 @@ fn input(
 /// function and compare it with what the fixture file parses to.
 fn small_ruleset_draft() -> RulesetDraft {
     RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
@@ -154,6 +156,8 @@ fn small_ruleset_draft() -> RulesetDraft {
 /// A draft with no zones and no inputs, holding only the given card types.
 fn draft_with_card_types(card_types: Vec<CardTypeDraft>) -> RulesetDraft {
     RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         meta: MetaDraft {
             id: "test".to_string(),
             version: 1,
@@ -584,6 +588,8 @@ fn duplicate_ids_are_rejected_within_each_list() {
 #[test]
 fn ids_may_repeat_across_lists() {
     let draft = RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         meta: MetaDraft {
             id: "namespaces".to_string(),
             version: 1,
@@ -1346,6 +1352,7 @@ fn action_phase(id: &str, actions: &[&str]) -> PhaseDraft {
 
 fn step_untap(player: &str, zones: &[&str]) -> AutomaticStepDraft {
     AutomaticStepDraft::Untap {
+        unless_prohibited: None,
         player: player.to_string(),
         zones: zones.iter().map(|zone| zone.to_string()).collect(),
     }
@@ -1466,6 +1473,7 @@ fn valid_actions_and_turn_are_kept_in_order() {
         AutomaticStep::Untap {
             player: PlayerSelector::Active,
             zones: vec![ZoneId::new("mana_zone"), ZoneId::new("field")],
+            unless_prohibited: None,
         },
         AutomaticStep::SetState {
             player: PlayerSelector::Active,

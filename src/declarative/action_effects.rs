@@ -11,12 +11,13 @@ use super::decision::{Answer, BoundName, Branch, BranchKind, DecisionKind, Effec
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
-use super::state::CardInstanceId;
+use super::lasting::{self, ActiveChange, LastingEffect};
+use super::state::{ApplyError, CardInstanceId};
 use super::turn_cycle;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    Amount, Cost, Decider, Effect, EffectPlayer, Face, FieldValue, ParamName, PlayerStateId,
-    PlayerTarget, StateName, ZoneId,
+    Amount, Cost, Decider, DurationId, Effect, EffectPlayer, EndLasting, Face, FieldValue,
+    LastingChange, ParamName, PlayerStateId, PlayerTarget, StateName, ZoneId,
 };
 
 /// Pays one cost on behalf of `player`, the acting Player.
@@ -502,15 +503,7 @@ fn run_at(
             to,
             count,
         } => {
-            let target = match player {
-                EffectPlayer::Controller => PlayerTarget::Controller,
-                EffectPlayer::Active => PlayerTarget::Active,
-                EffectPlayer::Opponent => PlayerTarget::Opponent,
-            };
-            let player = expression::target_players(&execution.state, bound, target)?
-                .first()
-                .copied()
-                .ok_or(Rejection::ExpressionTypeMismatch)?;
+            let player = effect_player(execution, bound, *player)?;
             // The count is read when the draw runs (ADR-0072): a negative value refuses the Action,
             // 0 draws nothing (no Event, no draw-from-empty fact).
             let value = expression::draw_count(ruleset, &execution.state, bound, count)?;
@@ -545,6 +538,19 @@ fn run_at(
                 Flow::Skipped => Ok(Flow::Skipped),
             }
         }
+        Effect::Lasting {
+            card,
+            duration,
+            change,
+        } => {
+            let card = bound.card(card.param())?;
+            begin_lasting(ruleset, execution, bound, card, duration, change)?;
+            Ok(Flow::Done)
+        }
+        Effect::EndLasting(end) => {
+            end_lasting(execution, bound, end)?;
+            Ok(Flow::Done)
+        }
         Effect::ChooseOne { decider, .. } => Ok(Flow::Paused(Pause {
             decider: decider_player(execution, bound, *decider)?,
             kind: DecisionKind::Option,
@@ -574,6 +580,85 @@ fn run_at(
             }))
         }
     }
+}
+
+/// The one Player an effect acts for (ADR-0071).
+fn effect_player(
+    execution: &Execution,
+    bound: &BoundCards,
+    player: EffectPlayer,
+) -> Result<PlayerId, Rejection> {
+    let target = match player {
+        EffectPlayer::Controller => PlayerTarget::Controller,
+        EffectPlayer::Active => PlayerTarget::Active,
+        EffectPlayer::Opponent => PlayerTarget::Opponent,
+    };
+    expression::target_players(&execution.state, bound, target)?
+        .first()
+        .copied()
+        .ok_or(Rejection::ExpressionTypeMismatch)
+}
+
+/// Begins a Lasting Effect on `card` (ADR-0086). The amount of a `modify` is evaluated now and
+/// stored; an amount of 0 begins nothing. The controller is the acting Player of an action, or the
+/// owner of `self` in a Card Effect.
+fn begin_lasting(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    bound: &BoundCards,
+    card: CardInstanceId,
+    duration: &DurationId,
+    change: &LastingChange,
+) -> Result<(), Rejection> {
+    let change = match change {
+        LastingChange::Modify { field, amount } => {
+            let amount = expression::amount(ruleset, &execution.state, bound, amount)?;
+            if amount == 0 {
+                return Ok(());
+            }
+            ActiveChange::Modify {
+                field: field.clone(),
+                amount,
+            }
+        }
+        LastingChange::Prohibit(prohibition) => ActiveChange::Prohibit {
+            prohibition: prohibition.clone(),
+        },
+    };
+    let controller = match bound.acting() {
+        Some(player) => player,
+        None => owner_of_self(execution, bound)?,
+    };
+    let turn = execution
+        .state
+        .turn_number()
+        .ok_or(Rejection::EventRejected(ApplyError::NoTurnInProgress))?;
+    let effect = LastingEffect {
+        card,
+        controller,
+        duration: duration.clone(),
+        change,
+        turn,
+    };
+    execution
+        .apply(Event::LastingEffectBegan { effect })
+        .map_err(Rejection::EventRejected)
+}
+
+/// Runs an `end_lasting` effect of an action.
+fn end_lasting(
+    execution: &mut Execution,
+    bound: &BoundCards,
+    end: &EndLasting,
+) -> Result<(), Rejection> {
+    let controller = effect_player(execution, bound, end.controller())?;
+    lasting::end(
+        execution,
+        controller,
+        end.duration(),
+        end.from_earlier_turns(),
+    )
+    .map_err(Rejection::EventRejected)
 }
 
 /// The Player a Choice asks: the owner of `self` for `controller`, the other Player for `opponent`.

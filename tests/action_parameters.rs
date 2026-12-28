@@ -34,6 +34,8 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
         ordered: false,
     };
     let mut draft = RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,

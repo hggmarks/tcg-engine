@@ -17,17 +17,17 @@ mod liveness;
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event, GameCreation,
-    GameRecord, GameState, Loss, ObservationError, ObservedAnswer, ObservedApplyError,
-    ObservedCard, ObservedEvent, ObservedGameState, ObservedStackItem, ObservedTransition,
-    Observer, TakenAction, TakenArgument, Viewer,
+    Action, ActiveChange, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
+    GameCreation, GameRecord, GameState, Loss, ObservationError, ObservedAnswer,
+    ObservedApplyError, ObservedCard, ObservedEvent, ObservedGameState, ObservedLastingEffect,
+    ObservedStackItem, ObservedTransition, Observer, TakenAction, TakenArgument, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName,
-    WinConditionId, ZoneId,
+    ActionId, CardTypeId, DurationId, Face, FieldValue, ParamName, PhaseId, PlayerStateId,
+    ProhibitionId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -207,6 +207,8 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         | ObservedEvent::ConcealedCardMovedFaceUp { card, .. }
         | ObservedEvent::CardStateChanged { card, .. }
         | ObservedEvent::OpeningItemRebound { card, .. } => Some(*card),
+        ObservedEvent::LastingEffectBegan { effect }
+        | ObservedEvent::LastingEffectEnded { effect } => Some(effect.card),
         ObservedEvent::UnseenCardCreated { .. }
         | ObservedEvent::UnseenCardMoved { .. }
         | ObservedEvent::ZoneShuffled { .. }
@@ -1065,6 +1067,10 @@ fn binds_every_field_with_its_type(event: &ObservedEvent) {
             let _: &ObservedCard = card;
             let _: &ZoneId = zone;
         }
+        ObservedEvent::LastingEffectBegan { effect }
+        | ObservedEvent::LastingEffectEnded { effect } => {
+            let _: &ObservedLastingEffect = effect;
+        }
     }
 }
 
@@ -1552,8 +1558,29 @@ fn an_observed_event_that_does_not_fit_leaves_the_observed_gamestate_unchanged()
             .expect("the Empty GameState is observed")
     };
 
+    let lasting = |card, controller| ObservedLastingEffect {
+        card,
+        controller,
+        duration: DurationId::new("turn"),
+        change: ActiveChange::Prohibit {
+            prohibition: ProhibitionId::new("attack"),
+        },
+        turn: turn(1),
+    };
+
     // Each of these fits no Observed GameState it is applied to.
     let on_the_opening = [
+        // a Lasting Effect on a card that is not visible, one of a Player who is not in the Game,
+        // and the end of one that is not held
+        ObservedEvent::LastingEffectBegan {
+            effect: lasting(h(999), p(0)),
+        },
+        ObservedEvent::LastingEffectBegan {
+            effect: lasting(own_leader, p(9)),
+        },
+        ObservedEvent::LastingEffectEnded {
+            effect: lasting(own_leader, p(0)),
+        },
         // a Player or a zone that does not exist
         ObservedEvent::UnseenCardCreated {
             owner: p(9),

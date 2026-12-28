@@ -5,8 +5,8 @@
 //! one needed is an internal inconsistency, never expected.
 //!
 //! [`read`] is the one place a ref is resolved, and it is a derived read (ADR-0024): the value of
-//! an int field is its base value plus the Field Modifiers that are active at that moment, computed
-//! here and stored nowhere. The `while` of a Field Modifier is evaluated in [`ReadMode::Base`], which
+//! an int field is its base value plus the Field Modifiers that are active at that moment and the
+//! Lasting Effects on the card (ADR-0086), computed here and stored nowhere. The `while` of a Field Modifier is evaluated in [`ReadMode::Base`], which
 //! never looks for modifiers, so deriving a value never needs a derived value.
 
 use super::action::Rejection;
@@ -24,7 +24,7 @@ use crate::turn::TurnNumber;
 /// Which value a ref reads.
 #[derive(Debug, Clone, Copy)]
 enum ReadMode {
-    /// The base value plus the active Field Modifiers.
+    /// The base value plus the active Field Modifiers and the Lasting Effects (ADR-0086).
     Derived,
     /// The base value alone: the `while` of a Field Modifier reads this way.
     Base,
@@ -109,6 +109,9 @@ fn evaluate(
                 state.turn_number().is_some() && state.active_player() == owner,
             ))
         }
+        Expression::Prohibited { card, prohibition } => Ok(FieldValue::Bool(
+            state.is_prohibited(bound.card(card.param())?, prohibition),
+        )),
         Expression::Eq(left, right) => {
             let left = evaluate(ruleset, state, bound, left, mode)?;
             let right = evaluate(ruleset, state, bound, right, mode)?;

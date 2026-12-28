@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use super::decision::PendingDecision;
 use super::event::Event;
+use super::lasting::LastingEffect;
 use super::stack::{BoundCard, StackItem};
 use crate::card_catalog::CardId;
 use crate::player::{PlayerId, PlayerOrder};
@@ -180,6 +181,8 @@ pub struct GameState {
     /// The Stack Items waiting to resolve, bottom first (ADR-0037). A Response Window is open
     /// exactly while it is not empty.
     stack: Vec<StackItem>,
+    /// The Lasting Effects, in the order they began (ADR-0086).
+    pub(super) lasting_effects: Vec<LastingEffect>,
 }
 
 /// Why an Event cannot be applied. The GameState is unchanged.
@@ -258,6 +261,8 @@ pub enum ApplyError {
     StackNotEmpty,
     /// A rebind names a param the Opening Item, the bottom Stack Item, does not bind (ADR-0074).
     RebindParamNotBound { param: ParamName },
+    /// `LastingEffectEnded` names a Lasting Effect that is not on the card (ADR-0086).
+    LastingEffectNotFound { card: CardInstanceId },
 }
 
 impl fmt::Display for ApplyError {
@@ -348,6 +353,9 @@ impl fmt::Display for ApplyError {
                 "the Opening Item binds no param `{}` to rebind",
                 param.as_str()
             ),
+            Self::LastingEffectNotFound { card } => {
+                write!(f, "card instance {} has no such Lasting Effect", card.0)
+            }
         }
     }
 }
@@ -399,6 +407,7 @@ impl GameState {
             outcome: None,
             pending: None,
             stack: Vec::new(),
+            lasting_effects: Vec::new(),
         }
     }
 
@@ -831,6 +840,26 @@ impl GameState {
                 }
                 Ok(())
             }
+            Event::LastingEffectBegan { effect } => {
+                if self.card(effect.card).is_none() {
+                    return Err(ApplyError::UnknownCard { card: effect.card });
+                }
+                if !self.player_order.contains(effect.controller) {
+                    return Err(ApplyError::UnknownPlayer {
+                        player: effect.controller,
+                    });
+                }
+                self.lasting_effects.push(effect.clone());
+                Ok(())
+            }
+            Event::LastingEffectEnded { effect } => {
+                let Some(position) = self.lasting_effects.iter().position(|held| held == effect)
+                else {
+                    return Err(ApplyError::LastingEffectNotFound { card: effect.card });
+                };
+                self.lasting_effects.remove(position);
+                Ok(())
+            }
         }
     }
 
@@ -863,6 +892,8 @@ impl GameState {
                 }
             }
         }
+        // A card that changes zone is a new card: no Lasting Effect follows it (ADR-0086).
+        self.lasting_effects.retain(|effect| effect.card != card);
     }
 
     /// Pops the top item of the Stack, which must be `item`; `item` Fizzles for `ItemFizzled` and

@@ -209,7 +209,8 @@ pub enum Rejection {
         state: PlayerStateId,
     },
     /// A derived read of the int field `field` of `card` would go beyond what an int can hold: its
-    /// base value plus the Field Modifiers that are active, or the sum of those (ADR-0024).
+    /// base value plus the Field Modifiers that are active and the Lasting Effects on the card, or
+    /// the sum of those (ADR-0024, ADR-0086).
     DerivedValueOverflow {
         card: CardInstanceId,
         field: FieldName,

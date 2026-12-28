@@ -19,8 +19,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
     Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState,
-    ObservationError, ObservedEvent, ObservedGameState, ObservedStep, Observer, StackSource,
-    Viewer,
+    ObservationError, ObservedEvent, ObservedGameState, ObservedGameStateParts, ObservedStep,
+    Observer, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::RandomState;
@@ -509,6 +509,9 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
         | Event::OpeningItemRebound { card, .. } => {
             *card = map(*card);
         }
+        Event::LastingEffectBegan { effect } | Event::LastingEffectEnded { effect } => {
+            effect.card = map(effect.card);
+        }
         Event::ZoneShuffled { order, .. } => {
             for card in order.iter_mut() {
                 *card = map(*card);
@@ -750,7 +753,8 @@ fn observed_step_difference(observed: &ObservedStep, relabelled: &ObservedStep) 
 /// The first part in which two Observed GameStates differ, or `None` when they are equal: the
 /// Turn Number, the Active Player, the phase, the outcome, a Player's Player state (ADR-0041), a
 /// Player's zone (its count, then its cards), then the Visible Cards (their number, then one's
-/// owner, definition, state or Face), then the Concealed Cards (their number, then one).
+/// owner, definition, state or Face), then the Concealed Cards (their number, then one), then the
+/// Lasting Effects (ADR-0086).
 fn observed_state_difference(
     one: &ObservedGameState,
     one_name: &str,
@@ -760,6 +764,24 @@ fn observed_state_difference(
     if one == other {
         return None;
     }
+    // Every member of the Observed GameState is named here with no `..`, so that a new one does not
+    // compile until its comparison is added below (guardrail #222). The Viewer alone has none: the
+    // two states of a comparison are observed for one Viewer.
+    let ObservedGameStateParts {
+        viewer: _,
+        player_order: _,
+        active_player: _,
+        turn_number: _,
+        phase: _,
+        outcome: _,
+        pending: _,
+        stack: _,
+        player_state: _,
+        zones: _,
+        cards: _,
+        concealed: _,
+        lasting_effects: _,
+    } = one.to_parts();
     if one.turn_number() != other.turn_number() {
         return Some(format!(
             "the Turn Number is {:?} in {one_name} and {:?} in {other_name}",
@@ -938,6 +960,13 @@ fn observed_state_difference(
                 card.card()
             ));
         }
+    }
+    if one.lasting_effects() != other.lasting_effects() {
+        return Some(format!(
+            "the Lasting Effects are {:?} in {one_name} and {:?} in {other_name}",
+            one.lasting_effects(),
+            other.lasting_effects()
+        ));
     }
     Some("they differ".to_string())
 }

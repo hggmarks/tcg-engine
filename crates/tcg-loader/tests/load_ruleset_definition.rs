@@ -89,6 +89,8 @@ fn input(
 /// The structural subset of the Small Ruleset, written by hand.
 fn small_ruleset_draft() -> RulesetDraft {
     RulesetDraft {
+        durations: Vec::new(),
+        prohibitions: Vec::new(),
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,

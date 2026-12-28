@@ -2,7 +2,7 @@
 # Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
 # the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 8 }
+meta: { ruleset: leader, ruleset_version: 9 }
 
 cards:
   # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
@@ -38,7 +38,7 @@ cards:
             - draw: { player: controller, from: deck, to: hand, count: 1 }
 
   # Characters, cost 1 to 6, power 1000 to 8000. `counter` (cost 1-2: 2000, cost 3-4: 1000, cost 5-6: 0) is what
-  # the card adds to the Battle Bonus when it counters from the Hand; `blocker` marks the three Characters with
+  # the card gives the Leader or Character it names when it counters from the Hand; `blocker` marks the three Characters with
   # [Blocker] (ADR-0074).
   - { id: pebble_imp,    type: character, fields: { name: "Pebble Imp",    cost: 1, power: 1000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
   - { id: thistle_fox,   type: character, fields: { name: "Thistle Fox",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
@@ -70,7 +70,8 @@ cards:
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
   # Ash Viper: [On Play], its controller chooses a Character of an opponent with 3000 power or less, which is K.O.'d as
   # an attack K.O.'s it: its given DON!! cards return to its owner's cost area, rested, its states are reset, its
-  # `knocked_out` is set, and it goes to the Trash. Nothing is asked when no Character qualifies.
+  # `knocked_out` is set, and it goes to the Trash. Nothing is asked when no Character qualifies, and nothing happens to
+  # a chosen Character that cannot be K.O.'d (ADR-0087).
   - id: ash_viper
     type: character
     fields: { name: "Ash Viper", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
@@ -78,14 +79,16 @@ cards:
       - on: { enter: character_area }
         do:
           - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: victim.power }, 3000 ] } }
-          - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
-          - set_state: { card: { ref: victim }, state: given_don_count, value: 0 }
-          - set_state: { card: { ref: victim }, state: given_don_power, value: 0 }
-          - set_state: { card: { ref: victim }, state: tapped, value: false }
-          - set_state: { card: { ref: victim }, state: recently_played, value: false }
-          - set_state: { card: { ref: victim }, state: ability_used, value: false }
-          - set_state: { card: { ref: victim }, state: knocked_out, value: true }
-          - move: { card: { ref: victim }, to: trash }
+          - if: { eq: [ { prohibited: [ { ref: victim }, be_koed ] }, false ] }
+            then:
+              - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
+              - set_state: { card: { ref: victim }, state: given_don_count, value: 0 }
+              - set_state: { card: { ref: victim }, state: given_don_power, value: 0 }
+              - set_state: { card: { ref: victim }, state: tapped, value: false }
+              - set_state: { card: { ref: victim }, state: recently_played, value: false }
+              - set_state: { card: { ref: victim }, state: ability_used, value: false }
+              - set_state: { card: { ref: victim }, state: knocked_out, value: true }
+              - move: { card: { ref: victim }, to: trash }
   # Grave Beetle: [On K.O.], when a battle or an effect K.O.'s it, its controller moves a card from the DON!! deck to
   # the cost area. The ability wakes on the move from the Character area to the Trash and reads `knocked_out`, so a
   # Grave Beetle trashed otherwise, or countering from the Hand, does nothing (ADR-0083). It fires from the Trash.
@@ -120,7 +123,8 @@ cards:
       - activated:
           cost: [ { tap: { card: { ref: self } } } ]
           do: [ { draw: { player: controller, from: don_deck, to: cost_area, count: 1 } } ]
-  # Rune Scribe: [Once Per Turn], it rests 1 DON!! card and sets itself active, so it may attack again.
+  # Rune Scribe: [Once Per Turn], it rests 1 DON!! card and sets itself active, so it may attack again. Under the
+  # prohibition `become_active` it stays rested, its cost paid (ADR-0087).
   - id: rune_scribe
     type: character
     fields: { name: "Rune Scribe", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
@@ -130,7 +134,8 @@ cards:
           cost: [ { tap: { zone: cost_area, count: 1 } } ]
           do:
             - set_state: { card: { ref: self }, state: ability_used, value: true }
-            - set_state: { card: { ref: self }, state: tapped, value: false }
+            - if: { eq: [ { prohibited: [ { ref: self }, become_active ] }, false ] }
+              then: [ { set_state: { card: { ref: self }, state: tapped, value: false } } ]
 
   # Characters that take one of their controller's own Characters out of the Character area (ticket [72], ADR-0083):
   # its given DON!! cards return rested, its states are reset and it is not K.O.'d. Each costs 4, so neither can
@@ -205,6 +210,83 @@ cards:
       - activated:
           cost: [ { tap: { card: { ref: self } } }, { tap: { zone: cost_area, count: 1 } } ]
           do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+
+  # Characters whose ability lasts (ticket [75], ADR-0087). The Card Choice comes first: with no Candidate the rest of
+  # the `do` is skipped.
+  # Gale Piper: [When Attacking], it has +1000 power during this battle.
+  - id: gale_piper
+    type: character
+    fields: { name: "Gale Piper", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { pushed: { action: attack, param: attacker } }
+        do: [ { lasting: { card: { ref: self }, duration: battle, modify: { field: power, amount: 1000 } } } ]
+  # Frost Weaver: [On Play], a Character of an opponent has -2000 power during this turn.
+  - id: frost_weaver
+    type: character
+    fields: { name: "Frost Weaver", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - lasting: { card: { ref: victim }, duration: turn, modify: { field: power, amount: -2000 } }
+  # Null Sage: [On Play], the power of a Character of an opponent becomes 0 during this turn: what it has above 0 is
+  # taken away, so a later change still adds. A Character at 0 or below is left as it is.
+  - id: null_sage
+    type: character
+    fields: { name: "Null Sage", cost: 4, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - if: { gt: [ { ref: victim.power }, 0 ] }
+            then: [ { lasting: { card: { ref: victim }, duration: turn, modify: { field: power, amount: { sub: [ 0, { ref: victim.power } ] } } } } ]
+  # Hush Moth: [When Attacking], a Character of an opponent cannot block during this turn.
+  - id: hush_moth
+    type: character
+    fields: { name: "Hush Moth", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { pushed: { action: attack, param: attacker } }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - lasting: { card: { ref: victim }, duration: turn, prohibit: block }
+  # Chain Warden: [On Play], a Character of an opponent cannot attack until the end of the opponent's next Turn.
+  - id: chain_warden
+    type: character
+    fields: { name: "Chain Warden", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - lasting: { card: { ref: victim }, duration: opponents_next_turn, prohibit: attack }
+  # Frost Binder: [On Play], a Character of an opponent cannot be made active until the end of the opponent's next Turn.
+  - id: frost_binder
+    type: character
+    fields: { name: "Frost Binder", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - lasting: { card: { ref: victim }, duration: opponents_next_turn, prohibit: become_active }
+  # Stone Ward: [On Play], one of its controller's Characters, the ward itself included, cannot be K.O.'d until the
+  # start of its controller's next Turn.
+  - id: stone_ward
+    type: character
+    fields: { name: "Stone Ward", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { enter: character_area }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character }
+          - lasting: { card: { ref: chosen }, duration: own_next_turn, prohibit: be_koed }
+  # Cairn Wisp: [On K.O.], a Character of an opponent has -1000 power during this turn.
+  - id: cairn_wisp
+    type: character
+    fields: { name: "Cairn Wisp", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    effects:
+      - on: { moved: { from: character_area, to: trash } }
+        if: { eq: [ { ref: self.knocked_out }, true ] }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - lasting: { card: { ref: victim }, duration: turn, modify: { field: power, amount: -1000 } }
 
   # DON!!: the DON!! card has no fields, so one definition serves the whole DON!! deck.
   - { id: don, type: don, fields: {} }

@@ -6,24 +6,26 @@ use std::num::NonZeroU32;
 use super::draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
     EffectDraft, EffectsDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft,
-    InstanceStateDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft, PhaseDraft,
-    PlayerStateDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft,
-    WinConditionWhenDraft, WindowDraft,
+    InstanceStateDraft, LastingChangeDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft,
+    PhaseDraft, PlayerStateDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft,
+    WinConditionDraft, WinConditionWhenDraft, WindowDraft,
 };
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
-    check_amount, check_condition, check_draw_count, check_literal_amount, check_setup_count,
-    check_tap_count, check_two_players, fail, find_player_state, params_read, reads_player_state,
-    validate_card_ref, validate_target, Refs, Scope, ScopedParam, PLAYER,
+    check_amount, check_condition, check_draw_count, check_duration, check_literal_amount,
+    check_prohibition, check_setup_count, check_tap_count, check_two_players, fail,
+    find_player_state, params_read, reads_player_state, validate_card_ref, validate_target, Refs,
+    Scope, ScopedParam, PLAYER,
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost,
-    Decider, DeckInput, DeckInputId, Effect, EffectPlayer, Expression, Face, FieldName,
-    FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema, Loser, Meta, Param,
-    ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount,
-    PlayerPosition, PlayerSelector, PlayerStateId, PlayerStateSchema, Position, RulesetDefinition,
-    RulesetId, RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure, Visibility,
-    WinCondition, WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
+    Decider, DeckInput, DeckInputId, DurationId, Effect, EffectPlayer, EndLasting, Expression,
+    Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema,
+    LastingChange, Loser, Meta, Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase,
+    PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector, PlayerStateId,
+    PlayerStateSchema, Position, ProhibitionId, RulesetDefinition, RulesetId, RulesetVersion,
+    SetupCount, SetupStep, StateName, TurnStructure, Visibility, WinCondition, WinConditionId,
+    WinConditionWhen, Window, WindowId, Zone, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -78,6 +80,8 @@ struct Universe<'a> {
     zones: &'a [Zone],
     card_types: &'a [CardType],
     player_state: &'a [PlayerStateSchema],
+    durations: &'a [DurationId],
+    prohibitions: &'a [ProhibitionId],
     players: u32,
     scope: Scope,
 }
@@ -94,6 +98,8 @@ impl<'a> Universe<'a> {
             zones: self.zones,
             card_types: self.card_types,
             player_state: self.player_state,
+            durations: self.durations,
+            prohibitions: self.prohibitions,
             players: self.players,
             scope: self.scope,
             params,
@@ -102,6 +108,26 @@ impl<'a> Universe<'a> {
             choices,
         }
     }
+}
+
+/// A top-level list of ids, such as `durations` (ADR-0086): each a valid id and none repeated, in
+/// declared order.
+fn validate_id_list<'a>(
+    ids: &'a [String],
+    key: &'static str,
+) -> Result<Vec<&'a str>, DefinitionError> {
+    let list = DefinitionPath::root().key(key);
+    let mut seen = Seen::new(list.clone());
+    for (index, id) in ids.iter().enumerate() {
+        if !is_valid_id(id) {
+            return fail(
+                list.index(index),
+                DefinitionErrorKind::InvalidId { id: id.clone() },
+            );
+        }
+        seen.insert(id, index)?;
+    }
+    Ok(ids.iter().map(String::as_str).collect())
 }
 
 /// Ids seen so far in one list, to reject a repeated id with the position of its first use.
@@ -164,6 +190,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         turn,
         win_conditions,
         effects,
+        durations,
+        prohibitions,
     } = draft;
 
     if !is_valid_id(&meta.id) {
@@ -217,6 +245,14 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
     }
 
     let valid_player_state = validate_player_state(&player_state)?;
+    let valid_durations = validate_id_list(&durations, "durations")?
+        .into_iter()
+        .map(DurationId::new)
+        .collect::<Vec<_>>();
+    let valid_prohibitions = validate_id_list(&prohibitions, "prohibitions")?
+        .into_iter()
+        .map(ProhibitionId::new)
+        .collect::<Vec<_>>();
 
     let inputs_path = DefinitionPath::root().key("inputs");
     let mut seen = Seen::new(inputs_path.clone());
@@ -249,6 +285,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         let universe = Universe {
             zones: &valid_zones,
             card_types: &valid_card_types,
+            durations: &valid_durations,
+            prohibitions: &valid_prohibitions,
             player_state: &valid_player_state,
             players: players.get(),
             scope: Scope::Action,
@@ -271,6 +309,9 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
                 card_types: &valid_card_types,
                 player_state: &valid_player_state,
                 actions: &valid_actions,
+                durations: &valid_durations,
+                prohibitions: &valid_prohibitions,
+                players: players.get(),
             };
             Some(validate_turn(turn, &context)?)
         }
@@ -311,6 +352,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             &Universe {
                 zones: &valid_zones,
                 card_types: &valid_card_types,
+                durations: &valid_durations,
+                prohibitions: &valid_prohibitions,
                 player_state: &valid_player_state,
                 players: players.get(),
                 scope: Scope::WinCondition,
@@ -391,6 +434,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         turn: valid_turn,
         win_conditions: valid_win_conditions,
         effects_active_zones,
+        durations: valid_durations,
+        prohibitions: valid_prohibitions,
     })
 }
 
@@ -434,6 +479,9 @@ struct Context<'a> {
     card_types: &'a [CardType],
     player_state: &'a [PlayerStateSchema],
     actions: &'a [ActionDefinition],
+    durations: &'a [DurationId],
+    prohibitions: &'a [ProhibitionId],
+    players: u32,
 }
 
 fn validate_win_condition(
@@ -641,6 +689,8 @@ impl<'a> SelfScope<'a> {
             refs: Refs {
                 zones: definition.zones(),
                 card_types: definition.card_types(),
+                durations: definition.durations(),
+                prohibitions: definition.prohibitions(),
                 player_state: definition.player_state(),
                 players: definition.parameters().player_count().get(),
                 scope: Scope::CardEffect,
@@ -830,7 +880,9 @@ fn first_opponent_decider(effects: &[Effect], list: &DefinitionPath) -> Option<D
             | Effect::AddState { .. }
             | Effect::SetPlayerState { .. }
             | Effect::AddPlayerState { .. }
-            | Effect::Draw { .. } => {}
+            | Effect::Draw { .. }
+            | Effect::Lasting { .. }
+            | Effect::EndLasting(_) => {}
         }
     }
     None
@@ -1675,6 +1727,8 @@ fn validate_effect(
             let universe = Universe {
                 zones: refs.zones,
                 card_types: refs.card_types,
+                durations: refs.durations,
+                prohibitions: refs.prohibitions,
                 player_state: refs.player_state,
                 players: refs.players,
                 scope: refs.scope,
@@ -1708,7 +1762,109 @@ fn validate_effect(
                 param: validated,
             })
         }
+        EffectDraft::Lasting {
+            card,
+            duration,
+            change,
+        } => {
+            let at = at.key("lasting");
+            let card = validate_card_ref(card, refs, at.clone().key("card"))?;
+            let duration = check_duration(duration, refs.durations, at.clone().key("duration"))?;
+            let change = match change {
+                LastingChangeDraft::Modify { field, amount } => {
+                    let at = at.key("modify");
+                    check_lasting_field(refs, &card.param, field, at.clone().key("field"))?;
+                    let amount = check_amount(amount, refs, at.key("amount"))?;
+                    LastingChange::Modify {
+                        field: FieldName::new(field),
+                        amount,
+                    }
+                }
+                LastingChangeDraft::Prohibit(prohibition) => LastingChange::Prohibit(
+                    check_prohibition(prohibition, refs.prohibitions, at.key("prohibit"))?,
+                ),
+            };
+            Ok(Effect::Lasting {
+                card,
+                duration,
+                change,
+            })
+        }
+        EffectDraft::EndLasting {
+            duration,
+            controller,
+            from_earlier_turns,
+        } => {
+            let at = at.key("end_lasting");
+            if refs.scope == Scope::CardEffect {
+                return fail(at, DefinitionErrorKind::EndLastingInCardEffect);
+            }
+            let duration = check_duration(duration, refs.durations, at.clone().key("duration"))?;
+            let at = at.key("controller");
+            let controller = match controller.as_str() {
+                "active" => EffectPlayer::Active,
+                "opponent" => {
+                    check_two_players(refs.players, at)?;
+                    EffectPlayer::Opponent
+                }
+                "controller" => return fail(at, DefinitionErrorKind::ControllerOutsideCardEffect),
+                other => {
+                    return fail(
+                        at,
+                        DefinitionErrorKind::UnknownEffectPlayer {
+                            player: other.to_string(),
+                        },
+                    )
+                }
+            };
+            Ok(Effect::EndLasting(EndLasting {
+                duration,
+                controller,
+                from_earlier_turns: *from_earlier_turns,
+            }))
+        }
     }
+}
+
+/// The int field a `lasting` effect modifies: every possible card type of `param` must declare
+/// `field` as a field (an instance state is not one) of type int. `at` is its path.
+fn check_lasting_field(
+    refs: &Refs<'_>,
+    param: &ParamName,
+    field: &str,
+    at: DefinitionPath,
+) -> Result<(), DefinitionError> {
+    for id in refs.types_of(param) {
+        let schema = refs
+            .card_types
+            .iter()
+            .find(|card_type| &card_type.id == id)
+            .and_then(|card_type| {
+                card_type
+                    .fields
+                    .iter()
+                    .find(|schema| schema.name.as_str() == field)
+            });
+        let Some(schema) = schema else {
+            return fail(
+                at,
+                DefinitionErrorKind::DanglingReference {
+                    target: ReferenceTarget::FieldOrInstanceState,
+                    id: field.to_string(),
+                },
+            );
+        };
+        if schema.field_type != FieldType::Int {
+            return fail(
+                at,
+                DefinitionErrorKind::LastingFieldNotInt {
+                    field: field.to_string(),
+                    found: schema.field_type,
+                },
+            );
+        }
+    }
+    Ok(())
 }
 
 /// The types that the card types the param `param` may take give the instance state `state`, one
@@ -1863,7 +2019,11 @@ fn validate_automatic_step(
     at: DefinitionPath,
 ) -> Result<AutomaticStep, DefinitionError> {
     match step {
-        AutomaticStepDraft::Untap { player, zones } => {
+        AutomaticStepDraft::Untap {
+            player,
+            zones,
+            unless_prohibited,
+        } => {
             let at = at.key("untap");
             let player = validate_selector(player, at.clone().key("player"))?;
             let zones_path = at.clone().key("zones");
@@ -1881,12 +2041,46 @@ fn validate_automatic_step(
                 context.card_types,
                 "tapped",
                 FieldType::Bool,
-                (at.clone(), at),
+                (at.clone(), at.clone()),
             )?;
+            let unless_prohibited = unless_prohibited
+                .as_deref()
+                .map(|id| check_prohibition(id, context.prohibitions, at.key("unless_prohibited")))
+                .transpose()?;
             Ok(AutomaticStep::Untap {
                 player,
                 zones: valid,
+                unless_prohibited,
             })
+        }
+        AutomaticStepDraft::EndLasting {
+            duration,
+            controller,
+            from_earlier_turns,
+        } => {
+            let at = at.key("end_lasting");
+            let duration = check_duration(duration, context.durations, at.clone().key("duration"))?;
+            let at = at.key("controller");
+            let controller = match controller.as_str() {
+                "active" => EffectPlayer::Active,
+                "opponent" => {
+                    check_two_players(context.players, at)?;
+                    EffectPlayer::Opponent
+                }
+                other => {
+                    return fail(
+                        at,
+                        DefinitionErrorKind::UnknownPlayerSelector {
+                            selector: other.to_string(),
+                        },
+                    )
+                }
+            };
+            Ok(AutomaticStep::EndLasting(EndLasting {
+                duration,
+                controller,
+                from_earlier_turns: *from_earlier_turns,
+            }))
         }
         AutomaticStepDraft::SetState {
             player,

@@ -4,22 +4,25 @@
 //! Observed Action of each shape round-trip; the signed 64-bit rule, the absent value and the
 //! fieldless enums have their pinned text. These tests need no ruleset. The errors are in
 //! `observed_errors.rs`; the golden files, `translate_action` and the engine's own Observed Steps
-//! are in `crates/tcg-loader/tests/golden_observed_steps.rs`.
+//! are in `crates/tcg-loader/tests/golden_observed_steps.rs`. Ticket [75] (#194, ADR-0086) adds the
+//! Lasting Effects: their two Observed Events and the member `lasting_effects` of an Observed
+//! GameState, written last and only when there is one.
 
 #[path = "common/observed_vocabulary.rs"]
 mod vocabulary;
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    ConcealedCard, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedArgument,
-    ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState, ObservedGameStateParts,
-    ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedStep, ObservedZone,
-    TakenAction, TakenArgument, TerminalOutcome, Viewer, VisibleCard,
+    ActiveChange, ConcealedCard, DecisionKind, Loss, ObservedAction, ObservedAnswer,
+    ObservedArgument, ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState,
+    ObservedGameStateParts, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
+    ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument, TerminalOutcome,
+    Viewer, VisibleCard,
 };
 use tcg_engine::player::{PlayerId, PlayerOrder};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId,
-    StateName, WinConditionId, ZoneId,
+    ActionId, CardTypeId, DurationId, Face, FieldName, FieldValue, ParamName, PhaseId,
+    PlayerStateId, ProhibitionId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_wire::{
@@ -92,7 +95,33 @@ fn opening_state(who: u32) -> ObservedGameState {
             VisibleCard::new(h(1), p(0), CardId::new("tide_mage"), counters(0), Face::Up),
         ],
         concealed: Vec::new(),
+        lasting_effects: Vec::new(),
     })
+}
+
+/// One Lasting Effect of each kind: a modifier and a prohibition.
+fn lasting_effects() -> Vec<ObservedLastingEffect> {
+    vec![
+        ObservedLastingEffect {
+            card: h(1),
+            controller: p(0),
+            duration: DurationId::new("turn"),
+            change: ActiveChange::Modify {
+                field: FieldName::new("power"),
+                amount: i64::MIN,
+            },
+            turn: TurnNumber::new(3).expect("a Turn Number"),
+        },
+        ObservedLastingEffect {
+            card: h(3),
+            controller: p(1),
+            duration: DurationId::new("opponents_next_turn"),
+            change: ActiveChange::Prohibit {
+                prohibition: ProhibitionId::new("attack"),
+            },
+            turn: TurnNumber::new(u32::MAX).expect("a Turn Number"),
+        },
+    ]
 }
 
 fn stack_items() -> Vec<ObservedStackItem> {
@@ -209,6 +238,7 @@ fn mid_game_state() -> ObservedGameState {
             CardTypeId::new("monster"),
             counters(i64::MAX),
         )],
+        lasting_effects: Vec::new(),
     })
 }
 
@@ -281,11 +311,13 @@ fn variant(event: &ObservedEvent) -> (usize, &'static str) {
         ObservedEvent::ItemResolved { .. } => (25, "item_resolved"),
         ObservedEvent::ItemFizzled { .. } => (26, "item_fizzled"),
         ObservedEvent::OpeningItemRebound { .. } => (27, "opening_item_rebound"),
+        ObservedEvent::LastingEffectBegan { .. } => (28, "lasting_effect_began"),
+        ObservedEvent::LastingEffectEnded { .. } => (29, "lasting_effect_ended"),
     }
 }
 
 /// How many variants `ObservedEvent` has: the largest index of `variant`, plus one.
-const VARIANTS: usize = 28;
+const VARIANTS: usize = 30;
 
 /// A text that needs escaping: quotes, a backslash, a line break, a tab, a control character and
 /// characters beyond ASCII.
@@ -446,6 +478,12 @@ fn every_observed_event() -> Vec<ObservedEvent> {
             param: ParamName::new("target"),
             card: h(4),
             zone: z("field"),
+        },
+        ObservedEvent::LastingEffectBegan {
+            effect: lasting_effects().remove(0),
+        },
+        ObservedEvent::LastingEffectEnded {
+            effect: lasting_effects().remove(1),
         },
     ]
 }
@@ -635,6 +673,45 @@ fn the_viewer_of_the_state_is_the_viewer_of_the_step() {
     );
 }
 
+// ---- Lasting Effects
+
+#[test]
+fn an_observed_game_state_with_lasting_effects_round_trips() {
+    let mut parts = mid_game_state().to_parts();
+    parts.lasting_effects = lasting_effects();
+    let state = ObservedGameState::from_parts(parts);
+    assert_eq!(state.lasting_effects(), lasting_effects());
+
+    let text = assert_round_trips(&step_of(state, Vec::new()));
+    for written in [
+        "\"lasting_effects\": [",
+        "\"duration\": \"opponents_next_turn\"",
+        "\"kind\": \"modify\"",
+        "\"field\": \"power\"",
+        "\"amount\": \"-9223372036854775808\"",
+        "\"kind\": \"prohibit\"",
+        "\"prohibition\": \"attack\"",
+    ] {
+        assert!(text.contains(written), "{written}:\n{text}");
+    }
+    // The member is the last one of the Observed GameState.
+    let at = |key: &str| text.find(&format!("\"{key}\"")).expect(key);
+    assert!(at("cards") < at("lasting_effects"));
+    assert!(at("concealed") < at("lasting_effects"));
+}
+
+#[test]
+fn a_state_without_lasting_effects_is_written_as_before() {
+    let step = step_of(mid_game_state(), Vec::new());
+    let text = assert_round_trips(&step);
+    assert!(
+        !text.contains("lasting"),
+        "no member when there is none:\n{text}"
+    );
+    let read = read_observed_step(&text).expect("reads").state;
+    assert!(read.lasting_effects().is_empty());
+}
+
 // ---- the Observed Step
 
 #[test]
@@ -664,6 +741,7 @@ fn an_observed_step_is_written_in_the_canonical_layout() {
             Face::Up,
         )],
         concealed: Vec::new(),
+        lasting_effects: Vec::new(),
     });
     let step = ObservedStep {
         viewer: viewer(0),

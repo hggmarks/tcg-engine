@@ -1201,7 +1201,7 @@ fn a_registry_row_names_the_test_files_it_cites() {
 /// the registry names that read a source or doc text. The check below asserts that the checks it
 /// detects are these and no others, so it cannot pass for finding nothing (the lesson of PR #155)
 /// and a new check is added here on purpose.
-const KNOWN_SOURCE_TEXT_CHECKS: [&str; 24] = [
+const KNOWN_SOURCE_TEXT_CHECKS: [&str; 25] = [
     "every_amended_adr_carries_its_back_link",
     "every_back_link_is_named_in_its_amenders_amends_sentence",
     "every_existing_adr_keeps_the_text_of_its_lines",
@@ -1226,6 +1226,7 @@ const KNOWN_SOURCE_TEXT_CHECKS: [&str; 24] = [
     "every_adr_from_the_cutoff_with_an_amends_sentence_lists_its_amended_phrases",
     "every_loader_test_file_that_creates_a_game_checks_liveness",
     "the_conformance_table_of_the_leader_ruleset_is_well_formed",
+    "the_current_ruleset_documents_name_no_other_version",
 ];
 
 #[test]

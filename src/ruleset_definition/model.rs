@@ -53,6 +53,14 @@ id_type!(
     ParamName
 );
 id_type!(
+    /// The identity of a Duration, unique among the ruleset's `durations` (ADR-0086).
+    DurationId
+);
+id_type!(
+    /// The identity of a Prohibition, unique among the ruleset's `prohibitions` (ADR-0086).
+    ProhibitionId
+);
+id_type!(
     /// The identity of a win condition, unique among the win conditions. It is the reason a Player
     /// lost.
     WinConditionId
@@ -73,6 +81,8 @@ pub struct RulesetDefinition {
     pub(super) turn: Option<TurnStructure>,
     pub(super) win_conditions: Vec<WinCondition>,
     pub(super) effects_active_zones: Vec<ZoneId>,
+    pub(super) durations: Vec<DurationId>,
+    pub(super) prohibitions: Vec<ProhibitionId>,
 }
 
 impl RulesetDefinition {
@@ -174,6 +184,18 @@ impl RulesetDefinition {
     /// Whether `zone` is one of the Active Zones (ADR-0075).
     pub fn is_effects_active_zone(&self, zone: &ZoneId) -> bool {
         self.effects_active_zones.contains(zone)
+    }
+
+    /// The Durations in declared order; empty when the ruleset declares none (ADR-0086). The engine
+    /// gives a Duration no meaning of its own: an `end_lasting` says where one ends.
+    pub fn durations(&self) -> &[DurationId] {
+        &self.durations
+    }
+
+    /// The Prohibitions in declared order; empty when the ruleset declares none (ADR-0086). The
+    /// engine gives a Prohibition no meaning of its own: the ruleset reads it where it applies.
+    pub fn prohibitions(&self) -> &[ProhibitionId] {
+        &self.prohibitions
     }
 }
 
@@ -668,6 +690,11 @@ pub enum Expression {
     /// Holds while a Turn is in progress and the Active Player is the owner of `self` (ADR-0075).
     /// Bool; a Card Effect's only.
     OwnTurn,
+    /// Holds when a Lasting Effect forbids `prohibition` to the card (ADR-0086). Bool.
+    Prohibited {
+        card: CardRef,
+        prohibition: ProhibitionId,
+    },
 }
 
 /// `{ count: { zone, player } }`: the number of cards in the zone of one Player, derived from the
@@ -875,6 +902,50 @@ pub enum Effect {
         state: PlayerStateId,
         amount: Amount,
     },
+    /// Begins a Lasting Effect on `card` that lasts `duration` (ADR-0086). Its controller is the
+    /// acting Player of an action or the owner of `self` in a Card Effect.
+    Lasting {
+        card: CardRef,
+        duration: DurationId,
+        change: LastingChange,
+    },
+    /// Ends the Lasting Effects that match (ADR-0086). Not in a Card Effect.
+    EndLasting(EndLasting),
+}
+
+/// What a Lasting Effect does to its card while it lasts (ADR-0086).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LastingChange {
+    /// Adds `amount` to the derived value of the int field `field`. The amount is evaluated once,
+    /// when the effect begins; an amount of 0 begins nothing.
+    Modify { field: FieldName, amount: Amount },
+    /// Forbids `prohibition` to the card.
+    Prohibit(ProhibitionId),
+}
+
+/// An `end_lasting` (ADR-0086): ends each Lasting Effect of `duration` whose controller is the
+/// selected Player, in the order they began. With `from_earlier_turns`, only those that began in an
+/// earlier Turn than the current one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndLasting {
+    pub(super) duration: DurationId,
+    pub(super) controller: EffectPlayer,
+    pub(super) from_earlier_turns: bool,
+}
+
+impl EndLasting {
+    pub fn duration(&self) -> &DurationId {
+        &self.duration
+    }
+
+    /// `active` or `opponent`: a loaded `end_lasting` never holds `controller`.
+    pub fn controller(&self) -> EffectPlayer {
+        self.controller
+    }
+
+    pub fn from_earlier_turns(&self) -> bool {
+        self.from_earlier_turns
+    }
 }
 
 /// What an `add_state` of an action, a cost or a Card Effect adds: an int [`Expression`], evaluated
@@ -1001,11 +1072,15 @@ pub enum Condition {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AutomaticStep {
     /// Sets `tapped` to false on every card of the listed zones of each selected Player whose card
-    /// type declares it.
+    /// type declares it, except a card a Lasting Effect forbids `unless_prohibited` (ADR-0086).
     Untap {
         player: PlayerSelector,
         zones: Vec<ZoneId>,
+        unless_prohibited: Option<ProhibitionId>,
     },
+    /// Ends the Lasting Effects that match (ADR-0086). Its `opponent` is the opponent of the Active
+    /// Player.
+    EndLasting(EndLasting),
     /// Sets `state` to `value` on every card of `zone` of each selected Player whose card type
     /// declares it.
     SetState {

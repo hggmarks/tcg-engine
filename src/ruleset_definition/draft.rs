@@ -25,6 +25,10 @@ pub struct RulesetDraft {
     pub win_conditions: Vec<WinConditionDraft>,
     /// The `effects` block. `None` declares no Active Zone: no Card Effect is ever active.
     pub effects: Option<EffectsDraft>,
+    /// The Duration ids, in order. Empty means none (ADR-0086).
+    pub durations: Vec<String>,
+    /// The Prohibition ids, in order. Empty means none (ADR-0086).
+    pub prohibitions: Vec<String>,
 }
 
 /// The `effects` block of the ruleset file (ADR-0023, ADR-0024, ADR-0075). Exactly one of the two
@@ -239,6 +243,11 @@ pub enum ExpressionDraft {
     FirstTurn,
     /// `own_turn: {}` (ADR-0075).
     OwnTurn,
+    /// `prohibited: [<card ref>, <prohibition id>]` (ADR-0086).
+    Prohibited {
+        card: RefDraft,
+        prohibition: String,
+    },
 }
 
 /// The text of a ref, such as `card` or `card.cost`; the engine parses it.
@@ -356,6 +365,30 @@ pub enum EffectDraft {
         decider: String,
         param: ParamDraft,
     },
+    /// `lasting: { card, duration, modify | prohibit }` (ADR-0086).
+    Lasting {
+        card: RefDraft,
+        duration: String,
+        change: LastingChangeDraft,
+    },
+    /// `end_lasting: { duration, controller, from_earlier_turns? }` (ADR-0086).
+    EndLasting {
+        duration: String,
+        controller: String,
+        from_earlier_turns: bool,
+    },
+}
+
+/// The change of a `lasting` effect: exactly one of `modify` and `prohibit` (ADR-0086).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LastingChangeDraft {
+    /// `modify: { field, amount }`.
+    Modify {
+        field: String,
+        amount: ExpressionDraft,
+    },
+    /// `prohibit: <prohibition id>`.
+    Prohibit(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -383,6 +416,14 @@ pub enum AutomaticStepDraft {
     Untap {
         player: String,
         zones: Vec<String>,
+        /// `unless_prohibited: <prohibition id>` (ADR-0086).
+        unless_prohibited: Option<String>,
+    },
+    /// `end_lasting: { duration, controller, from_earlier_turns? }` (ADR-0086).
+    EndLasting {
+        duration: String,
+        controller: String,
+        from_earlier_turns: bool,
     },
     SetState {
         player: String,

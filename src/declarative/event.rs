@@ -2,6 +2,7 @@
 //! know nothing about any particular game (ADR-0010).
 
 use super::decision::{Answer, DecisionKind, PausedResolution};
+use super::lasting::LastingEffect;
 use super::stack::StackItem;
 use super::state::{CardInstanceId, Loss};
 use crate::card_catalog::CardId;
@@ -109,6 +110,11 @@ pub enum Event {
     /// Event of the trace of a Pass, in the place of `ItemResolved`, and nothing of the item's
     /// effects happens. Applying it pops the item, which must be the top one and must Fizzle.
     ItemFizzled { item: StackItem },
+    /// A Lasting Effect began (ADR-0086). Applying it appends it to the Lasting Effects.
+    LastingEffectBegan { effect: LastingEffect },
+    /// A Lasting Effect ended (ADR-0086). Applying it removes the first equal one. A card that
+    /// changes zone loses its Lasting Effects with the move, without this Event.
+    LastingEffectEnded { effect: LastingEffect },
     /// The Opening Item's Bound Card for `param` was replaced by `card`, in `zone` (ADR-0074): the
     /// effect `rebind` emits it with the card's current zone, in the trace of the Pass that resolved
     /// the item holding the effect. Applying it replaces the Bound Card in place, not `left`; the

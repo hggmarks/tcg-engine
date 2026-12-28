@@ -19,14 +19,14 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, BoundCard, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
-    GameState, Rejection, StackItem, StackSource, Viewer,
+    Action, ActiveChange, Answer, Argument, BoundCard, CardInstanceId, DecisionKind,
+    DeclarativeRuleset, Event, GameState, LastingEffect, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, FieldName, FieldValue, ParamName, PlayerStateId, StateName, ZoneId,
+    ActionId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, StateName, ZoneId,
 };
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
@@ -109,8 +109,9 @@ fn block(seat: u32, blocker: CardInstanceId) -> Action {
     declared(seat, "block", &[blocker])
 }
 
-fn counter(seat: u32, card: CardInstanceId) -> Action {
-    declared(seat, "counter", &[card])
+/// `seat` counters with `card`, which helps its Leader or Character `helped`.
+fn counter(seat: u32, card: CardInstanceId, helped: CardInstanceId) -> Action {
+    declared(seat, "counter", &[card, helped])
 }
 
 fn pass_turn(seat: u32) -> Action {
@@ -206,11 +207,15 @@ fn block_item(seat: u32, blocker: CardInstanceId) -> StackItem {
     }
 }
 
-fn counter_item(seat: u32, card: CardInstanceId) -> StackItem {
+/// The Stack Item of `seat`'s counter with `card`, helping its Leader `helped`.
+fn counter_item(seat: u32, card: CardInstanceId, helped: CardInstanceId) -> StackItem {
     StackItem {
         controller: p(seat),
         source: StackSource::Action(ActionId::new("counter")),
-        bound: vec![bound("card", card, "trash")],
+        bound: vec![
+            bound("card", card, "trash"),
+            bound("helped", helped, "leader_area"),
+        ],
     }
 }
 
@@ -807,18 +812,29 @@ fn a_counter_from_the_hand_does_not_fire_a_when_ko_d_ability() {
     // Hand to Trash is a `CardMoved`, but not from the Character area: the beetle's
     // `moved: { from: character_area, to: trash }` does not match.
     assert_eq!(
-        game.act(counter(1, beetle)),
+        game.act(counter(1, beetle, brisel)),
         vec![
             moved(beetle, 1, "hand", "trash"),
             battle_became(0, "block_step_over", FieldValue::Bool(true)),
-            pushed(counter_item(1, beetle))
+            pushed(counter_item(1, beetle, brisel))
         ]
     );
     assert_eq!(
         game.act(pass(0)),
         vec![
-            resolved(counter_item(1, beetle)),
-            battle_became(0, "battle_bonus", FieldValue::Int(2000)),
+            resolved(counter_item(1, beetle, brisel)),
+            Event::LastingEffectBegan {
+                effect: LastingEffect {
+                    card: brisel,
+                    controller: p(1),
+                    duration: DurationId::new("battle"),
+                    change: ActiveChange::Modify {
+                        field: FieldName::new("power"),
+                        amount: 2000,
+                    },
+                    turn: game.state.turn_number().expect("a Turn is in progress"),
+                },
+            },
         ]
     );
     assert_eq!(game.zone(1, "cost_area"), don_before);

@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use tcg_engine::declarative::{
-    DeclarativeRuleset, ObservedAction, ObservedAnswer, ObservedArgument, ObservedCard,
-    ObservedEvent, ObservedStackItem, ObservedStackSource, ObservedStep, ObservedZone, TakenAction,
-    TakenArgument,
+    ActiveChange, DeclarativeRuleset, ObservedAction, ObservedAnswer, ObservedArgument,
+    ObservedCard, ObservedEvent, ObservedGameStateParts, ObservedStackItem, ObservedStackSource,
+    ObservedStep, ObservedZone, TakenAction, TakenArgument,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::FieldValue;
@@ -30,8 +30,9 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 /// The most Actions of the Human Seat in one Game, so that a driver fails instead of hanging.
 const STEP_CAP: usize = 2_000;
 
-/// The Seeds of the tests that play whole Games.
-const GAME_SEEDS: Range<u64> = 0..10;
+/// The Seeds of the tests that play whole Games: ten from 30, where the policy returns a Character of
+/// the other Player to their Hand out of sight (ADR-0087).
+const GAME_SEEDS: Range<u64> = 30..40;
 
 /// The Seeds [`find`] looks through for a situation.
 const SEARCH_SEEDS: Range<u64> = 0..100;
@@ -203,18 +204,17 @@ fn attack_power(step: &ObservedStep, card: ObservedCard) -> i64 {
     derived(step, card, "power") + given
 }
 
-fn battle_bonus(step: &ObservedStep, player: PlayerId) -> i64 {
-    let value = step
-        .state
-        .player_state(player)
-        .expect("a Player")
+/// The power the Lasting Effects of this battle give `card` (ADR-0087): what counters added to it.
+fn battle_power(step: &ObservedStep, card: ObservedCard) -> i64 {
+    step.state
+        .lasting_effects()
         .iter()
-        .find(|(state, _)| state.as_str() == "battle_bonus")
-        .map(|(_, value)| value);
-    let Some(FieldValue::Int(bonus)) = value else {
-        panic!("`battle_bonus` is an int")
-    };
-    *bonus
+        .filter(|effect| effect.card == card && effect.duration.as_str() == "battle")
+        .map(|effect| match &effect.change {
+            ActiveChange::Modify { amount, .. } => *amount,
+            ActiveChange::Prohibit { .. } => 0,
+        })
+        .sum()
 }
 
 fn is_the_action(item: &ObservedStackItem, id: &str) -> bool {
@@ -389,6 +389,33 @@ fn the_human_seat_answers_an_attack_with_a_block() {
     }
 }
 
+/// The listed `counter` Actions of `human` that help their own Leader, each with the card countered
+/// with.
+fn counters_for_the_leader(
+    step: &ObservedStep,
+    human: PlayerId,
+) -> Vec<(ObservedAction, ObservedCard)> {
+    let leader = leader_of(step, human);
+    step.legal_actions
+        .iter()
+        .filter_map(|action| match action {
+            ObservedAction::Declared {
+                action: declared,
+                arguments,
+                ..
+            } if declared.as_str() == "counter" => match arguments.as_slice() {
+                [ObservedArgument::Card(card), ObservedArgument::Card(helped)]
+                    if *helped == leader =>
+                {
+                    Some((action.clone(), *card))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn the_human_seat_answers_an_attack_with_a_counter() {
     let human = PlayerId(0);
@@ -400,9 +427,11 @@ fn the_human_seat_answers_an_attack_with_a_counter() {
     ) -> Option<(ObservedAction, ObservedCard)> {
         let attacker = winning_attack_on_the_leader(step, human)?;
         let defending = derived(step, leader_of(step, human), "power");
-        listed(step, "counter").into_iter().find(|(_, card)| {
-            attack_power(step, attacker) < defending + derived(step, *card, "counter")
-        })
+        counters_for_the_leader(step, human)
+            .into_iter()
+            .find(|(_, card)| {
+                attack_power(step, attacker) < defending + derived(step, *card, "counter")
+            })
     }
     let (mut local, decision) = find(human.0, &|step| stopping_counter(step, human).is_some());
     let (counter, card) = stopping_counter(&decision, human).expect("a counter");
@@ -411,13 +440,27 @@ fn the_human_seat_answers_an_attack_with_a_counter() {
 
     let steps = act(&mut local, &counter);
     let played = &steps[0];
-    assert!(took(played, human, "counter", card), "{played:?}");
+    assert!(
+        matches!(
+            &played.taken,
+            Some(TakenAction::Declared { player, action, arguments })
+                if *player == human
+                    && action.as_str() == "counter"
+                    && arguments.as_slice()
+                        == [
+                            TakenArgument::Card(card),
+                            TakenArgument::Card(leader_of(played, human)),
+                        ]
+        ),
+        "{played:?}"
+    );
     assert!(cards_in(played, human, "trash").contains(&card));
     assert!(!cards_in(played, human, "hand").contains(&card));
     assert_eq!(count(played, human, "hand"), hand - 1);
 
     let resolved = step_of_the_pass_of(&steps, attacker_player);
-    assert_eq!(battle_bonus(resolved, attacker_player), value);
+    let leader = leader_of(resolved, human);
+    assert_eq!(battle_power(resolved, leader), value);
 
     let before = steps.last().expect("a step");
     assert!(lone_attack_on(before, human).is_some());
@@ -429,7 +472,7 @@ fn the_human_seat_answers_an_attack_with_a_counter() {
     assert!(after.state.stack().is_empty());
     assert_eq!(count(after, human, "life_area"), life);
     assert_eq!(count(after, human, "hand"), hand);
-    assert_eq!(battle_bonus(after, attacker_player), 0);
+    assert_eq!(battle_power(after, leader), 0);
 }
 
 #[test]
@@ -605,6 +648,24 @@ fn named_card(argument: TakenArgument) -> ObservedCard {
 /// Card, but for one: the card an Answer chose that the step's events moved out of sight, a
 /// Character `harbor_crane` returned to the other Player's Hand (ADR-0083).
 fn assert_only_visible_cards_are_named(step: &ObservedStep) {
+    // Every member of the Observed GameState is named here with no `..`, so that a new one does not
+    // compile until this check says whether it names a card (guardrail #222).
+    let ObservedGameStateParts {
+        viewer: _,
+        player_order: _,
+        active_player: _,
+        turn_number: _,
+        phase: _,
+        outcome: _,
+        // A Pending Decision names no card.
+        pending: _,
+        stack: _,
+        player_state: _,
+        zones: _,
+        cards: _,
+        concealed: _,
+        lasting_effects,
+    } = step.state.to_parts();
     let mut in_seen_zones = BTreeSet::new();
     for &player in step.state.players() {
         for zone in step.state.zones(player).expect("a Player") {
@@ -651,6 +712,7 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
         Some(TakenAction::Answer { .. } | TakenAction::Pass { .. }) | None => {}
     }
     named.extend(step.derived_reads.iter().map(|(card, _, _)| *card));
+    named.extend(lasting_effects.iter().map(|effect| effect.card));
     for item in step.state.stack() {
         named.extend(item.bound.iter().filter_map(|bound| bound.card));
         if let ObservedStackSource::Ability { card, .. } = &item.source {

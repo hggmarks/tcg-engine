@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-use super::observed_state::{ObservedGameState, ObservedStackItem};
+use super::observed_state::{ObservedGameState, ObservedLastingEffect, ObservedStackItem};
 use super::viewer::ObservedCard;
 use crate::card_catalog::CardId;
 use crate::declarative::decision::DecisionKind;
@@ -150,6 +150,12 @@ pub enum ObservedEvent {
         state: StateName,
         value: FieldValue,
     },
+    /// A Lasting Effect began on a card the Viewer sees (ADR-0086). On a card the Viewer cannot
+    /// see it produces no Observed Event.
+    LastingEffectBegan { effect: ObservedLastingEffect },
+    /// A Lasting Effect of a card the Viewer sees ended (ADR-0086). A card that moves loses its
+    /// Lasting Effects with the move, without this Event.
+    LastingEffectEnded { effect: ObservedLastingEffect },
     /// A Player state of a Player changed. Player state is fully public (ADR-0041): every Viewer
     /// sees every Player's state, so the Event is observed in full.
     PlayerStateChanged {

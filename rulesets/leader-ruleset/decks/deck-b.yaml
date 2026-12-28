@@ -9,6 +9,9 @@
 # Version 8 (ADR-0085) swaps two copies of `thistle_fox` and one each of `dusk_moth`, `ember_ox`, `cinder_wyrm`,
 # `hollow_titan`, `lantern_newt` and `pebble_imp` for two each of `mist_adder`, `cinder_shrike`, `dune_jackal` and
 # `twin_boar`.
+# Version 9 (ADR-0087) swaps the last copies of `reed_heron`, `briar_stag`, `mist_lynx`, `ridge_bear` and
+# `thunder_roc` and one each of `dusk_moth` and `glacier_elk` for two each of `null_sage`, `hush_moth`, `frost_binder`
+# and `cairn_wisp`.
 
 inputs:
   - input: leader
@@ -17,19 +20,14 @@ inputs:
   - input: main_deck
     cards:
       - { card: pebble_imp,    count: 2 }
-      - { card: dusk_moth,     count: 2 }
+      - { card: dusk_moth,     count: 1 }
       - { card: tinker_mole,   count: 2 }
-      - { card: reed_heron,    count: 1 }
       - { card: lantern_newt,  count: 1 }
-      - { card: briar_stag,    count: 1 }
       - { card: rune_scribe,   count: 2 }
       - { card: quartz_golem,  count: 2 }
-      - { card: mist_lynx,     count: 1 }
-      - { card: ridge_bear,    count: 1 }
+      - { card: glacier_elk,   count: 1 }
       - { card: ember_ox,      count: 1 }
-      - { card: glacier_elk,   count: 2 }
       - { card: cinder_wyrm,   count: 1 }
-      - { card: thunder_roc,   count: 2 }
       - { card: hollow_titan,  count: 1 }
       - { card: spark_hound,   count: 2 }
       - { card: herald_finch,  count: 2 }
@@ -45,6 +43,10 @@ inputs:
       - { card: cinder_shrike, count: 2 }
       - { card: dune_jackal,   count: 2 }
       - { card: twin_boar,     count: 2 }
+      - { card: null_sage,     count: 2 }
+      - { card: hush_moth,     count: 2 }
+      - { card: frost_binder,  count: 2 }
+      - { card: cairn_wisp,    count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

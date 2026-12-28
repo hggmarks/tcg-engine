@@ -25,13 +25,13 @@ use leader_scene::{activate, declared, moved, p, play, set, zone, Game};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, BoundCard, CardInstanceId, DeclarativeRuleset, Event, Loss, ObservedEvent, Rejection,
-    StackItem, StackSource, Viewer,
+    Action, ActiveChange, BoundCard, CardInstanceId, DeclarativeRuleset, Event, LastingEffect,
+    Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, FieldValue, ParamName, PlayerStateId, WinConditionId,
+    ActionId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, WinConditionId,
 };
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
@@ -95,8 +95,9 @@ fn block(blocker: CardInstanceId) -> Action {
     declared(1, "block", &[blocker])
 }
 
-fn counter(card: CardInstanceId) -> Action {
-    declared(1, "counter", &[card])
+/// Seat 1 counters with `card`, which helps its Leader or Character `helped`.
+fn counter(card: CardInstanceId, helped: CardInstanceId) -> Action {
+    declared(1, "counter", &[card, helped])
 }
 
 fn pass(seat: u32) -> Action {
@@ -142,12 +143,16 @@ fn attack_item(attacker: CardInstanceId, target: CardInstanceId, target_zone: &s
     }
 }
 
-/// The Stack Item of seat 1's counter with `card`, which the cost moved to the trash.
-fn counter_item(card: CardInstanceId) -> StackItem {
+/// The Stack Item of seat 1's counter with `card`, which the cost moved to the trash, helping its
+/// Leader `helped`.
+fn counter_item(card: CardInstanceId, helped: CardInstanceId) -> StackItem {
     StackItem {
         controller: p(1),
         source: StackSource::Action(ActionId::new("counter")),
-        bound: vec![bound("card", card, "trash")],
+        bound: vec![
+            bound("card", card, "trash"),
+            bound("helped", helped, "leader_area"),
+        ],
     }
 }
 
@@ -363,7 +368,7 @@ fn a_double_attack_that_loses_the_comparison_or_hits_a_character_moves_no_life_c
     // The comparison is lost: 6000 against the Leader's 5000 and a counter of 2000.
     let mut failed = start.clone();
     failed.act(attack(0, boar, leader));
-    failed.act(counter(imp));
+    failed.act(counter(imp, leader));
     failed.act(pass(0));
     failed.act(pass(1));
 
@@ -552,7 +557,10 @@ fn an_unblockable_attack_cannot_be_blocked_and_can_be_countered() {
     assert_eq!(game.state.priority(), Some(p(1)));
     assert_eq!(game.value(golem, "tapped"), FieldValue::Bool(false));
     assert_eq!(game.listed("block"), []);
-    assert_eq!(game.legal(), vec![pass(1), counter(imp)]);
+    assert_eq!(
+        game.legal(),
+        vec![pass(1), counter(imp, leader), counter(imp, golem)]
+    );
     game.assert_refused(
         &block(golem),
         Rejection::WhereConditionNotMet {
@@ -568,11 +576,11 @@ fn an_unblockable_attack_cannot_be_blocked_and_can_be_countered() {
         .contains(&moved(top, 1, "life_area", "hand")));
 
     assert_eq!(
-        game.act(counter(imp)),
+        game.act(counter(imp, leader)),
         vec![
             moved(imp, 1, "hand", "trash"),
             Event::ItemPushed {
-                item: counter_item(imp),
+                item: counter_item(imp, leader),
             },
         ]
     );
@@ -581,7 +589,18 @@ fn an_unblockable_attack_cannot_be_blocked_and_can_be_countered() {
         game.act(pass(1)),
         vec![
             hit_resolves(adder, leader),
-            battle("battle_bonus", FieldValue::Int(0)),
+            Event::LastingEffectEnded {
+                effect: LastingEffect {
+                    card: leader,
+                    controller: p(1),
+                    duration: DurationId::new("battle"),
+                    change: ActiveChange::Modify {
+                        field: FieldName::new("power"),
+                        amount: 2000,
+                    },
+                    turn: game.state.turn_number().expect("a Turn is in progress"),
+                },
+            },
             battle("block_step_over", FieldValue::Bool(false)),
             battle_cleared(),
         ]
