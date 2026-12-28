@@ -408,6 +408,16 @@ fn observed_began(events: &[ObservedEvent]) -> Vec<ObservedLastingEffect> {
         .collect()
 }
 
+fn observed_ended(events: &[ObservedEvent]) -> Vec<ObservedLastingEffect> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            ObservedEvent::LastingEffectEnded { effect } => Some(effect.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 // ---- beginning
 
 #[test]
@@ -706,6 +716,17 @@ fn a_card_the_viewer_does_not_see_gives_no_observed_event_and_no_entry() {
     let other = opponent.act_followed(1, declared(0, "boost_hand", &[alpha]));
     assert_eq!(observed_began(&other.events), []);
     assert_eq!(other.state.lasting_effects(), []);
+
+    // To its end: the opponent gets no Observed Event of it, the owner exactly one.
+    let end_turn = declared(0, "end_turn", &[]);
+    let owner = game.act_followed(0, end_turn.clone());
+    assert_eq!(observed_ended(&owner.events).len(), 1);
+    assert_eq!(owner.state.lasting_effects(), []);
+
+    let other = opponent.act_followed(1, end_turn);
+    assert_eq!(observed_ended(&other.events), []);
+    assert_eq!(other.state.lasting_effects(), []);
+    assert_eq!(game.state.lasting_effects(), []);
 }
 
 #[test]

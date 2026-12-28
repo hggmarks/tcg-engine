@@ -550,6 +550,34 @@ fn a_relabelling_reshuffles_a_shuffle_carried_in_a_paused_resolution() {
 }
 
 #[test]
+fn the_relabelling_maps_the_card_of_a_lasting_effect() {
+    use tcg_engine::declarative::{ActiveChange, LastingEffect};
+    use tcg_engine::ruleset_definition::{DurationId, ProhibitionId};
+    use tcg_engine::turn::TurnNumber;
+
+    let effect = |card: u32| LastingEffect {
+        card: id(card),
+        controller: PlayerId(0),
+        duration: DurationId::new("turn"),
+        change: ActiveChange::Prohibit {
+            prohibition: ProhibitionId::new("attack"),
+        },
+        turn: TurnNumber::new(1).expect("a Turn Number is at least 1"),
+    };
+    let began = |card: u32| Event::LastingEffectBegan {
+        effect: effect(card),
+    };
+    let ended = |card: u32| Event::LastingEffectEnded {
+        effect: effect(card),
+    };
+    let mut events = [began(1), ended(2)];
+    for event in &mut events {
+        super::relabel_ids(event, &|card| id(card.0 + 10));
+    }
+    assert_eq!(events, [began(11), ended(12)]);
+}
+
+#[test]
 fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
     use tcg_engine::declarative::{
         Answer, BoundName, DecisionKind, EffectPath, PausedResolution, QueuedTrigger,

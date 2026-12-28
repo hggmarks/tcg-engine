@@ -1209,26 +1209,33 @@ fn area_limit_failure(state: &tcg_engine::declarative::GameState) -> Option<Stri
     None
 }
 
-/// `area_limit_failure` over every GameState of one Game: the Empty GameState with the Events applied
-/// one by one, judged after each `CardMoved` into a limited area, the only way a count grows.
-fn area_limit_failures(game: &SelfPlayGame) -> Vec<String> {
+/// `area_limit_failure` and `lasting_effect_failure` over the GameStates of one Game, in one walk:
+/// the Empty GameState with the Events applied one by one. The area limits are judged after each
+/// `CardMoved` into a limited area, the only way a count grows, and at the end; the Lasting Effects
+/// after the creation and after every Action. Each Invariant gives its first failure.
+fn state_walk_failures(game: &SelfPlayGame) -> Vec<String> {
     let mut state = game.creation.empty.clone();
-    let events = std::iter::once(game.creation.opening.trace.events())
-        .chain(game.traces.iter().map(|trace| trace.events()))
-        .flatten();
-    for event in events {
-        state
-            .apply(event)
-            .expect("the Event of a played Game applies");
-        let enters = matches!(event, Event::CardMoved { to, .. }
-            if AREA_LIMITS.iter().any(|(area, _)| to.as_str() == *area));
-        if enters {
-            if let Some(failure) = area_limit_failure(&state) {
-                return vec![failure];
+    let mut area = None;
+    let mut lasting = None;
+    let traces = std::iter::once(game.creation.opening.trace.events())
+        .chain(game.traces.iter().map(|trace| trace.events()));
+    for events in traces {
+        for event in events {
+            state
+                .apply(event)
+                .expect("the Event of a played Game applies");
+            let enters = matches!(event, Event::CardMoved { to, .. }
+                if AREA_LIMITS.iter().any(|(limited, _)| to.as_str() == *limited));
+            if enters {
+                area = area.or_else(|| area_limit_failure(&state));
             }
         }
+        lasting = lasting.or_else(|| lasting_effect_failure(&state));
     }
-    area_limit_failure(&state).into_iter().collect()
+    area.or_else(|| area_limit_failure(&state))
+        .into_iter()
+        .chain(lasting)
+        .collect()
 }
 
 #[test]
@@ -1444,25 +1451,6 @@ fn lasting_effect_failure(state: &GameState) -> Option<String> {
     None
 }
 
-/// `lasting_effect_failure` over the GameState after the creation and after every Action of one
-/// Game: the Empty GameState with the Events applied.
-fn lasting_effect_failures(game: &SelfPlayGame) -> Vec<String> {
-    let mut state = game.creation.empty.clone();
-    let traces = std::iter::once(game.creation.opening.trace.events())
-        .chain(game.traces.iter().map(|trace| trace.events()));
-    for events in traces {
-        for event in events {
-            state
-                .apply(event)
-                .expect("the Event of a played Game applies");
-        }
-        if let Some(failure) = lasting_effect_failure(&state) {
-            return vec![failure];
-        }
-    }
-    Vec::new()
-}
-
 #[test]
 fn lasting_effect_failure_names_an_effect_that_outlives_its_duration() {
     let ruleset = leader();
@@ -1570,8 +1558,7 @@ pub(crate) fn leader_game_checks(
             .into_iter()
             .chain(battle_failure(game.record.actions().last(), &game.state))
             .chain(new_card_failures(ruleset, game))
-            .chain(area_limit_failures(game))
-            .chain(lasting_effect_failures(game))
+            .chain(state_walk_failures(game))
             .map(|failure| format!("seed {seed}: {failure}")),
     );
     (counts, failures)

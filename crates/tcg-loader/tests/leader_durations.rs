@@ -206,11 +206,16 @@ fn bound(param: &str, card: CardInstanceId, zone_id: &str) -> BoundCard {
     }
 }
 
-/// The resolution of seat 0's attack by a Character on the card `target` in `target_zone`.
-fn attack_resolved(attacker: CardInstanceId, target: CardInstanceId, target_zone: &str) -> Event {
+/// The resolution of `seat`'s attack by a Character on the card `target` in `target_zone`.
+fn attack_resolved(
+    seat: u32,
+    attacker: CardInstanceId,
+    target: CardInstanceId,
+    target_zone: &str,
+) -> Event {
     Event::ItemResolved {
         item: StackItem {
-            controller: p(0),
+            controller: p(seat),
             source: StackSource::Action(ActionId::new("attack")),
             bound: vec![
                 bound("attacker", attacker, "character_area"),
@@ -312,7 +317,7 @@ fn an_effect_during_this_battle_ends_as_the_battle_ends() {
     assert_eq!(
         game.act(pass(1)),
         [
-            attack_resolved(piper, leader, "leader_area"),
+            attack_resolved(0, piper, leader, "leader_area"),
             moved(life, 1, "life_area", "hand"),
             ended(&effect),
             battle(0, "attacking", false),
@@ -570,7 +575,7 @@ fn a_counter_for_the_defending_card_saves_it() {
     assert_eq!(
         game.act(pass(1)),
         [
-            attack_resolved(warden, moth, "character_area"),
+            attack_resolved(0, warden, moth, "character_area"),
             ended(&effect),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
@@ -681,8 +686,14 @@ fn a_character_that_cannot_be_ko_d_survives_a_lost_battle() {
     game.act(attack(1, titan, beetle));
     let don = game.zone(0, "cost_area");
 
-    let events = game.act(pass(0));
-    assert_eq!(events.len(), 2, "no K.O., no [On K.O.]: {events:?}");
+    // The Battle is cleared and nothing else happens: no K.O. and no [On K.O.].
+    assert_eq!(
+        game.act(pass(0)),
+        [
+            attack_resolved(1, titan, beetle, "character_area"),
+            battle(1, "attacking", false),
+        ]
+    );
     assert_eq!(game.state.zone_of(beetle), Some(&zone("character_area")));
     assert_eq!(game.value(beetle, "knocked_out"), FieldValue::Bool(false));
     assert_eq!(game.zone(0, "cost_area"), don);
@@ -698,8 +709,13 @@ fn a_character_that_cannot_be_ko_d_survives_a_ko_effect() {
     let don = game.zone(0, "cost_area");
 
     // The Card Choice still offers the beetle; the effect does nothing to it.
-    let events = game.act(answer(1, beetle));
-    assert_eq!(events.len(), 1, "only the Answer: {events:?}");
+    assert_eq!(
+        game.act(answer(1, beetle)),
+        [Event::DecisionAnswered {
+            player: p(1),
+            answer: Answer::Card(beetle),
+        }]
+    );
     assert_eq!(game.state.zone_of(beetle), Some(&zone("character_area")));
     assert_eq!(game.value(beetle, "knocked_out"), FieldValue::Bool(false));
     assert_eq!(game.value(beetle, "given_don_count"), FieldValue::Int(1));
@@ -769,6 +785,51 @@ fn a_character_that_cannot_attack_is_no_attacker() {
     game.act(pass_turn(1));
     game.act(pass_turn(0));
     assert!(game.legal().contains(&attack(1, wyrm, leader)));
+}
+
+#[test]
+fn a_rush_card_and_the_leader_that_cannot_attack_are_no_attackers() {
+    let (ruleset, decks) = real();
+    let mut game = new_game(&ruleset, &decks);
+    let target = game.bring("quartz_golem", 0, "character_area");
+    game.act(pass_turn(0));
+    // A [Rush] and a [Rush: Character] Character played this Turn, and the Leader: each attacks by
+    // another alternative of the attack's `attacker`.
+    let hound = game.bring("spark_hound", 1, "character_area");
+    let jackal = game.bring("dune_jackal", 1, "character_area");
+    game.arrange(vec![
+        set(hound, "recently_played", true),
+        set(jackal, "recently_played", true),
+    ]);
+    game.rest(target);
+    let leader = game.leader(1);
+
+    for attacker in [hound, jackal, leader] {
+        let action = attack(1, attacker, target);
+        assert!(game.legal().contains(&action), "{attacker:?} may attack");
+        let mut held = game.clone();
+        held.arrange(vec![began(&lasting(
+            attacker,
+            0,
+            "opponents_next_turn",
+            prohibit("attack"),
+            1,
+        ))]);
+        assert!(
+            !held.listed("attack").iter().any(|action| matches!(
+                action,
+                Action::Declared { arguments, .. } if arguments[0] == Argument::Card(attacker)
+            )),
+            "{attacker:?} is no attacker"
+        );
+        held.assert_refused(
+            &action,
+            Rejection::NoAlternativeMatched {
+                param: ParamName::new("attacker"),
+                card: attacker,
+            },
+        );
+    }
 }
 
 #[test]
