@@ -127,12 +127,14 @@ fn ruleset_with_a_choice() -> DeclarativeRuleset {
             params: vec![],
             cost: vec![],
             effects: vec![EffectDraft::EndTurn],
+            on_fizzle: Vec::new(),
         },
         ActionDraft {
             id: "idle".to_string(),
             params: vec![],
             cost: vec![],
             effects: vec![],
+            on_fizzle: Vec::new(),
         },
     ];
     draft.turn = Some(TurnDraft {

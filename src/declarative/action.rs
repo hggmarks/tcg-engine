@@ -791,9 +791,9 @@ impl DeclarativeRuleset {
         }
     }
 
-    /// A Pass: the top item of the Stack resolves, or Fizzles when a card it bound has left. A
-    /// resolving item is popped first, so its effects never mark it; then the effects run, then the
-    /// triggers they wake resolve.
+    /// A Pass: the top item of the Stack resolves, or Fizzles when a card it bound has left. The
+    /// item is popped first, so its effects never mark it; then its effects run, or the `on_fizzle`
+    /// of its action when it Fizzled (ADR-0088), then the triggers they wake resolve.
     fn pass(&self, state: &GameState) -> Result<Transition<GameState, Event>, Rejection> {
         let Some(item) = state.stack().last() else {
             return Err(Rejection::PassWithoutWindow);
@@ -803,6 +803,17 @@ impl DeclarativeRuleset {
             execution
                 .apply(Event::ItemFizzled { item: item.clone() })
                 .map_err(Rejection::EventRejected)?;
+            // The `on_fizzle` of an action runs in place of its `effects`, with no card bound:
+            // one of them may be the card that left (ADR-0088).
+            if let StackSource::Action(id) = &item.source {
+                let Some(declared) = self.definition().action(id) else {
+                    return Err(Rejection::UnknownAction { action: id.clone() });
+                };
+                let bound = BoundCards::of_item(&[], item.controller);
+                for effect in declared.on_fizzle() {
+                    action_effects::run(self, &mut execution, &bound, effect)?;
+                }
+            }
         } else {
             execution
                 .apply(Event::ItemResolved { item: item.clone() })

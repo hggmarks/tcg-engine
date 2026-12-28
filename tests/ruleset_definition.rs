@@ -1329,6 +1329,7 @@ fn pass_turn_action() -> ActionDraft {
         params: vec![],
         cost: vec![],
         effects: vec![EffectDraft::EndTurn],
+        on_fizzle: Vec::new(),
     }
 }
 
@@ -1553,6 +1554,7 @@ fn actions_reject_invalid_and_duplicate_ids() {
         params: vec![],
         cost: vec![],
         effects: vec![],
+        on_fizzle: Vec::new(),
     });
     assert_eq!(
         error_of(draft),
@@ -1570,6 +1572,7 @@ fn actions_reject_invalid_and_duplicate_ids() {
         params: vec![],
         cost: vec![],
         effects: vec![],
+        on_fizzle: Vec::new(),
     });
     draft.actions.push(pass_turn_action());
     assert_eq!(
@@ -2151,6 +2154,7 @@ fn action_of(id: &str, effects: Vec<EffectDraft>) -> ActionDraft {
         params: vec![],
         cost: vec![],
         effects,
+        on_fizzle: Vec::new(),
     }
 }
 
@@ -2179,6 +2183,7 @@ fn move_action(id: &str, effects: Vec<EffectDraft>) -> ActionDraft {
         }],
         cost: vec![],
         effects,
+        on_fizzle: Vec::new(),
     }
 }
 

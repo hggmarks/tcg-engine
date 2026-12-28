@@ -91,6 +91,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
                 value: FieldValue::Bool(true),
             },
         ],
+        on_fizzle: Vec::new(),
     });
     // The Turn can be left (ADR-0027): Main lists `play_creature` and the action that ends the Turn.
     draft.actions.push(ActionDraft {
@@ -98,6 +99,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
         params: vec![],
         cost: vec![],
         effects: vec![EffectDraft::EndTurn],
+        on_fizzle: Vec::new(),
     });
     draft.turn = Some(TurnDraft {
         phases: vec![PhaseDraft {

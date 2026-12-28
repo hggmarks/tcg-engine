@@ -452,6 +452,7 @@ fn the_loader_reads_where_one_of_if_and_add_state_as_plain_drafts() {
                     }])],
                 },
             ],
+            on_fizzle: Vec::new(),
         }
     );
 

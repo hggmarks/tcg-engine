@@ -820,6 +820,7 @@ fn controller_outside_a_card_effect_is_rejected_in_an_action() {
         params: vec![],
         cost: vec![],
         effects: vec![draw_for_controller(1)],
+        on_fizzle: Vec::new(),
     });
     assert_eq!(
         RulesetDefinition::validate(draft),
@@ -984,6 +985,7 @@ fn own_turn_outside_a_card_effect_is_rejected_in_an_action() {
             then: vec![],
             otherwise: vec![],
         }],
+        on_fizzle: Vec::new(),
     });
     assert_eq!(
         definition_error_of(draft),

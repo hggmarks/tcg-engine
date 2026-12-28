@@ -415,6 +415,7 @@ fn the_loader_reads_params_cost_and_effects_as_plain_drafts() {
                     value: FieldValue::Bool(true),
                 },
             ],
+            on_fizzle: Vec::new(),
         }
     );
     assert_eq!(
@@ -424,6 +425,7 @@ fn the_loader_reads_params_cost_and_effects_as_plain_drafts() {
             params: vec![],
             cost: vec![],
             effects: vec![EffectDraft::EndTurn],
+            on_fizzle: Vec::new(),
         }
     );
 

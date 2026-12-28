@@ -541,6 +541,7 @@ pub struct ActionDefinition {
     pub(super) params: Vec<Param>,
     pub(super) costs: Vec<Cost>,
     pub(super) effects: Vec<Effect>,
+    pub(super) on_fizzle: Vec<Effect>,
 }
 
 impl ActionDefinition {
@@ -561,6 +562,11 @@ impl ActionDefinition {
     /// The effects, in the order they run.
     pub fn effects(&self) -> &[Effect] {
         &self.effects
+    }
+
+    /// The effects that run in place of `effects` when the Stack Item of this action Fizzles.
+    pub fn on_fizzle(&self) -> &[Effect] {
+        &self.on_fizzle
     }
 }
 

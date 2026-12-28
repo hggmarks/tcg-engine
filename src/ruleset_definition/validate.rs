@@ -106,6 +106,7 @@ impl<'a> Universe<'a> {
             missing,
             has_self,
             choices,
+            in_on_fizzle: false,
         }
     }
 }
@@ -554,7 +555,9 @@ fn validate_win_condition(
     })
 }
 
-/// An action: its params, then its cost, then its effects, each in declaration order.
+/// An action: its params, then its cost, then its effects, then its `on_fizzle`, each in
+/// declaration order. The `on_fizzle` runs when a card a param bound has left, so no param is in
+/// its scope (ADR-0088).
 fn validate_action(
     action: &ActionDraft,
     universe: &Universe<'_>,
@@ -586,16 +589,23 @@ fn validate_action(
         costs.push(validate_cost(cost, &refs, cost_path.clone().index(index))?);
     }
 
-    let effects_path = at.key("effects");
+    let effects_path = at.clone().key("effects");
     let effects = validate_effects(&action.effects, &refs, effects_path.clone())?;
     // After all the effects were checked, as for a Card Effect (ADR-0022).
     check_phase_leaving_placement(&effects, &effects_path)?;
+
+    let mut refs = universe.refs(Vec::new(), ReferenceTarget::Param, false, false);
+    refs.in_on_fizzle = true;
+    let on_fizzle_path = at.key("on_fizzle");
+    let on_fizzle = validate_effects(&action.on_fizzle, &refs, on_fizzle_path.clone())?;
+    check_phase_leaving_placement(&on_fizzle, &on_fizzle_path)?;
 
     Ok(ActionDefinition {
         id: ActionId::new(&action.id),
         params,
         costs,
         effects,
+        on_fizzle,
     })
 }
 
@@ -701,6 +711,7 @@ impl<'a> SelfScope<'a> {
                 missing: ReferenceTarget::Param,
                 has_self: true,
                 choices,
+                in_on_fizzle: false,
             },
         }
     }
@@ -1157,27 +1168,31 @@ fn validate_windows(
             .any(|window| window.opened_by.contains(id) || window.actions.contains(id))
     };
     for (action, draft) in actions.iter().zip(action_drafts) {
+        let at = DefinitionPath::root().key("actions").id(action.id.as_str());
         if !pushed(&action.id) {
+            if !action.on_fizzle.is_empty() {
+                return fail(
+                    at.key("on_fizzle"),
+                    DefinitionErrorKind::OnFizzleInActionNeverPushed,
+                );
+            }
             continue;
         }
         check_pushed_params(action, draft, zones)?;
-        let leaving = action
-            .effects
-            .iter()
-            .position(|effect| matches!(effect, Effect::EndTurn | Effect::AdvancePhase));
-        if let Some(position) = leaving {
-            let kind = match action.effects.get(position) {
-                Some(Effect::AdvancePhase) => DefinitionErrorKind::AdvancePhaseInPushedAction,
-                _ => DefinitionErrorKind::EndTurnInPushedAction,
-            };
-            return fail(
-                DefinitionPath::root()
-                    .key("actions")
-                    .id(action.id.as_str())
-                    .key("effects")
-                    .index(position),
-                kind,
-            );
+        for (key, effects) in [
+            ("effects", &action.effects),
+            ("on_fizzle", &action.on_fizzle),
+        ] {
+            let leaving = effects
+                .iter()
+                .position(|effect| matches!(effect, Effect::EndTurn | Effect::AdvancePhase));
+            if let Some(position) = leaving {
+                let kind = match effects.get(position) {
+                    Some(Effect::AdvancePhase) => DefinitionErrorKind::AdvancePhaseInPushedAction,
+                    _ => DefinitionErrorKind::EndTurnInPushedAction,
+                };
+                return fail(at.key(key).index(position), kind);
+            }
         }
     }
     check_rebinds(actions, &valid)?;
@@ -1477,9 +1492,10 @@ fn validate_effect(
         }
         EffectDraft::Rebind { param, card } => {
             let at = at.key("rebind");
-            // A Card Effect has no Opening Item; an action is checked against its windows once they
-            // are known (`check_rebinds`).
-            if refs.scope == Scope::CardEffect {
+            // A Card Effect has no Opening Item, and when an `on_fizzle` runs its item is gone; an
+            // action's `effects` are checked against its windows once they are known
+            // (`check_rebinds`).
+            if refs.scope == Scope::CardEffect || refs.in_on_fizzle {
                 return fail(at, DefinitionErrorKind::RebindOutsideWindowAction);
             }
             let card = validate_card_ref(card, refs, at.key("card"))?;

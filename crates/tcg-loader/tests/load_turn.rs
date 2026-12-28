@@ -155,6 +155,7 @@ fn turn_and_actions_are_loaded_from_yaml() {
             params: vec![],
             cost: vec![],
             effects: vec![EffectDraft::EndTurn],
+            on_fizzle: Vec::new(),
         }]
     );
 

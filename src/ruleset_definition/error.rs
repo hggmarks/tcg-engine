@@ -271,6 +271,10 @@ pub enum DefinitionErrorKind {
     /// path, such as `actions[x].effects[1]`: a Stack Item's effects run on a Pass, which does not
     /// leave its action phase (ADR-0037, ADR-0042).
     EndTurnInPushedAction,
+    /// A non-empty `on_fizzle` of an action no Response Window lists in its `opened_by` or
+    /// `actions`, at `actions[x].on_fizzle`: the action is never pushed, so it never Fizzles
+    /// (ADR-0088).
+    OnFizzleInActionNeverPushed,
     /// A card param of a pushed action that is not in a `public` zone once the costs are paid,
     /// at the param (when a `move` cost moves it: `zone` is the `to` of its last one) or at its
     /// `one_of[i]` alternative (`zone` is the zone the alternative binds from), such as
@@ -552,6 +556,9 @@ impl fmt::Display for DefinitionErrorKind {
             Self::DuplicateWindowOpener { action, first } => write!(
                 f,
                 "the action `{action}` already opens a window, at `{first}`"
+            ),
+            Self::OnFizzleInActionNeverPushed => f.write_str(
+                "`on_fizzle` stands only in an action a Response Window opens with or lists: no other action is pushed, so it never Fizzles",
             ),
             Self::EndTurnInPushedAction => write!(
                 f,
