@@ -46,8 +46,8 @@ const DIGESTS_PATH: &str = concat!(
 fn the_leader_sample_decks_are_legal() {
     let ruleset = leader();
     for (name, yaml) in [("A", LEADER_DECK_A), ("B", LEADER_DECK_B)] {
-        // The engine's validation accepts the deck: one Leader, 50 Characters and Stages with at
-        // most 4 copies of each, 10 DON!! cards.
+        // The engine's validation accepts the deck: one Leader, 50 Characters, Stages and Event
+        // cards with at most 4 copies of each, 10 DON!! cards.
         let deck = load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
             .unwrap_or_else(|error| panic!("deck {name} is not legal: {error:?}"));
         assert_eq!(deck.inputs().len(), 3);
@@ -57,14 +57,14 @@ fn the_leader_sample_decks_are_legal() {
     // fifth copy of a card, and a deck of 49 cards.
     let five_copies = edit(
         LEADER_DECK_A,
-        "{ card: pebble_imp,    count: 3 }",
+        "{ card: pebble_imp,    count: 2 }",
         "{ card: pebble_imp,    count: 5 }",
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &five_copies).is_err());
     let short = edit(
         LEADER_DECK_A,
-        "{ card: twin_boar,     count: 2 }",
-        "{ card: twin_boar,     count: 1 }",
+        "{ card: tinker_mole,   count: 2 }",
+        "{ card: tinker_mole,   count: 1 }",
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
 
@@ -479,6 +479,12 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             phase_activates_by_character: 714,
             once_per_turn_reused_on_a_later_turn: 1219,
             fizzled_attacks: 0,
+            main_event_cards_used: 0,
+            counter_event_cards_used: 0,
+            battles_with_event_card_and_character_counters: 0,
+            event_card_kos: 0,
+            battles_ended_by_a_leaving_attacker: 0,
+            battles_ended_by_a_leaving_target: 0,
             life_out_losses: 1000,
             // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
             // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100`

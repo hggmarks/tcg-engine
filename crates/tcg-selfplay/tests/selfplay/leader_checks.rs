@@ -68,8 +68,9 @@ pub(crate) struct LeaderUse {
     pub(crate) counters_that_ended_the_block_step: usize,
     /// `counter` Actions.
     pub(crate) counters: usize,
-    /// Battles a counter decided: the attack resolved without a win, its Attack Power is at least
-    /// its final target's base power and below that power with its Lasting Effects.
+    /// Battles a counter, of either kind, decided: the attack resolved without a win, its Attack
+    /// Power is at least its final target's base power and below that power with its Lasting
+    /// Effects.
     pub(crate) counter_decided_battles: usize,
     /// Characters played (`play_character` or `replace_character`) whose Trigger Resolution fired an [On Play] ability (ticket [66],
     /// ADR-0075): Events after the play's own last Event (`recently_played`), a draw or a pause.
@@ -110,12 +111,22 @@ pub(crate) struct LeaderUse {
     /// `Activate` Actions of a once-per-Turn ability (`keeper_odran`, `rune_scribe`) of a card whose
     /// ability was used on an earlier Turn: the End Phase cleared its state.
     pub(crate) once_per_turn_reused_on_a_later_turn: usize,
-    /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
-    /// asserted equal to 0. v9 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083, ADR-0084, ADR-0085,
-    /// ADR-0087): the open item of
-    /// ADR-0074 stays open, and a count above 0 would mean a bound card left while the window was
-    /// open.
+    /// `ItemFizzled` Events of an item whose source is the Action `attack`: a [Counter] Event card
+    /// removed the attacker or the target (ADR-0089).
     pub(crate) fizzled_attacks: usize,
+    /// `use_event_card` Actions, those of a [Main] Event card (ticket [76], ADR-0089).
+    pub(crate) main_event_cards_used: usize,
+    /// `counter_with_event_card` Actions, those of a [Counter] Event card.
+    pub(crate) counter_event_cards_used: usize,
+    /// Battles in which the defender countered with an Event card and with a Character, in either
+    /// order.
+    pub(crate) battles_with_event_card_and_character_counters: usize,
+    /// Characters K.O.'d by `ember_volley`.
+    pub(crate) event_card_kos: usize,
+    /// Fizzled attacks whose attacker had left.
+    pub(crate) battles_ended_by_a_leaving_attacker: usize,
+    /// Fizzled attacks whose target had left.
+    pub(crate) battles_ended_by_a_leaving_target: usize,
     /// Games lost by a hit on an empty Life area: exactly one Loss, for `life_out`.
     pub(crate) life_out_losses: usize,
     /// Games lost by a deck with no card left: exactly one Loss, for `deck_out`.
@@ -222,6 +233,13 @@ impl std::ops::AddAssign for LeaderUse {
         self.phase_activates_by_character += other.phase_activates_by_character;
         self.once_per_turn_reused_on_a_later_turn += other.once_per_turn_reused_on_a_later_turn;
         self.fizzled_attacks += other.fizzled_attacks;
+        self.main_event_cards_used += other.main_event_cards_used;
+        self.counter_event_cards_used += other.counter_event_cards_used;
+        self.battles_with_event_card_and_character_counters +=
+            other.battles_with_event_card_and_character_counters;
+        self.event_card_kos += other.event_card_kos;
+        self.battles_ended_by_a_leaving_attacker += other.battles_ended_by_a_leaving_attacker;
+        self.battles_ended_by_a_leaving_target += other.battles_ended_by_a_leaving_target;
         self.life_out_losses += other.life_out_losses;
         self.deck_out_losses += other.deck_out_losses;
         self.refresh_phases += other.refresh_phases;
@@ -533,7 +551,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
     let mut lasting: Vec<LastingEffect> = Vec::new();
     // The card the current Battle's attack targets: the blocker once a block rebinds it.
     let mut battle_target: Option<CardInstanceId> = None;
-    // The Card Definition of the card played last, while its Card Choice is pending.
+    // The Card Definition of the card played or used last, while its Card Choice is pending.
     let mut asker: Option<CardId> = None;
     // The Turn the Game is in (1 on the first, one more for each `pass_turn`), and the Turn each
     // once-per-Turn ability was last used in, by card.
@@ -544,6 +562,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
     let mut rested: BTreeSet<CardInstanceId> = BTreeSet::new();
     let mut returned: BTreeSet<CardInstanceId> = BTreeSet::new();
     let mut blocked_uncountered = false;
+    // Whether the current Battle was countered by a Character, and by an Event card.
+    let mut countered_by_character = false;
+    let mut countered_by_event = false;
     // Whether a card has the keyword that the bool field `name` states.
     let has = |card: &CardInstanceId, name: &str| {
         ruleset
@@ -570,8 +591,12 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 .is_some_and(|(asking, _)| asking.as_str() == id)
         };
         if let Some((_, chosen)) = &answering {
-            used.kos_prevented +=
-                usize::from(answering_as("ash_viper") && prohibited(chosen, "be_koed", &lasting));
+            let kos = answering_as("ash_viper") || answering_as("ember_volley");
+            used.kos_prevented += usize::from(kos && prohibited(chosen, "be_koed", &lasting));
+            used.event_card_kos += usize::from(
+                answering_as("ember_volley")
+                    && moves(trace.events(), "character_area", "trash").any(|card| card == *chosen),
+            );
         }
         if let Action::Activate { card, .. } = action {
             used.untaps_prevented += usize::from(
@@ -607,14 +632,22 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 used_in_turn.insert(*card, turn);
             }
         }
-        used.fizzled_attacks += trace
-            .events()
-            .iter()
-            .filter(|event| {
-                matches!(event, Event::ItemFizzled { item }
-                    if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"))
-            })
-            .count();
+        for event in trace.events() {
+            let Event::ItemFizzled { item } = event else {
+                continue;
+            };
+            if !matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") {
+                continue;
+            }
+            let left = |param: &str| {
+                item.bound
+                    .iter()
+                    .any(|bound| bound.param.as_str() == param && bound.left)
+            };
+            used.fizzled_attacks += 1;
+            used.battles_ended_by_a_leaving_attacker += usize::from(left("attacker"));
+            used.battles_ended_by_a_leaving_target += usize::from(left("target"));
+        }
         used.life_cards_moved += trace
             .events()
             .iter()
@@ -803,6 +836,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 }
                 "attack" => {
                     blocked_uncountered = false;
+                    countered_by_character = false;
+                    countered_by_event = false;
                     let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
                         arguments
                     else {
@@ -877,7 +912,17 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     used.blocks += 1;
                     blocked_uncountered = true;
                 }
+                "use_event_card" => used.main_event_cards_used += 1,
+                "counter_with_event_card" => {
+                    used.counter_event_cards_used += 1;
+                    used.battles_with_event_card_and_character_counters +=
+                        usize::from(countered_by_character && !countered_by_event);
+                    countered_by_event = true;
+                }
                 "counter" => {
+                    used.battles_with_event_card_and_character_counters +=
+                        usize::from(countered_by_event && !countered_by_character);
+                    countered_by_character = true;
                     used.counters += 1;
                     let [_, tcg_engine::declarative::Argument::Card(helped)] = arguments else {
                         panic!("a `counter` names a card and the card it helps: {arguments:?}");
@@ -1016,7 +1061,10 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
             asker = declared(action).and_then(|(_, id, arguments)| {
                 match (id.as_str(), arguments.first()) {
                     (
-                        "play_character" | "replace_character",
+                        "play_character"
+                        | "replace_character"
+                        | "use_event_card"
+                        | "counter_with_event_card",
                         Some(tcg_engine::declarative::Argument::Card(card)),
                     ) => Some(definitions[card].clone()),
                     _ => None,
@@ -1038,8 +1086,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
 
 /// The Characters that are K.O.'d in one transition, read from its Events and not from their
 /// `knocked_out`: the target of the attack it resolves, if it moved to the trash, and, in an Answer,
-/// a Character of the other Player that moved to the trash (`ash_viper` chooses an opponent's, and
-/// `pyre_keeper`, which is no K.O., its controller's own).
+/// a Character of the other Player that moved to the trash (`ash_viper` and `ember_volley` choose an
+/// opponent's, and `pyre_keeper`, which is no K.O., its controller's own).
 fn knocked_out_in(
     action: &Action,
     events: &[Event],
@@ -1211,14 +1259,75 @@ fn area_limit_failure(state: &tcg_engine::declarative::GameState) -> Option<Stri
     None
 }
 
-/// `area_limit_failure` and `lasting_effect_failure` over the GameStates of one Game, in one walk:
-/// the Empty GameState with the Events applied one by one. The area limits are judged after each
-/// `CardMoved` into a limited area, the only way a count grows, and at the end; the Lasting Effects
-/// after the creation and after every Action. Each Invariant gives its first failure.
-fn state_walk_failures(game: &SelfPlayGame) -> Vec<String> {
+/// The zones an Event card may be in (ADR-0089): it is used from the Hand and never in play.
+const EVENT_CARD_ZONES: [&str; 4] = ["deck", "hand", "life_area", "trash"];
+
+/// The Invariant of Event cards over one GameState: each is in one of `EVENT_CARD_ZONES`. The zones
+/// are walked as the GameState holds them, so a zone the ruleset adds is judged too. `None` when it
+/// holds.
+fn event_card_zone_failure(ruleset: &DeclarativeRuleset, state: &GameState) -> Option<String> {
+    for &player in state.player_order().players() {
+        let Some(zones) = state.zones(player) else {
+            return Some(format!("Player {}: there are no zones", player.0));
+        };
+        for held in zones {
+            if EVENT_CARD_ZONES.contains(&held.zone().as_str()) {
+                continue;
+            }
+            for &card in held.cards() {
+                let card_type = state
+                    .card(card)
+                    .and_then(|instance| ruleset.catalog().card(instance.definition()))
+                    .map(|definition| definition.card_type().as_str());
+                if card_type == Some("event_card") {
+                    return Some(format!(
+                        "Player {}: the Event card {card:?} is in `{}`",
+                        player.0,
+                        held.zone().as_str()
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The Invariant of a Battle between two transitions (ADR-0089): with an empty Stack and the Game not
+/// over, no Battle goes on, so both Players' `attacking` and `block_step_over` are false. It holds
+/// after an attack that resolved and after one that Fizzled. `None` when it holds.
+fn battle_rest_failure(state: &GameState) -> Option<String> {
+    if !state.stack().is_empty() || state.outcome().is_some() {
+        return None;
+    }
+    for &player in state.player_order().players() {
+        for name in ["attacking", "block_step_over"] {
+            let value = state.player_state_value(
+                player,
+                &tcg_engine::ruleset_definition::PlayerStateId::new(name),
+            );
+            if value != Some(&FieldValue::Bool(false)) {
+                return Some(format!(
+                    "Player {}: `{name}` is {value:?} with an empty Stack",
+                    player.0
+                ));
+            }
+        }
+    }
+    None
+}
+
+/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure` and
+/// `event_card_zone_failure` over the GameStates of one Game, in one walk: the Empty GameState with
+/// the Events applied one by one. The area limits are judged after each `CardMoved` into a limited
+/// area, the only way a count grows, and at the end; the Event card zones after each `CardMoved` into
+/// another zone than theirs, the only way one gets there, and at the end; the Lasting Effects and the
+/// Battle after the creation and after every Action. Each Invariant gives its first failure.
+fn state_walk_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
     let mut state = game.creation.empty.clone();
     let mut area = None;
     let mut lasting = None;
+    let mut battle = None;
+    let mut event_cards = None;
     let traces = std::iter::once(game.creation.opening.trace.events())
         .chain(game.traces.iter().map(|trace| trace.events()));
     for events in traces {
@@ -1231,12 +1340,20 @@ fn state_walk_failures(game: &SelfPlayGame) -> Vec<String> {
             if enters {
                 area = area.or_else(|| area_limit_failure(&state));
             }
+            if matches!(event, Event::CardMoved { to, .. }
+                if !EVENT_CARD_ZONES.contains(&to.as_str()))
+            {
+                event_cards = event_cards.or_else(|| event_card_zone_failure(ruleset, &state));
+            }
         }
         lasting = lasting.or_else(|| lasting_effect_failure(&state));
+        battle = battle.or_else(|| battle_rest_failure(&state));
     }
     area.or_else(|| area_limit_failure(&state))
         .into_iter()
         .chain(lasting)
+        .chain(battle)
+        .chain(event_cards.or_else(|| event_card_zone_failure(ruleset, &state)))
         .collect()
 }
 
@@ -1313,8 +1430,11 @@ fn given_don_failure(
                 card.definition().as_str()
             ));
         };
-        // A DON!! card and a Stage host nothing.
-        if matches!(definition.card_type().as_str(), "don" | "stage") {
+        // A DON!! card, a Stage and an Event card host nothing.
+        if matches!(
+            definition.card_type().as_str(),
+            "don" | "stage" | "event_card"
+        ) {
             continue;
         }
         match (card.state_value(&count), card.state_value(&power)) {
@@ -1700,7 +1820,7 @@ pub(crate) fn leader_game_checks(
             .into_iter()
             .chain(battle_failure(game.record.actions().last(), &game.state))
             .chain(new_card_failures(ruleset, game))
-            .chain(state_walk_failures(game))
+            .chain(state_walk_failures(ruleset, game))
             .map(|failure| format!("seed {seed}: {failure}")),
     );
     (counts, failures)
