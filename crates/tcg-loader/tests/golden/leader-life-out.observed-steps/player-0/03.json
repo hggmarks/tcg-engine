@@ -416,7 +416,7 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "pebble_imp",
+        "definition": "harbor_crane",
         "state": [
           {
             "state": "tapped",
@@ -466,7 +466,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "gale_piper",
         "state": [
           {
             "state": "tapped",
@@ -516,7 +516,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "harbor_crane",
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -566,7 +566,7 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "banner_squire",
+        "definition": "grave_beetle",
         "state": [
           {
             "state": "tapped",
@@ -661,7 +661,7 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "pyre_keeper",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -780,17 +780,17 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "1"
+      "value": "4"
     },
     {
       "card": 3,
       "field": "power",
-      "value": "1000"
+      "value": "5000"
     },
     {
       "card": 3,
       "field": "counter",
-      "value": "2000"
+      "value": "1000"
     },
     {
       "card": 4,
@@ -799,53 +799,53 @@
     },
     {
       "card": 4,
+      "field": "power",
+      "value": "4000"
+    },
+    {
+      "card": 4,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 5,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 5,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 6,
       "field": "power",
       "value": "3000"
     },
     {
-      "card": 4,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 5,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 5,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
       "card": 6,
+      "field": "counter",
+      "value": "2000"
+    },
+    {
+      "card": 10,
       "field": "cost",
       "value": "3"
     },
     {
-      "card": 6,
-      "field": "power",
-      "value": "2000"
-    },
-    {
-      "card": 6,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 10,
-      "field": "cost",
-      "value": "4"
-    },
-    {
       "card": 10,
       "field": "power",
-      "value": "5000"
+      "value": "3000"
     },
     {
       "card": 10,

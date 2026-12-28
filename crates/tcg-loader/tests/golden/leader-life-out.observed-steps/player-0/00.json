@@ -761,7 +761,7 @@
       "player": 0,
       "from": "deck",
       "to": "hand",
-      "definition": "pebble_imp",
+      "definition": "harbor_crane",
       "state": [
         {
           "state": "tapped",
@@ -813,7 +813,7 @@
       "player": 0,
       "from": "deck",
       "to": "hand",
-      "definition": "rune_scribe",
+      "definition": "gale_piper",
       "state": [
         {
           "state": "tapped",
@@ -865,7 +865,7 @@
       "player": 0,
       "from": "deck",
       "to": "hand",
-      "definition": "harbor_crane",
+      "definition": "pyre_keeper",
       "state": [
         {
           "state": "tapped",
@@ -917,7 +917,7 @@
       "player": 0,
       "from": "deck",
       "to": "hand",
-      "definition": "banner_squire",
+      "definition": "grave_beetle",
       "state": [
         {
           "state": "tapped",
@@ -1416,7 +1416,7 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "pebble_imp",
+        "definition": "harbor_crane",
         "state": [
           {
             "state": "tapped",
@@ -1466,7 +1466,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "gale_piper",
         "state": [
           {
             "state": "tapped",
@@ -1516,7 +1516,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "harbor_crane",
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -1566,7 +1566,7 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "banner_squire",
+        "definition": "grave_beetle",
         "state": [
           {
             "state": "tapped",
@@ -1670,17 +1670,17 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "1"
+      "value": "4"
     },
     {
       "card": 3,
       "field": "power",
-      "value": "1000"
+      "value": "5000"
     },
     {
       "card": 3,
       "field": "counter",
-      "value": "2000"
+      "value": "1000"
     },
     {
       "card": 4,
@@ -1690,7 +1690,7 @@
     {
       "card": 4,
       "field": "power",
-      "value": "3000"
+      "value": "4000"
     },
     {
       "card": 4,
@@ -1715,31 +1715,20 @@
     {
       "card": 6,
       "field": "cost",
-      "value": "3"
+      "value": "2"
     },
     {
       "card": 6,
       "field": "power",
-      "value": "2000"
+      "value": "3000"
     },
     {
       "card": 6,
       "field": "counter",
-      "value": "1000"
+      "value": "2000"
     }
   ],
   "legal_actions": [
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 3
-        }
-      ]
-    },
     {
       "kind": "declared",
       "player": 0,
