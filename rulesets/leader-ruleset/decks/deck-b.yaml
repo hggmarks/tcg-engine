@@ -14,7 +14,7 @@
 # and `cairn_wisp`.
 # Version 10 (ADR-0089) swaps one copy each of `herald_finch`, `raider_wolf`, `mist_adder`, `cinder_shrike`,
 # `dune_jackal` and `twin_boar` for two each of the Event cards `scouts_ledger`, `shield_hymn` and
-# `vanishing_act`, listed last.
+# `vanishing_act`, listed together right after `cinder_shrike`. The order of a list places the Life cards.
 
 inputs:
   - input: leader
@@ -44,15 +44,15 @@ inputs:
       - { card: archive_tower, count: 2 }
       - { card: mist_adder,    count: 1 }
       - { card: cinder_shrike, count: 1 }
+      - { card: vanishing_act, count: 2 }
+      - { card: shield_hymn,   count: 2 }
+      - { card: scouts_ledger, count: 2 }
       - { card: dune_jackal,   count: 1 }
       - { card: twin_boar,     count: 1 }
       - { card: null_sage,     count: 2 }
       - { card: hush_moth,     count: 2 }
       - { card: frost_binder,  count: 2 }
       - { card: cairn_wisp,    count: 2 }
-      - { card: scouts_ledger, count: 2 }
-      - { card: shield_hymn,   count: 2 }
-      - { card: vanishing_act, count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

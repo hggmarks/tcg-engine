@@ -12,7 +12,7 @@
 # `stone_ward`, and lists `tinker_mole` and `rune_scribe` right after `pebble_imp`.
 # Version 10 (ADR-0089) swaps one copy each of `pebble_imp`, `thistle_fox`, `herald_finch`, `banner_squire`,
 # `mist_adder` and `cinder_shrike` for two each of the Event cards `ember_volley`, `shield_hymn` and `undertow`,
-# listed last.
+# listed together right after `twin_boar`. The order of a list places the Life cards.
 
 inputs:
   - input: leader
@@ -42,14 +42,14 @@ inputs:
       - { card: cinder_shrike, count: 1 }
       - { card: dune_jackal,   count: 2 }
       - { card: twin_boar,     count: 2 }
+      - { card: undertow,      count: 2 }
+      - { card: shield_hymn,   count: 2 }
+      - { card: ember_volley,  count: 2 }
       - { card: storm_maw,     count: 1 }
       - { card: gale_piper,    count: 2 }
       - { card: frost_weaver,  count: 2 }
       - { card: chain_warden,  count: 2 }
       - { card: stone_ward,    count: 2 }
-      - { card: ember_volley,  count: 2 }
-      - { card: shield_hymn,   count: 2 }
-      - { card: undertow,      count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }
