@@ -914,9 +914,9 @@ fn the_refresh_return_moves_as_many_cards_as_the_don_deck_holds() {
         to,
         count,
         position,
-    }) = steps.first()
+    }) = steps.get(1)
     else {
-        panic!("the first step of Refresh is the return move: {steps:?}");
+        panic!("the step of Refresh after the effects end is the return move: {steps:?}");
     };
     assert_eq!(*player, PlayerSelector::Active);
     assert_eq!(from, &zone("given_don"));

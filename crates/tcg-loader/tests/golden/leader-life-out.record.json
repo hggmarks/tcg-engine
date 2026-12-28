@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 8,
-    "content_hash": "9b1aafd4387d03149c2b2913307d9a4c70c98015ad9e822ebfb2c8b1bc3c93ab"
+    "version": 9,
+    "content_hash": "1ad7662b74f2c4bd32df95226f23d903dda599c5d3cc6f347a9fd931af9a83ac"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 8,
-    "content_hash": "ff95330c3a7746867ed4ead6911e7835916b1bb8dada30b40ff7cb2d808f4d2b"
+    "ruleset_version": 9,
+    "content_hash": "d9e83ff5a10253c0dbfa6dd9a75ecf060bf2b372ecd27c71a910925c512c6b0f"
   },
   "decks": [
     {
@@ -27,15 +27,7 @@
           "cards": [
             {
               "card": "pebble_imp",
-              "count": 4
-            },
-            {
-              "card": "thistle_fox",
-              "count": 2
-            },
-            {
-              "card": "dusk_moth",
-              "count": 2
+              "count": 3
             },
             {
               "card": "tinker_mole",
@@ -46,16 +38,24 @@
               "count": 2
             },
             {
-              "card": "quartz_golem",
-              "count": 3
-            },
-            {
-              "card": "tide_warden",
+              "card": "thistle_fox",
               "count": 2
             },
             {
+              "card": "dusk_moth",
+              "count": 1
+            },
+            {
+              "card": "quartz_golem",
+              "count": 2
+            },
+            {
+              "card": "tide_warden",
+              "count": 1
+            },
+            {
               "card": "glacier_elk",
-              "count": 3
+              "count": 1
             },
             {
               "card": "spark_hound",
@@ -71,7 +71,7 @@
             },
             {
               "card": "raider_wolf",
-              "count": 2
+              "count": 1
             },
             {
               "card": "ash_viper",
@@ -115,6 +115,22 @@
             },
             {
               "card": "storm_maw",
+              "count": 1
+            },
+            {
+              "card": "gale_piper",
+              "count": 2
+            },
+            {
+              "card": "frost_weaver",
+              "count": 2
+            },
+            {
+              "card": "chain_warden",
+              "count": 2
+            },
+            {
+              "card": "stone_ward",
               "count": 2
             }
           ]
@@ -150,22 +166,14 @@
             },
             {
               "card": "dusk_moth",
-              "count": 2
+              "count": 1
             },
             {
               "card": "tinker_mole",
               "count": 2
             },
             {
-              "card": "reed_heron",
-              "count": 1
-            },
-            {
               "card": "lantern_newt",
-              "count": 1
-            },
-            {
-              "card": "briar_stag",
               "count": 1
             },
             {
@@ -177,11 +185,7 @@
               "count": 2
             },
             {
-              "card": "mist_lynx",
-              "count": 1
-            },
-            {
-              "card": "ridge_bear",
+              "card": "glacier_elk",
               "count": 1
             },
             {
@@ -189,16 +193,8 @@
               "count": 1
             },
             {
-              "card": "glacier_elk",
-              "count": 2
-            },
-            {
               "card": "cinder_wyrm",
               "count": 1
-            },
-            {
-              "card": "thunder_roc",
-              "count": 2
             },
             {
               "card": "hollow_titan",
@@ -259,6 +255,22 @@
             {
               "card": "twin_boar",
               "count": 2
+            },
+            {
+              "card": "null_sage",
+              "count": 2
+            },
+            {
+              "card": "hush_moth",
+              "count": 2
+            },
+            {
+              "card": "frost_binder",
+              "count": 2
+            },
+            {
+              "card": "cairn_wisp",
+              "count": 2
             }
           ]
         },
@@ -274,7 +286,7 @@
       ]
     }
   ],
-  "seed": "624",
+  "seed": "1209",
   "actions": [
     {
       "kind": "declared",
@@ -314,7 +326,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         }
       ]
     },
@@ -331,7 +343,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 77
+          "card": 73
         }
       ]
     },
@@ -348,7 +360,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 35
+          "card": 28
         }
       ]
     },
@@ -363,7 +375,7 @@
         },
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         }
       ]
     },
@@ -393,7 +405,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         },
         {
           "kind": "card",
@@ -418,7 +430,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 79
+          "card": 72
         }
       ]
     },
@@ -429,7 +441,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 77
+          "card": 73
         },
         {
           "kind": "card",
@@ -444,7 +456,11 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 11
+          "card": 6
+        },
+        {
+          "kind": "card",
+          "card": 0
         }
       ]
     },
@@ -467,7 +483,7 @@
         },
         {
           "kind": "card",
-          "card": 77
+          "card": 73
         }
       ]
     },
@@ -503,7 +519,7 @@
         },
         {
           "kind": "card",
-          "card": 77
+          "card": 73
         }
       ]
     },
@@ -522,7 +538,7 @@
         },
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         }
       ]
     },
@@ -533,7 +549,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         },
         {
           "kind": "card",
@@ -548,7 +564,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 79
+          "card": 72
         }
       ]
     },
@@ -567,7 +583,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 35
+          "card": 28
         },
         {
           "kind": "card",
@@ -627,7 +643,7 @@
         },
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         }
       ]
     },
@@ -638,7 +654,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 46
+          "card": 39
         },
         {
           "kind": "card",

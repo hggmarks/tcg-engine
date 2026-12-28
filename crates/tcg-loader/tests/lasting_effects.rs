@@ -432,7 +432,7 @@ fn an_action_begins_a_lasting_effect_of_the_acting_player_in_this_turn() {
         game.act(declared(0, "boost", &[alpha])),
         [began(boost.clone())]
     );
-    assert_eq!(game.state.lasting_effects(), [boost.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&boost));
     assert_eq!(game.power(0, alpha), Ok(1005));
 
     let sap = effect(beta, 0, "opponents_next_turn", prohibit("attack"), 1);
@@ -496,12 +496,12 @@ fn an_effect_begun_in_the_opponents_turn_lasts_until_the_end_of_their_next_one()
         ends(&game.act(declared(0, "end_turn", &[]))),
         Vec::<&Event>::new()
     );
-    assert_eq!(game.state.lasting_effects(), [held.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&held));
     assert_eq!(
         ends(&game.act(declared(1, "end_turn", &[]))),
         Vec::<&Event>::new()
     );
-    assert_eq!(game.state.lasting_effects(), [held.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&held));
 
     let events = game.act(declared(0, "end_turn", &[]));
     assert_eq!(ends(&events), [&ended(held)]);
@@ -594,7 +594,7 @@ fn an_ended_effect_removes_the_first_equal_entry_and_an_absent_one_is_a_typed_er
     game.arrange(ended(one.clone()));
     assert_eq!(game.state.lasting_effects(), [two.clone(), one.clone()]);
     game.arrange(ended(one.clone()));
-    assert_eq!(game.state.lasting_effects(), [two.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&two));
 
     let before = game.state.clone();
     assert_eq!(
@@ -642,7 +642,7 @@ fn a_card_that_changes_zone_loses_every_lasting_effect_on_it() {
         game.act(declared(0, "discard", &[alpha])),
         [moved(alpha, 0, "field", "trash")]
     );
-    assert_eq!(game.state.lasting_effects(), [kept.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&kept));
     assert!(!game
         .state
         .is_prohibited(alpha, &ProhibitionId::new("be_koed")));

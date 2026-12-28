@@ -33,7 +33,7 @@
       "player": 0,
       "from": "life_area",
       "to": "hand",
-      "definition": "ash_viper",
+      "definition": "mist_adder",
       "state": [
         {
           "state": "tapped",
@@ -80,12 +80,17 @@
       ]
     },
     {
-      "kind": "player_state_changed",
-      "player": 1,
-      "state": "battle_bonus",
-      "value": {
-        "kind": "int",
-        "value": "0"
+      "kind": "lasting_effect_ended",
+      "effect": {
+        "card": 0,
+        "controller": 0,
+        "duration": "battle",
+        "change": {
+          "kind": "modify",
+          "field": "power",
+          "amount": "1000"
+        },
+        "turn": 6
       }
     },
     {
@@ -146,13 +151,6 @@
               "kind": "bool",
               "value": false
             }
-          },
-          {
-            "state": "battle_bonus",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
           }
         ]
       },
@@ -179,13 +177,6 @@
               "kind": "bool",
               "value": false
             }
-          },
-          {
-            "state": "battle_bonus",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
           }
         ]
       }
@@ -204,8 +195,8 @@
             "zone": "hand",
             "cards": [
               3,
+              5,
               6,
-              10,
               16,
               22
             ]
@@ -214,15 +205,15 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              5,
-              4
+              2,
+              10
             ]
           },
           {
             "kind": "seen",
             "zone": "trash",
             "cards": [
-              2
+              4
             ]
           },
           {
@@ -424,13 +415,13 @@
       {
         "card": 2,
         "owner": 0,
-        "definition": "rune_scribe",
+        "definition": "dune_jackal",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -444,14 +435,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -474,7 +465,7 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "raider_wolf",
+        "definition": "pebble_imp",
         "state": [
           {
             "state": "tapped",
@@ -524,7 +515,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "pyre_keeper",
+        "definition": "rune_scribe",
         "state": [
           {
             "state": "tapped",
@@ -537,7 +528,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -574,13 +565,13 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "dune_jackal",
+        "definition": "harbor_crane",
         "state": [
           {
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -594,14 +585,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -624,7 +615,7 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "twin_boar",
+        "definition": "banner_squire",
         "state": [
           {
             "state": "tapped",
@@ -719,7 +710,7 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "quartz_golem",
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -732,7 +723,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -879,7 +870,7 @@
       {
         "card": 16,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "herald_finch",
         "state": [
           {
             "state": "tapped",
@@ -1039,7 +1030,7 @@
       {
         "card": 22,
         "owner": 0,
-        "definition": "ash_viper",
+        "definition": "mist_adder",
         "state": [
           {
             "state": "tapped",
@@ -1118,7 +1109,7 @@
     {
       "card": 2,
       "field": "power",
-      "value": "3000"
+      "value": "4000"
     },
     {
       "card": 2,
@@ -1128,74 +1119,74 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "4"
+      "value": "1"
     },
     {
       "card": 3,
       "field": "power",
-      "value": "5000"
+      "value": "1000"
     },
     {
       "card": 3,
       "field": "counter",
-      "value": "1000"
+      "value": "2000"
     },
     {
       "card": 4,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 4,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 4,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 5,
       "field": "cost",
       "value": "3"
     },
     {
-      "card": 5,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 6,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 6,
-      "field": "power",
-      "value": "6000"
-    },
-    {
-      "card": 6,
-      "field": "counter",
-      "value": "0"
-    },
-    {
-      "card": 10,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 10,
+      "card": 4,
       "field": "power",
       "value": "3000"
     },
     {
+      "card": 4,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 5,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 5,
+      "field": "power",
+      "value": "5000"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "2000"
+    },
+    {
+      "card": 6,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "4"
+    },
+    {
+      "card": 10,
+      "field": "power",
+      "value": "5000"
+    },
+    {
       "card": 10,
       "field": "counter",
       "value": "1000"
@@ -1218,17 +1209,17 @@
     {
       "card": 16,
       "field": "cost",
-      "value": "5"
+      "value": "2"
     },
     {
       "card": 16,
       "field": "power",
-      "value": "5000"
+      "value": "2000"
     },
     {
       "card": 16,
       "field": "counter",
-      "value": "0"
+      "value": "2000"
     },
     {
       "card": 21,
@@ -1248,7 +1239,7 @@
     {
       "card": 22,
       "field": "cost",
-      "value": "3"
+      "value": "2"
     },
     {
       "card": 22,
@@ -1258,7 +1249,7 @@
     {
       "card": 22,
       "field": "counter",
-      "value": "1000"
+      "value": "2000"
     }
   ],
   "legal_actions": []

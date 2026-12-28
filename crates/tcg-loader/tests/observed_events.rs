@@ -19,8 +19,8 @@ use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event, GameCreation,
     GameRecord, GameState, Loss, ObservationError, ObservedAnswer, ObservedApplyError,
-    ObservedCard, ObservedEvent, ObservedGameState, ObservedStackItem, ObservedTransition,
-    Observer, TakenAction, TakenArgument, Viewer,
+    ObservedCard, ObservedEvent, ObservedGameState, ObservedLastingEffect, ObservedStackItem,
+    ObservedTransition, Observer, TakenAction, TakenArgument, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -207,6 +207,8 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         | ObservedEvent::ConcealedCardMovedFaceUp { card, .. }
         | ObservedEvent::CardStateChanged { card, .. }
         | ObservedEvent::OpeningItemRebound { card, .. } => Some(*card),
+        ObservedEvent::LastingEffectBegan { effect }
+        | ObservedEvent::LastingEffectEnded { effect } => Some(effect.card),
         ObservedEvent::UnseenCardCreated { .. }
         | ObservedEvent::UnseenCardMoved { .. }
         | ObservedEvent::ZoneShuffled { .. }
@@ -1064,6 +1066,10 @@ fn binds_every_field_with_its_type(event: &ObservedEvent) {
             let _: &ParamName = param;
             let _: &ObservedCard = card;
             let _: &ZoneId = zone;
+        }
+        ObservedEvent::LastingEffectBegan { effect }
+        | ObservedEvent::LastingEffectEnded { effect } => {
+            let _: &ObservedLastingEffect = effect;
         }
     }
 }

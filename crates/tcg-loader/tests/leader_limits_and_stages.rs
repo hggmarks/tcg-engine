@@ -482,7 +482,7 @@ fn a_stage_cannot_attack_block_be_attacked_counter_or_be_given_a_don_card() {
         assert_eq!(game.listed("block"), [declared(1, "block", &[golem])]);
     }
     game.assert_refused(
-        &declared(1, "counter", &[held]),
+        &declared(1, "counter", &[held, golem]),
         Rejection::WrongCardType {
             param: ParamName::new("card"),
             card: held,
@@ -491,7 +491,7 @@ fn a_stage_cannot_attack_block_be_attacked_counter_or_be_given_a_don_card() {
         },
     );
     game.assert_refused(
-        &declared(1, "counter", &[theirs]),
+        &declared(1, "counter", &[theirs, golem]),
         not_in_zone("card", theirs, "hand"),
     );
     assert_eq!(game.listed("counter"), []);

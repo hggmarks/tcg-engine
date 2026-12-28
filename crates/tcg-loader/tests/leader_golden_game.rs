@@ -17,7 +17,9 @@ use common::golden::{
 };
 use common::played::{decks, play_game, render, GoldenGame, Played};
 use tcg_engine::card_catalog::CardId;
-use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Event, StackSource};
+use tcg_engine::declarative::{
+    Action, ActiveChange, CardInstanceId, DeclarativeRuleset, Event, LastingEffect, StackSource,
+};
 use tcg_engine::ruleset_definition::{FieldName, FieldValue};
 use tcg_loader::{load_card_catalog, load_ruleset_definition};
 
@@ -121,7 +123,7 @@ fn definitions_of(played: &Played) -> BTreeMap<CardInstanceId, CardId> {
 
 /// An `attack` of the script, with what the card types and powers of its two cards are, read at its
 /// resolution (ADR-0074): the attack resolves in the Pass of its defender, so its target is the one
-/// a `block` rebound, if any, and its comparison reads the Battle Bonus the counters added.
+/// a `block` rebound, if any, and its comparison reads the power the counters gave it.
 struct Fight {
     attacker: CardInstanceId,
     /// The card the attack resolves against: the declared target, or the blocker.
@@ -132,7 +134,8 @@ struct Fight {
     /// reads (ADR-0073, ADR-0081).
     attack_power: i64,
     target_power: i64,
-    /// The Battle Bonus when the attack resolves: what the counters added (ADR-0074).
+    /// The power the Lasting Effects on the target give it when the attack resolves: what the
+    /// counters for it added (ADR-0087).
     bonus: i64,
     /// The `given_don_count` of the target when the attack resolves.
     target_given_don: i64,
@@ -155,7 +158,7 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
     };
     let mut counts: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
     let mut powers: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
-    let mut bonus = 0;
+    let mut lasting: Vec<LastingEffect> = Vec::new();
     // The attack in its window: its attacker, its target and its attack power.
     let mut pending: Option<(CardInstanceId, CardInstanceId, i64)> = None;
     let mut fights = Vec::new();
@@ -196,7 +199,7 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                 target_is_leader,
                 attack_power,
                 target_power,
-                bonus,
+                bonus: power_given(&lasting, target),
                 target_given_don: counts.get(&target).copied().unwrap_or(0),
                 resolution: events.clone(),
             });
@@ -217,11 +220,11 @@ fn fights(ruleset: &DeclarativeRuleset, played: &Played) -> Vec<Fight> {
                 } if state.as_str() == "given_don_power" => {
                     powers.insert(*card, *value);
                 }
-                Event::PlayerStateChanged {
-                    state,
-                    value: FieldValue::Int(value),
-                    ..
-                } if state.as_str() == "battle_bonus" => bonus = *value,
+                Event::LastingEffectBegan { effect } => lasting.push(effect.clone()),
+                Event::LastingEffectEnded { effect } => {
+                    let at = lasting.iter().position(|held| held == effect);
+                    lasting.remove(at.expect("an effect that ends was begun"));
+                }
                 Event::OpeningItemRebound { param, card, .. } if param.as_str() == "target" => {
                     if let Some((_, target, _)) = pending.as_mut() {
                         *target = *card;
@@ -263,7 +266,7 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
         "a Life card moves to the hand"
     );
 
-    // A tie: an attack whose attack power equals the target's plus the Battle Bonus, which wins.
+    // A tie: an attack whose attack power equals the target's, with what the counters gave, which wins.
     assert!(
         fights
             .iter()
@@ -311,6 +314,18 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
             .count(),
         1
     );
+}
+
+/// The power the Lasting Effects of `lasting` give `card` in all.
+fn power_given(lasting: &[LastingEffect], card: CardInstanceId) -> i64 {
+    lasting
+        .iter()
+        .filter(|effect| effect.card == card)
+        .map(|effect| match &effect.change {
+            ActiveChange::Modify { amount, .. } => *amount,
+            ActiveChange::Prohibit { .. } => 0,
+        })
+        .sum()
 }
 
 /// A card's `power` from its Card Definition.
@@ -391,8 +406,8 @@ fn the_leader_life_out_golden_game_holds_a_deciding_don_card_a_defeated_host_wit
 }
 
 /// Blockers and counters (ticket [65], ADR-0074), asserted outside the snapshot: the script holds a
-/// `block`, whose resolution rebinds the attack's target, and a `counter`, whose resolution raises the
-/// Battle Bonus above 0, and every attack the script makes resolves in the Pass of its defender (an
+/// `block`, whose resolution rebinds the attack's target, and a `counter`, whose resolution gives a
+/// card more power during this battle, and every attack the script makes resolves in the Pass of its defender (an
 /// `ItemResolved` of the attack item that begins a trace).
 #[test]
 fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
@@ -411,11 +426,12 @@ fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
                 Event::OpeningItemRebound { param, .. } if param.as_str() == "target" => {
                     rebound += 1;
                 }
-                Event::PlayerStateChanged {
-                    state,
-                    value: FieldValue::Int(bonus),
-                    ..
-                } if state.as_str() == "battle_bonus" && *bonus > 0 => raised += 1,
+                Event::LastingEffectBegan { effect }
+                    if effect.duration.as_str() == "battle"
+                        && matches!(effect.change, ActiveChange::Modify { amount, .. } if amount > 0) =>
+                {
+                    raised += 1;
+                }
                 _ => {}
             }
         }
@@ -429,7 +445,7 @@ fn the_leader_life_out_golden_game_holds_a_block_and_a_counter() {
     assert!(blocks >= 1, "the script blocks");
     assert!(rebound >= blocks, "each block rebinds the attack's target");
     assert!(counters >= 1, "the script counters");
-    assert!(raised >= 1, "a counter raises the Battle Bonus");
+    assert!(raised >= 1, "a counter gives a card more power");
     let attacks = played
         .steps
         .iter()

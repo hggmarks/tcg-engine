@@ -84,8 +84,8 @@ fn give_don(player: u32, don: CardInstanceId, host: CardInstanceId) -> Action {
     declared(player, "give_don", &[don, host])
 }
 
-fn counter(player: u32, card: CardInstanceId) -> Action {
-    declared(player, "counter", &[card])
+fn counter(player: u32, card: CardInstanceId, helped: CardInstanceId) -> Action {
+    declared(player, "counter", &[card, helped])
 }
 
 fn attack(player: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -311,7 +311,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 8);
+    assert_eq!(ruleset.definition().meta().version().get(), 9);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -1175,8 +1175,8 @@ fn int_state(state: &GameState, card: CardInstanceId, name: &str) -> i64 {
 /// Every card of the catalog, in declared order, with its ints: `(cost, power, counter)` of a
 /// Character, `(power, life)` of a Leader, the cost of a Stage, nothing for the DON!! card. Power and counter are
 /// multiplied by 1,000; cost and life are not. A given DON!! card adds 1,000 to the attack
-/// comparison: an attacker with `k` of them beats a Battle Bonus of `1000 * k` and not one of
-/// `1000 * (k + 1)`.
+/// comparison: an attacker with `k` of them beats a target of its own power that counters gave
+/// `1000 * k` and not one that they gave `1000 * (k + 1)`.
 #[test]
 fn power_and_counter_take_the_games_scale() {
     #[derive(Debug, PartialEq, Eq)]
@@ -1247,6 +1247,14 @@ fn power_and_counter_take_the_games_scale() {
             ("storm_maw", Character(6, 7000, 0)),
             ("banner_hall", Stage(2)),
             ("archive_tower", Stage(1)),
+            ("gale_piper", Character(3, 4000, 1000)),
+            ("frost_weaver", Character(3, 3000, 1000)),
+            ("null_sage", Character(4, 4000, 1000)),
+            ("hush_moth", Character(2, 3000, 1000)),
+            ("chain_warden", Character(3, 3000, 1000)),
+            ("frost_binder", Character(3, 3000, 1000)),
+            ("stone_ward", Character(3, 3000, 1000)),
+            ("cairn_wisp", Character(2, 2000, 1000)),
             ("don", Don),
         ]
     );
@@ -1290,7 +1298,7 @@ fn power_and_counter_take_the_games_scale() {
 
         state = take(&ruleset, &state, &attack(0, leader_0, leader_1)).state;
         for &card in counters {
-            state = take(&ruleset, &state, &counter(1, card)).state;
+            state = take(&ruleset, &state, &counter(1, card, leader_1)).state;
             state = take(&ruleset, &state, &Action::Pass { player: p(0) }).state;
         }
         let life = cards_in(&state, 1, "life_area").len();

@@ -183,6 +183,9 @@ fn describe(event: &Event) -> String {
         Event::ItemResolved { .. } => "resolved".to_string(),
         Event::ItemFizzled { .. } => "fizzled".to_string(),
         Event::OpeningItemRebound { .. } => "rebound".to_string(),
+        // The ruleset these tests load declares no Duration.
+        Event::LastingEffectBegan { .. } => "lasting began".to_string(),
+        Event::LastingEffectEnded { .. } => "lasting ended".to_string(),
     }
 }
 

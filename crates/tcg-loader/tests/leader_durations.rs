@@ -309,7 +309,7 @@ fn an_effect_during_this_battle_ends_as_the_battle_ends() {
     let effect = lasting(piper, 0, "battle", power(1000), 1);
     let events = game.act(attack(0, piper, leader));
     assert_eq!(events.last(), Some(&began(&effect)));
-    assert_eq!(game.state.lasting_effects(), [effect.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&effect));
     assert_eq!(game.power_of(1, piper), 5000);
 
     // 5000 against the Leader's 5000: the hit lands because of the effect, which ends after the
@@ -337,7 +337,7 @@ fn an_effect_during_this_turn_ends_in_the_end_phase() {
     let effect = lasting(wyrm, 0, "turn", power(-2000), 1);
     let events = game.act(answer(0, wyrm));
     assert_eq!(events.last(), Some(&began(&effect)));
-    assert_eq!(game.state.lasting_effects(), [effect.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&effect));
     assert_eq!(game.power_of(0, wyrm), 4000);
 
     let events = game.act(pass_turn(0));
@@ -356,11 +356,14 @@ fn an_effect_until_the_end_of_the_opponents_next_turn_lasts_through_that_turn() 
     let newt = game.bring("lantern_newt", 1, "character_area");
     game.played(0, "chain_warden", 3);
     let effect = lasting(wyrm, 0, "opponents_next_turn", prohibit("attack"), 1);
-    assert_eq!(begins(&game.act(answer(0, wyrm))), [effect.clone()]);
+    assert_eq!(
+        begins(&game.act(answer(0, wyrm))),
+        std::slice::from_ref(&effect)
+    );
 
     assert_eq!(ends(&game.act(pass_turn(0))), []);
     // The opponent's next Turn: the effect still holds.
-    assert_eq!(game.state.lasting_effects(), [effect.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&effect));
     assert!(cannot_be(wyrm, "attack", &game));
     let leader = game.leader(0);
     assert!(game.legal().contains(&attack(1, newt, leader)));
@@ -381,12 +384,15 @@ fn an_effect_until_the_start_of_your_next_turn_ends_before_the_refresh() {
     let beetle = game.bring("grave_beetle", 0, "character_area");
     let ward = game.played(0, "stone_ward", 3);
     let effect = lasting(beetle, 0, "own_next_turn", prohibit("be_koed"), 1);
-    assert_eq!(begins(&game.act(answer(0, beetle))), [effect.clone()]);
+    assert_eq!(
+        begins(&game.act(answer(0, beetle))),
+        std::slice::from_ref(&effect)
+    );
     game.rest(ward);
 
     // It stays through this Turn and the opponent's.
     assert_eq!(ends(&game.act(pass_turn(0))), []);
-    assert_eq!(game.state.lasting_effects(), [effect.clone()]);
+    assert_eq!(game.state.lasting_effects(), std::slice::from_ref(&effect));
     assert!(cannot_be(beetle, "be_koed", &game));
 
     let events = game.act(pass_turn(1));
@@ -449,7 +455,7 @@ fn battle_effects_of_both_players_end_the_attackers_first() {
 
     let pipers = lasting(piper, 0, "battle", power(1000), 1);
     let counters = lasting(leader, 1, "battle", power(2000), 1);
-    assert_eq!(begins(&game.act(pass(0))), [counters.clone()]);
+    assert_eq!(begins(&game.act(pass(0))), std::slice::from_ref(&counters));
     assert_eq!(
         game.state.lasting_effects(),
         [pipers.clone(), counters.clone()]
@@ -484,7 +490,10 @@ fn setting_power_to_0_subtracts_the_power_of_that_moment() {
     game.played(0, "null_sage", 4);
 
     let to_zero = lasting(maw, 0, "turn", power(-5000), 1);
-    assert_eq!(begins(&game.act(answer(0, maw))), [to_zero.clone()]);
+    assert_eq!(
+        begins(&game.act(answer(0, maw))),
+        std::slice::from_ref(&to_zero)
+    );
     assert_eq!(game.state.lasting_effects(), [earlier, to_zero]);
     assert_eq!(game.power_of(0, maw), 0);
 
@@ -602,7 +611,7 @@ fn a_counter_for_another_card_leaves_the_result_of_the_battle() {
     let warden = game.bring("tide_warden", 0, "character_area");
     let moth = game.bring("dusk_moth", 1, "character_area");
     game.rest(moth);
-    let other = game.bring("thistle_fox", 1, "character_area");
+    let other = game.bring("lantern_newt", 1, "character_area");
     let first = game.bring("pebble_imp", 1, "hand");
     let second = game.bring("pebble_imp", 1, "hand");
     let leader = game.leader(1);
@@ -634,7 +643,7 @@ fn a_counter_for_a_card_that_is_not_the_defenders_is_rejected() {
     let moth = game.bring("dusk_moth", 1, "character_area");
     game.rest(moth);
     let imp = game.bring("pebble_imp", 1, "hand");
-    let in_hand = game.bring("thistle_fox", 1, "hand");
+    let in_hand = game.bring("lantern_newt", 1, "hand");
     let hall = game.bring("banner_hall", 1, "stage_area");
     let own_leader = game.leader(1);
     let their_leader = game.leader(0);
@@ -844,7 +853,10 @@ fn a_character_that_cannot_block_is_no_blocker() {
 
     game.act(attack(0, hush, leader));
     let effect = lasting(golem, 0, "turn", prohibit("block"), 1);
-    assert_eq!(begins(&game.act(answer(0, golem))), [effect.clone()]);
+    assert_eq!(
+        begins(&game.act(answer(0, golem))),
+        std::slice::from_ref(&effect)
+    );
     assert_eq!(game.listed("block"), [block(1, warden)]);
     game.assert_refused(
         &block(1, golem),
@@ -956,7 +968,10 @@ fn both_players_observe_the_lasting_effects() {
                 turn: effect.turn,
             };
             let event = if matches!(action, Action::Answer { .. }) {
-                assert_eq!(followed.state.lasting_effects(), [observed.clone()]);
+                assert_eq!(
+                    followed.state.lasting_effects(),
+                    std::slice::from_ref(&observed)
+                );
                 ObservedEvent::LastingEffectBegan { effect: observed }
             } else {
                 assert_eq!(followed.state.lasting_effects(), []);

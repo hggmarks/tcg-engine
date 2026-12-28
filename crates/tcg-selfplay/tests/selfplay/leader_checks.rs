@@ -34,7 +34,7 @@ pub(crate) struct LeaderUse {
     pub(crate) leader_attacks_leader: usize,
     /// Resolved attacks whose Attack Power equals the defending power (which wins). The Attack Power
     /// is the attacker's `power`, with its [Your Turn] bonus if it has one, plus its
-    /// `given_don_power`; the defending power is the target's `power` plus the Battle Bonus.
+    /// `given_don_power`; the defending power is the target's `power`, each with its Lasting Effects.
     pub(crate) ties: usize,
     /// Resolved attacks whose Attack Power is below the defending power (which changes nothing but
     /// the attacker's tap).
@@ -68,7 +68,7 @@ pub(crate) struct LeaderUse {
     /// `counter` Actions.
     pub(crate) counters: usize,
     /// Battles a counter decided: the attack resolved without a win, its Attack Power is at least
-    /// its final target's base power and below that power plus the Battle Bonus.
+    /// its final target's base power and below that power with its Lasting Effects.
     pub(crate) counter_decided_battles: usize,
     /// Characters played (`play_character` or `replace_character`) whose Trigger Resolution fired an [On Play] ability (ticket [66],
     /// ADR-0075): Events after the play's own last Event (`recently_played`), a draw or a pause.
@@ -110,7 +110,8 @@ pub(crate) struct LeaderUse {
     /// ability was used on an earlier Turn: the End Phase cleared its state.
     pub(crate) once_per_turn_reused_on_a_later_turn: usize,
     /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
-    /// asserted equal to 0. v8 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083, ADR-0084, ADR-0085): the open item of
+    /// asserted equal to 0. v9 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083, ADR-0084, ADR-0085,
+    /// ADR-0087): the open item of
     /// ADR-0074 stays open, and a count above 0 would mean a bound card left while the window was
     /// open.
     pub(crate) fizzled_attacks: usize,
