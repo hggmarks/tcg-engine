@@ -1,0 +1,1578 @@
+//! Every check of the Leader Games (guardrail #220): `leader_game_checks` is the one function of
+//! this module that the tests of `leader_games.rs` see, so no test runs one check and leaves another
+//! out. Each check, and the coverage counts it reads, is private here, with its own failure tests.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use tcg_engine::card_catalog::CardId;
+use tcg_engine::declarative::{
+    Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameState,
+    LastingEffect, StackSource,
+};
+use tcg_engine::player::PlayerId;
+use tcg_engine::random::Seed;
+use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
+use tcg_selfplay::SelfPlayGame;
+
+use crate::common::{declared, leader, leader_decks};
+
+/// What the Leader Games of the pinned Seeds exercised, counted from the Game Records, the creation
+/// traces and the Event Traces only, as ADR-0045 counts the Duel's. Each is a count of occurrences
+/// over all Games, except the two Losses, which count Games. Each is asserted at least 1.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LeaderUse {
+    /// Characters played: `play_character` and, at the Character limit, `replace_character`
+    /// Actions (ticket [73], ADR-0084).
+    pub(crate) character_plays: usize,
+    /// `attack` Actions of a Character on a Character.
+    pub(crate) character_attacks_character: usize,
+    /// `attack` Actions of a Character on a Leader.
+    pub(crate) character_attacks_leader: usize,
+    /// `attack` Actions of a Leader on a Character.
+    pub(crate) leader_attacks_character: usize,
+    /// `attack` Actions of a Leader on a Leader.
+    pub(crate) leader_attacks_leader: usize,
+    /// Resolved attacks whose Attack Power equals the defending power (which wins). The Attack Power
+    /// is the attacker's `power`, with its [Your Turn] bonus if it has one, plus its
+    /// `given_don_power`; the defending power is the target's `power` plus the Battle Bonus.
+    pub(crate) ties: usize,
+    /// Resolved attacks whose Attack Power is below the defending power (which changes nothing but
+    /// the attacker's tap).
+    pub(crate) failed_attacks: usize,
+    /// `CardMoved` Events from the Life area: a Life card moved by a hit, to its owner's hand or,
+    /// with [Banish], to their trash.
+    pub(crate) life_cards_moved: usize,
+    /// `give_don` Actions onto a Leader (ticket [64], ADR-0073).
+    pub(crate) don_given_to_leader: usize,
+    /// `give_don` Actions onto a Character.
+    pub(crate) don_given_to_character: usize,
+    /// Resolved attacks that won (the target went to the trash, a Life card moved, or the Life area
+    /// was empty) whose attacker's power without its given DON!! cards (its `power` with any
+    /// [Your Turn] bonus) is below the defending power and whose Attack Power is at least it: a given
+    /// DON!! card that decided the comparison.
+    pub(crate) given_don_decided_attacks: usize,
+    /// `attack` Actions that defeated a Character with `given_don_power` above 0: it had given DON!!
+    /// cards, which returned to its owner's cost area.
+    pub(crate) hosts_with_given_don_defeated: usize,
+    /// `CardMoved` Events from `given_don` to the cost area in a `pass_turn`: a given DON!! card
+    /// returned in its owner's Refresh Phase.
+    pub(crate) given_don_returned_at_refresh: usize,
+    /// `block` Actions (ticket [65], ADR-0074).
+    pub(crate) blocks: usize,
+    /// Blocks after which the defender countered in the same Battle (ticket [72], ADR-0083).
+    pub(crate) blocks_followed_by_counters: usize,
+    /// A Battle's first `counter` with no `block` before it, while the defender had an active
+    /// [Blocker]: the counter gave up the block (ticket [72]). A counter against an [Unblockable]
+    /// attack gives up nothing: the Block Step was over already, so no Event ends it (ADR-0085).
+    pub(crate) counters_that_ended_the_block_step: usize,
+    /// `counter` Actions.
+    pub(crate) counters: usize,
+    /// Battles a counter decided: the attack resolved without a win, its Attack Power is at least
+    /// its final target's base power and below that power plus the Battle Bonus.
+    pub(crate) counter_decided_battles: usize,
+    /// Characters played (`play_character` or `replace_character`) whose Trigger Resolution fired an [On Play] ability (ticket [66],
+    /// ADR-0075): Events after the play's own last Event (`recently_played`), a draw or a pause.
+    pub(crate) on_play_fired: usize,
+    /// `attack` Actions of a Leader whose Leader's [When Attacking] ability fired: Events after the
+    /// push of the item.
+    pub(crate) when_attacking_fired_by_leader: usize,
+    /// `attack` Actions of a Character whose [When Attacking] ability fired. The end of the Block
+    /// Step that [Unblockable] writes on the same matcher is not one (ADR-0085).
+    pub(crate) when_attacking_fired_by_character: usize,
+    /// Passes that resolved an attack and woke an [On K.O.] ability: a move from the DON!! deck to
+    /// the cost area, which no other Event of such a Pass is.
+    pub(crate) ko_fired_after_a_battle: usize,
+    /// Answers that woke an [On K.O.] ability: the same move in the trace of an Answer.
+    pub(crate) ko_fired_after_an_effect: usize,
+    /// `CardMoved` Events from the Character area to the hand (ticket [72], ADR-0083).
+    pub(crate) characters_returned_to_the_hand: usize,
+    /// Characters played (`play_character` or `replace_character`) of a card that was returned to the hand earlier in the Game.
+    pub(crate) returned_characters_played_again: usize,
+    /// Moves of a Character from the Character area to the trash that are no K.O., those trashed for
+    /// the Character limit included.
+    pub(crate) characters_trashed_without_a_ko: usize,
+    /// Those of a `grave_beetle`, which has [On K.O.]: it does not wake. The Character limit's
+    /// trashings are among them.
+    pub(crate) on_ko_not_woken: usize,
+    /// `attack` Actions that resolved with a Leader attacker whose power read in the comparison held
+    /// a [Your Turn] bonus: `oracle_brisel`, or a Leader of a Player who has a `banner_squire` in
+    /// their Character area (a Leader attacker is always the Active Player's, so `own_turn` holds).
+    pub(crate) own_turn_attacks: usize,
+    /// `attack` Actions by a Character with `rush` on the Turn it was played (its `recently_played`
+    /// was true).
+    pub(crate) rush_attacks_on_the_turn_of_play: usize,
+    /// `Activate` Actions of a Leader in Main, a Phase Activate (ticket [67], ADR-0076): nothing is
+    /// pushed, so the trace holds no `ItemPushed`.
+    pub(crate) phase_activates_by_leader: usize,
+    /// `Activate` Actions of a Character in Main.
+    pub(crate) phase_activates_by_character: usize,
+    /// `Activate` Actions of a once-per-Turn ability (`keeper_odran`, `rune_scribe`) of a card whose
+    /// ability was used on an earlier Turn: the End Phase cleared its state.
+    pub(crate) once_per_turn_reused_on_a_later_turn: usize,
+    /// `ItemFizzled` Events of an item whose source is the Action `attack`: 0 over the 1,000 Seeds,
+    /// asserted equal to 0. v8 still cannot Fizzle an attack (ADR-0075, ADR-0076, ADR-0083, ADR-0084, ADR-0085): the open item of
+    /// ADR-0074 stays open, and a count above 0 would mean a bound card left while the window was
+    /// open.
+    pub(crate) fizzled_attacks: usize,
+    /// Games lost by a hit on an empty Life area: exactly one Loss, for `life_out`.
+    pub(crate) life_out_losses: usize,
+    /// Games lost by a deck with no card left: exactly one Loss, for `deck_out`.
+    pub(crate) deck_out_losses: usize,
+    /// `PhaseBegan` Events of the Refresh Phase, the creation trace included (ticket [70],
+    /// ADR-0081): one for each Turn of each Game.
+    pub(crate) refresh_phases: usize,
+    /// The same for the Draw Phase, which begins on the first Turn too and draws nothing there.
+    pub(crate) draw_phases: usize,
+    /// The same for the DON!! Phase.
+    pub(crate) don_phases: usize,
+    /// Characters moved from the Character area to the trash by a `replace_character` for the
+    /// Character it trashes (ticket [73], ADR-0084).
+    pub(crate) characters_trashed_for_the_limit: usize,
+    /// Stages played: `CardMoved` Events into the Stage area in a `play_stage` or a
+    /// `replace_stage`.
+    pub(crate) stage_plays: usize,
+    /// `CardMoved` Events from the Stage area to the trash in a `replace_stage`.
+    pub(crate) stages_replaced: usize,
+    /// `Activate` Actions of a Stage in Main.
+    pub(crate) phase_activates_by_stage: usize,
+    /// `attack` Actions that resolved with a Character attacker whose power read in the comparison
+    /// held the [Your Turn] bonus of a Stage: its owner has a `banner_hall` in their Stage area.
+    pub(crate) stage_modifier_attacks: usize,
+    /// Hits on a Leader by a [Double Attack] attacker that found 2 or more Life cards: two move
+    /// (ticket [74], ADR-0085).
+    pub(crate) double_attack_hits_on_two_or_more_life_cards: usize,
+    /// Those that found exactly 1: it moves and the Game goes on.
+    pub(crate) double_attack_hits_on_exactly_one_life_card: usize,
+    /// `CardMoved` Events from the Life area to the trash: a Life card banished.
+    pub(crate) life_cards_banished: usize,
+    /// Hits by an attacker with [Banish] and [Double Attack] that found 2 or more Life cards: both
+    /// go to the trash.
+    pub(crate) banish_double_attack_hits: usize,
+    /// `attack` Actions of an [Unblockable] Character while the defender had an active [Blocker].
+    pub(crate) unblockable_attacks_with_an_active_blocker: usize,
+    /// `counter` Actions in the Battle of an [Unblockable] attacker.
+    pub(crate) counters_against_unblockable_attacks: usize,
+    /// `attack` Actions by a Character with `rush_character` on the Turn it was played.
+    pub(crate) rush_character_attacks_on_the_turn_of_play: usize,
+    /// Lasting Effects begun, by Duration (ticket [75], ADR-0087).
+    pub(crate) battle_effects_begun: usize,
+    pub(crate) turn_effects_begun: usize,
+    pub(crate) opponents_next_turn_effects_begun: usize,
+    pub(crate) own_next_turn_effects_begun: usize,
+    /// Effects that add to a card's power.
+    pub(crate) power_raised: usize,
+    /// Effects that take from a card's power, those of `null_sage` excepted.
+    pub(crate) power_lowered: usize,
+    /// Effects of `null_sage`, which takes a card's power of that moment.
+    pub(crate) power_set_to_0: usize,
+    /// Effects begun, by prohibition.
+    pub(crate) attack_prohibitions_begun: usize,
+    pub(crate) block_prohibitions_begun: usize,
+    pub(crate) become_active_prohibitions_begun: usize,
+    pub(crate) be_koed_prohibitions_begun: usize,
+    /// `counter` Actions that help a card other than the Battle's target.
+    pub(crate) counters_for_another_card: usize,
+    /// K.O.s that did not happen: an attack that wins on a Character that cannot be K.O.'d, and an
+    /// [On Play] K.O. of `ash_viper` that chose one.
+    pub(crate) kos_prevented: usize,
+    /// Cards left rested by a prohibition: rested cards of the new Active Player that cannot be made
+    /// active after a `pass_turn`, and an ability of `rune_scribe` used under it.
+    pub(crate) untaps_prevented: usize,
+    /// End Phases that end turn effects of both Players.
+    pub(crate) end_phases_ending_turn_effects_of_both_players: usize,
+    /// Transitions (creation included) that hold a draw from an empty `life_area` and a Loss for
+    /// `deck_out` at once: the only way a Game of this ruleset could be drawn, so asserted 0.
+    pub(crate) transitions_with_both_defeats: usize,
+}
+
+impl std::ops::AddAssign for LeaderUse {
+    fn add_assign(&mut self, other: LeaderUse) {
+        self.character_plays += other.character_plays;
+        self.character_attacks_character += other.character_attacks_character;
+        self.character_attacks_leader += other.character_attacks_leader;
+        self.leader_attacks_character += other.leader_attacks_character;
+        self.leader_attacks_leader += other.leader_attacks_leader;
+        self.ties += other.ties;
+        self.failed_attacks += other.failed_attacks;
+        self.life_cards_moved += other.life_cards_moved;
+        self.don_given_to_leader += other.don_given_to_leader;
+        self.don_given_to_character += other.don_given_to_character;
+        self.given_don_decided_attacks += other.given_don_decided_attacks;
+        self.hosts_with_given_don_defeated += other.hosts_with_given_don_defeated;
+        self.given_don_returned_at_refresh += other.given_don_returned_at_refresh;
+        self.blocks += other.blocks;
+        self.blocks_followed_by_counters += other.blocks_followed_by_counters;
+        self.counters_that_ended_the_block_step += other.counters_that_ended_the_block_step;
+        self.counters += other.counters;
+        self.counter_decided_battles += other.counter_decided_battles;
+        self.on_play_fired += other.on_play_fired;
+        self.when_attacking_fired_by_leader += other.when_attacking_fired_by_leader;
+        self.when_attacking_fired_by_character += other.when_attacking_fired_by_character;
+        self.ko_fired_after_a_battle += other.ko_fired_after_a_battle;
+        self.ko_fired_after_an_effect += other.ko_fired_after_an_effect;
+        self.characters_returned_to_the_hand += other.characters_returned_to_the_hand;
+        self.returned_characters_played_again += other.returned_characters_played_again;
+        self.characters_trashed_without_a_ko += other.characters_trashed_without_a_ko;
+        self.on_ko_not_woken += other.on_ko_not_woken;
+        self.own_turn_attacks += other.own_turn_attacks;
+        self.rush_attacks_on_the_turn_of_play += other.rush_attacks_on_the_turn_of_play;
+        self.phase_activates_by_leader += other.phase_activates_by_leader;
+        self.phase_activates_by_character += other.phase_activates_by_character;
+        self.once_per_turn_reused_on_a_later_turn += other.once_per_turn_reused_on_a_later_turn;
+        self.fizzled_attacks += other.fizzled_attacks;
+        self.life_out_losses += other.life_out_losses;
+        self.deck_out_losses += other.deck_out_losses;
+        self.refresh_phases += other.refresh_phases;
+        self.draw_phases += other.draw_phases;
+        self.don_phases += other.don_phases;
+        self.characters_trashed_for_the_limit += other.characters_trashed_for_the_limit;
+        self.stage_plays += other.stage_plays;
+        self.stages_replaced += other.stages_replaced;
+        self.phase_activates_by_stage += other.phase_activates_by_stage;
+        self.stage_modifier_attacks += other.stage_modifier_attacks;
+        self.double_attack_hits_on_two_or_more_life_cards +=
+            other.double_attack_hits_on_two_or_more_life_cards;
+        self.double_attack_hits_on_exactly_one_life_card +=
+            other.double_attack_hits_on_exactly_one_life_card;
+        self.life_cards_banished += other.life_cards_banished;
+        self.banish_double_attack_hits += other.banish_double_attack_hits;
+        self.unblockable_attacks_with_an_active_blocker +=
+            other.unblockable_attacks_with_an_active_blocker;
+        self.counters_against_unblockable_attacks += other.counters_against_unblockable_attacks;
+        self.rush_character_attacks_on_the_turn_of_play +=
+            other.rush_character_attacks_on_the_turn_of_play;
+        self.battle_effects_begun += other.battle_effects_begun;
+        self.turn_effects_begun += other.turn_effects_begun;
+        self.opponents_next_turn_effects_begun += other.opponents_next_turn_effects_begun;
+        self.own_next_turn_effects_begun += other.own_next_turn_effects_begun;
+        self.power_raised += other.power_raised;
+        self.power_lowered += other.power_lowered;
+        self.power_set_to_0 += other.power_set_to_0;
+        self.attack_prohibitions_begun += other.attack_prohibitions_begun;
+        self.block_prohibitions_begun += other.block_prohibitions_begun;
+        self.become_active_prohibitions_begun += other.become_active_prohibitions_begun;
+        self.be_koed_prohibitions_begun += other.be_koed_prohibitions_begun;
+        self.counters_for_another_card += other.counters_for_another_card;
+        self.kos_prevented += other.kos_prevented;
+        self.untaps_prevented += other.untaps_prevented;
+        self.end_phases_ending_turn_effects_of_both_players +=
+            other.end_phases_ending_turn_effects_of_both_players;
+        self.transitions_with_both_defeats += other.transitions_with_both_defeats;
+    }
+}
+
+/// The Card Definition of every card of the Game, read from the `CardCreated` Events of its
+/// creation trace: no instance id is written in `leader_use`.
+fn definitions_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, CardId> {
+    game.creation
+        .opening
+        .trace
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardCreated {
+                card, definition, ..
+            } => Some((*card, definition.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The owner of every card of the Game, read from the same `CardCreated` Events.
+fn owners_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, PlayerId> {
+    game.creation
+        .opening
+        .trace
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardCreated { card, owner, .. } => Some((*card, *owner)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What a hit on a Leader must do (ADR-0085), judged from the Life cards its defender had before the
+/// Pass that resolves it and from that Pass's Events: it moves as many Life cards as its damage (2
+/// with [Double Attack], 1 without) or as there were, if fewer, each to the trash with [Banish] and
+/// to the hand without, and it draws from the empty Life area exactly when there was none. Each move
+/// and draw is the defender's. `None` when the Events do that.
+fn hit_failure(
+    defender: PlayerId,
+    life_before: usize,
+    double_attack: bool,
+    banish: bool,
+    events: &[Event],
+) -> Option<String> {
+    let damage = if double_attack { 2 } else { 1 };
+    let destination = if banish { "trash" } else { "hand" };
+    // Each Life card that moved, by its Player and the zone it went to.
+    let moved: Vec<(PlayerId, &str)> = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardMoved {
+                player, from, to, ..
+            } if from.as_str() == "life_area" => Some((*player, to.as_str())),
+            _ => None,
+        })
+        .collect();
+    // The Player of each draw from an empty Life area.
+    let empty_draws: Vec<PlayerId> = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::DrawFromEmptyZone { player, zone } if zone.as_str() == "life_area" => {
+                Some(*player)
+            }
+            _ => None,
+        })
+        .collect();
+    let expected = vec![(defender, destination); life_before.min(damage)];
+    let expected_draws = vec![defender; usize::from(life_before == 0)];
+    (moved != expected || empty_draws != expected_draws).then(|| {
+        format!(
+            "a hit on {life_before} Life cards of {defender:?} moved {moved:?} with empty draws of \
+             {empty_draws:?}, not {expected:?} with {expected_draws:?}"
+        )
+    })
+}
+
+#[test]
+fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
+    use tcg_engine::ruleset_definition::ZoneId;
+    let zone = |id: &str| ZoneId::new(id);
+    let (defender, attacker) = (PlayerId(1), PlayerId(0));
+    let life_of = |player: PlayerId, to: &str| Event::CardMoved {
+        card: CardInstanceId(1),
+        player,
+        from: zone("life_area"),
+        to: zone(to),
+    };
+    let empty_of = |player: PlayerId| Event::DrawFromEmptyZone {
+        player,
+        zone: zone("life_area"),
+    };
+    let empty = empty_of(defender);
+    let (hand, trash) = (life_of(defender, "hand"), life_of(defender, "trash"));
+
+    // (Life cards before, [Double Attack], [Banish], the Events of the Pass, whether they hold).
+    let cases = [
+        (3, false, false, vec![hand.clone()], true),
+        (3, true, false, vec![hand.clone(), hand.clone()], true),
+        (1, true, false, vec![hand.clone()], true),
+        (2, true, true, vec![trash.clone(), trash.clone()], true),
+        (0, true, true, vec![empty.clone()], true),
+        // One damage short, one too many, and none.
+        (2, true, false, vec![hand.clone()], false),
+        (3, false, false, vec![hand.clone(), hand.clone()], false),
+        (1, false, false, vec![], false),
+        // The wrong zone, for each keyword and for one of two cards.
+        (3, false, true, vec![hand.clone()], false),
+        (3, false, false, vec![trash.clone()], false),
+        (3, true, true, vec![trash, hand.clone()], false),
+        // The attacker's own Life card, alone or as the second, and an empty draw of the attacker.
+        (3, false, false, vec![life_of(attacker, "hand")], false),
+        (
+            3,
+            true,
+            false,
+            vec![hand.clone(), life_of(attacker, "hand")],
+            false,
+        ),
+        (0, false, false, vec![empty_of(attacker)], false),
+        // A second damage that draws from the empty Life area, a lost hit that draws nothing and
+        // a loss judged twice.
+        (1, true, false, vec![hand, empty.clone()], false),
+        (0, false, false, vec![], false),
+        (0, true, false, vec![empty.clone(), empty], false),
+    ];
+    for (life, double_attack, banish, events, holds) in cases {
+        let failure = hit_failure(defender, life, double_attack, banish, &events);
+        assert_eq!(
+            failure.is_none(),
+            holds,
+            "{life} Life cards, {double_attack}, {banish}, {events:?}: {failure:?}"
+        );
+    }
+}
+
+/// What the Lasting Effects of `lasting` add to the power of `card`.
+fn modifiers(card: &CardInstanceId, lasting: &[LastingEffect]) -> i64 {
+    lasting
+        .iter()
+        .filter(|effect| effect.card == *card)
+        .map(|effect| match &effect.change {
+            ActiveChange::Modify { amount, .. } => *amount,
+            ActiveChange::Prohibit { .. } => 0,
+        })
+        .sum()
+}
+
+/// Whether a Lasting Effect of `lasting` puts `card` under the prohibition `name`.
+fn prohibited(card: &CardInstanceId, name: &str, lasting: &[LastingEffect]) -> bool {
+    lasting.iter().any(|effect| {
+        effect.card == *card
+            && matches!(&effect.change, ActiveChange::Prohibit { prohibition }
+                if prohibition.as_str() == name)
+    })
+}
+
+/// Whether one transition's Events hold both ways to lose: a draw from the empty Life area and a
+/// Loss for `deck_out`.
+fn hits_and_decks_out(events: &[Event]) -> bool {
+    let hit = events.iter().any(|event| {
+        matches!(event, Event::DrawFromEmptyZone { zone, .. } if zone.as_str() == "life_area")
+    });
+    let decked_out = events.iter().any(|event| {
+        matches!(event, Event::GameEnded { losses }
+            if losses.iter().any(|loss| loss.reason.as_str() == "deck_out"))
+    });
+    hit && decked_out
+}
+
+/// The coverage counts of one Game, read from its record, its creation trace and its Event Traces
+/// alone (never by replaying it), with the failures of `hit_failure` over its hits on a Leader.
+fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, Vec<String>) {
+    let mut used = LeaderUse::default();
+    let mut failures = Vec::new();
+    let definitions = definitions_of(game);
+    let owners = owners_of(game);
+    // The zone of every card, from the `CardCreated` and `CardMoved` Events seen so far, and the
+    // cards whose `recently_played` is true.
+    let mut zones: BTreeMap<CardInstanceId, String> = BTreeMap::new();
+    let mut recently_played: BTreeSet<CardInstanceId> = BTreeSet::new();
+    for event in game.creation.opening.trace.events() {
+        match event {
+            Event::CardCreated { card, zone, .. } => {
+                zones.insert(*card, zone.as_str().to_string());
+            }
+            Event::CardMoved { card, to, .. } => {
+                zones.insert(*card, to.as_str().to_string());
+            }
+            _ => {}
+        }
+    }
+    for events in std::iter::once(game.creation.opening.trace.events())
+        .chain(game.traces.iter().map(|trace| trace.events()))
+    {
+        for event in events {
+            if let Event::PhaseBegan { phase } = event {
+                match phase.as_str() {
+                    "refresh" => used.refresh_phases += 1,
+                    "draw" => used.draw_phases += 1,
+                    "don" => used.don_phases += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+    used.transitions_with_both_defeats = std::iter::once(game.creation.opening.trace.events())
+        .chain(game.traces.iter().map(|trace| trace.events()))
+        .filter(|events| hits_and_decks_out(events))
+        .count();
+    // The [Your Turn] bonus of a Leader that attacks (ADR-0075): Brisel's own +1000, and +1000 for
+    // each `banner_squire` of its owner in the Character area. The attacker is the Active Player's,
+    // so `own_turn` holds for it. The target is the opponent's: no such bonus of its owner is
+    // active.
+    let own_turn_bonus = |attacker: &CardInstanceId, zones: &BTreeMap<CardInstanceId, String>| {
+        let mut bonus = i64::from(definitions[attacker].as_str() == "oracle_brisel");
+        bonus += i64::try_from(
+            zones
+                .iter()
+                .filter(|(card, zone)| {
+                    zone.as_str() == "character_area"
+                        && owners.get(*card) == owners.get(attacker)
+                        && definitions[*card].as_str() == "banner_squire"
+                })
+                .count(),
+        )
+        .unwrap_or(0);
+        bonus * POWER_PER_DON
+    };
+    // The [Your Turn] bonus of a Character that attacks (ticket [73]): +1000 for a `banner_hall` of
+    // its owner in the Stage area.
+    let stage_bonus = |attacker: &CardInstanceId, zones: &BTreeMap<CardInstanceId, String>| {
+        let held = zones.iter().any(|(card, zone)| {
+            zone.as_str() == "stage_area"
+                && owners.get(card) == owners.get(attacker)
+                && definitions[card].as_str() == "banner_hall"
+        });
+        if held {
+            POWER_PER_DON
+        } else {
+            0
+        }
+    };
+    // The Card Type of a card, from its Card Definition.
+    let card_type = |card: &CardInstanceId| {
+        ruleset
+            .catalog()
+            .card(&definitions[card])
+            .expect("the card is in the catalog")
+            .card_type()
+            .as_str()
+    };
+    // Whether a card is a Leader, and its power, from its Card Definition: a Leader or a Character.
+    let facts = |card: &CardInstanceId| {
+        let definition = ruleset
+            .catalog()
+            .card(&definitions[card])
+            .expect("the card is in the catalog");
+        let power = match definition.field(&FieldName::new("power")) {
+            Some(FieldValue::Int(power)) => *power,
+            other => panic!("`power` is not an int: {other:?}"),
+        };
+        (definition.card_type().as_str() == "leader", power)
+    };
+    // The `given_don_power` of every card, from the `CardStateChanged` Events seen so far: a card
+    // starts at 0.
+    let mut given_power: BTreeMap<CardInstanceId, i64> = BTreeMap::new();
+    // The Lasting Effects (ADR-0086), from the Events seen so far: begun, ended, and lost by a card
+    // that moves.
+    let mut lasting: Vec<LastingEffect> = Vec::new();
+    // The card the current Battle's attack targets: the blocker once a block rebinds it.
+    let mut battle_target: Option<CardInstanceId> = None;
+    // The Card Definition of the card played last, while its Card Choice is pending.
+    let mut asker: Option<CardId> = None;
+    // The Turn the Game is in (1 on the first, one more for each `pass_turn`), and the Turn each
+    // once-per-Turn ability was last used in, by card.
+    let mut turn: u64 = 1;
+    let mut used_in_turn: BTreeMap<CardInstanceId, u64> = BTreeMap::new();
+    // The cards that are rested, and those returned to a hand, from the Events seen so far; and
+    // whether the current Battle was blocked and not yet countered.
+    let mut rested: BTreeSet<CardInstanceId> = BTreeSet::new();
+    let mut returned: BTreeSet<CardInstanceId> = BTreeSet::new();
+    let mut blocked_uncountered = false;
+    // Whether a card has the keyword that the bool field `name` states.
+    let has = |card: &CardInstanceId, name: &str| {
+        ruleset
+            .catalog()
+            .card(&definitions[card])
+            .and_then(|definition| definition.field(&FieldName::new(name)))
+            == Some(&FieldValue::Bool(true))
+    };
+    // [Unblockable] is no field but an effect on the card (ADR-0085): the one card that has it.
+    let is_unblockable = |card: &CardInstanceId| definitions[card].as_str() == "mist_adder";
+    // Whether the current Battle is that of an [Unblockable] attacker.
+    let mut unblockable_battle = false;
+    for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
+        let answering = match action {
+            Action::Answer {
+                answer: Answer::Card(chosen),
+                ..
+            } => asker.take().map(|asking| (asking, *chosen)),
+            _ => None,
+        };
+        let answering_as = |id: &str| {
+            answering
+                .as_ref()
+                .is_some_and(|(asking, _)| asking.as_str() == id)
+        };
+        if let Some((_, chosen)) = &answering {
+            used.kos_prevented +=
+                usize::from(answering_as("ash_viper") && prohibited(chosen, "be_koed", &lasting));
+        }
+        if let Action::Activate { card, .. } = action {
+            used.untaps_prevented += usize::from(
+                definitions[card].as_str() == "rune_scribe"
+                    && prohibited(card, "become_active", &lasting),
+            );
+        }
+        if let Action::Activate { card, .. } = action {
+            // A Phase Activate pushes nothing: no Activate of these Games is taken in a window.
+            assert!(
+                !trace
+                    .events()
+                    .iter()
+                    .any(|event| matches!(event, Event::ItemPushed { .. })),
+                "an Activate in Main pushes no item"
+            );
+            match card_type(card) {
+                "leader" => used.phase_activates_by_leader += 1,
+                "character" => used.phase_activates_by_character += 1,
+                "stage" => used.phase_activates_by_stage += 1,
+                other => panic!("{card:?} is activated and is a `{other}`"),
+            }
+            if matches!(definitions[card].as_str(), "keeper_odran" | "rune_scribe") {
+                // Once per Turn: the ability is never used twice in one Turn, in any of the Games.
+                if let Some(last) = used_in_turn.get(card) {
+                    assert!(
+                        *last < turn,
+                        "{card:?} ({}) is used twice in Turn {turn}",
+                        definitions[card].as_str()
+                    );
+                    used.once_per_turn_reused_on_a_later_turn += 1;
+                }
+                used_in_turn.insert(*card, turn);
+            }
+        }
+        used.fizzled_attacks += trace
+            .events()
+            .iter()
+            .filter(|event| {
+                matches!(event, Event::ItemFizzled { item }
+                    if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"))
+            })
+            .count();
+        used.life_cards_moved += trace
+            .events()
+            .iter()
+            .filter(
+                |event| matches!(event, Event::CardMoved { from, .. } if from.as_str() == "life_area"),
+            )
+            .count();
+        used.life_cards_banished += moves(trace.events(), "life_area", "trash").count();
+        // An `attack` Action only pushes its item; the attack happens in the Pass of the defender
+        // that resolves it, whose trace begins with that item's `ItemResolved` (ADR-0051's method).
+        // The item is the final one: its `target` is the blocker if the attack was blocked.
+        if let Some(Event::ItemResolved { item }) = trace.events().first() {
+            if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") {
+                let bound_card = |param: &str| {
+                    item.bound
+                        .iter()
+                        .find(|bound| bound.param.as_str() == param)
+                        .map(|bound| bound.card)
+                        .unwrap_or_else(|| panic!("the attack item binds `{param}`"))
+                };
+                let (attacker, target) = (&bound_card("attacker"), &bound_card("target"));
+                let ((attacker_leader, attacker_power), (target_leader, target_power)) =
+                    (facts(attacker), facts(target));
+                match (attacker_leader, target_leader) {
+                    (false, false) => used.character_attacks_character += 1,
+                    (false, true) => used.character_attacks_leader += 1,
+                    (true, false) => used.leader_attacks_character += 1,
+                    (true, true) => used.leader_attacks_leader += 1,
+                }
+                // The comparison: the Attack Power of the attacker against the target's power, each
+                // with the Lasting Effects of the moment (ADR-0086).
+                let bonus_of_turn = if attacker_leader {
+                    own_turn_bonus(attacker, &zones)
+                } else {
+                    stage_bonus(attacker, &zones)
+                };
+                used.own_turn_attacks += usize::from(attacker_leader && bonus_of_turn > 0);
+                used.stage_modifier_attacks += usize::from(!attacker_leader && bonus_of_turn > 0);
+                let attacker_power = attacker_power + bonus_of_turn + modifiers(attacker, &lasting);
+                let total_power = attacker_power + given_power.get(attacker).copied().unwrap_or(0);
+                let defending_power = target_power + modifiers(target, &lasting);
+                // What the defender's counters added to the target for this Battle.
+                let countered: i64 = lasting
+                    .iter()
+                    .filter(|effect| {
+                        effect.card == *target
+                            && effect.duration.as_str() == "battle"
+                            && effect.controller != owners[attacker]
+                    })
+                    .map(|effect| match &effect.change {
+                        ActiveChange::Modify { amount, .. } => *amount,
+                        ActiveChange::Prohibit { .. } => 0,
+                    })
+                    .sum();
+                // A Character that cannot be K.O.'d stays after a lost battle (ADR-0087).
+                let protected = !target_leader && prohibited(target, "be_koed", &lasting);
+                used.ties += usize::from(total_power == defending_power);
+                used.failed_attacks += usize::from(total_power < defending_power);
+                // A won attack shows in its Events: the target moved to the trash, a Life card
+                // moved, or a draw from the empty Life area (a hit that ends the Game).
+                let won = trace.events().iter().any(|event| match event {
+                    Event::CardMoved { card, from, to, .. } => {
+                        (card == target && to.as_str() == "trash") || from.as_str() == "life_area"
+                    }
+                    Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "life_area",
+                    _ => false,
+                });
+                // The powers recomputed here are those the engine compared (ADR-0084).
+                let wins = total_power >= defending_power;
+                used.kos_prevented += usize::from(protected && wins);
+                assert_eq!(
+                    won,
+                    wins && !protected,
+                    "seed {:?}, step {step}: the attack of {total_power} on {defending_power} \
+                     does not end as the recomputed comparison says",
+                    game.record.seed()
+                );
+                // A hit on a Leader deals its damage (ADR-0085), judged against the Life cards the
+                // defender had before this Pass.
+                if target_leader && total_power >= defending_power {
+                    let life_before = zones
+                        .iter()
+                        .filter(|(card, zone)| {
+                            zone.as_str() == "life_area" && owners.get(*card) == owners.get(target)
+                        })
+                        .count();
+                    let (double_attack, banish) =
+                        (has(attacker, "double_attack"), has(attacker, "banish"));
+                    failures.extend(
+                        hit_failure(
+                            owners[target],
+                            life_before,
+                            double_attack,
+                            banish,
+                            trace.events(),
+                        )
+                        .map(|failure| {
+                            format!("seed {:?}, step {step}: {failure}", game.record.seed())
+                        }),
+                    );
+                    used.double_attack_hits_on_two_or_more_life_cards +=
+                        usize::from(double_attack && life_before >= 2);
+                    used.double_attack_hits_on_exactly_one_life_card +=
+                        usize::from(double_attack && life_before == 1);
+                    used.banish_double_attack_hits +=
+                        usize::from(banish && double_attack && life_before >= 2);
+                }
+                used.given_don_decided_attacks += usize::from(
+                    attacker_power < defending_power && total_power >= defending_power && won,
+                );
+                used.counter_decided_battles += usize::from(
+                    total_power >= defending_power - countered
+                        && total_power < defending_power
+                        && !won,
+                );
+                used.ko_fired_after_a_battle += usize::from(trace.events().iter().any(|event| {
+                    matches!(event, Event::CardMoved { from, to, .. }
+                        if from.as_str() == "don_deck" && to.as_str() == "cost_area")
+                }));
+                let defeated = !target_leader
+                    && trace.events().iter().any(|event| {
+                        matches!(event, Event::CardMoved { card, to, .. }
+                            if card == target && to.as_str() == "trash")
+                    });
+                used.hosts_with_given_don_defeated +=
+                    usize::from(defeated && given_power.get(target).copied().unwrap_or(0) > 0);
+            }
+        }
+        if matches!(action, Action::Answer { .. }) {
+            used.ko_fired_after_an_effect += usize::from(trace.events().iter().any(|event| {
+                matches!(event, Event::CardMoved { from, to, .. }
+                    if from.as_str() == "don_deck" && to.as_str() == "cost_area")
+            }));
+        }
+        // The Characters that left the Character area in this transition (ADR-0083).
+        let knocked_out = knocked_out_in(action, trace.events(), &owners);
+        for event in trace.events() {
+            let Event::CardMoved { card, from, to, .. } = event else {
+                continue;
+            };
+            if from.as_str() != "character_area" {
+                continue;
+            }
+            match to.as_str() {
+                "hand" => {
+                    used.characters_returned_to_the_hand += 1;
+                    returned.insert(*card);
+                }
+                "trash" if !knocked_out.contains(card) => {
+                    used.characters_trashed_without_a_ko += 1;
+                    used.on_ko_not_woken += usize::from(
+                        definitions[card].as_str() == "grave_beetle"
+                            && !moves_a_don_card_in(trace.events()),
+                    );
+                }
+                _ => {}
+            }
+        }
+        if let Some((player, id, arguments)) = declared(action) {
+            match id.as_str() {
+                "play_character" | "replace_character" => {
+                    used.character_plays += 1;
+                    let [tcg_engine::declarative::Argument::Card(card), ..] = arguments else {
+                        panic!("a Character play names the card first: {arguments:?}");
+                    };
+                    used.returned_characters_played_again += usize::from(returned.contains(card));
+                    // The play's own Events end with the played card's `recently_played`; a
+                    // trigger's Events (a draw, a pause) follow it.
+                    let own_end = trace.events().iter().position(|event| {
+                        matches!(event, Event::CardStateChanged { card: of, state, .. }
+                            if of == card && state.as_str() == "recently_played")
+                    });
+                    used.on_play_fired += usize::from(
+                        own_end.is_some_and(|end| trace.events().len() > end.saturating_add(1)),
+                    );
+                    if let [_, tcg_engine::declarative::Argument::Card(trashed)] = arguments {
+                        used.characters_trashed_for_the_limit +=
+                            moves(trace.events(), "character_area", "trash")
+                                .filter(|card| card == trashed)
+                                .count();
+                    }
+                }
+                "play_stage" | "replace_stage" => {
+                    used.stage_plays += moves(trace.events(), "hand", "stage_area").count();
+                    used.stages_replaced += moves(trace.events(), "stage_area", "trash").count();
+                }
+                "attack" => {
+                    blocked_uncountered = false;
+                    let [tcg_engine::declarative::Argument::Card(attacker), tcg_engine::declarative::Argument::Card(target)] =
+                        arguments
+                    else {
+                        panic!("an `attack` names an attacker and a target: {arguments:?}");
+                    };
+                    // On the Turn it was played, a [Rush: Character] card without [Rush] attacks
+                    // Characters alone (ADR-0085).
+                    assert!(
+                        !(has(attacker, "rush_character")
+                            && !has(attacker, "rush")
+                            && recently_played.contains(attacker)
+                            && facts(target).0),
+                        "seed {:?}, step {step}: {attacker:?} attacks a Leader on the Turn it was \
+                         played",
+                        game.record.seed()
+                    );
+                    // A when-attacking ability fires in the attack's own transition, after the
+                    // push of the item. So does the end of the Block Step that [Unblockable] writes
+                    // on the same matcher (ADR-0085), which is no [When Attacking] ability.
+                    let ends_the_block_step = |event: &Event| {
+                        matches!(event, Event::PlayerStateChanged { state, value, .. }
+                            if state.as_str() == "block_step_over"
+                                && *value == FieldValue::Bool(true))
+                    };
+                    let fired = trace
+                        .events()
+                        .iter()
+                        .skip_while(|event| !matches!(event, Event::ItemPushed { .. }))
+                        .skip(1)
+                        .any(|event| !ends_the_block_step(event));
+                    unblockable_battle = is_unblockable(attacker);
+                    battle_target = Some(*target);
+                    assert_eq!(
+                        trace.events().iter().any(ends_the_block_step),
+                        unblockable_battle,
+                        "seed {:?}, step {step}: an `attack` ends the Block Step exactly when its \
+                         attacker is [Unblockable]",
+                        game.record.seed()
+                    );
+                    let had_a_blocker = zones.iter().any(|(card, zone)| {
+                        zone.as_str() == "character_area"
+                            && owners.get(card) != Some(&player)
+                            && !rested.contains(card)
+                            && has(card, "blocker")
+                    });
+                    used.unblockable_attacks_with_an_active_blocker +=
+                        usize::from(unblockable_battle && had_a_blocker);
+                    if facts(attacker).0 {
+                        used.when_attacking_fired_by_leader += usize::from(fired);
+                    } else {
+                        used.when_attacking_fired_by_character += usize::from(fired);
+                        used.rush_attacks_on_the_turn_of_play += usize::from(
+                            definitions[attacker].as_str() == "spark_hound"
+                                && recently_played.contains(attacker),
+                        );
+                        used.rush_character_attacks_on_the_turn_of_play += usize::from(
+                            has(attacker, "rush_character") && recently_played.contains(attacker),
+                        );
+                    }
+                }
+                "give_don" => {
+                    let [_, tcg_engine::declarative::Argument::Card(host)] = arguments else {
+                        panic!("a `give_don` names a DON!! card and a host: {arguments:?}");
+                    };
+                    if facts(host).0 {
+                        used.don_given_to_leader += 1;
+                    } else {
+                        used.don_given_to_character += 1;
+                    }
+                }
+                "block" => {
+                    used.blocks += 1;
+                    blocked_uncountered = true;
+                }
+                "counter" => {
+                    used.counters += 1;
+                    let [_, tcg_engine::declarative::Argument::Card(helped)] = arguments else {
+                        panic!("a `counter` names a card and the card it helps: {arguments:?}");
+                    };
+                    used.counters_for_another_card += usize::from(battle_target != Some(*helped));
+                    used.counters_against_unblockable_attacks += usize::from(unblockable_battle);
+                    used.blocks_followed_by_counters += usize::from(blocked_uncountered);
+                    blocked_uncountered = false;
+                    let ended_the_step = trace.events().iter().any(|event| {
+                        matches!(event, Event::PlayerStateChanged { state, value, .. }
+                            if state.as_str() == "block_step_over"
+                                && *value == FieldValue::Bool(true))
+                    });
+                    let had_a_blocker = zones.iter().any(|(card, zone)| {
+                        zone.as_str() == "character_area"
+                            && owners.get(card) == Some(&player)
+                            && !rested.contains(card)
+                            && has(card, "blocker")
+                    });
+                    used.counters_that_ended_the_block_step +=
+                        usize::from(ended_the_step && had_a_blocker);
+                }
+                "pass_turn" => {
+                    turn += 1;
+                    used.given_don_returned_at_refresh += trace
+                        .events()
+                        .iter()
+                        .filter(|event| {
+                            matches!(event, Event::CardMoved { from, to, .. }
+                                if from.as_str() == "given_don" && to.as_str() == "cost_area")
+                        })
+                        .count();
+                }
+                _ => {}
+            }
+        }
+        let mut turn_effects_ended_of: BTreeSet<PlayerId> = BTreeSet::new();
+        for event in trace.events() {
+            match event {
+                Event::CardMoved { card, to, .. } => {
+                    zones.insert(*card, to.as_str().to_string());
+                    lasting.retain(|effect| effect.card != *card);
+                }
+                Event::CardMovedFaceDown { card, to, .. } => {
+                    zones.insert(*card, to.as_str().to_string());
+                    lasting.retain(|effect| effect.card != *card);
+                }
+                Event::OpeningItemRebound { card, .. } => battle_target = Some(*card),
+                Event::LastingEffectBegan { effect } => {
+                    match effect.duration.as_str() {
+                        "battle" => used.battle_effects_begun += 1,
+                        "turn" => used.turn_effects_begun += 1,
+                        "opponents_next_turn" => used.opponents_next_turn_effects_begun += 1,
+                        "own_next_turn" => used.own_next_turn_effects_begun += 1,
+                        other => panic!("the Leader Ruleset has no Duration `{other}`"),
+                    }
+                    match &effect.change {
+                        ActiveChange::Modify { .. } if answering_as("null_sage") => {
+                            used.power_set_to_0 += 1;
+                        }
+                        ActiveChange::Modify { amount, .. } => {
+                            used.power_raised += usize::from(*amount > 0);
+                            used.power_lowered += usize::from(*amount < 0);
+                        }
+                        ActiveChange::Prohibit { prohibition } => match prohibition.as_str() {
+                            "attack" => used.attack_prohibitions_begun += 1,
+                            "block" => used.block_prohibitions_begun += 1,
+                            "become_active" => used.become_active_prohibitions_begun += 1,
+                            "be_koed" => used.be_koed_prohibitions_begun += 1,
+                            other => panic!("the Leader Ruleset has no prohibition `{other}`"),
+                        },
+                    }
+                    lasting.push(effect.clone());
+                }
+                Event::LastingEffectEnded { effect } => {
+                    if effect.duration.as_str() == "turn" {
+                        turn_effects_ended_of.insert(effect.controller);
+                    }
+                    let at = lasting
+                        .iter()
+                        .position(|held| held == effect)
+                        .unwrap_or_else(|| panic!("an effect that never began ends: {effect:?}"));
+                    lasting.remove(at);
+                }
+                Event::CardStateChanged {
+                    card,
+                    state,
+                    value: FieldValue::Bool(value),
+                } if state.as_str() == "recently_played" => {
+                    if *value {
+                        recently_played.insert(*card);
+                    } else {
+                        recently_played.remove(card);
+                    }
+                }
+                Event::CardStateChanged {
+                    card,
+                    state,
+                    value: FieldValue::Bool(value),
+                } if state.as_str() == "tapped" => {
+                    if *value {
+                        rested.insert(*card);
+                    } else {
+                        rested.remove(card);
+                    }
+                }
+                Event::CardStateChanged {
+                    card,
+                    state,
+                    value: FieldValue::Int(value),
+                } if state.as_str() == "given_don_power" => {
+                    given_power.insert(*card, *value);
+                }
+                _ => {}
+            }
+        }
+        used.end_phases_ending_turn_effects_of_both_players +=
+            usize::from(turn_effects_ended_of.len() == 2);
+        // The cards the Refresh Phase of this `pass_turn` left rested.
+        for event in trace.events() {
+            if let Event::TurnBegan { player, .. } = event {
+                used.untaps_prevented += rested
+                    .iter()
+                    .filter(|card| {
+                        owners.get(*card) == Some(player)
+                            && prohibited(card, "become_active", &lasting)
+                    })
+                    .count();
+            }
+        }
+        if trace
+            .events()
+            .iter()
+            .any(|event| matches!(event, Event::DecisionPending { .. }))
+        {
+            asker = declared(action).and_then(|(_, id, arguments)| {
+                match (id.as_str(), arguments.first()) {
+                    (
+                        "play_character" | "replace_character",
+                        Some(tcg_engine::declarative::Argument::Card(card)),
+                    ) => Some(definitions[card].clone()),
+                    _ => None,
+                }
+            });
+        }
+    }
+    if let Some(outcome) = game.state.outcome() {
+        if let [loss] = outcome.losses() {
+            match loss.reason.as_str() {
+                "life_out" => used.life_out_losses += 1,
+                "deck_out" => used.deck_out_losses += 1,
+                _ => {}
+            }
+        }
+    }
+    (used, failures)
+}
+
+/// The Characters that are K.O.'d in one transition, read from its Events and not from their
+/// `knocked_out`: the target of the attack it resolves, if it moved to the trash, and, in an Answer,
+/// a Character of the other Player that moved to the trash (`ash_viper` chooses an opponent's, and
+/// `pyre_keeper`, which is no K.O., its controller's own).
+fn knocked_out_in(
+    action: &Action,
+    events: &[Event],
+    owners: &BTreeMap<CardInstanceId, PlayerId>,
+) -> BTreeSet<CardInstanceId> {
+    let target = match events.first() {
+        Some(Event::ItemResolved { item }) if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") => {
+            item.bound
+                .iter()
+                .find(|bound| bound.param.as_str() == "target")
+                .map(|bound| bound.card)
+        }
+        _ => None,
+    };
+    let answerer = match action {
+        Action::Answer { player, .. } => Some(*player),
+        _ => None,
+    };
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::CardMoved { card, from, to, .. }
+                if from.as_str() == "character_area" && to.as_str() == "trash" =>
+            {
+                Some(*card)
+            }
+            _ => None,
+        })
+        .filter(|card| {
+            target == Some(*card)
+                || answerer.is_some_and(|player| owners.get(card) != Some(&player))
+        })
+        .collect()
+}
+
+/// The cards the Events move from the zone `from` to the zone `to`, in order.
+fn moves<'a>(
+    events: &'a [Event],
+    from: &'a str,
+    to: &'a str,
+) -> impl Iterator<Item = CardInstanceId> + 'a {
+    events.iter().filter_map(move |event| match event {
+        Event::CardMoved {
+            card,
+            from: source,
+            to: destination,
+            ..
+        } if source.as_str() == from && destination.as_str() == to => Some(*card),
+        _ => None,
+    })
+}
+
+/// Whether the Events move a card from the DON!! deck to the cost area, as the [On K.O.] ability of
+/// `grave_beetle` does.
+fn moves_a_don_card_in(events: &[Event]) -> bool {
+    events.iter().any(|event| {
+        matches!(event, Event::CardMoved { from, to, .. }
+            if from.as_str() == "don_deck" && to.as_str() == "cost_area")
+    })
+}
+
+/// The instance states of the Card Type `card_type` and their initial values, read from the
+/// definition, so a state that the ruleset adds later is checked too. `knocked_out` is the one a
+/// card keeps after it left the Character area by a K.O.
+fn initial_states<'a>(
+    ruleset: &'a DeclarativeRuleset,
+    card_type: &str,
+) -> Vec<(&'a str, FieldValue)> {
+    ruleset
+        .definition()
+        .card_type(&CardTypeId::new(card_type))
+        .unwrap_or_else(|| panic!("the Leader Ruleset has the Card Type `{card_type}`"))
+        .instance_state()
+        .iter()
+        .map(|state| match state.init() {
+            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
+            Initializer::FromField(field) => panic!(
+                "`{}` starts at the field `{}`, which this check does not read",
+                state.name().as_str(),
+                field.as_str()
+            ),
+        })
+        .collect()
+}
+
+/// The Invariant of a new card (ADR-0083, ADR-0084), over every transition of one Game: every
+/// Character that a `CardMoved` took out of the Character area, and every Stage it took out of the
+/// Stage area, ends the transition with its initial states, `knocked_out` excepted, and
+/// `knocked_out` is true exactly for the K.O.s. The states are followed
+/// from the `CardStateChanged` Events, and only the moved cards are read. A `grave_beetle` that is
+/// trashed without a K.O. moves no DON!! card.
+fn new_card_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
+    let states_of_a_character = initial_states(ruleset, "character");
+    let states_of_a_stage = initial_states(ruleset, "stage");
+    let definitions = definitions_of(game);
+    let owners = owners_of(game);
+    let mut states: BTreeMap<(CardInstanceId, &str), &FieldValue> = BTreeMap::new();
+    let mut failures = Vec::new();
+    for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
+        let mut left = Vec::new();
+        for event in trace.events() {
+            match event {
+                Event::CardStateChanged { card, state, value } => {
+                    states.insert((*card, state.as_str()), value);
+                }
+                Event::CardMoved { card, from, .. } if from.as_str() == "character_area" => {
+                    left.push((*card, &states_of_a_character));
+                }
+                Event::CardMoved { card, from, .. } if from.as_str() == "stage_area" => {
+                    left.push((*card, &states_of_a_stage));
+                }
+                _ => {}
+            }
+        }
+        let knocked_out = knocked_out_in(action, trace.events(), &owners);
+        for (card, states_of_its_type) in left {
+            for &(name, ref initial) in states_of_its_type {
+                let expected = if name == "knocked_out" {
+                    FieldValue::Bool(knocked_out.contains(&card))
+                } else {
+                    initial.clone()
+                };
+                let found = states.get(&(card, name)).copied().unwrap_or(initial);
+                if *found != expected {
+                    failures.push(format!(
+                        "step {step}: {card:?} left its area with `{name}` {found:?}, not {expected:?}"
+                    ));
+                }
+            }
+            if !knocked_out.contains(&card)
+                && definitions[&card].as_str() == "grave_beetle"
+                && moves_a_don_card_in(trace.events())
+            {
+                failures.push(format!(
+                    "step {step}: the [On K.O.] of {card:?} woke without a K.O."
+                ));
+            }
+        }
+    }
+    failures
+}
+
+/// What one given DON!! card adds to its host's `given_don_power` (ADR-0081).
+const POWER_PER_DON: i64 = 1000;
+
+/// The most cards a Player may have in each area that has a limit (ticket [73], ADR-0084): 5
+/// Characters and 1 Stage.
+const AREA_LIMITS: [(&str, usize); 2] = [("character_area", 5), ("stage_area", 1)];
+
+/// The Invariant of the area limits over one GameState: no Player has more cards in an area than its
+/// limit. `None` when it holds.
+fn area_limit_failure(state: &tcg_engine::declarative::GameState) -> Option<String> {
+    for &player in state.player_order().players() {
+        for (area, limit) in AREA_LIMITS {
+            // A zone that is missing fails the check: it is never counted as empty.
+            let Some(held) = state.zone(player, &tcg_engine::ruleset_definition::ZoneId::new(area))
+            else {
+                return Some(format!("Player {}: there is no zone `{area}`", player.0));
+            };
+            if held.len() > limit {
+                return Some(format!(
+                    "Player {}: `{area}` holds {} cards, more than {limit}",
+                    player.0,
+                    held.len()
+                ));
+            }
+        }
+    }
+    None
+}
+
+/// `area_limit_failure` over every GameState of one Game: the Empty GameState with the Events applied
+/// one by one, judged after each `CardMoved` into a limited area, the only way a count grows.
+fn area_limit_failures(game: &SelfPlayGame) -> Vec<String> {
+    let mut state = game.creation.empty.clone();
+    let events = std::iter::once(game.creation.opening.trace.events())
+        .chain(game.traces.iter().map(|trace| trace.events()))
+        .flatten();
+    for event in events {
+        state
+            .apply(event)
+            .expect("the Event of a played Game applies");
+        let enters = matches!(event, Event::CardMoved { to, .. }
+            if AREA_LIMITS.iter().any(|(area, _)| to.as_str() == *area));
+        if enters {
+            if let Some(failure) = area_limit_failure(&state) {
+                return vec![failure];
+            }
+        }
+    }
+    area_limit_failure(&state).into_iter().collect()
+}
+
+#[test]
+fn area_limit_failure_names_a_state_with_a_sixth_character_or_a_second_stage() {
+    let ruleset = leader();
+    let creation = ruleset
+        .create_game(&leader_decks(&ruleset), Seed(1))
+        .expect("the decks create a game");
+    let opening = creation.opening.state;
+    let card_types = |card: &tcg_engine::declarative::CardInstanceId| {
+        let definition = opening.card(*card).expect("the card exists").definition();
+        ruleset
+            .catalog()
+            .card(definition)
+            .expect("the card is in the catalog")
+            .card_type()
+            .as_str()
+    };
+    let player = PlayerId(0);
+    let deck = tcg_engine::ruleset_definition::ZoneId::new("deck");
+    for (area, limit, card_type) in [
+        ("character_area", 5, "character"),
+        ("stage_area", 1, "stage"),
+    ] {
+        let cards: Vec<CardInstanceId> = opening
+            .zone(player, &deck)
+            .expect("the deck exists")
+            .iter()
+            .filter(|card| card_types(card) == card_type)
+            .copied()
+            .take(limit + 1)
+            .collect();
+        assert_eq!(
+            cards.len(),
+            limit + 1,
+            "the deck holds enough `{card_type}`"
+        );
+        let mut state = opening.clone();
+        for (count, card) in (1..).zip(cards) {
+            state
+                .apply(&Event::CardMoved {
+                    card,
+                    player,
+                    from: deck.clone(),
+                    to: tcg_engine::ruleset_definition::ZoneId::new(area),
+                })
+                .expect("the arranged Event is accepted");
+            let failure = area_limit_failure(&state);
+            assert_eq!(
+                failure.is_some(),
+                count > limit,
+                "{count} cards in `{area}`: {failure:?}"
+            );
+        }
+    }
+}
+
+/// The Invariant of given DON!! cards (ADR-0073, ADR-0081): every Leader and Character, wherever it
+/// is, has a `given_don_power` of 1000 times its `given_don_count`, and each Player's `given_don`
+/// zone holds as many cards as the `given_don_count` of their Leader and of their Characters in the
+/// Character area add up to. `None` when it holds.
+fn given_don_failure(
+    ruleset: &DeclarativeRuleset,
+    state: &tcg_engine::declarative::GameState,
+) -> Option<String> {
+    let count = tcg_engine::ruleset_definition::StateName::new("given_don_count");
+    let power = tcg_engine::ruleset_definition::StateName::new("given_don_power");
+    for card in state.cards() {
+        // A card the catalog does not hold fails the check: it cannot be judged.
+        let Some(definition) = ruleset.catalog().card(card.definition()) else {
+            return Some(format!(
+                "{}: no Card Definition in the catalog",
+                card.definition().as_str()
+            ));
+        };
+        // A DON!! card and a Stage host nothing.
+        if matches!(definition.card_type().as_str(), "don" | "stage") {
+            continue;
+        }
+        match (card.state_value(&count), card.state_value(&power)) {
+            (Some(FieldValue::Int(given)), Some(FieldValue::Int(added)))
+                if *added == POWER_PER_DON * given => {}
+            states => {
+                return Some(format!(
+                    "{}: `given_don_count` and `given_don_power` are {states:?}",
+                    card.definition().as_str()
+                ));
+            }
+        }
+    }
+    for &player in state.player_order().players() {
+        let zone = |id: &str| {
+            state
+                .zone(player, &tcg_engine::ruleset_definition::ZoneId::new(id))
+                .map(<[CardInstanceId]>::to_vec)
+        };
+        let (Some(leader), Some(characters), Some(given)) = (
+            zone("leader_area"),
+            zone("character_area"),
+            zone("given_don"),
+        ) else {
+            return Some(format!(
+                "Player {}: a zone of the hosts is missing",
+                player.0
+            ));
+        };
+        let mut sum: i64 = 0;
+        for host in leader.into_iter().chain(characters) {
+            // A host without the state fails the check: it is never counted as 0.
+            match state.card(host).and_then(|card| card.state_value(&count)) {
+                Some(FieldValue::Int(given)) => sum += given,
+                other => {
+                    return Some(format!(
+                        "Player {}: the host {host:?} has the `given_don_count` {other:?}",
+                        player.0
+                    ));
+                }
+            }
+        }
+        let held = i64::try_from(given.len()).ok();
+        if held != Some(sum) {
+            return Some(format!(
+                "Player {}: `given_don` holds {held:?} cards, their hosts' `given_don_count` add up to {sum}",
+                player.0
+            ));
+        }
+    }
+    None
+}
+
+/// The Invariant of the Battle (ADR-0074, ADR-0083): a Game that has ended has no Battle going on,
+/// so every Player's `attacking` and `block_step_over` are at their init values in
+/// the final GameState. The one exception is a Game that ended in an `attack` itself, by the
+/// attacker's [When Attacking] draw of their last deck card: the last Action is that `attack` and
+/// the only Loss is the attacker's `deck_out`. That attack never resolves, so the attacker's
+/// `attacking` stays true. `None` when it holds.
+fn battle_failure(
+    last: Option<&Action>,
+    state: &tcg_engine::declarative::GameState,
+) -> Option<String> {
+    let read = |player, name: &str| {
+        state
+            .player_state_value(
+                player,
+                &tcg_engine::ruleset_definition::PlayerStateId::new(name),
+            )
+            .cloned()
+    };
+    let attacker = last
+        .and_then(declared)
+        .and_then(|(player, id, _)| (id.as_str() == "attack").then_some(player))
+        .filter(|&player| {
+            state.outcome().is_some_and(|outcome| {
+                matches!(outcome.losses(), [loss]
+                    if loss.player == player && loss.reason.as_str() == "deck_out")
+            })
+        });
+    for &player in state.player_order().players() {
+        let rest = (read(player, "attacking"), read(player, "block_step_over"));
+        let expected = (
+            Some(FieldValue::Bool(attacker == Some(player))),
+            Some(FieldValue::Bool(false)),
+        );
+        if rest != expected {
+            return Some(format!(
+                "Player {}: the Battle states at the end of the Game are {rest:?}",
+                player.0
+            ));
+        }
+    }
+    None
+}
+
+/// The Invariant of Lasting Effects (ADR-0086, ADR-0087) over one GameState: each effect is on a
+/// card of a Leader or Character area; one that lasts a battle is there only while the Stack holds
+/// an attack, or after the Game is over; one that lasts a Turn, only in the Turn it began; and one
+/// that lasts until a later Turn, not past its end. `None` when it holds.
+fn lasting_effect_failure(state: &GameState) -> Option<String> {
+    let players = state.player_order().players();
+    let now = u64::from(state.turn_number()?.get());
+    let attacking = state
+        .stack()
+        .iter()
+        .any(|item| matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"));
+    for effect in state.lasting_effects() {
+        let in_play = state
+            .zone_of(effect.card)
+            .is_some_and(|zone| matches!(zone.as_str(), "leader_area" | "character_area"));
+        let began = u64::from(effect.turn.get());
+        // The Player of Turn `n`: Turns alternate from the starting Player, seat 0.
+        let player_of = |n: u64| {
+            usize::try_from((n - 1) % 2)
+                .ok()
+                .and_then(|seat| players.get(seat).copied())
+        };
+        // The first Turn after the one it began in whose Player is, or is not, its controller.
+        let next =
+            |own: bool| (began + 1..).find(|&n| (player_of(n) == Some(effect.controller)) == own);
+        let lives = match effect.duration.as_str() {
+            "battle" => attacking || state.outcome().is_some(),
+            "turn" => now == began,
+            "opponents_next_turn" => next(false).is_some_and(|end| now <= end),
+            "own_next_turn" => next(true).is_some_and(|start| now < start),
+            _ => false,
+        };
+        if !in_play || !lives {
+            return Some(format!(
+                "Turn {now}: {effect:?} is on a card in {:?}",
+                state.zone_of(effect.card)
+            ));
+        }
+    }
+    None
+}
+
+/// `lasting_effect_failure` over the GameState after the creation and after every Action of one
+/// Game: the Empty GameState with the Events applied.
+fn lasting_effect_failures(game: &SelfPlayGame) -> Vec<String> {
+    let mut state = game.creation.empty.clone();
+    let traces = std::iter::once(game.creation.opening.trace.events())
+        .chain(game.traces.iter().map(|trace| trace.events()));
+    for events in traces {
+        for event in events {
+            state
+                .apply(event)
+                .expect("the Event of a played Game applies");
+        }
+        if let Some(failure) = lasting_effect_failure(&state) {
+            return vec![failure];
+        }
+    }
+    Vec::new()
+}
+
+#[test]
+fn lasting_effect_failure_names_an_effect_that_outlives_its_duration() {
+    let ruleset = leader();
+    let creation = ruleset
+        .create_game(&leader_decks(&ruleset), Seed(1))
+        .expect("the decks create a game");
+    let mut opening = creation.opening.state;
+    let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
+    let player = PlayerId(0);
+    let card = *opening
+        .zone(player, &zone("deck"))
+        .expect("the deck exists")
+        .last()
+        .expect("the deck holds a card");
+    let effect = |controller: u32, duration: &str| LastingEffect {
+        card,
+        controller: PlayerId(controller),
+        duration: tcg_engine::ruleset_definition::DurationId::new(duration),
+        change: ActiveChange::Modify {
+            field: FieldName::new("power"),
+            amount: 1,
+        },
+        turn: tcg_engine::turn::TurnNumber::new(1).expect("a Turn Number"),
+    };
+    let with = |state: &GameState, effect: LastingEffect| {
+        let mut state = state.clone();
+        state
+            .apply(&Event::LastingEffectBegan { effect })
+            .expect("the arranged Event is accepted");
+        lasting_effect_failure(&state).is_some()
+    };
+
+    assert_eq!(lasting_effect_failure(&opening), None);
+    assert!(with(&opening, effect(0, "turn")), "a card out of play");
+    opening
+        .apply(&Event::CardMoved {
+            card,
+            player,
+            from: zone("deck"),
+            to: zone("character_area"),
+        })
+        .expect("the arranged Event is accepted");
+    assert!(!with(&opening, effect(0, "turn")));
+    assert!(
+        with(&opening, effect(0, "battle")),
+        "no attack on the Stack"
+    );
+
+    // Turn by Turn, begun in Turn 1: whether each effect is past its Duration.
+    let mut state = opening;
+    for (turn, cases) in [
+        // (controller, Duration, whether it is past)
+        (
+            2,
+            [
+                (0, "turn", true),
+                (0, "own_next_turn", false),
+                (1, "opponents_next_turn", false),
+            ],
+        ),
+        (
+            3,
+            [
+                (0, "own_next_turn", true),
+                (1, "opponents_next_turn", false),
+                (0, "opponents_next_turn", true),
+            ],
+        ),
+        (
+            4,
+            [
+                (1, "opponents_next_turn", true),
+                (1, "own_next_turn", true),
+                (0, "turn", true),
+            ],
+        ),
+    ] {
+        state
+            .apply(&Event::TurnBegan {
+                player: PlayerId((turn - 1) % 2),
+                turn: tcg_engine::turn::TurnNumber::new(turn).expect("a Turn Number"),
+            })
+            .expect("the arranged Event is accepted");
+        for (controller, duration, past) in cases {
+            assert_eq!(
+                with(&state, effect(controller, duration)),
+                past,
+                "Turn {turn}: {duration} of seat {controller}"
+            );
+        }
+    }
+}
+
+/// Every check of the Leader Games over one Game, for each caller that plays them: the coverage
+/// counts `leader_use` reads, with the assertions it makes on the way, and every failure, each
+/// naming its Seed.
+pub(crate) fn leader_game_checks(
+    ruleset: &DeclarativeRuleset,
+    seed: u64,
+    game: &SelfPlayGame,
+) -> (LeaderUse, Vec<String>) {
+    let (counts, mut failures) = leader_use(ruleset, game);
+    failures.extend(
+        given_don_failure(ruleset, &game.state)
+            .into_iter()
+            .chain(battle_failure(game.record.actions().last(), &game.state))
+            .chain(new_card_failures(ruleset, game))
+            .chain(area_limit_failures(game))
+            .chain(lasting_effect_failures(game))
+            .map(|failure| format!("seed {seed}: {failure}")),
+    );
+    (counts, failures)
+}
