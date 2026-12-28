@@ -1454,6 +1454,146 @@ fn lasting_effect_failure(state: &GameState) -> Option<String> {
 }
 
 #[test]
+fn battle_rest_failure_names_a_battle_left_set_with_an_empty_stack() {
+    let ruleset = leader();
+    let creation = ruleset
+        .create_game(&leader_decks(&ruleset), Seed(1))
+        .expect("the decks create a game");
+    let mut opening = creation.opening.state;
+    let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
+    let player = PlayerId(0);
+    let apply = |state: &mut GameState, event: Event| {
+        state.apply(&event).expect("the arranged Event is accepted");
+    };
+    let card = *opening
+        .zone(player, &zone("deck"))
+        .expect("the deck exists")
+        .last()
+        .expect("the deck holds a card");
+    apply(
+        &mut opening,
+        Event::CardMoved {
+            card,
+            player,
+            from: zone("deck"),
+            to: zone("character_area"),
+        },
+    );
+    assert_eq!(battle_rest_failure(&opening), None);
+
+    for name in ["attacking", "block_step_over"] {
+        for seat in [0, 1] {
+            let mut left_set = opening.clone();
+            apply(
+                &mut left_set,
+                Event::PlayerStateChanged {
+                    player: PlayerId(seat),
+                    state: tcg_engine::ruleset_definition::PlayerStateId::new(name),
+                    value: FieldValue::Bool(true),
+                },
+            );
+            assert!(
+                battle_rest_failure(&left_set).is_some(),
+                "`{name}` of seat {seat} with an empty Stack"
+            );
+
+            let leader_card = left_set
+                .zone(PlayerId(1), &zone("leader_area"))
+                .expect("the Leader area exists")[0];
+            let bound = |param: &str, card, area: &str| tcg_engine::declarative::BoundCard {
+                param: tcg_engine::ruleset_definition::ParamName::new(param),
+                card,
+                zone: zone(area),
+                left: false,
+            };
+            let mut in_battle = left_set.clone();
+            apply(
+                &mut in_battle,
+                Event::ItemPushed {
+                    item: tcg_engine::declarative::StackItem {
+                        controller: player,
+                        source: StackSource::Action(tcg_engine::ruleset_definition::ActionId::new(
+                            "attack",
+                        )),
+                        bound: vec![
+                            bound("attacker", card, "character_area"),
+                            bound("target", leader_card, "leader_area"),
+                        ],
+                    },
+                },
+            );
+            assert_eq!(battle_rest_failure(&in_battle), None, "a Battle goes on");
+
+            apply(
+                &mut left_set,
+                Event::GameEnded {
+                    losses: vec![tcg_engine::declarative::Loss {
+                        player,
+                        reason: tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                    }],
+                },
+            );
+            assert_eq!(battle_rest_failure(&left_set), None, "the Game is over");
+        }
+    }
+}
+
+#[test]
+fn event_card_zone_failure_names_an_event_card_in_play() {
+    let ruleset = leader();
+    let creation = ruleset
+        .create_game(&leader_decks(&ruleset), Seed(1))
+        .expect("the decks create a game");
+    let opening = creation.opening.state;
+    let player = PlayerId(0);
+    let deck = tcg_engine::ruleset_definition::ZoneId::new("deck");
+    let card = *opening
+        .zone(player, &deck)
+        .expect("the deck exists")
+        .iter()
+        .find(|&&card| {
+            let definition = opening.card(card).expect("the card exists").definition();
+            let card_type = ruleset
+                .catalog()
+                .card(definition)
+                .expect("the card is in the catalog")
+                .card_type();
+            card_type.as_str() == "event_card"
+        })
+        .expect("the deck of seat 0 holds an Event card");
+
+    let mut refused = 0;
+    let mut allowed = 0;
+    for zone in ruleset.definition().zones() {
+        let mut state = opening.clone();
+        if zone.id() != &deck {
+            state
+                .apply(&Event::CardMoved {
+                    card,
+                    player,
+                    from: deck.clone(),
+                    to: zone.id().clone(),
+                })
+                .expect("the arranged Event is accepted");
+        }
+        let may_hold = ["deck", "hand", "life_area", "trash"].contains(&zone.id().as_str());
+        assert_eq!(
+            event_card_zone_failure(&ruleset, &state).is_none(),
+            may_hold,
+            "an Event card in `{}`",
+            zone.id().as_str()
+        );
+        if may_hold {
+            allowed += 1;
+        } else {
+            refused += 1;
+        }
+    }
+    assert_eq!(allowed, 4, "each zone an Event card may be in is declared");
+    assert!(refused >= 1, "some zone is refused");
+}
+
+#[test]
 fn lasting_effect_failure_names_an_effect_that_outlives_its_duration() {
     let ruleset = leader();
     let creation = ruleset

@@ -403,15 +403,29 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             "end_phases_ending_turn_effects_of_both_players",
             used.end_phases_ending_turn_effects_of_both_players,
         ),
+        // Ticket [76] (ADR-0089): Event cards, and the battles they end with no comparison.
+        ("main_event_cards_used", used.main_event_cards_used),
+        ("counter_event_cards_used", used.counter_event_cards_used),
+        (
+            "battles_with_event_card_and_character_counters",
+            used.battles_with_event_card_and_character_counters,
+        ),
+        ("event_card_kos", used.event_card_kos),
+        (
+            "battles_ended_by_a_leaving_attacker",
+            used.battles_ended_by_a_leaving_attacker,
+        ),
+        (
+            "battles_ended_by_a_leaving_target",
+            used.battles_ended_by_a_leaving_target,
+        ),
+        ("fizzled_attacks", used.fizzled_attacks),
     ] {
         assert!(
             count >= 1,
             "coverage count {name} is 0 over Seeds 0..1000: {used:?}"
         );
     }
-    // No attack Fizzles (ADR-0075): the open item of ADR-0074 stays open until a catalog lets a
-    // bound card leave while the window `battle` is open.
-    assert_eq!(used.fizzled_attacks, 0, "no attack Fizzles in v9");
     // Every Game ends in a Loss, by one reason, and none is drawn.
     assert_eq!(life_out, used.life_out_losses);
     assert_eq!(deck_out, used.deck_out_losses);
