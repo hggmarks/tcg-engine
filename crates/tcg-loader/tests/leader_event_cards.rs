@@ -31,7 +31,8 @@ use leader_scene::{activate, counted, declared, initial_states, moved, p, play, 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, Argument, BoundCard, CardInstanceId, DecisionKind,
-    DeclarativeRuleset, Event, LastingEffect, Rejection, StackItem, StackSource, Viewer,
+    DeclarativeRuleset, Event, LastingEffect, ObservedEvent, Rejection, StackItem, StackSource,
+    Viewer,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
@@ -374,6 +375,35 @@ fn a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves() {
     assert!(game.state.stack().is_empty());
     assert!(game.state.pending_decision().is_none());
     assert_eq!(game.listed("use_event_card"), []);
+}
+
+#[test]
+fn the_opponent_sees_the_definition_of_a_used_event_card() {
+    let (ruleset, decks) = swapped();
+    let mut game = new_game(&ruleset, &decks);
+    let ledger = game.bring("scouts_ledger", 0, "hand");
+    let mut observer = ruleset
+        .observer(Viewer::Player(p(1)), &game.empty, &game.events)
+        .expect("the Observer is built");
+
+    let action = use_card(0, ledger);
+    let transition = ruleset
+        .transition(&game.state, &action)
+        .expect("the Action is accepted");
+    let step = ruleset
+        .follow_transition(&mut observer, &game.state, &action, &transition)
+        .expect("the transition is followed");
+
+    let seen = step.events.iter().any(|event| {
+        matches!(event, ObservedEvent::CardMovedIntoSight { player, from, to, definition, .. }
+            if *player == p(0) && from == &zone("hand") && to == &zone("trash")
+                && definition.as_str() == "scouts_ledger")
+    });
+    assert!(
+        seen,
+        "the card is revealed as it is used: {:?}",
+        step.events
+    );
 }
 
 #[test]

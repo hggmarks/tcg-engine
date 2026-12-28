@@ -241,7 +241,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-3-2-5 | A condition on the opponent's Turn | deferred | [80] #199 |  |
 | 8-3-3 | What follows an "if" that does not hold is not carried out | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 8-4-1-1 | An effect whose conditions do not hold cannot be used | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
-| 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only` |
+| 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed | done | [76] #195 | `leader_event_cards::the_opponent_sees_the_definition_of_a_used_event_card` |
 | 8-4-1-3 | Using an effect is: check, pay, resolve | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once`, `leader_main_abilities::a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks` |
 | 8-4-2 | Using an Event card trashes it and carries out its effect | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only` |
 | 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
