@@ -1,4 +1,4 @@
-# Sample deck A for the Leader Ruleset: 1 Leader (life 4), 50 Characters and Stages (at most 4 of each), 10 DON!! cards.
+# Sample deck A for the Leader Ruleset: 1 Leader (life 4), 50 Characters, Stages and Event cards (at most 4 of each), 10 DON!! cards.
 # Format: rulesets/formats.md.
 # Version 5 (ADR-0081) renames the DON!! deck and the DON!! card; no card or count changes.
 # Version 3 (ADR-0075) swaps two copies each of six cards for the six Characters with abilities.
@@ -10,6 +10,9 @@
 # Version 9 (ADR-0087) swaps two copies of `glacier_elk` and one each of `pebble_imp`, `dusk_moth`, `quartz_golem`,
 # `tide_warden`, `raider_wolf` and `storm_maw` for two each of `gale_piper`, `frost_weaver`, `chain_warden` and
 # `stone_ward`, and lists `tinker_mole` and `rune_scribe` right after `pebble_imp`.
+# Version 10 (ADR-0089) swaps one copy each of `pebble_imp`, `thistle_fox`, `herald_finch`, `banner_squire`,
+# `mist_adder` and `cinder_shrike` for two each of the Event cards `ember_volley`, `shield_hymn` and `undertow`,
+# listed last.
 
 inputs:
   - input: leader
@@ -17,26 +20,26 @@ inputs:
       - { card: marshal_veyra, count: 1 }
   - input: main_deck
     cards:
-      - { card: pebble_imp,    count: 3 }
+      - { card: pebble_imp,    count: 2 }
       - { card: tinker_mole,   count: 2 }
       - { card: rune_scribe,   count: 2 }
-      - { card: thistle_fox,   count: 2 }
+      - { card: thistle_fox,   count: 1 }
       - { card: dusk_moth,     count: 1 }
       - { card: quartz_golem,  count: 2 }
       - { card: tide_warden,   count: 1 }
       - { card: glacier_elk,   count: 1 }
       - { card: spark_hound,   count: 2 }
-      - { card: herald_finch,  count: 2 }
+      - { card: herald_finch,  count: 1 }
       - { card: grave_beetle,  count: 2 }
       - { card: raider_wolf,   count: 1 }
       - { card: ash_viper,     count: 2 }
-      - { card: banner_squire, count: 2 }
+      - { card: banner_squire, count: 1 }
       - { card: harbor_crane,  count: 2 }
       - { card: pyre_keeper,   count: 2 }
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
-      - { card: mist_adder,    count: 2 }
-      - { card: cinder_shrike, count: 2 }
+      - { card: mist_adder,    count: 1 }
+      - { card: cinder_shrike, count: 1 }
       - { card: dune_jackal,   count: 2 }
       - { card: twin_boar,     count: 2 }
       - { card: storm_maw,     count: 1 }
@@ -44,6 +47,9 @@ inputs:
       - { card: frost_weaver,  count: 2 }
       - { card: chain_warden,  count: 2 }
       - { card: stone_ward,    count: 2 }
+      - { card: ember_volley,  count: 2 }
+      - { card: shield_hymn,   count: 2 }
+      - { card: undertow,      count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

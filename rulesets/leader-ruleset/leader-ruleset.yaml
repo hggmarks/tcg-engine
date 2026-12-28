@@ -1,7 +1,7 @@
-# The Leader Ruleset v9 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# The Leader Ruleset v10 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
 # ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
 # [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084; v8 is ticket
-# [74], ADR-0085; v9 is ticket [75], ADR-0087): a Leader
+# [74], ADR-0085; v9 is ticket [75], ADR-0087; v10 is ticket [76], ADR-0088 and ADR-0089): a Leader
 # that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
 # cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
 # abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
@@ -11,10 +11,12 @@
 # [Double Attack] (a hit on a Leader deals 2 damage, each one Life card), [Banish] (the Life card goes to the
 # trash), [Rush: Character] (Characters only, on the Turn it was played) and, written on its card,
 # [Unblockable]. A card's power or what it may do is changed for a battle, for a Turn or until a later
-# Turn by a Lasting Effect (ADR-0086), which is what a counter gives the card it helps. The terms and the
+# Turn by a Lasting Effect (ADR-0086), which is what a counter gives the card it helps. An Event card is used
+# from the Hand by paying its cost, goes to the trash and then has its effect: a [Main] one in the Main Phase, a
+# [Counter] one by the defender in the window of an attack (ADR-0089). The terms and the
 # numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 9 }
+meta: { id: leader, version: 10 }
 
 parameters:
   players: 2
@@ -124,6 +126,18 @@ card_types:
     instance_state:
       - { name: tapped, type: bool, init: false }
     effects: true
+  # An Event card (ADR-0089): used from the Hand, never in play, so it has no instance state. `main_timing` is
+  # [Main] and `counter_timing` is [Counter]; each card here has one of the two. Its effect is a Triggered Card
+  # Effect on its own move from the Hand to the trash, which only using it makes (a Life card that [Banish]
+  # sends to the trash moves from the Life area). It has no `counter` field, so it is never a Character counter.
+  - id: event_card
+    fields:
+      - { name: name,           type: text }
+      - { name: cost,           type: int }
+      - { name: main_timing,    type: bool }
+      - { name: counter_timing, type: bool }
+    instance_state: []
+    effects: true
 
 # Whether the Player's own first Turn is over: no Player attacks before it is (Turn 1 for Player 0,
 # Turn 2 for Player 1). `first_turn` is the Game's Turn 1 only, so it cannot say this.
@@ -137,7 +151,7 @@ player_state:
 
 inputs:
   - { id: leader,    card_types: [leader],    size: 1,  zone: leader_area }
-  - { id: main_deck, card_types: [character, stage], size: 50, max_copies: 4, zone: deck }
+  - { id: main_deck, card_types: [character, stage, event_card], size: 50, max_copies: 4, zone: deck }
   - { id: don_deck,  card_types: [don],       size: 10, zone: don_deck }
 
 # Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
@@ -187,7 +201,7 @@ turn:
       # The Active Player may use the [Activate: Main] abilities of their Leader, of their Characters
       # and of their Stage here, while the Stack is empty: each resolves at once (ADR-0076, ADR-0084).
       abilities: true
-      actions: [play_character, replace_character, play_stage, replace_stage, give_don, attack, pass_turn]
+      actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]
     - id: end
       automatic:
         # The Player's own first Turn is over: they may attack from their next Turn on.
@@ -263,6 +277,18 @@ actions:
       - move: { card: { ref: replaced }, to: trash }
       - move: { card: { ref: card }, to: stage_area }
 
+  # A [Main] Event card is used by resting as many active DON!! cards as its cost (ADR-0089). It goes to the
+  # trash and its effect, the Triggered Card Effect that this move wakes, resolves in the same Action, pausing
+  # at its Card Choice. With no Candidate the cost is paid, the card is in the trash and the rest of the effect
+  # is skipped (ADR-0034).
+  - id: use_event_card
+    params:
+      - { name: card, zone: hand, card_type: event_card, where: { eq: [ { ref: card.main_timing }, true ] } }
+    cost:
+      - tap: { zone: cost_area, count: { ref: card.cost } }
+    effects:
+      - move: { card: { ref: card }, to: trash }
+
   # Giving a DON!! card (ADR-0073): the Active Player moves one active DON!! card to their given DON!!
   # cards and counts it on a host, their Leader or one of their Characters. Each given card adds 1,000
   # to the host's power in the attack comparison, during its owner's Turn only (the attacker is the
@@ -302,7 +328,8 @@ actions:
   # against exactly 1 Life card moves it and the Game goes on (ADR-0085). The two are two `draw`s of 1,
   # never one of 2. The `target` a block rebound is the one compared. The last four effects end the
   # `battle` effects, the attacker's first, and clear the Battle, after both branches, whatever the
-  # result.
+  # result. An attack whose attacker or target left is not compared: it Fizzles at the defender's Pass, and
+  # `on_fizzle` runs those same four steps in place of the effects (ADR-0088, ADR-0089).
   - id: attack
     params:
       - name: attacker
@@ -381,6 +408,11 @@ actions:
       - end_lasting: { duration: battle, controller: opponent }
       - set_state: { player: active, state: block_step_over, value: false }
       - set_state: { player: active, state: attacking, value: false }
+    on_fizzle:
+      - end_lasting: { duration: battle, controller: active }
+      - end_lasting: { duration: battle, controller: opponent }
+      - set_state: { player: active, state: block_step_over, value: false }
+      - set_state: { player: active, state: attacking, value: false }
 
   # A response of the defender in the window `battle` (ADR-0074), once per Battle and before any
   # counter (ADR-0083): an active Character of the acting Player with [Blocker] becomes the attack's
@@ -431,14 +463,36 @@ actions:
     effects:
       - lasting: { card: { ref: helped }, duration: battle, modify: { field: power, amount: { ref: card.counter } } }
 
+  # A [Counter] Event card, a response of the defender, any number of times and in any order with `counter`
+  # (ADR-0089). Its cost rests the DON!! cards, moves the card to the trash, which wakes its effect, and ends the
+  # Block Step. So the effect resolves as the card is used, before the attacker has Priority, where a
+  # Character counter adds its power at the attacker's Pass: the timing differs and no result does. The pushed
+  # item has no effect of its own, and the attacker's Pass takes it off the Stack.
+  - id: counter_with_event_card
+    params:
+      - name: card
+        zone: hand
+        card_type: event_card
+        where:
+          and:
+            - { eq: [{ ref: card.counter_timing }, true] }
+            - { eq: [{ ref: player.attacking, player: opponent }, true] }
+    cost:
+      - tap: { zone: cost_area, count: { ref: card.cost } }
+      - move: { card: { ref: card }, to: trash }
+      - set_state: { player: active, state: block_step_over, value: true }
+    effects: []
+
   - id: pass_turn
     effects: [ { end_turn: {} } ]
 
-# The window of an attack (ADR-0037, ADR-0074): the defender, who holds Priority, blocks or counters
-# or passes, and a pass resolves the top item. The attacker's only Legal Action is Pass, once they have
-# answered the Card Choice of a [When Attacking] ability.
+# The window of an attack (ADR-0037, ADR-0074): the defender, who holds Priority, blocks, counters with a
+# Character or a [Counter] Event card, or passes, and a pass resolves the top item. The Counter Step ends with
+# the defender's Pass: until then they may still counter, also after the attacker or the target left (ADR-0089).
+# The attacker's only Legal Action is Pass, once they have answered the Card Choice of a [When Attacking]
+# ability.
 windows:
-  - { id: battle, opened_by: [attack], actions: [block, counter] }
+  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }
 
 # A Player loses by drawing from an empty Life area (a hit on a Leader whose Life area is empty), or
 # by having no card in their main deck, whatever emptied it, without waiting for a draw (ADR-0083).
@@ -446,11 +500,11 @@ windows:
 # transition, and no transition empties one Player's deck and defeats the other: a card leaves a deck
 # only by a draw or a move of the Player who acts or whose Turn begins (the Draw Phase, an [On Play]
 # or [When Attacking] draw, `pyre_keeper` in the Answer to its Card Choice, `keeper_odran` or
-# `archive_tower` in their own Phase Activate), a Life card
-# moves in the Pass that resolves an attack, and no ability draws from the deck in that Pass (an
-# [On K.O.] ability draws from the DON!! deck, which has no win condition). So no transition ends the
-# Game as a draw. A [When Attacking] draw of the last card ends the Game before the attack resolves:
-# `attacking` stays set, which nothing can read, as the Game is over.
+# `archive_tower` in their own Phase Activate, `scouts_ledger` as it is used), a Life card
+# moves in the Pass that resolves an attack, no ability draws from the deck in that Pass (an
+# [On K.O.] ability draws from the DON!! deck, which has no win condition), and no `on_fizzle` draws. So no
+# transition ends the Game as a draw. A [When Attacking] draw of the last card ends the Game before the attack
+# resolves: `attacking` stays set, which nothing can read, as the Game is over.
 win_conditions:
   - id: life_out
     when: { draw_from_empty: life_area }

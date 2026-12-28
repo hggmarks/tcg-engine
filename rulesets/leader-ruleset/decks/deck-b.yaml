@@ -1,4 +1,4 @@
-# Sample deck B for the Leader Ruleset: 1 Leader (life 5), 50 Characters and Stages (at most 4 of each), 10 DON!! cards.
+# Sample deck B for the Leader Ruleset: 1 Leader (life 5), 50 Characters, Stages and Event cards (at most 4 of each), 10 DON!! cards.
 # Format: rulesets/formats.md.
 # Version 5 (ADR-0081) renames the DON!! deck and the DON!! card; no card or count changes.
 # Version 3 (ADR-0075) swaps two copies each of six cards for the six Characters with abilities.
@@ -12,6 +12,9 @@
 # Version 9 (ADR-0087) swaps the last copies of `reed_heron`, `briar_stag`, `mist_lynx`, `ridge_bear` and
 # `thunder_roc` and one each of `dusk_moth` and `glacier_elk` for two each of `null_sage`, `hush_moth`, `frost_binder`
 # and `cairn_wisp`.
+# Version 10 (ADR-0089) swaps one copy each of `herald_finch`, `raider_wolf`, `mist_adder`, `cinder_shrike`,
+# `dune_jackal` and `twin_boar` for two each of the Event cards `scouts_ledger`, `shield_hymn` and
+# `vanishing_act`, listed last.
 
 inputs:
   - input: leader
@@ -30,23 +33,26 @@ inputs:
       - { card: cinder_wyrm,   count: 1 }
       - { card: hollow_titan,  count: 1 }
       - { card: spark_hound,   count: 2 }
-      - { card: herald_finch,  count: 2 }
+      - { card: herald_finch,  count: 1 }
       - { card: grave_beetle,  count: 2 }
       - { card: ash_viper,     count: 2 }
-      - { card: raider_wolf,   count: 2 }
+      - { card: raider_wolf,   count: 1 }
       - { card: banner_squire, count: 2 }
       - { card: harbor_crane,  count: 2 }
       - { card: pyre_keeper,   count: 2 }
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
-      - { card: mist_adder,    count: 2 }
-      - { card: cinder_shrike, count: 2 }
-      - { card: dune_jackal,   count: 2 }
-      - { card: twin_boar,     count: 2 }
+      - { card: mist_adder,    count: 1 }
+      - { card: cinder_shrike, count: 1 }
+      - { card: dune_jackal,   count: 1 }
+      - { card: twin_boar,     count: 1 }
       - { card: null_sage,     count: 2 }
       - { card: hush_moth,     count: 2 }
       - { card: frost_binder,  count: 2 }
       - { card: cairn_wisp,    count: 2 }
+      - { card: scouts_ledger, count: 2 }
+      - { card: shield_hymn,   count: 2 }
+      - { card: vanishing_act, count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

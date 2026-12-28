@@ -2,7 +2,7 @@
 # Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
 # the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 9 }
+meta: { ruleset: leader, ruleset_version: 10 }
 
 cards:
   # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
@@ -287,6 +287,83 @@ cards:
         do:
           - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
           - lasting: { card: { ref: victim }, duration: turn, modify: { field: power, amount: -1000 } }
+
+  # Event cards (ADR-0089), used from the Hand: `main_timing` is [Main], `counter_timing` is [Counter]. The effect of
+  # each wakes on its own move from the Hand to the trash, which using it makes.
+  #
+  # Ember Volley: [Main], K.O. a Character of an opponent with 4000 power or less (the steps of `ash_viper`).
+  - id: ember_volley
+    type: event_card
+    fields: { name: "Ember Volley", cost: 3, main_timing: true, counter_timing: false }
+    effects:
+      - on: { moved: { from: hand, to: trash } }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: victim.power }, 4000 ] } }
+          - if: { eq: [ { prohibited: [ { ref: victim }, be_koed ] }, false ] }
+            then:
+              - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
+              - set_state: { card: { ref: victim }, state: given_don_count, value: 0 }
+              - set_state: { card: { ref: victim }, state: given_don_power, value: 0 }
+              - set_state: { card: { ref: victim }, state: tapped, value: false }
+              - set_state: { card: { ref: victim }, state: recently_played, value: false }
+              - set_state: { card: { ref: victim }, state: ability_used, value: false }
+              - set_state: { card: { ref: victim }, state: knocked_out, value: true }
+              - move: { card: { ref: victim }, to: trash }
+  # Scouts' Ledger: [Main], its controller draws 2 cards.
+  - id: scouts_ledger
+    type: event_card
+    fields: { name: "Scouts' Ledger", cost: 1, main_timing: true, counter_timing: false }
+    effects:
+      - on: { moved: { from: hand, to: trash } }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 2 } } ]
+  # Shield Hymn: [Counter], its controller's Leader or one of their Characters has +4000 power during this battle.
+  - id: shield_hymn
+    type: event_card
+    fields: { name: "Shield Hymn", cost: 1, main_timing: false, counter_timing: true }
+    effects:
+      - on: { moved: { from: hand, to: trash } }
+        do:
+          - choose_card:
+              name: helped
+              decider: controller
+              one_of:
+                - { zone: leader_area, card_type: leader }
+                - { zone: character_area, card_type: character }
+          - lasting: { card: { ref: helped }, duration: battle, modify: { field: power, amount: 4000 } }
+  # Undertow: [Counter], a Character of an opponent of cost 4 or less returns to its owner's Hand (the steps of
+  # `harbor_crane`, the given DON!! cards being the opponent's).
+  - id: undertow
+    type: event_card
+    fields: { name: "Undertow", cost: 2, main_timing: false, counter_timing: true }
+    effects:
+      - on: { moved: { from: hand, to: trash } }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: chosen.cost }, 4 ] } }
+          - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: chosen.given_don_count } }
+          - set_state: { card: { ref: chosen }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: chosen }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: chosen }, state: tapped, value: false }
+          - set_state: { card: { ref: chosen }, state: recently_played, value: false }
+          - set_state: { card: { ref: chosen }, state: ability_used, value: false }
+          - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
+          - move: { card: { ref: chosen }, to: hand }
+  # Vanishing Act: [Counter], one of its controller's Characters returns to their Hand (the steps of
+  # `harbor_crane`).
+  - id: vanishing_act
+    type: event_card
+    fields: { name: "Vanishing Act", cost: 1, main_timing: false, counter_timing: true }
+    effects:
+      - on: { moved: { from: hand, to: trash } }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character }
+          - draw: { player: controller, from: given_don, to: cost_area, count: { ref: chosen.given_don_count } }
+          - set_state: { card: { ref: chosen }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: chosen }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: chosen }, state: tapped, value: false }
+          - set_state: { card: { ref: chosen }, state: recently_played, value: false }
+          - set_state: { card: { ref: chosen }, state: ability_used, value: false }
+          - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
+          - move: { card: { ref: chosen }, to: hand }
 
   # DON!!: the DON!! card has no fields, so one definition serves the whole DON!! deck.
   - { id: don, type: don, fields: {} }

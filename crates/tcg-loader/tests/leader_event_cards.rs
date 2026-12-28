@@ -857,7 +857,7 @@ fn an_event_card_cannot_be_played_attack_block_be_given_a_don_card_or_counter_as
         wrong_type(card, "stage"),
     );
     let mut full = game.clone();
-    for definition in ["thistle_fox", "dusk_moth", "quartz_golem", "spark_hound"] {
+    for definition in ["tinker_mole", "dusk_moth", "quartz_golem", "spark_hound"] {
         full.bring(definition, 0, "character_area");
     }
     assert_eq!(full.zone(0, "character_area").len(), 5);
