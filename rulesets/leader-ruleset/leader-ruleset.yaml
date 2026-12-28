@@ -1,15 +1,18 @@
-# The Leader Ruleset v7 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# The Leader Ruleset v8 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
 # ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
-# [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084): a Leader
+# [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084; v8 is ticket
+# [74], ADR-0085): a Leader
 # that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
 # cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
 # abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
 # once per Turn or not. A Player whose deck has no card left loses; the block comes before the counters; only a
 # K.O. wakes [On K.O.]; and a Character that leaves the Character area is a new card where it arrives. A Player
-# has at most 5 Characters and 1 Stage, and plays another one only by trashing one of theirs. The terms and the
-# numbers are those of the game it follows; the card names are our own.
+# has at most 5 Characters and 1 Stage, and plays another one only by trashing one of theirs. An attacker may have
+# [Double Attack] (a hit on a Leader deals 2 damage, each one Life card), [Banish] (the Life card goes to the
+# trash), [Rush: Character] (Characters only, on the Turn it was played) and, written on its card,
+# [Unblockable]. The terms and the numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 7 }
+meta: { id: leader, version: 8 }
 
 parameters:
   players: 2
@@ -40,8 +43,18 @@ card_types:
       - { name: name,  type: text }
       - { name: power, type: int }
       - { name: life,  type: int }
+      # `double_attack` and `banish`: the keywords [Double Attack] and [Banish] (ADR-0085). The attacker may
+      # be a Leader or a Character, so the attack's refs to them must exist on both Card Types. `rush` is
+      # here because the Leader alternative of the attack's `target` reads `attacker.rush` and
+      # `attacker.recently_played`: a param `where` reads a ref on whatever Card Type the attacker is, and
+      # no `is_card_type` narrows it. It is false on every Leader.
+      - { name: double_attack, type: bool }
+      - { name: banish,        type: bool }
+      - { name: rush,          type: bool }
     instance_state:
       - { name: tapped, type: bool, init: false }
+      # Always false: a Leader is never played. It is read as `rush` is (ADR-0085).
+      - { name: recently_played, type: bool, init: false }
       # How many DON!! cards are given to it, which every way out of the Character area (the attack,
       # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh
       # Phase resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so
@@ -60,9 +73,16 @@ card_types:
       # `counter`: the value a card adds to the Battle Bonus when it counters from the Hand (0 cannot).
       # `blocker`: whether the Character has [Blocker] (ADR-0074). `rush`: whether it has [Rush], so it
       # may attack on the Turn it was played, never on its owner's own first Turn (ADR-0075).
-      - { name: counter, type: int }
-      - { name: blocker, type: bool }
-      - { name: rush,    type: bool }
+      # `rush_character`: whether it has [Rush: Character], so it may attack a Character, and not a
+      # Leader, on the Turn it was played; `rush` wins over it (ADR-0085). `double_attack` and `banish`
+      # are the Leader's (ADR-0085). [Unblockable] is no field: it is an effect written on the card
+      # (ADR-0085).
+      - { name: counter,        type: int }
+      - { name: blocker,        type: bool }
+      - { name: rush,           type: bool }
+      - { name: rush_character, type: bool }
+      - { name: double_attack,  type: bool }
+      - { name: banish,         type: bool }
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
@@ -242,8 +262,10 @@ actions:
       - add_state: { card: { ref: host }, state: given_don_power, amount: 1000 }
 
   # The attacker is an active Character of the acting Player that was not played this Turn (or that
-  # has `rush`, ADR-0075), or the acting Player's active Leader, and the Player's own first Turn is
-  # over. The target is a rested Character of an opponent or an opponent's Leader. The cost rests the
+  # has `rush`, ADR-0075, or `rush_character`, ADR-0085), or the acting Player's active Leader, and the
+  # Player's own first Turn is over. The target is a rested Character of an opponent or an opponent's
+  # Leader; a Leader only for an attacker that was not played this Turn or that has `rush`, the two
+  # alternatives there being its `or` (ADR-0085). The cost rests the
   # attacker, even when nothing else happens, and begins the Battle (`attacking`); the rest is pushed
   # onto the Stack and opens the window `battle` for the defender (ADR-0074). When it resolves, on the
   # defender's Pass, the attacker's power is its `power` plus its `given_don_power` (the Attack Power)
@@ -251,9 +273,13 @@ actions:
   # is at least that, and goes to the top of its owner's trash after as many of its owner's given DON!!
   # cards as its `given_don_count` returned to its owner's cost area (rested), its states reset and its
   # `knocked_out` set (ADR-0083); a Leader hit that way
-  # sends the top card of its owner's Life area to its owner's Hand, and a hit on an empty Life area is
-  # a draw from an empty zone, which loses (`life_out`). The `target` a block rebound is the one
-  # compared. The last three effects clear the Battle, after both branches, whatever the result.
+  # sends the top card of its owner's Life area to its owner's Hand, or to their trash when the attacker
+  # has `banish`, and a hit on an empty Life area is a draw from an empty zone, which loses (`life_out`).
+  # With `double_attack` the hit deals a second damage, one more card moved the same way, after the
+  # first one and only while a Life card is left: so defeat is judged once, before the damage, and a hit
+  # against exactly 1 Life card moves it and the Game goes on (ADR-0085). The two are two `draw`s of 1,
+  # never one of 2. The `target` a block rebound is the one compared. The last three effects clear the
+  # Battle, after both branches, whatever the result.
   - id: attack
     params:
       - name: attacker
@@ -273,6 +299,13 @@ actions:
                 - { eq: [{ ref: attacker.tapped }, false] }
                 - { eq: [{ ref: attacker.rush }, true] }
                 - { eq: [{ ref: player.first_turn_over, player: active }, true] }
+          - zone: character_area
+            card_type: character
+            where:
+              and:
+                - { eq: [{ ref: attacker.tapped }, false] }
+                - { eq: [{ ref: attacker.rush_character }, true] }
+                - { eq: [{ ref: player.first_turn_over, player: active }, true] }
           - zone: leader_area
             card_type: leader
             where:
@@ -282,7 +315,8 @@ actions:
       - name: target
         one_of:
           - { zone: character_area, card_type: character, owner: opponent, where: { eq: [{ ref: target.tapped }, true] } }
-          - { zone: leader_area, card_type: leader, owner: opponent }
+          - { zone: leader_area, card_type: leader, owner: opponent, where: { eq: [{ ref: attacker.recently_played }, false] } }
+          - { zone: leader_area, card_type: leader, owner: opponent, where: { eq: [{ ref: attacker.rush }, true] } }
     cost:
       - tap: { card: { ref: attacker } }
       - set_state: { player: active, state: attacking, value: true }
@@ -302,7 +336,17 @@ actions:
               - move: { card: { ref: target }, to: trash }
         else:
           - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { add: [{ ref: target.power }, { ref: player.battle_bonus, player: active }] }] }
-            then: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
+            then:
+              # The first damage.
+              - if: { eq: [{ ref: attacker.banish }, true] }
+                then: [ { draw: { player: opponent, from: life_area, to: trash, count: 1 } } ]
+                else: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
+              # The second damage of [Double Attack], only while a Life card is left after the first.
+              - if: { and: [ { eq: [{ ref: attacker.double_attack }, true] }, { gte: [ { count: { zone: life_area, player: opponent } }, 1 ] } ] }
+                then:
+                  - if: { eq: [{ ref: attacker.banish }, true] }
+                    then: [ { draw: { player: opponent, from: life_area, to: trash, count: 1 } } ]
+                    else: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
       - set_state: { player: active, state: battle_bonus, value: 0 }
       - set_state: { player: active, state: block_step_over, value: false }
       - set_state: { player: active, state: attacking, value: false }
@@ -313,7 +357,9 @@ actions:
   # attacker when the defender acts, so only the defender may block (the attacker's `attacking` is
   # true, the defender's is not). The cost rests the blocker (a rested one is refused by the cost) and
   # ends the Block Step. The effects run when the attacker passes: the blocker is the target now. The
-  # defender declines to block by countering, or by the Pass that resolves the attack.
+  # defender declines to block by countering, or by the Pass that resolves the attack. Against an
+  # [Unblockable] attacker the card's effect ends the Block Step as the attack is declared, so no
+  # `block` is a candidate (ADR-0085).
   - id: block
     params:
       - name: blocker

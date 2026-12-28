@@ -1,6 +1,7 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; given DON!! cards
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
-//! numbers of ADR-0081; the Seed and the ids of v7, ADR-0084), defined once: `leader_golden_game.rs` plays it against its snapshots,
+//! numbers of ADR-0081; the Seed and the ids of v8, ADR-0085), defined once: `leader_golden_game.rs`
+//! plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
 //! dead code.
@@ -13,33 +14,40 @@ use tcg_engine::ruleset_definition::ActionId;
 /// Golden Observed Steps.
 pub const NAME: &str = "leader-life-out";
 
-/// The Seed of the Golden Game, with the Leader sample decks of v7 (ADR-0084): seat 0 Marshal Veyra
-/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds `mist_lynx` (20, cost 3, power 5000)
-/// by Turn 3, a `glacier_elk` (26, cost 5, power 5000) by Turn 5 and a `rune_scribe` (15, counter
-/// 1000) by Turn 6, and seat 1 holds an `ember_ox` (83, cost 4, power 6000) by Turn 4 and a
-/// `glacier_elk` (84) by Turn 6. It was re-found, with the script's shape, because the decks of v7
-/// swap cards out and so the ids and what a Seed deals changed.
-pub const SEED: u64 = 1324;
+/// The Seed of the Golden Game, with the Leader sample decks of v8 (ADR-0085): seat 0 Marshal Veyra
+/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (46, cost 3, power
+/// 4000) by Turn 3, a `pyre_keeper` (35, cost 4, power 5000) by Turn 5 and a `rune_scribe` (11,
+/// counter 1000) by Turn 6, and seat 1 holds an `ember_ox` (77, cost 4, power 6000) by Turn 4 and a
+/// `glacier_elk` (79) by Turn 6. It was re-found, with the script's shape, because the decks of v8
+/// swap cards out: deck A has no Character of cost 3 or less and power 5000 left, so the first
+/// Character is given a DON!! card each time it attacks a Leader.
+pub const SEED: u64 = 624;
 
 pub const LEADER_0: CardInstanceId = CardInstanceId(0);
 pub const LEADER_1: CardInstanceId = CardInstanceId(61);
-/// The `mist_lynx` of seat 0, which it plays on Turn 3 (3 DON!! cards): its power is that of a
-/// Leader.
-pub const CHARACTER_A: CardInstanceId = CardInstanceId(20);
-/// The `glacier_elk` of seat 0 (power 5000, cost 5), which it plays on Turn 5 (5 DON!! cards).
-pub const CHARACTER_B: CardInstanceId = CardInstanceId(26);
+/// The `dune_jackal` of seat 0, which it plays on Turn 3 (3 DON!! cards): with a given DON!! card
+/// its power is that of a Leader.
+pub const CHARACTER_A: CardInstanceId = CardInstanceId(46);
+/// The `pyre_keeper` of seat 0 (power 5000, cost 4), which it plays on Turn 5 (4 of 5 DON!! cards).
+/// Its [On Play] finds no Character of cost 2 or less, so it asks nothing.
+pub const CHARACTER_B: CardInstanceId = CardInstanceId(35);
 /// The `ember_ox` of seat 1 (power 6000), which it plays on Turn 4 (4 DON!! cards).
-pub const OX: CardInstanceId = CardInstanceId(83);
+pub const OX: CardInstanceId = CardInstanceId(77);
 /// The last DON!! card of seat 1's cost area (the `glacier_elk` rests the first five), which it gives
 /// to the `ember_ox` on Turn 6.
 pub const DON_1: CardInstanceId = CardInstanceId(116);
 /// The first DON!! card of seat 0's cost area, which it gives to its Leader on Turn 7.
 pub const DON_0: CardInstanceId = CardInstanceId(60);
+/// The second DON!! card of seat 0's cost area, which it gives to the `dune_jackal` on Turns 7 and 9.
+pub const DON_2: CardInstanceId = CardInstanceId(59);
+/// The fifth DON!! card of seat 0's cost area (the `pyre_keeper` rests the first four), which it
+/// gives to the `dune_jackal` on Turn 5.
+pub const DON_3: CardInstanceId = CardInstanceId(56);
 /// The `glacier_elk` of seat 1 (power 5000, a blocker), which it plays on Turn 6 (5 DON!! cards)
 /// and blocks with on Turn 7.
-pub const ELK: CardInstanceId = CardInstanceId(84);
+pub const ELK: CardInstanceId = CardInstanceId(79);
 /// The `rune_scribe` of seat 0 (counter 1000), which it counters the `ember_ox`'s attack with on Turn 6.
-pub const COUNTER_CARD: CardInstanceId = CardInstanceId(15);
+pub const COUNTER_CARD: CardInstanceId = CardInstanceId(11);
 
 fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     Action::Declared {
@@ -114,9 +122,10 @@ pub fn script() -> Vec<Action> {
         // Turn 4, seat 1: the `ember_ox`, power 6000.
         play(1, OX),
         pass(1),
-        // Turn 5, seat 0: a second Character, and the Leader and the first Character hit
-        // (Life cards 2 and 3 of 5).
+        // Turn 5, seat 0: a second Character, a DON!! card to the first (4000 + 1000), and the
+        // Leader and the first Character hit (Life cards 2 and 3 of 5).
         play(0, CHARACTER_B),
+        give_don(0, DON_3, CHARACTER_A),
         attack(0, LEADER_0, LEADER_1),
         window_pass(1),
         attack(0, CHARACTER_A, LEADER_1),
@@ -136,13 +145,14 @@ pub fn script() -> Vec<Action> {
         pass(1),
         // Turn 7, seat 0: the Leader is given a DON!! card, 5000 + 1000 = 6000, which decides: 5000
         // alone would lose to the `ember_ox`'s 6000. Seat 1 does not block. The rested `ember_ox` is
-        // K.O.'d and its given DON!! card returns to seat 1's cost area, rested. The first Character
-        // hits the Leader of seat 1, which blocks with the `glacier_elk`: the target becomes the
-        // `glacier_elk`, 5000 against 5000, a tie, and it is K.O.'d. The second Character hits the
-        // Leader of seat 1 (Life card 4 of 5).
+        // K.O.'d and its given DON!! card returns to seat 1's cost area, rested. The first Character,
+        // given a DON!! card, hits the Leader of seat 1, which blocks with the `glacier_elk`: the
+        // target becomes the `glacier_elk`, 5000 against 5000, a tie, and it is K.O.'d. The second
+        // Character hits the Leader of seat 1 (Life card 4 of 5).
         give_don(0, DON_0, LEADER_0),
         attack(0, LEADER_0, OX),
         window_pass(1),
+        give_don(0, DON_2, CHARACTER_A),
         attack(0, CHARACTER_A, LEADER_1),
         block(1, ELK),
         window_pass(0),
@@ -154,11 +164,12 @@ pub fn script() -> Vec<Action> {
         // seat 1 draws a card (a Phase Activate, ADR-0076: nothing goes on the Stack).
         activate(1, LEADER_1, 0),
         pass(1),
-        // Turn 9, seat 0: the Refresh Phase returned the DON!! card given to the Leader. The Leader
-        // hits the Leader of seat 1 (Life card 5 of 5), then the first Character hits it with its
-        // Life area empty: seat 1 loses by `life_out`, when it passes.
+        // Turn 9, seat 0: the Refresh Phase returned the given DON!! cards. The Leader hits the
+        // Leader of seat 1 (Life card 5 of 5), then the first Character, given a DON!! card again,
+        // hits it with its Life area empty: seat 1 loses by `life_out`, when it passes.
         attack(0, LEADER_0, LEADER_1),
         window_pass(1),
+        give_don(0, DON_2, CHARACTER_A),
         attack(0, CHARACTER_A, LEADER_1),
         window_pass(1),
     ]

@@ -129,7 +129,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 4-5-1 | Drawing moves the top card of the deck to the hand, unseen by the other Player | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area`, `observed_events::an_opponents_draw_is_an_unseen_move_and_the_drawer_sees_a_new_observed_card` |
 | 4-5-3 | Drawing several cards repeats one draw | done | [63] #166 | `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
 | 4-5-4 | Drawing up to a number may stop after each card | deferred | [83] #202 |  |
-| 4-6-2 | Damage of more than one is taken one Life card at a time | deferred | [74] #193 |  |
+| 4-6-2 | Damage of more than one is taken one Life card at a time | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on` |
 | 4-6-2-1 | One damage moves the top Life card to its owner's hand | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
 | 4-6-3 | A damaged Player may use the [Trigger] of the Life card | deferred | [77] #196 |  |
 | 4-6-3-1 | No [Trigger] when an effect keeps the Life card from the hand | deferred | [87] #206 |  |
@@ -196,7 +196,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-4-1 | The attacker wins when its power is at least the target's | done | [65] #168 | `leader_battle::an_attacker_with_a_given_don_card_and_the_counters_are_both_in_the_comparison` |
 | 7-1-4-1-1-1 | A hit on a Leader with no Life card wins the Game | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 7-1-4-1-1-2 | A hit on a Leader with Life cards moves the top one to the hand (its [Trigger] comes with [77]) | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
-| 7-1-4-1-1-3 | Damage of two or more repeats the move of a Life card | deferred | [74] #193 |  |
+| 7-1-4-1-1-3 | Damage of two or more repeats the move of a Life card | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on`, `leader_attack_keywords::a_double_attack_hit_on_an_empty_life_area_loses_once` |
 | 7-1-4-1-2 | A Character that loses the comparison is K.O.'d | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
 | 7-1-4-2 | An attacker with less power changes nothing | done | [65] #168 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
 | 7-1-5-2 | Effects at the end of a battle | deferred | [80] #199 |  |
@@ -264,15 +264,15 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 9-2-1-1 | Defeat by damage with no Life card | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 9-2-1-2 | Defeat by an empty deck | done | [72] #191 | `zone_empty::a_player_whose_deck_reaches_0_cards_loses_in_the_transition_that_emptied_it`, `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out`, `leader_ruleset::a_player_whose_when_attacking_draw_empties_the_deck_loses_before_the_attack_resolves`, `leader_main_abilities::a_phase_activate_draw_of_the_last_deck_card_loses_by_deck_out` |
 | 10-1-1 | [Rush] | done | [66] #169 | `leader_abilities::a_rush_character_attacks_on_the_turn_it_was_played` |
-| 10-1-2 | [Double Attack] | deferred | [74] #193 |  |
-| 10-1-3 | [Banish] | deferred | [74] #193 |  |
+| 10-1-2 | [Double Attack] | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on`, `leader_attack_keywords::a_double_attack_hit_on_an_empty_life_area_loses_once`, `leader_attack_keywords::a_double_attack_that_loses_the_comparison_or_hits_a_character_moves_no_life_card` |
+| 10-1-3 | [Banish] | done | [74] #193 | `leader_attack_keywords::a_banish_hit_moves_the_life_card_to_the_trash_where_both_players_see_it`, `leader_attack_keywords::a_banish_double_attack_moves_both_life_cards_to_the_trash` |
 | 10-1-4 | [Blocker] | done | [65] #168 | `leader_battle::a_block_makes_the_blocker_the_target_and_taps_it` |
 | 10-1-5 | [Trigger] | deferred | [77] #196 |  |
 | 10-1-5-1 | On damage, the Life card may be revealed and its [Trigger] used instead of taking the card | deferred | [77] #196 |  |
 | 10-1-5-2 | A Player who declines the [Trigger] takes the card without revealing it | deferred | [77] #196 |  |
 | 10-1-5-3 | The card is in no area while its [Trigger] resolves, and is trashed after it unless the effect says otherwise | deferred | [77] #196 |  |
-| 10-1-6 | [Rush: Character] | deferred | [74] #193 |  |
-| 10-1-7 | [Unblockable] | deferred | [74] #193 |  |
+| 10-1-6 | [Rush: Character] | done | [74] #193 | `leader_attack_keywords::a_rush_character_character_attacks_a_rested_character_and_not_the_leader_on_the_turn_it_was_played`, `leader_attack_keywords::a_rush_character_character_attacks_the_leader_on_its_next_turn`, `leader_attack_keywords::no_attack_keyword_works_on_its_owners_first_turn` |
+| 10-1-7 | [Unblockable] | done | [74] #193 | `leader_attack_keywords::an_unblockable_attack_cannot_be_blocked_and_can_be_countered`, `leader_attack_keywords::a_block_is_possible_again_after_an_unblockable_attack` |
 | 10-2-1 | A K.O. is a defeat in battle or by an effect that says so, and no other trashing | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
 | 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed ([72] brings the [On K.O.] part only; "cannot be K.O.'d" comes with [75]) | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise` |
 | 10-2-2 | [Activate: Main], never during a battle | done | [67] #170 | `leader_main_abilities::a_phase_activate_in_the_battle_window_is_rejected` |

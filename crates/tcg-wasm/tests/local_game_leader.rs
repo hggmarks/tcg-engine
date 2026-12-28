@@ -662,9 +662,28 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
     }
 }
 
+/// Whether `step` resolves an attack of a [Banish] attacker, `cinder_shrike` or `storm_maw`, by the
+/// Player who is not `defender` (ADR-0085).
+fn resolves_a_banish_attack_on(step: &ObservedStep, defender: PlayerId) -> bool {
+    step.events.iter().any(|event| {
+        matches!(event, ObservedEvent::ItemResolved { item }
+        if is_the_action(item, "attack")
+            && item.controller == opponent_of(defender)
+            && item
+                .bound
+                .first()
+                .and_then(|bound| bound.card)
+                .and_then(|attacker| step.state.card(attacker))
+                .is_some_and(|attacker| {
+                    ["cinder_shrike", "storm_maw"].contains(&attacker.definition().as_str())
+                }))
+    })
+}
+
 /// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], that a card
-/// of the Human Seat's Life area is named only as it goes to the Hand, and that a card leaves sight
-/// only as a Character of the other Player returned to their Hand (ADR-0083).
+/// of a Life area is named only as it goes to the Human Seat's Hand or as a [Banish] hit sends it to
+/// its owner's trash, and that a card leaves sight only as a Character of the other Player returned
+/// to their Hand (ADR-0083).
 fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
     let unseen = unseen_zones(human);
     let hidden = |player: PlayerId, name: &str| unseen.contains(&(player, name));
@@ -678,7 +697,11 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
             } => {
                 assert!(!hidden(*player, to.as_str()), "{event:?}");
                 if from.as_str() == "life_area" {
-                    assert_eq!((*player, to.as_str()), (human, "hand"), "{event:?}");
+                    if to.as_str() == "trash" {
+                        assert!(resolves_a_banish_attack_on(step, *player), "{event:?}");
+                    } else {
+                        assert_eq!((*player, to.as_str()), (human, "hand"), "{event:?}");
+                    }
                 }
             }
             ObservedEvent::CardMoved {
@@ -719,6 +742,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     // What the run must have seen, so that it cannot pass for having had nothing to hide.
     let (mut own_life_taken, mut opponents_life_taken, mut opponents_hand) = (0, 0, 0);
     let mut returned_out_of_sight = 0;
+    let mut banished_into_sight = 0;
     for seed in GAME_SEEDS {
         for seat in 0..2_u32 {
             let human = PlayerId(seat);
@@ -744,10 +768,18 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                 }
                 for event in &step.events {
                     match event {
-                        ObservedEvent::CardMovedIntoSight { player, from, .. }
-                            if *player == human && from.as_str() == "life_area" =>
+                        ObservedEvent::CardMovedIntoSight {
+                            player, from, to, ..
+                        } if *player == human
+                            && from.as_str() == "life_area"
+                            && to.as_str() == "hand" =>
                         {
                             own_life_taken += 1;
+                        }
+                        ObservedEvent::CardMovedIntoSight { from, to, .. }
+                            if from.as_str() == "life_area" && to.as_str() == "trash" =>
+                        {
+                            banished_into_sight += 1;
                         }
                         ObservedEvent::UnseenCardMoved { player, from, to }
                             if *player == opponent
@@ -769,6 +801,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     assert!(opponents_life_taken >= 1);
     assert!(opponents_hand >= 1);
     assert!(returned_out_of_sight >= 1);
+    assert!(banished_into_sight >= 1);
 }
 
 // ---- the check page

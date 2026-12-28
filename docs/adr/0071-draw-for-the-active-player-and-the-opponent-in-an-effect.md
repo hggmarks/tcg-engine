@@ -1,5 +1,7 @@
 # `draw` for the Active Player and the opponent in an effect
 
+Amended by ADR-0085: a damage of the Leader Ruleset may move the Life card to the trash, and a hit may make two such draws (marked where the clause stands).
+
 Amended by ADR-0081: the Leader Ruleset's Life zone is `life_area` (marked where the clause stands).
 
 Amended by ADR-0072: the `count` of a `draw` effect is an int Expression (marked where the clause stands).
@@ -12,7 +14,7 @@ Amends ADR-0023 (the `player` of a `draw` effect was `controller` alone, so `Unk
 
 **Kept on purpose.** `EffectPlayer::Active` and the Card Effect forms of `active` and `opponent` have no consumer in v0, which uses only an action's `opponent`; they are kept, by decision of the ticket's brief, because all three selectors share one validation and one resolution arm with the Player-state selectors of ADR-0041, so a ruleset does not meet a selector that works in a write and not in a draw.
 
-**Why.** The Leader Ruleset (ADR-0069) makes the defender of a winning attack on a Leader draw a Life card: `draw: { player: opponent, from: life, to: hand, count: 1 }` in the `attack` action's effects. *(Amended by ADR-0081: the zone is `life_area`, the Life area.)* Nothing else in v0 needs it, and Phase K's cards (a hit that draws, a trigger that draws for the opponent) will.
+**Why.** The Leader Ruleset (ADR-0069) makes the defender of a winning attack on a Leader draw a Life card: `draw: { player: opponent, from: life, to: hand, count: 1 }` in the `attack` action's effects. *(Amended by ADR-0081: the zone is `life_area`, the Life area.)* *(Amended by ADR-0085: each damage is one `draw` of 1, to the trash for an attacker with `banish`, and an attacker with `double_attack` makes a second one.)* Nothing else in v0 needs it, and Phase K's cards (a hit that draws, a trigger that draws for the opponent) will.
 
 **Why not the alternatives.** A new `move` target for a Player's top card would duplicate `draw` and lose `DrawFromEmptyZone`, the fact that makes a hit on an empty Life Zone a loss. A `draw` with a `player` selector of its own would duplicate the selectors of ADR-0041.
 

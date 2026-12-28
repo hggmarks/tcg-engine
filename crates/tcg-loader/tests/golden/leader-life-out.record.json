@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 7,
-    "content_hash": "a92f5fea741c9afaa481bf71eafb3ae525a39aeec81eb85249150f76956538d9"
+    "version": 8,
+    "content_hash": "9b1aafd4387d03149c2b2913307d9a4c70c98015ad9e822ebfb2c8b1bc3c93ab"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 7,
-    "content_hash": "0c7d7cc6a55084ba07bfda47ba0635288798663c9b9e554cf34f255ec69381e6"
+    "ruleset_version": 8,
+    "content_hash": "ff95330c3a7746867ed4ead6911e7835916b1bb8dada30b40ff7cb2d808f4d2b"
   },
   "decks": [
     {
@@ -42,14 +42,6 @@
               "count": 2
             },
             {
-              "card": "reed_heron",
-              "count": 2
-            },
-            {
-              "card": "lantern_newt",
-              "count": 1
-            },
-            {
               "card": "rune_scribe",
               "count": 2
             },
@@ -58,28 +50,12 @@
               "count": 3
             },
             {
-              "card": "mist_lynx",
-              "count": 2
-            },
-            {
-              "card": "ridge_bear",
-              "count": 2
-            },
-            {
               "card": "tide_warden",
               "count": 2
             },
             {
-              "card": "cinder_wyrm",
-              "count": 1
-            },
-            {
               "card": "glacier_elk",
               "count": 3
-            },
-            {
-              "card": "thunder_roc",
-              "count": 2
             },
             {
               "card": "spark_hound",
@@ -119,6 +95,26 @@
             },
             {
               "card": "archive_tower",
+              "count": 2
+            },
+            {
+              "card": "mist_adder",
+              "count": 2
+            },
+            {
+              "card": "cinder_shrike",
+              "count": 2
+            },
+            {
+              "card": "dune_jackal",
+              "count": 2
+            },
+            {
+              "card": "twin_boar",
+              "count": 2
+            },
+            {
+              "card": "storm_maw",
               "count": 2
             }
           ]
@@ -150,15 +146,11 @@
           "cards": [
             {
               "card": "pebble_imp",
-              "count": 3
-            },
-            {
-              "card": "thistle_fox",
               "count": 2
             },
             {
               "card": "dusk_moth",
-              "count": 3
+              "count": 2
             },
             {
               "card": "tinker_mole",
@@ -170,7 +162,7 @@
             },
             {
               "card": "lantern_newt",
-              "count": 2
+              "count": 1
             },
             {
               "card": "briar_stag",
@@ -194,7 +186,7 @@
             },
             {
               "card": "ember_ox",
-              "count": 2
+              "count": 1
             },
             {
               "card": "glacier_elk",
@@ -202,7 +194,7 @@
             },
             {
               "card": "cinder_wyrm",
-              "count": 2
+              "count": 1
             },
             {
               "card": "thunder_roc",
@@ -210,7 +202,7 @@
             },
             {
               "card": "hollow_titan",
-              "count": 2
+              "count": 1
             },
             {
               "card": "spark_hound",
@@ -251,6 +243,22 @@
             {
               "card": "archive_tower",
               "count": 2
+            },
+            {
+              "card": "mist_adder",
+              "count": 2
+            },
+            {
+              "card": "cinder_shrike",
+              "count": 2
+            },
+            {
+              "card": "dune_jackal",
+              "count": 2
+            },
+            {
+              "card": "twin_boar",
+              "count": 2
             }
           ]
         },
@@ -266,7 +274,7 @@
       ]
     }
   ],
-  "seed": "1324",
+  "seed": "624",
   "actions": [
     {
       "kind": "declared",
@@ -306,7 +314,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 20
+          "card": 46
         }
       ]
     },
@@ -323,7 +331,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 83
+          "card": 77
         }
       ]
     },
@@ -340,7 +348,22 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 26
+          "card": 35
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 56
+        },
+        {
+          "kind": "card",
+          "card": 46
         }
       ]
     },
@@ -370,7 +393,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 20
+          "card": 46
         },
         {
           "kind": "card",
@@ -395,7 +418,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 84
+          "card": 79
         }
       ]
     },
@@ -406,7 +429,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 83
+          "card": 77
         },
         {
           "kind": "card",
@@ -421,7 +444,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 15
+          "card": 11
         }
       ]
     },
@@ -444,7 +467,7 @@
         },
         {
           "kind": "card",
-          "card": 83
+          "card": 77
         }
       ]
     },
@@ -480,7 +503,7 @@
         },
         {
           "kind": "card",
-          "card": 83
+          "card": 77
         }
       ]
     },
@@ -491,11 +514,26 @@
     {
       "kind": "declared",
       "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 59
+        },
+        {
+          "kind": "card",
+          "card": 46
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
       "action": "attack",
       "arguments": [
         {
           "kind": "card",
-          "card": 20
+          "card": 46
         },
         {
           "kind": "card",
@@ -510,7 +548,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 84
+          "card": 79
         }
       ]
     },
@@ -529,7 +567,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 26
+          "card": 35
         },
         {
           "kind": "card",
@@ -581,11 +619,26 @@
     {
       "kind": "declared",
       "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 59
+        },
+        {
+          "kind": "card",
+          "card": 46
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
       "action": "attack",
       "arguments": [
         {
           "kind": "card",
-          "card": 20
+          "card": 46
         },
         {
           "kind": "card",

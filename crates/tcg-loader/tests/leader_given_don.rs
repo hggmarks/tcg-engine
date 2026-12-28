@@ -143,10 +143,10 @@ fn leader_with_test_cards(
     for seat in 0..2 {
         let (leader_power, life) = leaders[seat];
         catalog.push_str(&format!(
-            "  - {{ id: test_leader_{seat}, type: leader, fields: {{ name: \"Test Leader {seat}\", power: {leader_power}, life: {life} }} }}\n"
+            "  - {{ id: test_leader_{seat}, type: leader, fields: {{ name: \"Test Leader {seat}\", power: {leader_power}, life: {life}, double_attack: false, banish: false, rush: false }} }}\n"
         ));
         catalog.push_str(&format!(
-            "  - {{ id: test_character_{seat}, type: character, fields: {{ name: \"Test Character {seat}\", cost: 1, power: {}, counter: 0, blocker: false, rush: false }} }}\n",
+            "  - {{ id: test_character_{seat}, type: character, fields: {{ name: \"Test Character {seat}\", cost: 1, power: {}, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }} }}\n",
             powers[seat]
         ));
     }

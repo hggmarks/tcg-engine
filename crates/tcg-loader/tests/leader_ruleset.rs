@@ -40,8 +40,8 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 /// Two Leaders that exist for these tests only: `bare_leader` has no life at all and
 /// `single_leader` one life card; both have power 1000, so a Leader of the sample decks (power 5000)
 /// wins every hit on them.
-const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { name: \"Bare Leader\",   power: 1000, life: 0 } }
-  - { id: single_leader, type: leader, fields: { name: \"Single Leader\", power: 1000, life: 1 } }
+const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { name: \"Bare Leader\",   power: 1000, life: 0, double_attack: false, banish: false, rush: false } }
+  - { id: single_leader, type: leader, fields: { name: \"Single Leader\", power: 1000, life: 1, double_attack: false, banish: false, rush: false } }
 ";
 
 // ---- helpers
@@ -311,7 +311,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 7);
+    assert_eq!(ruleset.definition().meta().version().get(), 8);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -350,6 +350,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
                 "leader",
                 vec![
                     "tapped",
+                    "recently_played",
                     "given_don_count",
                     "given_don_power",
                     "ability_used"
@@ -1239,6 +1240,11 @@ fn power_and_counter_take_the_games_scale() {
             ("rune_scribe", Character(3, 3000, 1000)),
             ("harbor_crane", Character(4, 5000, 1000)),
             ("pyre_keeper", Character(4, 5000, 1000)),
+            ("mist_adder", Character(2, 3000, 2000)),
+            ("cinder_shrike", Character(3, 4000, 1000)),
+            ("dune_jackal", Character(3, 4000, 1000)),
+            ("twin_boar", Character(5, 6000, 0)),
+            ("storm_maw", Character(6, 7000, 0)),
             ("banner_hall", Stage(2)),
             ("archive_tower", Stage(1)),
             ("don", Don),

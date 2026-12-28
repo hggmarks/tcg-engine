@@ -209,15 +209,15 @@
               2,
               3,
               4,
-              5,
-              6
+              6,
+              10
             ]
           },
           {
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              10
+              5
             ]
           },
           {
@@ -342,6 +342,13 @@
             }
           },
           {
+            "state": "recently_played",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
             "state": "given_don_count",
             "value": {
               "kind": "int",
@@ -372,6 +379,13 @@
         "state": [
           {
             "state": "tapped",
+            "value": {
+              "kind": "bool",
+              "value": false
+            }
+          },
+          {
+            "state": "recently_played",
             "value": {
               "kind": "bool",
               "value": false
@@ -454,7 +468,7 @@
       {
         "card": 3,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "raider_wolf",
         "state": [
           {
             "state": "tapped",
@@ -504,7 +518,7 @@
       {
         "card": 4,
         "owner": 0,
-        "definition": "banner_squire",
+        "definition": "pyre_keeper",
         "state": [
           {
             "state": "tapped",
@@ -554,7 +568,7 @@
       {
         "card": 5,
         "owner": 0,
-        "definition": "quartz_golem",
+        "definition": "dune_jackal",
         "state": [
           {
             "state": "tapped",
@@ -567,7 +581,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -604,7 +618,7 @@
       {
         "card": 6,
         "owner": 0,
-        "definition": "glacier_elk",
+        "definition": "twin_boar",
         "state": [
           {
             "state": "tapped",
@@ -699,7 +713,7 @@
       {
         "card": 10,
         "owner": 0,
-        "definition": "mist_lynx",
+        "definition": "quartz_golem",
         "state": [
           {
             "state": "tapped",
@@ -712,7 +726,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -898,7 +912,7 @@
     {
       "card": 3,
       "field": "cost",
-      "value": "5"
+      "value": "4"
     },
     {
       "card": 3,
@@ -908,17 +922,17 @@
     {
       "card": 3,
       "field": "counter",
-      "value": "0"
+      "value": "1000"
     },
     {
       "card": 4,
       "field": "cost",
-      "value": "3"
+      "value": "4"
     },
     {
       "card": 4,
       "field": "power",
-      "value": "2000"
+      "value": "5000"
     },
     {
       "card": 4,
@@ -932,38 +946,38 @@
     },
     {
       "card": 5,
+      "field": "power",
+      "value": "4000"
+    },
+    {
+      "card": 5,
+      "field": "counter",
+      "value": "1000"
+    },
+    {
+      "card": 6,
+      "field": "cost",
+      "value": "5"
+    },
+    {
+      "card": 6,
+      "field": "power",
+      "value": "6000"
+    },
+    {
+      "card": 6,
+      "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 10,
+      "field": "cost",
+      "value": "3"
+    },
+    {
+      "card": 10,
       "field": "power",
       "value": "3000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 6,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 6,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 6,
-      "field": "counter",
-      "value": "0"
-    },
-    {
-      "card": 10,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 10,
-      "field": "power",
-      "value": "5000"
     },
     {
       "card": 10,

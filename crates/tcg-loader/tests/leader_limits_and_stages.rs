@@ -180,7 +180,7 @@ fn a_sixth_character_is_played_only_by_trashing_one_of_the_players_own() {
     let mut own = game.fill(&FOUR);
     let first = game.bring("thistle_fox", 0, "hand");
     let second = game.bring("thistle_fox", 0, "hand");
-    let dear = game.bring("thunder_roc", 0, "hand");
+    let dear = game.bring("storm_maw", 0, "hand");
 
     // With 4 Characters no trash is asked.
     let legal = game.legal();
@@ -337,8 +337,8 @@ fn a_continuous_effect_of_a_stage_acts_from_the_stage_area() {
     let imp = game.bring("pebble_imp", 0, "character_area");
     let leader = game.top(0, "leader_area");
     let their_imp = game.bring("pebble_imp", 1, "character_area");
-    let fox = game.bring("thistle_fox", 1, "character_area");
-    game.arrange(vec![set(fox, "tapped", true)]);
+    let hound = game.bring("spark_hound", 1, "character_area");
+    game.arrange(vec![set(hound, "tapped", true)]);
 
     let hall = game.bring("banner_hall", 0, "hand");
     assert_eq!(game.power(imp), 1000, "the Stage is in the Hand");
@@ -352,13 +352,13 @@ fn a_continuous_effect_of_a_stage_acts_from_the_stage_area() {
     assert_eq!(game.power(imp), 2000);
     assert_eq!(game.power(leader), 5000, "a Leader is no Character");
     assert_eq!(game.power(their_imp), 1000);
-    assert_eq!(game.power(fox), 2000);
+    assert_eq!(game.power(hound), 2000);
 
-    // The bonus decides an attack that would lose without it: the imp ties with the fox.
+    // The bonus decides an attack that would lose without it: the imp ties with the hound.
     for (mut branch, wins) in [(game.clone(), true), (without, false)] {
-        branch.act(attack(imp, fox));
+        branch.act(attack(imp, hound));
         branch.act(Action::Pass { player: p(1) });
-        assert_eq!(branch.zone(1, "trash").contains(&fox), wins);
+        assert_eq!(branch.zone(1, "trash").contains(&hound), wins);
     }
 
     game.act(pass_turn(0));
