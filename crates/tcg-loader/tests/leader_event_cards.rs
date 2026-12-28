@@ -36,7 +36,8 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, ZoneId,
+    ActionId, CardTypeId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId,
+    ProhibitionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -387,6 +388,8 @@ fn ember_volley_kos_the_chosen_character() {
     let elk = game.bring("glacier_elk", 1, "character_area");
     let given = game.give(1, newt, 1);
     game.rest(newt);
+    // A Character of 1000 power of the acting Player's own.
+    let own = game.bring("pebble_imp", 0, "character_area");
     assert_eq!(game.listed("use_event_card"), [use_card(0, volley)]);
 
     let events = game.act(use_card(0, volley));
@@ -401,7 +404,11 @@ fn ember_volley_kos_the_chosen_character() {
         ],
     );
     assert_eq!(game.zone(0, "trash"), [volley]);
-    assert_eq!(game.legal(), answers(0, &[newt]), "not the 5000 of {elk:?}");
+    assert_eq!(
+        game.legal(),
+        answers(0, &[newt]),
+        "not the 5000 of {elk:?} and not their own {own:?}"
+    );
 
     assert_eq!(
         game.act(answer(0, newt)),
@@ -417,6 +424,50 @@ fn ember_volley_kos_the_chosen_character() {
     );
     assert_eq!(game.zone(1, "character_area"), [elk]);
     game.assert_new_card(newt, true, "K.O.'d by `ember_volley`");
+}
+
+#[test]
+fn ember_volley_does_not_ko_a_character_that_cannot_be_koed() {
+    let (ruleset, decks) = real();
+    let mut game = new_game(&ruleset, &decks);
+    let volley = game.bring("ember_volley", 0, "hand");
+    game.add_don(0, 2);
+    let don = game.zone(0, "cost_area");
+    let newt = game.bring("lantern_newt", 1, "character_area");
+    let given = game.give(1, newt, 1);
+    game.rest(newt);
+    let kept = LastingEffect {
+        card: newt,
+        controller: p(1),
+        duration: DurationId::new("turn"),
+        change: ActiveChange::Prohibit {
+            prohibition: ProhibitionId::new("be_koed"),
+        },
+        turn: TurnNumber::new(1).expect("a Turn Number is at least 1"),
+    };
+    game.arrange(vec![began(&kept)]);
+
+    let events = game.act(use_card(0, volley));
+    assert_asks(
+        &events,
+        0,
+        &[
+            set(don[0], "tapped", true),
+            set(don[1], "tapped", true),
+            set(don[2], "tapped", true),
+            moved(volley, 0, "hand", "trash"),
+        ],
+    );
+    assert_eq!(game.legal(), answers(0, &[newt]));
+    assert_eq!(game.act(answer(0, newt)), [answered(0, newt)]);
+
+    assert_eq!(game.zone(0, "trash"), [volley]);
+    assert_eq!(game.zone(1, "character_area"), [newt]);
+    assert_eq!(game.zone(1, "given_don"), given);
+    assert_eq!(game.value(newt, "tapped"), FieldValue::Bool(true));
+    assert_eq!(game.value(newt, "knocked_out"), FieldValue::Bool(false));
+    assert_eq!(game.value(newt, "given_don_count"), FieldValue::Int(1));
+    assert_eq!(game.value(newt, "given_don_power"), FieldValue::Int(1000));
 }
 
 #[test]
@@ -853,6 +904,9 @@ fn the_battle_ends_with_no_comparison_when_the_attacker_leaves() {
     // 5000 and 2 given DON!! cards: 7000, against a Leader of 5000 and a counter of 2000.
     let crane = game.bring("harbor_crane", 0, "character_area");
     let given = game.give(0, crane, 2);
+    // Another Character of the attacker's, of cost 5, and one of the defender's own, of cost 1.
+    let wyrm = game.bring("cinder_wyrm", 0, "character_area");
+    let fox = game.bring("thistle_fox", 1, "character_area");
     let imp = game.bring("pebble_imp", 1, "hand");
     let wave = game.bring("undertow", 1, "hand");
     game.add_don(1, 2);
@@ -885,7 +939,11 @@ fn the_battle_ends_with_no_comparison_when_the_attacker_leaves() {
             pushed(event_item(1, wave)),
         ],
     );
-    assert_eq!(game.legal(), answers(1, &[crane]));
+    assert_eq!(
+        game.legal(),
+        answers(1, &[crane]),
+        "not the cost 5 of {wyrm:?} and not their own {fox:?}"
+    );
     assert_eq!(
         game.act(answer(1, crane)),
         [
@@ -921,6 +979,54 @@ fn the_battle_ends_with_no_comparison_when_the_attacker_leaves() {
         assert!(game.zone(0, "cost_area").contains(&card));
         assert_eq!(game.value(card, "tapped"), FieldValue::Bool(true));
     }
+}
+
+#[test]
+fn an_attack_goes_on_when_undertow_returns_a_character_outside_the_battle() {
+    let (ruleset, decks) = swapped();
+    let mut game = new_game(&ruleset, &decks);
+    let crane = game.bring("harbor_crane", 0, "character_area");
+    let keeper = game.bring("pyre_keeper", 0, "character_area");
+    let wave = game.bring("undertow", 1, "hand");
+    game.add_don(1, 2);
+    let don = game.zone(1, "cost_area");
+    let leader = game.leader(1);
+    let life = game.zone(1, "life_area");
+    game.act(attack(0, crane, leader));
+
+    let events = game.act(counter_event(1, wave));
+    assert_asks(
+        &events,
+        1,
+        &[
+            set(don[0], "tapped", true),
+            set(don[1], "tapped", true),
+            moved(wave, 1, "hand", "trash"),
+            battle(0, "block_step_over", true),
+            pushed(event_item(1, wave)),
+        ],
+    );
+    assert_eq!(game.legal(), answers(1, &[crane, keeper]));
+    assert_eq!(
+        game.act(answer(1, keeper)),
+        [
+            answered(1, keeper),
+            moved(keeper, 0, "character_area", "hand"),
+        ]
+    );
+    assert_eq!(game.act(pass(0)), [resolved(event_item(1, wave))]);
+
+    // The attack resolves and compares 5000 with 5000: a hit, and nothing of `on_fizzle`.
+    assert_eq!(
+        game.act(pass(1)),
+        [
+            resolved(attack_item(0, crane, leader, "leader_area")),
+            moved(life[life.len() - 1], 1, "life_area", "hand"),
+            battle(0, "block_step_over", false),
+            battle(0, "attacking", false),
+        ]
+    );
+    game.assert_battle_over(0);
 }
 
 #[test]

@@ -311,6 +311,11 @@ fn on_fizzle_effects_are_refused_where_they_cannot_run() {
         at(0).key("rebind"),
     );
     refused(
+        &["{ if: true, then: [ { rebind: { param: target, card: { ref: attacker } } } ] }"],
+        DefinitionErrorKind::RebindOutsideWindowAction,
+        at(0).key("then").index(0).key("rebind"),
+    );
+    refused(
         &[draw, "{ end_turn: {} }"],
         DefinitionErrorKind::EndTurnInPushedAction,
         at(1),
