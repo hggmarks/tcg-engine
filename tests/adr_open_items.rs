@@ -334,7 +334,7 @@ fn every_decided_open_item_is_amended_in_its_adr() {
             .iter()
             .filter(|item| item.decided_by.is_some())
             .count(),
-        15,
+        16,
         "the open items of docs/adr/open-items.md that are decided"
     );
     let failures = open_item_failures(&registry, &adrs);

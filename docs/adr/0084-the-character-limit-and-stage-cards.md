@@ -1,5 +1,9 @@
 # The Character limit and Stage cards
 
+Amended by ADR-0089: the Leader Ruleset is v10, with Event cards (marked where the clauses stand).
+
+Amended by ADR-0088: the open item of a Fizzling attack is decided (marked where the clause stands).
+
 Amended by ADR-0087: durations, out of scope here, are done in v9 (marked where the clause stands).
 
 Amended by ADR-0085: the Leader Ruleset is v8, with the attack keywords; the coverage table, the longest Game, the Golden Game and the Observation Subset are re-measured (marked where the clauses stand).
@@ -17,7 +21,7 @@ Three other ways were refused:
 
 **What `replace_character` does, in order.** The cost is paid first, so the DON!! cards that the trashed Character returns, rested, pay nothing of this play. Its given DON!! cards go back to the cost area (the Draw Count reads `given_don_count` before the reset), its states are reset as ADR-0083 says, with `knocked_out` false, it goes to the trash, and then the new Character enters and is `recently_played`. Trashing for the limit is rule processing and no K.O., so [On K.O.] does not wake. The new Character's [On Play] resolves after the Action, like any other.
 
-**The Stage.** The card type `stage` has the fields `name` and `cost`, the one instance state `tapped` and `effects: true`. It has no power, so it neither attacks nor is attacked; no `blocker` and no `counter`, so it neither blocks nor counters; and no `given_don_count`, so it takes no DON!! card. No param of those actions admits it, so each is a typed Rejection. A Stage lives in the new public, unordered zone `stage_area`, enters it active, and is untapped by its owner's Refresh Phase. `replace_stage` pays the cost, sets the old Stage active, as a new card has it, moves it to the trash and moves the new one in. `main_deck` takes `character` and `stage` cards, at most 4 of each, 50 in all. **The Stage area is the third Active Zone**, after `leader_area` and `character_area`, so a Stage's continuous and [Activate: Main] effects act from there, and only from there.
+**The Stage.** The card type `stage` has the fields `name` and `cost`, the one instance state `tapped` and `effects: true`. It has no power, so it neither attacks nor is attacked; no `blocker` and no `counter`, so it neither blocks nor counters; and no `given_don_count`, so it takes no DON!! card. No param of those actions admits it, so each is a typed Rejection. A Stage lives in the new public, unordered zone `stage_area`, enters it active, and is untapped by its owner's Refresh Phase. `replace_stage` pays the cost, sets the old Stage active, as a new card has it, moves it to the trash and moves the new one in. `main_deck` takes `character` and `stage` cards, at most 4 of each, 50 in all *(Amended by ADR-0089: and, in v10, `event_card` cards)*. **The Stage area is the third Active Zone**, after `leader_area` and `character_area`, so a Stage's continuous and [Activate: Main] effects act from there, and only from there.
 
 **Two Stages, one of each kind of effect.** `banner_hall` (cost 2): [Your Turn], its owner's Characters have +1000 power. `archive_tower` (cost 1): [Activate: Main], its cost rests itself and 1 DON!! card, and its controller draws a card. Its own rest limits it to once between two Refresh Phases, so it has no `ability_used`. Each sample deck takes 2 of each: deck A in place of two `mist_lynx` and two `tide_warden`, deck B in place of two `mist_lynx` and two `glacier_elk`. No Stage has [On Play] or [Once Per Turn], and nothing K.O.s or moves a Stage.
 
@@ -75,7 +79,7 @@ One test of `tcg-wasm` held a claim that was too narrow since `harbor_crane` (AD
 
 **The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v7 `selfplay` binary measured 88.8 s of wall time at a reference of 15.7 s, **60.6 s normalised**. The binary of v6 (commit `115c1b9`) had measured 93.6 s on the same day, so the new counts and the check of the two limits cost nothing that the measure can tell from its noise. The check applies the Events of each Game a second time, which is 0.2 s of CPU over the 1,000 Games. The CI job `selfplay-time-budget` judges the pull request.
 
-**Conflicts, amended in place.** ADR-0069, ADR-0075, ADR-0076 and ADR-0083 carry an `Amended by ADR-0084:` line under their titles and a marker where each statement stands. ADR-0042 is built on: it refuses the `capacity` key this ticket does not add. ADR-0081 lists the ids v5 renamed and ADR-0074 names no zone or card type a Stage joins; both are unchanged. The open item of a Fizzling attack stays open (`docs/adr/open-items.md`): the two replacing actions are Main Phase actions, so no bound card can leave while the window is open. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` (*Active Zone*, *Character*, *Moment*, *Golden Game*, *Leader Ruleset*, *Leader Coverage Counts*; new *Stage* and *Character Limit*) state v7.
+**Conflicts, amended in place.** ADR-0069, ADR-0075, ADR-0076 and ADR-0083 carry an `Amended by ADR-0084:` line under their titles and a marker where each statement stands. ADR-0042 is built on: it refuses the `capacity` key this ticket does not add. ADR-0081 lists the ids v5 renamed and ADR-0074 names no zone or card type a Stage joins; both are unchanged. The open item of a Fizzling attack stays open (`docs/adr/open-items.md`) *(Amended by ADR-0088: decided since.)*: the two replacing actions are Main Phase actions, so no bound card can leave while the window is open. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` (*Active Zone*, *Character*, *Moment*, *Golden Game*, *Leader Ruleset*, *Leader Coverage Counts*; new *Stage* and *Character Limit*) state v7.
 
 **Amended phrases.**
 - ADR-0069: "a deck of 50 creatures (at most 4 of each"
@@ -88,6 +92,6 @@ One test of `tcg-wasm` held a claim that was too narrow since `harbor_crane` (AD
 - ADR-0083: "found again at Seed 161"
 - ADR-0083: "go from 739 to 731"
 
-**Out of scope, by design.** Event cards ([76]); attack keywords ([74]) *(Amended by ADR-0085: done in v8.)*; durations ([75]) *(Amended by ADR-0087: done in v9)*; [Trigger] ([77]); a Stage with [Once Per Turn] or [On Play]; an effect that K.O.s or moves a Stage; replacement effects ([87]); a zone capacity in the engine.
+**Out of scope, by design.** Event cards ([76]); attack keywords ([74]) *(Amended by ADR-0085: done in v8.)* *(Amended by ADR-0089: Event cards are done in v10.)*; durations ([75]) *(Amended by ADR-0087: done in v9)*; [Trigger] ([77]); a Stage with [Once Per Turn] or [On Play]; an effect that K.O.s or moves a Stage; replacement effects ([87]); a zone capacity in the engine.
 
 **Status**: accepted

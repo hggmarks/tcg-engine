@@ -1,5 +1,9 @@
 # Phase Activates: activated abilities in an action phase, and once per Turn
 
+Amended by ADR-0089: the Leader Ruleset is v10, in which an attack can Fizzle (marked where the clauses stand).
+
+Amended by ADR-0088: the open item of a Fizzling attack is decided (marked where the clause stands).
+
 Amended by ADR-0087: `rune_scribe` sets itself active only if it can be made active (marked where the clause stands).
 
 Amended by ADR-0084: the Leader Ruleset is v7, in which a Stage has an activated ability too (marked where the clauses stand).
@@ -62,9 +66,9 @@ Amends ADR-0038 (an activated ability is usable only inside an open window and i
 | `life_out_losses` | 1,000 |
 | `deck_out_losses` | 0 |
 
-Every count but the last two is at least 1, and `fizzled_attacks` is asserted 0. `own_turn_attacks` falls from 5,185 to 692 because deck B no longer has `oracle_brisel`: only `banner_squire` gives the bonus now. No Game is drawn; the longest has 449 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`: 898 is below 1,000), against 423 over v3. *(Amended by ADR-0083: 452 over v6, and 731 over the Observation Subset.)* The Observation Subset is re-taken (`life_cards_moved_to_a_hand_unseen` and `life_cards_moved_into_sight` go from 734 to 739 over the Seeds 0..100; the 1,800 Life cards dealt unseen stay).
+Every count but the last two is at least 1, and `fizzled_attacks` is asserted 0. *(Amended by ADR-0089: in v10 it is asserted at least 1.)* `own_turn_attacks` falls from 5,185 to 692 because deck B no longer has `oracle_brisel`: only `banner_squire` gives the bonus now. No Game is drawn; the longest has 449 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`: 898 is below 1,000), against 423 over v3. *(Amended by ADR-0083: 452 over v6, and 731 over the Observation Subset.)* The Observation Subset is re-taken (`life_cards_moved_to_a_hand_unseen` and `life_cards_moved_into_sight` go from 734 to 739 over the Seeds 0..100; the 1,800 Life cards dealt unseen stay).
 
-**The open item of a Fizzling attack stays open.** A Phase Activate needs an empty Stack, so no ability is usable in the window `battle`, and a Phase Activate pushes nothing, so no item of it Fizzles. v4 still cannot Fizzle an attack; `docs/adr/open-items.md` says so and `fizzled_attacks` stays asserted 0.
+**The open item of a Fizzling attack stays open.** A Phase Activate needs an empty Stack, so no ability is usable in the window `battle`, and a Phase Activate pushes nothing, so no item of it Fizzles. v4 still cannot Fizzle an attack; `docs/adr/open-items.md` says so and `fizzled_attacks` stays asserted 0. *(Amended by ADR-0088: decided: the attack's `on_fizzle` effects, and the Leader Ruleset v10 can Fizzle an attack.)* *(Amended by ADR-0089: in v10 `fizzled_attacks` is asserted at least 1.)*
 
 **The test time.** Measured as in ADR-0058 and ADR-0075: warm, twice, the minimum kept, `cargo test -p tcg-selfplay --test selfplay` on the development machine, which also runs other sessions (so the figures are inflated): 244 s and 213 s, the minimum **213 s**, against **185 s** after ADR-0075's v3 net, which is 15% more. The Games are about 6% longer in Actions (the longest has 449 against 423), the Leader and creature abilities of the decks are scanned for each Legal Actions list (the Phase Activates are legal in every Main), and the Leader pin is the same 1,000 Games. ADR-0075 measured 144 s on the CI runner for 185 s here, a factor of 0.78, so 213 s here would be about 166 s on the runner, under the 175 s budget. The **Test-Time Budget stays 175 s** *(Amended by ADR-0080: it is 185 s of the time normalised by the Reference Workload)* (`crates/tcg-selfplay/tests/selfplay-time-budget.txt`, unchanged); ADR-0058 and ADR-0074 are not amended for it. If the CI job of the pull request reports more than 175 s, the budget is raised by a follow-up ADR with that measurement. *(Amended by ADR-0080: a later job measured 180 s, on PR #186, and ADR-0080 is that follow-up.)*
 
