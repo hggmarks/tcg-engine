@@ -1,5 +1,7 @@
 # Observing transitions
 
+Amended by ADR-0086: two Observed Events were added for Lasting Effects, observed as a `CardStateChanged` is (marked in the table below).
+
 Amended by ADR-0074: an Observed Event `OpeningItemRebound` follows the Observed Stack (marked in the table below).
 
 Amended by ADR-0056: every Observed Event, the Taken Action and the Observed Answer have a Wire Format, each Observed Event an object tagged by the snake_case of its variant; no Observed Event changes, and the reader checks the shape of an Observed Event, never whether it applies (`apply` does).
@@ -31,6 +33,8 @@ The second half of the Observer (ticket [24], #64, of the Observations roadmap #
 | `ZoneShuffled` | zone unseen | `UnseenZoneShuffled`: player, zone; no order |
 | `CardStateChanged` | kept | `CardStateChanged`: handle, state, value |
 | `CardStateChanged` | unseen | none |
+| `LastingEffectBegan`, `LastingEffectEnded` *(Amended by ADR-0086)* | kept | the same, with the effect and its card as the Viewer sees it |
+| `LastingEffectBegan`, `LastingEffectEnded` *(Amended by ADR-0086)* | unseen | none |
 | `PlayerStateChanged` *(added by ADR-0041)* | | the same in full: player, state and value, always, for every Viewer |
 | `TurnBegan`, `PhaseBegan`, `DrawFromEmptyZone`, `GameEnded` | | the same, always |
 | `DecisionPending` *(added by ADR-0033)* | | `DecisionPending`: decider and kind, always; never the Paused Resolution |

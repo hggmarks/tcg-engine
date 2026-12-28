@@ -28,6 +28,7 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
 - ADR-0037: "Out of scope**, for later tickets: activated abilities" — decided by ADR-0038
 - ADR-0037: "the Response Golden Game and a Response self-play pin" — decided by ADR-0039
 - ADR-0037: "replacement effects, layering, durations"
+  Still open after ADR-0086 (ticket [75]): replacement effects and layering. Durations are decided there, as Lasting Effects (ADR-0037 is Amended by ADR-0086).
 - ADR-0038: "Out of scope**, for later tickets: abilities in the Action phase" — decided by ADR-0076
 - ADR-0038: "coverage counts, the Response Golden Game and pins ([36])" — decided by ADR-0039
 - ADR-0046: "splitting the Small test is the next step and is for a later ticket"
@@ -43,4 +44,6 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
   Still open after ADR-0083 (ticket [72]): Leader Ruleset v6 still cannot Fizzle an attack. Neither `harbor_crane` nor `pyre_keeper`, which take a Character out of the Character area, can act while the Stack holds an attack: both are [On Play] abilities, and a Character is played in the Main Phase with the Stack empty. The state ADR-0074 calls `blocked` is `block_step_over`.
   Still open after ADR-0084 (ticket [73]): Leader Ruleset v7 still cannot Fizzle an attack. `replace_character` and `replace_stage`, which move a card to the trash, are Main Phase actions, taken with the Stack empty, so no bound card can leave while the window is open. A Stage is in no param of `attack`, `block` or `counter`, so no item binds one.
   Still open after ADR-0085 (ticket [74]): Leader Ruleset v8 still cannot Fizzle an attack. The effect of [Unblockable] only sets a state, and the second Life card of [Double Attack] moves as the attack resolves, so no bound card can leave while the window is open.
+  Still open after ADR-0087 (ticket [75]): Leader Ruleset v9 still cannot Fizzle an attack. The [When Attacking] abilities of `gale_piper` and `hush_moth` begin a Lasting Effect and move no card, `cairn_wisp`'s [On K.O.] runs after the item resolved, the new [On Play] abilities act in the Main Phase, and a counter begins an effect on a card that stays where it is. There is no `battle_bonus` any more.
 - ADR-0074: "would refuse the `Pass` that resolves the attack or the counter"
+  Still open after ADR-0087 (ticket [75]): in v9 the defending side of the sum is the derived read of the target's `power`, so an overflow of the counter values refuses the `Pass` that resolves the attack; no shipped value reaches it.

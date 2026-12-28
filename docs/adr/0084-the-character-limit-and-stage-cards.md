@@ -1,5 +1,7 @@
 # The Character limit and Stage cards
 
+Amended by ADR-0087: durations, out of scope here, are done in v9 (marked where the clause stands).
+
 Amended by ADR-0085: the Leader Ruleset is v8, with the attack keywords; the coverage table, the longest Game, the Golden Game and the Observation Subset are re-measured (marked where the clauses stand).
 
 Amends ADR-0069 (the decks of creatures only, and its out-of-scope "non-creature cards" and "a field limit"), ADR-0075 (two Active Zones, Card Effects on creatures and Leaders only, and its out-of-scope "abilities of non-creature cards"), ADR-0076 (a Phase Activate of a Leader or a creature only, and its out-of-scope "abilities of a card that is neither a Leader nor a creature") and ADR-0083 (the version, the coverage table, the longest Game, the Golden Game's Seed, the deck-out figure, the Observation Subset and its out-of-scope clause naming [73]). Builds on ADR-0018 (the Legal Actions and the Listing Order), ADR-0042 (the Zone Count; a zone has no capacity), ADR-0072 (the Draw Count), ADR-0075 (the Active Zones), ADR-0076 (the Phase Activate), ADR-0080 (the Conformance Table and the Test-Time Budget) and ADR-0083 (a card that leaves the Character area is a new card). Ticket [73] (#192) of the Phase L roadmap #187. No engine, loader or wire change, no new Event and no Format Version change; the Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
@@ -86,6 +88,6 @@ One test of `tcg-wasm` held a claim that was too narrow since `harbor_crane` (AD
 - ADR-0083: "found again at Seed 161"
 - ADR-0083: "go from 739 to 731"
 
-**Out of scope, by design.** Event cards ([76]); attack keywords ([74]) *(Amended by ADR-0085: done in v8.)*; durations ([75]); [Trigger] ([77]); a Stage with [Once Per Turn] or [On Play]; an effect that K.O.s or moves a Stage; replacement effects ([87]); a zone capacity in the engine.
+**Out of scope, by design.** Event cards ([76]); attack keywords ([74]) *(Amended by ADR-0085: done in v8.)*; durations ([75]) *(Amended by ADR-0087: done in v9)*; [Trigger] ([77]); a Stage with [Once Per Turn] or [On Play]; an effect that K.O.s or moves a Stage; replacement effects ([87]); a zone capacity in the engine.
 
 **Status**: accepted
