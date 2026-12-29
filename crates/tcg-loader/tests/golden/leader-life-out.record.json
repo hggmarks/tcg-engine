@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 9,
-    "content_hash": "a287f7dea76aa975241bb927f03f814d4c85cd75dbbf6cd83a52b22524b7f0ef"
+    "version": 10,
+    "content_hash": "6d6a61ebbdb578b81c283ba89ae7478c3cd04e5786f474ba158edc1d61574c2b"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 9,
-    "content_hash": "f05e1ab7cbcfbb7a41cc5576861132de8dfb59972081020accd1f6537d73c057"
+    "ruleset_version": 10,
+    "content_hash": "d670bd8c58b9d0fba4243284694f130f98c8543650aa5356c612fd985552ad74"
   },
   "decks": [
     {
@@ -27,7 +27,7 @@
           "cards": [
             {
               "card": "pebble_imp",
-              "count": 3
+              "count": 2
             },
             {
               "card": "tinker_mole",
@@ -39,7 +39,7 @@
             },
             {
               "card": "thistle_fox",
-              "count": 2
+              "count": 1
             },
             {
               "card": "dusk_moth",
@@ -63,7 +63,7 @@
             },
             {
               "card": "herald_finch",
-              "count": 2
+              "count": 1
             },
             {
               "card": "grave_beetle",
@@ -79,7 +79,7 @@
             },
             {
               "card": "banner_squire",
-              "count": 2
+              "count": 1
             },
             {
               "card": "harbor_crane",
@@ -99,11 +99,11 @@
             },
             {
               "card": "mist_adder",
-              "count": 2
+              "count": 1
             },
             {
               "card": "cinder_shrike",
-              "count": 2
+              "count": 1
             },
             {
               "card": "dune_jackal",
@@ -111,6 +111,18 @@
             },
             {
               "card": "twin_boar",
+              "count": 2
+            },
+            {
+              "card": "undertow",
+              "count": 2
+            },
+            {
+              "card": "shield_hymn",
+              "count": 2
+            },
+            {
+              "card": "ember_volley",
               "count": 2
             },
             {
@@ -206,7 +218,7 @@
             },
             {
               "card": "herald_finch",
-              "count": 2
+              "count": 1
             },
             {
               "card": "grave_beetle",
@@ -218,7 +230,7 @@
             },
             {
               "card": "raider_wolf",
-              "count": 2
+              "count": 1
             },
             {
               "card": "banner_squire",
@@ -242,19 +254,31 @@
             },
             {
               "card": "mist_adder",
-              "count": 2
+              "count": 1
             },
             {
               "card": "cinder_shrike",
+              "count": 1
+            },
+            {
+              "card": "vanishing_act",
+              "count": 2
+            },
+            {
+              "card": "shield_hymn",
+              "count": 2
+            },
+            {
+              "card": "scouts_ledger",
               "count": 2
             },
             {
               "card": "dune_jackal",
-              "count": 2
+              "count": 1
             },
             {
               "card": "twin_boar",
-              "count": 2
+              "count": 1
             },
             {
               "card": "null_sage",
@@ -286,7 +310,7 @@
       ]
     }
   ],
-  "seed": "1209",
+  "seed": "2611",
   "actions": [
     {
       "kind": "declared",
@@ -326,7 +350,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         }
       ]
     },
@@ -360,7 +384,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 28
+          "card": 25
         }
       ]
     },
@@ -375,7 +399,7 @@
         },
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         }
       ]
     },
@@ -405,7 +429,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         },
         {
           "kind": "card",
@@ -456,7 +480,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 6
+          "card": 5
         },
         {
           "kind": "card",
@@ -538,7 +562,7 @@
         },
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         }
       ]
     },
@@ -549,7 +573,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         },
         {
           "kind": "card",
@@ -583,7 +607,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 28
+          "card": 25
         },
         {
           "kind": "card",
@@ -643,7 +667,7 @@
         },
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         }
       ]
     },
@@ -654,7 +678,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 39
+          "card": 33
         },
         {
           "kind": "card",

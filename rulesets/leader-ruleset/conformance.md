@@ -47,10 +47,10 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-3-10 | When both Players act together, the Turn player acts first | deferred | [84] #203 |  |
 | 2-1-2 | An effect can ask for a card by its name, or by part of it | deferred | [82] #201 |  |
 | 2-1-3 | A card may have further names from its text | deferred | after this phase |  |
-| 2-2-2 | The five kinds of card | deferred | [76] #195 |  |
+| 2-2-2 | The five kinds of card | done | [76] #195 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_event_cards::the_catalog_has_two_event_cards_of_each_kind_and_both_decks_play_them` |
 | 2-2-3 | Leader cards are in the Leader area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 2-2-4 | Character cards are played into the Character area | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
-| 2-2-5 | An Event card is used by moving it from the hand to the trash | deferred | [76] #195 |  |
+| 2-2-5 | An Event card is used by moving it from the hand to the trash | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only`, `leader_event_cards::a_banished_event_card_does_not_wake_its_effect` |
 | 2-2-6 | Stage cards are played into the Stage area | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
 | 2-3-1 | Cards have colours, and effects can ask for them | deferred | [82] #201 |  |
 | 2-3-5 | A card of several colours counts as each of them | deferred | [82] #201 |  |
@@ -66,9 +66,9 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 2-6-2 | Only Leaders and Characters have power | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life` |
 | 2-6-3 | An effect may raise or lower power | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only`, `continuous_effects::a_negative_modifier_lowers_the_derived_value` |
 | 2-7-2 | A Character is played by resting as many active DON!! cards as its cost | done | [64] #167 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
-| 2-7-3 | An Event card is paid for, trashed, and then its effect runs | deferred | [76] #195 |  |
+| 2-7-3 | An Event card is paid for, trashed, and then its effect runs | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::an_unpaid_event_card_is_rejected` |
 | 2-7-4 | A Stage card is played by paying its cost | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
-| 2-7-5 | Among Leaders, Characters, Stage cards and DON!! cards, only Characters and Stage cards have a cost (Event cards, which have one too, come with [76]) | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
+| 2-7-5 | Among Leaders, Characters, Stage cards, Event cards and DON!! cards, only Characters, Stage cards and Event cards have a cost | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
 | 2-7-6 | An effect may raise or lower a cost | deferred | [85] #204 |  |
 | 2-8-2 | The text of a Leader, Character or Stage card works only in its own area (the named test of the Leaders and Characters also moves cards to areas where no play puts them, and the text works there too) | done | [66] #169 | `leader_abilities::a_field_modifier_is_active_in_every_active_zone_and_no_other`, `leader_limits_and_stages::a_continuous_effect_of_a_stage_acts_from_the_stage_area` |
 | 2-8-3 | The text of a card resolves from top to bottom | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
@@ -100,7 +100,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 3-3-3 | DON!! cards leave their deck one at a time | done | [63] #166 | `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out` |
 | 3-4-1 | Drawn cards go to the hand | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 3-4-2 | A hand is seen by its owner only | done | [65] #168 | `leader_ruleset::a_life_card_that_is_hit_comes_into_sight_of_its_owner_only` |
-| 3-5-1 | Defeated and used cards go to the trash (Event cards come with [76]) | done | [65] #168 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand` |
+| 3-5-1 | Defeated and used cards go to the trash | done | [65] #168 | `leader_battle::the_attacker_sees_counter_cards_in_the_trash_and_never_the_defenders_hand`, `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves` |
 | 3-5-2 | The trash is open, and a new card goes on top | different on purpose | [65] #168 | The trash is open and a new card goes on top: that part holds. The rules also let a Player reorder their own trash. Ours is ordered, and no Action reorders it. |
 | 3-6-1 | The Leader starts face-up in the Leader area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_golden_game::the_leader_life_out_golden_game_as_observed_by_each_player_matches_its_snapshot` |
 | 3-6-2 | The Leader area is open | done | [63] #166 | `leader_given_don::observations_show_each_visible_hosts_given_don_count` |
@@ -142,7 +142,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 4-12-1 | Setting power to zero takes away the power the card has at that moment, for a time | done | [75] #194 | `leader_durations::setting_power_to_0_subtracts_the_power_of_that_moment` |
 | 4-12-2 | Setting power to zero does nothing to a negative power | done | [75] #194 | `leader_durations::setting_power_to_0_does_nothing_below_0` |
 | 5-1-2 | A Player brings one Leader, a deck of 50 cards and 10 DON!! cards | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal`, `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
-| 5-1-2-1 | A deck holds Characters, Events and Stages | deferred | [76] #195 |  |
+| 5-1-2-1 | A deck holds Characters, Events and Stages | done | [76] #195 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_event_cards::the_catalog_has_two_event_cards_of_each_kind_and_both_decks_play_them` |
 | 5-1-2-2 | A deck holds only colours of its Leader | deferred | [82] #201 |  |
 | 5-1-2-3 | A deck holds at most four cards of one number | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |
 | 5-1-2-4 | An effect may change the rules for building a deck | deferred | after this phase |  |
@@ -167,7 +167,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-4-3 | An empty DON!! deck places nothing | done | [67] #170 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 6-5-1 | Effects at the start of the Main Phase | deferred | [80] #199 |  |
 | 6-5-2 | The actions of the Main Phase are taken in any order, any number of times, until its Player ends it | done | [67] #170 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
-| 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase | deferred | [76] #195 |  |
+| 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_main_event_card_in_a_battle_is_rejected` |
 | 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
 | 6-5-5-1 | An active DON!! card may be given to a Leader or a Character | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
 | 6-5-5-2 | Each given DON!! card adds 1000 power during its owner's Turn | done | [70] #189 | `leader_given_don::an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without`, `leader_given_don::a_given_don_card_does_not_count_during_the_opponents_turn`, `leader_ruleset::power_and_counter_take_the_games_scale` |
@@ -191,8 +191,8 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-2-3 | The battle ends when the attacker or the target leaves in the Block Step | deferred | [80] #199 |  |
 | 7-1-3 | The Counter Step comes after the Block Step | done | [72] #191 | `leader_battle::a_block_after_a_counter_is_rejected`, `leader_battle::a_block_after_the_defender_declined_is_rejected`, `leader_battle::counters_after_a_block_apply_to_the_blocker` |
 | 7-1-3-1-1 | The defender may trash Characters from the hand to add their counter value | done | [75] #194 | `leader_durations::a_counter_for_the_defending_card_saves_it`, `leader_durations::a_counter_for_another_card_leaves_the_result_of_the_battle`, `leader_durations::a_counter_for_a_card_that_is_not_the_defenders_is_rejected` |
-| 7-1-3-1-2 | The defender may pay for and use Event cards with [Counter] | deferred | [76] #195 |  |
-| 7-1-3-1-3 | The battle ends when the attacker or the target leaves in the Counter Step | deferred | [76] #195 |  |
+| 7-1-3-1-2 | The defender may pay for and use Event cards with [Counter] | done | [76] #195 | `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only`, `leader_event_cards::counter_event_cards_and_character_counters_mix_in_any_order`, `leader_event_cards::a_counter_event_card_follows_a_block_and_ends_the_block_step` |
+| 7-1-3-1-3 | The battle ends when the attacker or the target leaves in the Counter Step | done | [76] #195 | `leader_event_cards::the_battle_ends_with_no_comparison_when_the_attacker_leaves`, `leader_event_cards::the_battle_ends_with_no_comparison_when_the_target_leaves`, `leader_event_cards::a_blocker_that_leaves_ends_the_battle_and_the_first_target_that_leaves_does_not` |
 | 7-1-4-1 | The attacker wins when its power is at least the target's | done | [65] #168 | `leader_battle::an_attacker_with_a_given_don_card_and_the_counters_are_both_in_the_comparison` |
 | 7-1-4-1-1-1 | A hit on a Leader with no Life card wins the Game | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 7-1-4-1-1-2 | A hit on a Leader with Life cards moves the top one to the hand (its [Trigger] comes with [77]) | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
@@ -241,9 +241,9 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-3-2-5 | A condition on the opponent's Turn | deferred | [80] #199 |  |
 | 8-3-3 | What follows an "if" that does not hold is not carried out | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 8-4-1-1 | An effect whose conditions do not hold cannot be used | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
-| 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (no card in a hand has an effect to use until [76]) | deferred | [76] #195 |  |
+| 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (every Event card of the catalog has one effect, so there is none to name) | done | [76] #195 | `leader_event_cards::the_opponent_sees_the_definition_of_a_used_event_card` |
 | 8-4-1-3 | Using an effect is: check, pay, resolve | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once`, `leader_main_abilities::a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks` |
-| 8-4-2 | Using an Event card trashes it and carries out its effect | deferred | [76] #195 |  |
+| 8-4-2 | Using an Event card trashes it and carries out its effect | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only` |
 | 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
 | 8-4-4 | Choices are made while the effect resolves | deferred | [83] #202 |  |
 | 8-4-4-1 | As many as possible are chosen, up to the number asked | deferred | [83] #202 |  |
@@ -276,9 +276,9 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-2-1 | A K.O. is a defeat in battle or by an effect that says so, and no other trashing | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
 | 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise`, `leader_durations::a_character_that_cannot_be_ko_d_survives_a_lost_battle`, `leader_durations::a_character_that_cannot_be_ko_d_survives_a_ko_effect`, `leader_durations::a_character_that_cannot_be_ko_d_is_still_trashed_by_another_effect` |
 | 10-2-2 | [Activate: Main], never during a battle | done | [67] #170 | `leader_main_abilities::a_phase_activate_in_the_battle_window_is_rejected` |
-| 10-2-3 | [Main] on an Event card | deferred | [76] #195 |  |
+| 10-2-3 | [Main] on an Event card | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::ember_volley_kos_the_chosen_character`, `leader_event_cards::a_main_event_card_in_a_battle_is_rejected` |
 | 10-2-3-1-1 | A [Trigger] or another effect may use a [Main] effect at another moment | deferred | [77] #196 |  |
-| 10-2-4 | [Counter] on an Event card | deferred | [76] #195 |  |
+| 10-2-4 | [Counter] on an Event card | done | [76] #195 | `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only`, `leader_event_cards::a_counter_event_card_in_the_main_phase_is_rejected` |
 | 10-2-4-1-1 | A [Trigger] or another effect may use a [Counter] effect at another moment | deferred | [77] #196 |  |
 | 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | deferred | [77] #196 |  |
 | 10-2-5 | [When Attacking] | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |

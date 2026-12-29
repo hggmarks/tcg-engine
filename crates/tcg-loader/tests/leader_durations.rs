@@ -432,13 +432,13 @@ fn an_effect_until_the_start_of_your_next_turn_ends_before_the_refresh() {
 fn effects_that_end_together_end_the_turn_players_first() {
     let (ruleset, decks) = real();
     let mut game = new_game(&ruleset, &decks);
-    let fox = game.bring("thistle_fox", 0, "character_area");
+    let hound = game.bring("spark_hound", 0, "character_area");
     let elk = game.bring("glacier_elk", 0, "character_area");
     let wisp = game.bring("cairn_wisp", 1, "character_area");
     let titan = game.bring("hollow_titan", 1, "character_area");
     game.act(pass_turn(0));
     game.played(1, "frost_binder", 3);
-    game.act(answer(1, fox));
+    game.act(answer(1, hound));
     game.act(pass_turn(1));
 
     // Turn 3: seat 0 K.O.s the wisp, whose [On K.O.] gives a Turn effect of seat 1 first, then plays
@@ -446,12 +446,18 @@ fn effects_that_end_together_end_the_turn_players_first() {
     game.rest(wisp);
     game.act(attack(0, elk, wisp));
     game.act(pass(1));
-    game.act(answer(1, fox));
+    game.act(answer(1, hound));
     game.played(0, "frost_weaver", 3);
     game.act(answer(0, titan));
 
-    let binder = lasting(fox, 1, "opponents_next_turn", prohibit("become_active"), 2);
-    let wisps = lasting(fox, 1, "turn", power(-1000), 3);
+    let binder = lasting(
+        hound,
+        1,
+        "opponents_next_turn",
+        prohibit("become_active"),
+        2,
+    );
+    let wisps = lasting(hound, 1, "turn", power(-1000), 3);
     let weavers = lasting(titan, 0, "turn", power(-2000), 3);
     assert_eq!(
         game.state.lasting_effects(),
@@ -545,15 +551,15 @@ fn setting_power_to_0_does_nothing_below_0() {
 fn a_character_returned_to_the_hand_and_played_again_has_no_effect() {
     let (ruleset, decks) = real();
     let mut game = new_game(&ruleset, &decks);
-    let fox = game.bring("thistle_fox", 0, "character_area");
-    game.use_up(fox);
+    let hound = game.bring("spark_hound", 0, "character_area");
+    game.use_up(hound);
     game.played(0, "stone_ward", 3);
-    game.act(answer(0, fox));
-    assert!(cannot_be(fox, "be_koed", &game));
+    game.act(answer(0, hound));
+    assert!(cannot_be(hound, "be_koed", &game));
 
     game.played(0, "harbor_crane", 4);
-    let events = game.act(answer(0, fox));
-    assert!(events.contains(&moved(fox, 0, "character_area", "hand")));
+    let events = game.act(answer(0, hound));
+    assert!(events.contains(&moved(hound, 0, "character_area", "hand")));
     assert_eq!(
         ends(&events),
         [],
@@ -562,11 +568,11 @@ fn a_character_returned_to_the_hand_and_played_again_has_no_effect() {
     assert!(game.state.lasting_effects().is_empty());
 
     game.add_don(0, 1);
-    game.assert_new_card(fox, false, "back in the hand");
-    game.act(play(fox));
-    assert_eq!(game.state.zone_of(fox), Some(&zone("character_area")));
+    game.assert_new_card(hound, false, "back in the hand");
+    game.act(play(hound));
+    assert_eq!(game.state.zone_of(hound), Some(&zone("character_area")));
     assert!(game.state.lasting_effects().is_empty());
-    assert!(!cannot_be(fox, "be_koed", &game));
+    assert!(!cannot_be(hound, "be_koed", &game));
 }
 
 // ---- the counter
@@ -764,7 +770,7 @@ fn a_character_that_cannot_be_ko_d_is_still_trashed_by_another_effect() {
     assert!(game.state.lasting_effects().is_empty());
 
     // Trashed to make room for another Character.
-    for definition in ["thistle_fox", "dusk_moth", "quartz_golem"] {
+    for definition in ["spark_hound", "dusk_moth", "quartz_golem"] {
         replacing.bring(definition, 0, "character_area");
     }
     assert_eq!(replacing.zone(0, "character_area").len(), 5);
@@ -817,7 +823,11 @@ fn a_character_that_cannot_attack_is_no_attacker() {
 #[test]
 fn a_rush_card_and_the_leader_that_cannot_attack_are_no_attackers() {
     let (ruleset, decks) = real();
-    let mut game = new_game(&ruleset, &decks);
+    // Seed 2: with it the `dune_jackal` of seat 1 is not among its Life cards.
+    let creation = ruleset
+        .create_game(&decks, Seed(2))
+        .expect("the decks create a game");
+    let mut game = Game::arranged(&ruleset, creation);
     let target = game.bring("quartz_golem", 0, "character_area");
     game.act(pass_turn(0));
     // A [Rush] and a [Rush: Character] Character played this Turn, and the Leader: each attacks by

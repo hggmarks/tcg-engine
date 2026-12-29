@@ -108,7 +108,8 @@ pub enum Event {
     ItemResolved { item: StackItem },
     /// The top item of the Stack Fizzled, a card it bound having left (ADR-0037): it is the first
     /// Event of the trace of a Pass, in the place of `ItemResolved`, and nothing of the item's
-    /// effects happens. Applying it pops the item, which must be the top one and must Fizzle.
+    /// effects happens: only the `on_fizzle` effects of its action follow (ADR-0088). Applying it
+    /// pops the item, which must be the top one and must Fizzle.
     ItemFizzled { item: StackItem },
     /// A Lasting Effect began (ADR-0086). Applying it appends it to the Lasting Effects.
     LastingEffectBegan { effect: LastingEffect },

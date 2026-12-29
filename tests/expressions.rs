@@ -270,6 +270,7 @@ fn draft_with(params: Vec<ParamDraft>, effects: Vec<EffectDraft>) -> RulesetDraf
         params,
         cost: vec![],
         effects,
+        on_fizzle: Vec::new(),
     });
     // The Turn can be left (ADR-0027): Main lists `attack` and the action that ends the Turn.
     draft.actions.push(ActionDraft {
@@ -277,6 +278,7 @@ fn draft_with(params: Vec<ParamDraft>, effects: Vec<EffectDraft>) -> RulesetDraf
         params: vec![],
         cost: vec![],
         effects: vec![EffectDraft::EndTurn],
+        on_fizzle: Vec::new(),
     });
     draft.turn = Some(TurnDraft {
         phases: vec![PhaseDraft {

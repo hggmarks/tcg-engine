@@ -718,7 +718,11 @@ fn no_attack_keyword_works_on_its_owners_first_turn() {
     let (ruleset, decks) = real_with([DECK_A, DECK_A]);
     // Turn 1 is seat 0's own first Turn, Turn 2 is seat 1's.
     for (turn, seat) in [(1, 0), (2, 1)] {
-        let mut game = new_game(&ruleset, &decks);
+        // Seed 2: with it neither seat has a card of this scene among its Life cards.
+        let creation = ruleset
+            .create_game(&decks, Seed(2))
+            .expect("the decks create a game");
+        let mut game = Game::arranged(&ruleset, creation);
         for player in 0..2 {
             game.arrange(vec![Event::PlayerStateChanged {
                 player: p(player),

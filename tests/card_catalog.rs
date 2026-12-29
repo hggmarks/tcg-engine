@@ -504,6 +504,7 @@ fn effects_definition() -> RulesetDefinition {
         }],
         cost: vec![],
         effects: vec![EffectDraft::EndTurn],
+        on_fizzle: Vec::new(),
     });
     draft.turn = Some(TurnDraft {
         phases: vec![PhaseDraft {

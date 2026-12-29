@@ -6,7 +6,8 @@
 //! to the Trash, naming the Leader or Character of its own that it helps). Only the defender acts; the
 //! attacker's only Legal Action while a response of the defender waits is `Pass`, which resolves it. The
 //! Battle, a bool `attacking` and a bool `block_step_over`, is Player state of the attacking (Active)
-//! Player, cleared by the last effects of the attack item itself.
+//! Player, cleared by the last effects of the attack item itself, or by its `on_fizzle` effects when
+//! it Fizzles (ADR-0088).
 //!
 //! Since ticket [75] (ADR-0087) a resolved `counter` begins a Lasting Effect of Duration `battle` on the
 //! card it names, +`counter` power, which the attack item ends before it clears the Battle.

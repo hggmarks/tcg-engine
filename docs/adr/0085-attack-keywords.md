@@ -1,5 +1,9 @@
 # Attack keywords: damage card by card, [Unblockable] ends the Block Step, [Rush: Character] limits the target
 
+Amended by ADR-0089: Event cards, out of scope here, are done in v10 (marked where the clause stands).
+
+Amended by ADR-0088: the open item of a Fizzling attack is decided (marked where the clause stands).
+
 Amended by ADR-0087: the Leader Ruleset is v9, with Lasting Effects; the catalog, the coverage table, the longest Game, the Golden Game's Seed, the deck-out figure and the Observation Subset are re-measured (marked where the clauses stand).
 
 Amends ADR-0069 (a hit moves one Life card, the two kinds of attacker the first Turn gates, and who may be attacked), ADR-0071 (the one `draw` of a winning attack on a Leader), ADR-0074 (what the defender may do and what sets `block_step_over`), ADR-0075 (the alternatives of `attacker` for Rush, the catalog and its out-of-scope "double hit; a hit that trashes the Life card"), ADR-0082 (no Life card in a document of the Human Seat), ADR-0083 (what ends the Block Step, the catalog and the number of the checks of the Leader Games) and ADR-0084 (the version, the coverage table, the longest Game, the Golden Game's Seed, the Observation Subset and its out-of-scope clause naming [74]). Builds on ADR-0024 and ADR-0025 (triggered Card Effects and Player state), ADR-0040 (the Invariants), ADR-0072 (the Draw Count), ADR-0080 (the Conformance Table and the Test-Time Budget) and ADR-0083 (a card that leaves the Character area is a new card). Ticket [74] (#193) of the Phase L roadmap #187. No engine, loader or wire change, no new Event and no Format Version change; the Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
@@ -84,7 +88,7 @@ One test of `tcg-wasm` held a claim that was too narrow since [Banish]: that no 
 
 **The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v8 `selfplay` binary measured 143.7 s of wall time at a reference of 30.2 s, **50.9 s normalised** (v7 had measured 60.6 s). The new counts and `hit_failure` are read from the records and traces already walked, with no replay. The CI job `selfplay-time-budget` judges the pull request.
 
-**Conflicts, amended in place.** ADR-0069, ADR-0071, ADR-0074, ADR-0075, ADR-0082, ADR-0083 and ADR-0084 carry an `Amended by ADR-0085:` line under their titles and a marker where each statement stands. ADR-0076 states no rule of a hit, a block or a Rush and is unchanged. The open item of a Fizzling attack stays open (`docs/adr/open-items.md`): the [Unblockable] effect only sets a state, and the second Life card moves as the attack resolves, so no bound card can leave while the window is open. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` (*Leader Ruleset*, *Life Area*, *Life Card*, *Block Step*, *Blocker*, *Rush*, *Golden Game*, *Leader Coverage Counts*, *Observation Coverage Counts*; new *Double Attack*, *Banish*, *Unblockable* and *Rush: Character*) state v8.
+**Conflicts, amended in place.** ADR-0069, ADR-0071, ADR-0074, ADR-0075, ADR-0082, ADR-0083 and ADR-0084 carry an `Amended by ADR-0085:` line under their titles and a marker where each statement stands. ADR-0076 states no rule of a hit, a block or a Rush and is unchanged. The open item of a Fizzling attack stays open (`docs/adr/open-items.md`) *(Amended by ADR-0088: decided since.)*: the [Unblockable] effect only sets a state, and the second Life card moves as the attack resolves, so no bound card can leave while the window is open. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` (*Leader Ruleset*, *Life Area*, *Life Card*, *Block Step*, *Blocker*, *Rush*, *Golden Game*, *Leader Coverage Counts*, *Observation Coverage Counts*; new *Double Attack*, *Banish*, *Unblockable* and *Rush: Character*) state v8.
 
 **Amended phrases.**
 - ADR-0069: "a Life card moved to its owner's hand, or, with the Life Zone empty"
@@ -100,6 +104,6 @@ One test of `tcg-wasm` held a claim that was too narrow since [Banish]: that no 
 - ADR-0084: "go from 731 to 724"
 - ADR-0084: "attack keywords ([74])"
 
-**Out of scope, by design.** [Trigger] ([77]); durations, gained keywords and prohibitions ([75]) *(Amended by ADR-0087: durations and prohibitions are done in v9; gained keywords stay out)*; Event cards ([76]); the Player's order of simultaneous effects ([84]); switching keywords off ([86]); a shipped Leader with a keyword; any change to a frozen ruleset.
+**Out of scope, by design.** [Trigger] ([77]); durations, gained keywords and prohibitions ([75]) *(Amended by ADR-0087: durations and prohibitions are done in v9; gained keywords stay out)*; Event cards ([76]) *(Amended by ADR-0089: done in v10.)*; the Player's order of simultaneous effects ([84]); switching keywords off ([86]); a shipped Leader with a keyword; any change to a frozen ruleset.
 
 **Status**: accepted

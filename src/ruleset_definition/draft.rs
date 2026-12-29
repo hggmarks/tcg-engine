@@ -166,13 +166,17 @@ pub struct WindowDraft {
     pub abilities: bool,
 }
 
-/// An unvalidated action, in the order validation checks it: params, then cost, then effects.
+/// An unvalidated action, in the order validation checks it: params, then cost, then effects, then
+/// `on_fizzle`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActionDraft {
     pub id: String,
     pub params: Vec<ParamDraft>,
     pub cost: Vec<CostDraft>,
     pub effects: Vec<EffectDraft>,
+    /// The effects that run in place of `effects` when the Stack Item of the action Fizzles; an
+    /// absent list and an empty one are the same (ADR-0088).
+    pub on_fizzle: Vec<EffectDraft>,
 }
 
 /// An unvalidated param: its name and the cards it may take, as one or more alternatives.

@@ -569,6 +569,8 @@ struct ActionDto {
     #[serde(default)]
     cost: Vec<CostDto>,
     effects: Vec<EffectDto>,
+    #[serde(default)]
+    on_fizzle: Vec<EffectDto>,
 }
 
 /// A param: the simple form `{ name, zone, card_type, owner?, where? }` or `{ name, one_of: [...] }`
@@ -1461,6 +1463,7 @@ impl ActionDto {
             params: self.params.into_iter().map(|param| param.0).collect(),
             cost: CostDto::into_drafts(self.cost),
             effects: EffectDto::into_drafts(self.effects),
+            on_fizzle: EffectDto::into_drafts(self.on_fizzle),
         }
     }
 }

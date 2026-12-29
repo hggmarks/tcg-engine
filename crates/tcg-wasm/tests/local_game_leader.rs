@@ -30,9 +30,9 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 /// The most Actions of the Human Seat in one Game, so that a driver fails instead of hanging.
 const STEP_CAP: usize = 2_000;
 
-/// The Seeds of the tests that play whole Games: ten from 30, where the policy returns a Character of
-/// the other Player to their Hand out of sight (ADR-0087).
-const GAME_SEEDS: Range<u64> = 30..40;
+/// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
+/// tests name with the v10 decks (ADR-0089).
+const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.
 const SEARCH_SEEDS: Range<u64> = 0..100;

@@ -169,12 +169,14 @@ fn draft_with_turn(start: Vec<AutomaticStepDraft>, end: Vec<AutomaticStepDraft>)
             params: vec![],
             cost: vec![],
             effects: vec![EffectDraft::EndTurn],
+            on_fizzle: Vec::new(),
         },
         ActionDraft {
             id: "idle".to_string(),
             params: vec![],
             cost: vec![],
             effects: vec![],
+            on_fizzle: Vec::new(),
         },
     ];
     draft.turn = Some(TurnDraft {

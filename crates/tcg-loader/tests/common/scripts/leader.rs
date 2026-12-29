@@ -1,6 +1,6 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; given DON!! cards
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
-//! numbers of ADR-0081; the Seed, the ids and the card a counter names of v9, ADR-0087), defined once:
+//! numbers of ADR-0081; the card a counter names; the Seed and the ids of v10, ADR-0089), defined once:
 //! `leader_golden_game.rs` plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
@@ -14,23 +14,22 @@ use tcg_engine::ruleset_definition::ActionId;
 /// Golden Observed Steps.
 pub const NAME: &str = "leader-life-out";
 
-/// The Seed of the Golden Game, with the Leader sample decks of v9 (ADR-0087): seat 0 Marshal Veyra
-/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (39, cost 3, power
-/// 4000) by Turn 3, a `pyre_keeper` (28, cost 4, power 5000) by Turn 5 and a `rune_scribe` (6,
+/// The Seed of the Golden Game, with the Leader sample decks of v10 (ADR-0089): seat 0 Marshal Veyra
+/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (33, cost 3, power
+/// 4000) by Turn 3, a `pyre_keeper` (25, cost 4, power 5000) by Turn 5 and a `rune_scribe` (5,
 /// counter 1000) by Turn 6, and seat 1 holds an `ember_ox` (73, cost 4, power 6000) by Turn 4 and a
 /// `glacier_elk` (72) by Turn 6. It was re-found, with the ids of the script's cards, because the
-/// decks of v9 swap cards out; the script has the shape of v8's, and its counter names seat 0's
-/// Leader, the defending card.
-pub const SEED: u64 = 1209;
+/// decks of v10 swap cards for Event cards; the script has the shape of v9's.
+pub const SEED: u64 = 2611;
 
 pub const LEADER_0: CardInstanceId = CardInstanceId(0);
 pub const LEADER_1: CardInstanceId = CardInstanceId(61);
 /// The `dune_jackal` of seat 0, which it plays on Turn 3 (3 DON!! cards): with a given DON!! card
 /// its power is that of a Leader.
-pub const CHARACTER_A: CardInstanceId = CardInstanceId(39);
+pub const CHARACTER_A: CardInstanceId = CardInstanceId(33);
 /// The `pyre_keeper` of seat 0 (power 5000, cost 4), which it plays on Turn 5 (4 of 5 DON!! cards).
 /// Its [On Play] finds no Character of cost 2 or less, so it asks nothing.
-pub const CHARACTER_B: CardInstanceId = CardInstanceId(28);
+pub const CHARACTER_B: CardInstanceId = CardInstanceId(25);
 /// The `ember_ox` of seat 1 (power 6000), which it plays on Turn 4 (4 DON!! cards).
 pub const OX: CardInstanceId = CardInstanceId(73);
 /// The last DON!! card of seat 1's cost area (the `glacier_elk` rests the first five), which it gives
@@ -47,7 +46,7 @@ pub const DON_3: CardInstanceId = CardInstanceId(56);
 /// and blocks with on Turn 7.
 pub const ELK: CardInstanceId = CardInstanceId(72);
 /// The `rune_scribe` of seat 0 (counter 1000), which it counters the `ember_ox`'s attack with on Turn 6.
-pub const COUNTER_CARD: CardInstanceId = CardInstanceId(6);
+pub const COUNTER_CARD: CardInstanceId = CardInstanceId(5);
 
 fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     Action::Declared {

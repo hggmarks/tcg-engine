@@ -29,7 +29,8 @@ const LEADER_EFFECTS: &str =
     "effects:\n  active_zones: [leader_area, character_area, stage_area]\n";
 
 /// The window of an attack, as the file writes it.
-const BATTLE_WINDOW: &str = "  - { id: battle, opened_by: [attack], actions: [block, counter] }\n";
+const BATTLE_WINDOW: &str =
+    "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }\n";
 
 fn path() -> DefinitionPath {
     DefinitionPath::root()
@@ -69,7 +70,7 @@ fn leader_definition() -> RulesetDefinition {
 #[test]
 fn an_effects_block_declares_several_active_zones() {
     let definition = leader_definition();
-    assert_eq!(definition.meta().version().get(), 9);
+    assert_eq!(definition.meta().version().get(), 10);
     assert_eq!(
         definition.effects_active_zones(),
         zones(&["leader_area", "character_area", "stage_area"]).as_slice()
@@ -239,7 +240,7 @@ fn an_ability_window_needs_every_active_zone_to_be_public_and_names_the_first_th
     let window = edit(
         LEADER_RULESET,
         BATTLE_WINDOW,
-        "  - { id: battle, opened_by: [attack], actions: [block, counter], abilities: true }\n",
+        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], abilities: true }\n",
     );
     let at = path().key("windows").id("battle").key("abilities");
 
