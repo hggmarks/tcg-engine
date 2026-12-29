@@ -37,7 +37,7 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId,
+    ActionId, CardTypeId, DurationId, Effect, FieldName, FieldValue, ParamName, PlayerStateId,
     ProhibitionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
@@ -743,6 +743,9 @@ fn a_main_event_card_in_a_battle_is_rejected() {
     let mut game = new_game(&ruleset, &decks);
     let crane = game.bring("harbor_crane", 0, "character_area");
     let ledger = game.bring("scouts_ledger", 1, "hand");
+    let imp = game.bring("pebble_imp", 1, "hand");
+    let volley = game.bring("ember_volley", 0, "hand");
+    game.add_don(0, 2);
     game.add_don(1, 3);
     let leader = game.leader(1);
     game.act(attack(0, crane, leader));
@@ -756,6 +759,25 @@ fn a_main_event_card_in_a_battle_is_rejected() {
     game.assert_refused(&counter_event(1, ledger), where_not_met("card", ledger));
     assert_eq!(game.listed("use_event_card"), []);
     assert_eq!(game.listed("counter_with_event_card"), []);
+
+    // The Active Player, who alone uses [Main] cards, and who can pay for this one: before the
+    // defender responds it is not theirs to act.
+    game.assert_refused(
+        &use_card(0, volley),
+        Rejection::NotDecidingPlayer {
+            player: p(0),
+            deciding: p(1),
+        },
+    );
+    // With Priority after a counter they may only pass.
+    game.act(counter(1, imp, leader));
+    game.assert_refused(
+        &use_card(0, volley),
+        Rejection::ActionNotInWindow {
+            action: ActionId::new("use_event_card"),
+        },
+    );
+    assert_eq!(game.legal(), [pass(0)]);
 }
 
 #[test]
@@ -1171,6 +1193,26 @@ fn a_blocker_that_leaves_ends_the_battle_and_the_first_target_that_leaves_does_n
         ]
     );
     assert_eq!(after.zone(1, "hand"), [moth]);
+}
+
+/// The attack's `on_fizzle` effects are the steps that follow its comparison, written twice in the
+/// ruleset: an edit to one list alone fails here.
+#[test]
+fn the_on_fizzle_effects_of_an_attack_are_the_closing_steps_of_its_effects() {
+    let (ruleset, _) = real();
+    let attack = ruleset
+        .definition()
+        .action(&ActionId::new("attack"))
+        .expect("the ruleset declares `attack`");
+
+    let effects = attack.effects();
+    let comparison = effects
+        .iter()
+        .rposition(|effect| matches!(effect, Effect::If { .. }))
+        .expect("the attack compares in an `if`");
+
+    assert!(!attack.on_fizzle().is_empty());
+    assert_eq!(attack.on_fizzle(), &effects[comparison + 1..]);
 }
 
 #[test]

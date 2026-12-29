@@ -378,3 +378,47 @@ fn on_fizzle_effects_are_refused_where_they_cannot_run() {
     ))
     .expect("an empty `on_fizzle` is no `on_fizzle`");
 }
+
+/// Both lists wrong: the error of `effects` is the one reported, both where each action is checked
+/// and where the pushed actions are checked against the windows.
+#[test]
+fn the_effects_of_an_action_are_checked_before_its_on_fizzle_effects() {
+    // The check of an action: each list names a param that is not in scope.
+    let effects_name_nobody = edit(
+        &with_snipe(),
+        "    effects:\n      - if:\n          is_card_type:",
+        "    effects:\n      - move: { card: { ref: nobody }, to: trash }\n      - if:\n          is_card_type:",
+    );
+    let yaml = with_on_fizzle(
+        &effects_name_nobody,
+        &["{ move: { card: { ref: attacker }, to: trash } }"],
+    );
+    assert_eq!(
+        definition_error(&yaml),
+        DefinitionError {
+            path: action_path("attack", "effects")
+                .index(0)
+                .key("move")
+                .key("card"),
+            kind: DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::Param,
+                id: "nobody".to_string(),
+            },
+        }
+    );
+
+    // The check of the pushed actions: each list leaves the phase.
+    let effects_end_the_turn = edit(
+        &with_snipe(),
+        "state: current_life, amount: -1 } } ]\n",
+        "state: current_life, amount: -1 } } ]\n      - end_turn: {}\n",
+    );
+    let yaml = with_on_fizzle(&effects_end_the_turn, &["{ advance_phase: {} }"]);
+    assert_eq!(
+        definition_error(&yaml),
+        DefinitionError {
+            path: action_path("attack", "effects").index(1),
+            kind: DefinitionErrorKind::EndTurnInPushedAction,
+        }
+    );
+}
