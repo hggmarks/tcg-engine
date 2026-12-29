@@ -73,7 +73,7 @@ Each Deck List has three inputs:
 | `main_deck` | Characters, Stage cards and Event cards | 50 | at most 4 of each |
 | `don_deck` | DON!! cards | 10 | any |
 
-Deck A holds `marshal_veyra` and is Player 0's; deck B holds `keeper_odran` and is Player 1's. Each deck holds two `tinker_mole`, two `rune_scribe`, two `harbor_crane`, two `pyre_keeper`, two `banner_hall`, two `archive_tower`, two `mist_adder`, two `cinder_shrike`, two `dune_jackal` and two `twin_boar` (version 10 takes some of the last four and of other Characters out, see below); deck A also holds one `storm_maw`, two `gale_piper`, two `frost_weaver`, two `chain_warden`, two `stone_ward`, two `ember_volley`, two `shield_hymn` and two `undertow`, and deck B two `null_sage`, two `hush_moth`, two `frost_binder`, two `cairn_wisp`, two `vanishing_act`, two `shield_hymn` and two `scouts_ledger`. To make room for the six Event cards of each, deck A holds one copy less of `pebble_imp`, `thistle_fox`, `herald_finch`, `banner_squire`, `mist_adder` and `cinder_shrike`, and deck B one copy less of `herald_finch`, `raider_wolf`, `mist_adder`, `cinder_shrike`, `dune_jackal` and `twin_boar`.
+Deck A holds `marshal_veyra` and is Player 0's; deck B holds `keeper_odran` and is Player 1's. Each deck holds two `tinker_mole`, two `rune_scribe`, two `harbor_crane`, two `pyre_keeper`, two `banner_hall`, two `archive_tower`, one `mist_adder` and one `cinder_shrike`. Deck A also holds two `dune_jackal`, two `twin_boar`, one `storm_maw`, two `gale_piper`, two `frost_weaver`, two `chain_warden`, two `stone_ward`, two `ember_volley`, two `shield_hymn` and two `undertow`, and deck B one `dune_jackal`, one `twin_boar`, two `null_sage`, two `hush_moth`, two `frost_binder`, two `cairn_wisp`, two `vanishing_act`, two `shield_hymn` and two `scouts_ledger`. To make room for the six Event cards of each, deck A holds one copy less of `pebble_imp`, `thistle_fox`, `herald_finch`, `banner_squire`, `mist_adder` and `cinder_shrike`, and deck B one copy less of `herald_finch`, `raider_wolf`, `mist_adder`, `cinder_shrike`, `dune_jackal` and `twin_boar`.
 
 ## Game Inputs
 
@@ -295,7 +295,7 @@ Ticket [74] (ADR-0085) adds four attack keywords: [Double Attack] and [Banish] o
 
 **[Banish]** (`banish`): the Life Cards a hit moves go to their owner's trash, which is public, and not to the hand, so both Players see them. An attacker with [Double Attack] and [Banish] sends both there. The empty Life area loses as for any hit.
 
-**[Unblockable]**: an attack by the card cannot be blocked. It is written as an effect of the card that runs when the attack is declared (`pushed: attack`) and sets the attacking Player's `block_step_over`, so the Block Step is over before the defender has Priority: a Block is not listed and is rejected (`WhereConditionNotMet`), and Counters still work. The attack clears the state as it resolves, so the Player's next attack can be blocked.
+**[Unblockable]**: an attack by the card cannot be blocked. It is written as an effect of the card that runs when the attack is declared (`pushed: attack`) and sets the attacking Player's `block_step_over`, so the Block Step is over before the defender has Priority: a Block is not listed and is rejected (`WhereConditionNotMet`), and Counters still work. The attack clears the state as it resolves or Fizzles, so the Player's next attack can be blocked.
 
 **[Rush: Character]** (`rush_character`): the Character may attack on the Turn it was played, a rested Character of the opponent only; an attack on the Leader that Turn is rejected. From its next Turn it attacks as any Character does. It does not attack on its owner's own first Turn, and neither does [Rush].
 
@@ -326,7 +326,7 @@ Activated abilities in the opponent's Turn, in a window or of a card that is nei
 - **[Main]**, **[Counter]**: the two timings of an Event card: used by the Active Player in the Main Phase, or by the defender in the window of an attack.
 - **Character limit**: a Player has at most 5 Characters; with 5, playing another trashes one of theirs (ADR-0084).
 - **Setup Count**: the `count` of a setup draw that is not a literal; here the `life` of the Player's one Leader. The general definition is in `CONTEXT.md` (ADR-0070).
-- **DON!! card**: a card of the DON!! deck or the cost area, rested to pay the `cost` of a Character or a Stage card, or given to a host.
+- **DON!! card**: a card of the DON!! deck or the cost area, rested to pay the `cost` of a Character, a Stage card or an Event card, or given to a host.
 - **Give DON!!**: the action that moves an active DON!! card to the given DON!! cards and counts it on a host.
 - **Given DON!! cards**: the public, ordered zone of the DON!! cards given to a Player's hosts.
 - **Host**: any Leader of a Player, or Character of a Player in the Character area, that can be given a DON!! card, with given cards or not; it counts them in `given_don_count`.

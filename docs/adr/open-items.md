@@ -48,3 +48,4 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
   Decided by ADR-0088 (ticket [76]): the effects of the attack that run when it Fizzles clear the Battle, and Leader Ruleset v10 can Fizzle an attack.
 - ADR-0074: "would refuse the `Pass` that resolves the attack or the counter"
   Still open after ADR-0087 (ticket [75]): in v9 the defending side of the sum is the derived read of the target's `power`, so an overflow of the counter values refuses the `Pass` that resolves the attack; no shipped value reaches it.
+- ADR-0089: "a ticket that brings discarding ([83]) must tell the two apart"

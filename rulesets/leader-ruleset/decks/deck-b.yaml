@@ -14,7 +14,8 @@
 # and `cairn_wisp`.
 # Version 10 (ADR-0089) swaps one copy each of `herald_finch`, `raider_wolf`, `mist_adder`, `cinder_shrike`,
 # `dune_jackal` and `twin_boar` for two each of the Event cards `scouts_ledger`, `shield_hymn` and
-# `vanishing_act`, listed together right after `cinder_shrike`. The order of a list places the Life cards.
+# `vanishing_act`, listed together right after `cinder_shrike`. The deck is shuffled, so only for a given
+# Seed does the order of a list decide which cards are dealt to the Life area.
 
 inputs:
   - input: leader

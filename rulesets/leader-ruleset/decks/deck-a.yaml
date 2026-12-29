@@ -12,7 +12,8 @@
 # `stone_ward`, and lists `tinker_mole` and `rune_scribe` right after `pebble_imp`.
 # Version 10 (ADR-0089) swaps one copy each of `pebble_imp`, `thistle_fox`, `herald_finch`, `banner_squire`,
 # `mist_adder` and `cinder_shrike` for two each of the Event cards `ember_volley`, `shield_hymn` and `undertow`,
-# listed together right after `twin_boar`. The order of a list places the Life cards.
+# listed together right after `twin_boar`. The deck is shuffled, so only for a given
+# Seed does the order of a list decide which cards are dealt to the Life area.
 
 inputs:
   - input: leader

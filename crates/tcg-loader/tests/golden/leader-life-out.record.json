@@ -3,12 +3,12 @@
   "ruleset": {
     "id": "leader",
     "version": 10,
-    "content_hash": "b2cdbc1f7f173bdff08452c335b826d79e8cac0ae15bdd73d91a8fa664d1d2e9"
+    "content_hash": "6d6a61ebbdb578b81c283ba89ae7478c3cd04e5786f474ba158edc1d61574c2b"
   },
   "catalog": {
     "ruleset": "leader",
     "ruleset_version": 10,
-    "content_hash": "e760bcd9da1888242ee5d57ae061e197f8ec5a7f6379cff47b7cb7770c322fbd"
+    "content_hash": "d670bd8c58b9d0fba4243284694f130f98c8543650aa5356c612fd985552ad74"
   },
   "decks": [
     {

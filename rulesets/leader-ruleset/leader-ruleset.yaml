@@ -42,7 +42,7 @@ zones:
   - { id: stage_area,     visibility: public, ordered: false }
 
 # The Durations of the Lasting Effects (ADR-0086): the engine ends none by itself, the `end_lasting`
-# steps below do. `battle`: until the attack that is resolving ends. `turn`: until the End Phase.
+# steps below do. `battle`: until the attack ends, as it resolves or Fizzles. `turn`: until the End Phase.
 # `opponents_next_turn`: until the end of the next Turn of the opponent of the Player whose effect it
 # is. `own_next_turn`: until the start of that Player's own next Turn.
 durations: [battle, turn, opponents_next_turn, own_next_turn]
@@ -145,7 +145,7 @@ player_state:
   - { id: first_turn_over, type: bool, init: false }
   # The current Battle (ADR-0074, ADR-0083), kept on the attacking Player, who is the Active Player:
   # whether their attack is in its window, and whether the defender can no longer block in it (the Block
-  # Step is over). The attack item clears both as its last effects.
+  # Step is over). The attack item clears both as its last effects, or by its `on_fizzle` when it Fizzles.
   - { id: attacking,       type: bool, init: false }
   - { id: block_step_over, type: bool, init: false }
 

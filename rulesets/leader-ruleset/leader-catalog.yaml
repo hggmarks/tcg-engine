@@ -178,7 +178,7 @@ cards:
 
   # Characters with an attack keyword (ticket [74], ADR-0085).
   # Mist Adder: [Unblockable]. When it attacks, it ends the Block Step of the Battle: no `block` follows, and counters
-  # still do. The attack's last effects clear the Block Step, as after any Battle.
+  # still do. The attack clears the Block Step as it resolves or Fizzles, as after any Battle.
   - id: mist_adder
     type: character
     fields: { name: "Mist Adder", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
