@@ -158,14 +158,14 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 5-2-1-8 | The first Player's Turn begins the Game | done | [63] #166 | `leader_abilities::a_rush_character_never_attacks_on_its_owners_first_turn` |
 | 6-1-1 | A Turn has the Refresh, Draw, DON!!, Main and End Phases, in that order | done | [70] #189 | `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-2-1 | Effects that last until your next Turn end as it starts | done | [75] #194 | `leader_durations::an_effect_until_the_start_of_your_next_turn_ends_before_the_refresh` |
-| 6-2-2 | Effects at the start of a Turn | done | [80] #199 | `leader_timings::a_start_of_turn_effect_resolves_after_your_next_turn_effects_end_and_before_the_don_cards_return` |
+| 6-2-2 | Effects at the start of a Turn | done | [80] #199 | `leader_timings::a_start_of_turn_effect_resolves_after_your_next_turn_effects_end_and_before_the_don_cards_return`, `leader_timings::no_leader_of_the_catalog_has_an_effect_at_the_start_of_a_turn_or_main_phase` |
 | 6-2-3 | Given DON!! cards go back to the cost area | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-2-4 | The Turn player's rested cards become active | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
 | 6-3-1 | The Turn player draws one card, but not on the first Turn of the Game | done | [63] #166 | `leader_golden_game::the_leader_life_out_golden_game_matches_its_snapshot`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-4-1 | Two DON!! cards are placed, and one on the first Turn of the Game | done | [63] #166 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-4-2 | The last DON!! card is placed alone | done | [64] #167 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 6-4-3 | An empty DON!! deck places nothing | done | [67] #170 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
-| 6-5-1 | Effects at the start of the Main Phase | done | [80] #199 | `leader_timings::a_start_of_main_effect_resolves_after_the_don_phase` |
+| 6-5-1 | Effects at the start of the Main Phase | done | [80] #199 | `leader_timings::a_start_of_main_effect_resolves_after_the_don_phase`, `leader_timings::no_leader_of_the_catalog_has_an_effect_at_the_start_of_a_turn_or_main_phase` |
 | 6-5-2 | The actions of the Main Phase are taken in any order, any number of times, until its Player ends it | done | [67] #170 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
 | 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_main_event_card_in_a_battle_is_rejected` |
 | 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
@@ -184,7 +184,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-6-1-4 | The other Player's Turn follows | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
 | 7-1-1-1 | An attack is declared by resting an active Leader or Character | done | [65] #168 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
 | 7-1-1-2 | The target is the opponent's Leader or a rested Character of theirs | done | [63] #166 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
-| 7-1-1-3 | Effects of both Players wake when an attack is declared ([When Attacking] is done, see 10-2-5) | done | [80] #199 | `leader_timings::an_on_your_opponents_attack_effect_resolves_after_when_attacking` |
+| 7-1-1-3 | Effects of both Players wake when an attack is declared | done | [80] #199 | `leader_timings::an_on_your_opponents_attack_effect_resolves_after_when_attacking` |
 | 7-1-1-4 | The battle ends when the attacker or the target leaves in the Attack Step | done | [80] #199 | `leader_timings::the_battle_ends_in_the_attack_step_when_the_target_leaves`, `leader_timings::the_battle_ends_in_the_attack_step_when_the_attacker_leaves` |
 | 7-1-2-1 | The defender may block once in a battle | done | [65] #168 | `leader_battle::a_second_block_is_rejected`, `leader_battle::a_block_after_a_counter_is_rejected`, `leader_battle::a_block_is_possible_again_in_the_next_battle` |
 | 7-1-2-2 | Effects wake when a block is made | done | [80] #199 | `leader_timings::an_on_block_effect_resolves_after_the_block_took_effect` |
@@ -206,7 +206,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-1-2 | An effect that says "may" can be declined; any other runs as far as it can | deferred | [83] #202 |  |
 | 8-1-3-1 | An automatic effect wakes each time its moment happens | done | [66] #169 | `leader_abilities::a_character_with_a_when_attacking_ability_draws_when_it_attacks`, `triggered_effects::exceeding_the_trigger_cap_rejects_the_transition` |
 | 8-1-3-1-2 | An automatic effect may have a condition (an activation cost on one comes with [83]) | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
-| 8-1-3-1-3 | An automatic effect is lost when its card leaves before the effect wakes | done | [80] #199 | `leader_timings::an_automatic_effect_is_lost_when_its_card_leaves_before_it_resolves`, `moments::a_queued_trigger_of_a_card_that_moved_is_lost_only_with_lost_when_moved` |
+| 8-1-3-1-3 | An automatic effect that woke is lost when its card changes area before it resolves | done | [80] #199 | `leader_timings::an_automatic_effect_is_lost_when_its_card_leaves_before_it_resolves`, `moments::a_queued_trigger_of_a_card_that_moved_is_lost_only_with_lost_when_moved` |
 | 8-1-3-2 | An activated effect is used by the Turn player in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_outside_main_is_rejected` |
 | 8-1-3-3 | A permanent effect works as long as it is valid | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
 | 8-1-3-3-3 | A permanent effect "under the rules" works from a secret area too | deferred | after this phase |  |
@@ -289,7 +289,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-2-10 | DON!! −X | deferred | [81] #200 |  |
 | 10-2-11 | [Your Turn] | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
 | 10-2-12 | [Opponent's Turn] | done | [80] #199 | `leader_timings::an_opponents_turn_effect_counts_when_its_card_is_attacked` |
-| 10-2-13-1 | [Once Per Turn]: one use in a Turn | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
+| 10-2-13-1 | [Once Per Turn]: one use in a Turn | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected`, `leader_timings::a_once_per_turn_effect_used_in_the_opponents_turn_is_available_in_the_next_turn` |
 | 10-2-13-2 | [Once Per Turn] is counted for each card | done | [67] #170 | `leader_main_abilities::once_per_turn_is_counted_for_each_card` |
 | 10-2-13-3 | A second use in the Turn is refused, and its cost is not paid | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
 | 10-2-13-4 | A card that left and came back may use its effect again | done | [72] #191 | `leader_differences::a_character_returned_and_played_again_may_use_its_once_per_turn_ability_again` |

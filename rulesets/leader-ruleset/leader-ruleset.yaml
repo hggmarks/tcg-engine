@@ -86,8 +86,8 @@ card_types:
       # Always false: a Leader is never played. It is read as `rush` is (ADR-0085).
       - { name: recently_played, type: bool, init: false }
       # How many DON!! cards are given to it, which every way out of the Character area (the attack,
-      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`, `ember_volley`, `undertow`, `vanishing_act`,
-      # the [Trigger] of `reef_lancer` and the limit of `tide_herald`'s [Trigger]) reads to return them and its
+      # `replace_character`, `ash_viper`, `harbor_crane`, `bramble_guard`, `squall_kite`, `pyre_keeper`, `ember_volley`,
+      # `undertow`, `vanishing_act`, the [Trigger] of `reef_lancer` and the limit of `tide_herald`'s [Trigger]) reads to return them and its
       # owner's Refresh Phase resets; and the power they add, 1,000 each, to the attack comparison and to a power
       # threshold that can resolve on its owner's Turn (the [Trigger] of `reef_lancer`, ADR-0091). The two change
       # together, so `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
@@ -367,8 +367,10 @@ actions:
   # against exactly 1 Life card moves it and the Game goes on (ADR-0085). The two are two `draw`s of 1,
   # never one of 2. The `target` a block rebound is the one compared. The last four effects end the
   # `battle` effects, the attacker's first, and clear the Battle, after both branches, whatever the
-  # result. An attack whose attacker or target left is not compared: it Fizzles at the defender's Pass, and
-  # `on_fizzle` runs those same four steps in place of the effects (ADR-0088, ADR-0089).
+  # result. An attack whose attacker or target left is not compared: it Fizzles (at once when the card left in
+  # the Attack or the Block Step, at the defender's Pass when it left in the Counter Step; see the window), and
+  # `on_fizzle` reaches `battle_end` and runs those same four steps in place of the effects (ADR-0088,
+  # ADR-0089, ADR-0098).
   - id: attack
     params:
       - name: attacker
@@ -572,8 +574,9 @@ actions:
 # The window of an attack (ADR-0037, ADR-0074): the defender, who holds Priority, blocks, counters with a
 # Character or a [Counter] Event card, or passes, and a pass resolves the top item. The Counter Step ends with
 # the defender's Pass: until then they may still counter, also after the attacker or the target left (ADR-0089).
-# The attacker's only Legal Action is Pass, once they have answered the Card Choice of a [When Attacking]
-# ability.
+# The attacker's only Legal Action is Pass. Before anyone holds Priority, the attacker answers the Card Choice
+# of a [When Attacking] ability and the defender that of an [On Your Opponent's Attack] one (`vigil_owl`); the
+# defender answers that of an [On Block] one (`bramble_guard`) once the Block has resolved.
 windows:
   # Where the attacker or the target left in the Attack or the Block Step, the attack Fizzles at once: after it is
   # declared and after a block resolves (ADR-0098). In the Counter Step it waits for the defender's Pass (ADR-0089).

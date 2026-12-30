@@ -6,11 +6,12 @@
 //! for the Active Player. `advance_phase` enters each phase after the current one up to the next
 //! phase with actions, where the Game waits again. `end_turn` runs every automatic phase after the
 //! current one, passes over the action phases among them (a phase begins only when the Game enters
-//! it, and the Game waits in an action phase it enters), then begins the next Player's Turn, all
-//! as one transition.
+//! it, and the Game waits in an action phase it enters), then begins the next Player's Turn.
 //!
 //! A `moment` step is a Resolution Point (ADR-0096): the cycle stops there and returns the
-//! [`Continuation`] that [`go_on`] takes up once the triggers woken so far have resolved.
+//! [`Continuation`] that [`go_on`] takes up once the triggers woken so far have resolved. So all of
+//! it is one transition unless one of those asks a Player: then the transition ends at the question,
+//! and the Answer goes on with the cycle.
 
 use super::action::Rejection;
 use super::decision::{Continuation, TurnGoal};

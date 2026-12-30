@@ -278,8 +278,8 @@ fn number(index: usize) -> u32 {
     u32::try_from(index).unwrap_or(u32::MAX)
 }
 
-/// Runs one effect of an activated ability or of an `on_fizzle`. A Choice is never expected there
-/// (validation refuses it), so a pause is an internal inconsistency.
+/// Runs one effect of an activated ability. A Choice is never expected there (validation refuses
+/// it), so a pause is an internal inconsistency.
 pub(super) fn run(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,

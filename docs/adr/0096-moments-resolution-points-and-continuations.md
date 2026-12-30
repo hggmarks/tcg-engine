@@ -1,6 +1,6 @@
 # Moments, Resolution Points and Continuations
 
-Amends ADR-0022 (the list of Trigger Matchers), ADR-0023 (that triggers resolve after the whole transition, and what ends a Resolution), ADR-0029 (its table of observed Events), ADR-0031 (the Relabelling renames the cards of what waits in a Paused Resolution), ADR-0033 (what a Paused Resolution holds and how the loop resumes), ADR-0042 (a phase change may stop on the way), ADR-0088 (the effects of an action that Fizzles may reach a Moment) and ADR-0090 (the sources of a Paused Resolution, that nothing was scanned when an action pauses, and until when the Events of a Named Card Effect wait). Builds on ADR-0012 (the Turn cycle), ADR-0037 (the Stack), ADR-0055 (the Wire Format) and ADR-0086 (a new Event under Format Version 1). Ticket [80] (#199) of the Phase L roadmap #187.
+Amends ADR-0022 (the list of Trigger Matchers), ADR-0012 (that a Turn change is always one transition), ADR-0023 (that triggers resolve after the whole transition, and what ends a Resolution), ADR-0027 (the same claim about `end_turn`), ADR-0029 (its table of observed Events), ADR-0031 (the Relabelling renames the cards of what waits in a Paused Resolution), ADR-0033 (what a Paused Resolution holds and how the loop resumes), ADR-0042 (a phase change may stop on the way), ADR-0069 (the transition in which the Draw Phase runs), ADR-0088 (the effects of an action that Fizzles may reach a Moment) and ADR-0090 (the sources of a Paused Resolution, that nothing was scanned when an action pauses, and until when the Events of a Named Card Effect wait). Builds on ADR-0012 (the Turn cycle), ADR-0037 (the Stack), ADR-0055 (the Wire Format) and ADR-0086 (a new Event under Format Version 1). Ticket [80] (#199) of the Phase L roadmap #187.
 
 **Why the engine.** #187 lets a concept into the engine only when the Ruleset YAML cannot say a rule, and this one it cannot. Triggers resolve only after the *whole* transition: `pass_turn` runs the End Phase and the next Turn's Refresh, Draw and DON!! Phases first, so an end-of-Turn effect would resolve in the other Player's Main Phase, and an end-of-battle effect would resolve after the `battle` effects had ended. Nothing names the start of a Main Phase, the end of a battle or the use of an Event card.
 
@@ -21,6 +21,8 @@ Amends ADR-0022 (the list of Trigger Matchers), ADR-0023 (that triggers resolve 
 **Conflicts, amended in place.** ADR-0022, ADR-0023, ADR-0029, ADR-0031, ADR-0033, ADR-0042, ADR-0088 and ADR-0090 carry an `Amended by ADR-0096:` line under their titles and a marker where each statement stands. `rulesets/formats.md` and `CONTEXT.md` state the Moments.
 
 **Amended phrases.**
+- ADR-0012: "all in the same transition"
+- ADR-0027: "begins the next Player's Turn inside the same transition"
 - ADR-0023: "after all the Events of the transition's own automation"
 - ADR-0090: "triggers of the whole transition therefore fire after the last effect of the action"
 
