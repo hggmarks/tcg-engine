@@ -1308,7 +1308,9 @@ fn a_once_per_turn_effect_with_nothing_to_choose_has_used_its_turn() {
         game.character("pebble_imp", 1),
         game.character("pebble_imp", 1),
     ];
-    targets.map(|card| game.rest(card));
+    for card in targets {
+        game.rest(card);
+    }
     // Seat 0 has no Character, so its Leader attacks and the Vigil Owl has nothing to choose.
     let leader = game.leader(0);
     let attacking = |target| {
