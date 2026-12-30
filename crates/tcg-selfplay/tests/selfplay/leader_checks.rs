@@ -197,6 +197,11 @@ pub(crate) struct LeaderUse {
     /// Transitions (creation included) that hold a draw from an empty `life_area` and a Loss for
     /// `deck_out` at once: the only way a Game of this ruleset could be drawn, so asserted 0.
     pub(crate) transitions_with_both_defeats: usize,
+    /// Answers `Redraw(true)`: a Player returns their opening hand and draws as many (ticket
+    /// [78]). With `redraws_declined`, two for each Game.
+    pub(crate) redraws_taken: usize,
+    /// Answers `Redraw(false)`: a Player keeps their opening hand.
+    pub(crate) redraws_declined: usize,
     /// `DecisionPending` Events while a Life card is in a Damage Area: the owner of a damaged card
     /// is asked (ticket [77], ADR-0091).
     pub(crate) trigger_questions: usize,
@@ -298,6 +303,8 @@ impl std::ops::AddAssign for LeaderUse {
         self.end_phases_ending_turn_effects_of_both_players +=
             other.end_phases_ending_turn_effects_of_both_players;
         self.transitions_with_both_defeats += other.transitions_with_both_defeats;
+        self.redraws_taken += other.redraws_taken;
+        self.redraws_declined += other.redraws_declined;
         self.trigger_questions += other.trigger_questions;
         self.trigger_questions_with_one_answer += other.trigger_questions_with_one_answer;
         self.triggers_declined += other.triggers_declined;
@@ -641,13 +648,21 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
         .chain(game.traces.iter().map(|trace| trace.events()))
     {
         for event in events {
-            if let Event::PhaseBegan { phase } = event {
-                match phase.as_str() {
+            match event {
+                Event::PhaseBegan { phase } => match phase.as_str() {
                     "refresh" => used.refresh_phases += 1,
                     "draw" => used.draw_phases += 1,
                     "don" => used.don_phases += 1,
                     _ => {}
+                },
+                Event::DecisionAnswered {
+                    answer: Answer::Redraw(yes),
+                    ..
+                } => {
+                    used.redraws_taken += usize::from(*yes);
+                    used.redraws_declined += usize::from(!*yes);
                 }
+                _ => {}
             }
         }
     }

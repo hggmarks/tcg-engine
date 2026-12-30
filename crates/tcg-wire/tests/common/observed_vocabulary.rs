@@ -47,6 +47,7 @@ pub const OBSERVED_KEYS: &[&str] = &[
     "players",
     "prohibition",
     "reason",
+    "redraw",
     "source",
     "stack",
     "state",

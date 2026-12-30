@@ -1,7 +1,7 @@
 //! Guardrail #218: the texts that describe the current ruleset as it is now name no other version
-//! of it than the `meta.version` of its YAML. They are the *Not yet* section of its `.md` and the
-//! `//!` header of the script of its Golden Game; the rest of the `.md` names older versions as
-//! history, on purpose.
+//! of it than the `meta.version` of its YAML. They are the *Not yet* section of its `.md`, the
+//! `//!` header of the script of its Golden Game and the comment lines of the tests of its Local
+//! Game; the rest of the `.md` names older versions as history, on purpose.
 
 use std::fs;
 use std::path::Path;
@@ -9,6 +9,7 @@ use std::path::Path;
 const RULESET: &str = "rulesets/leader-ruleset/leader-ruleset.yaml";
 const SPECIFICATION: &str = "rulesets/leader-ruleset/leader-ruleset.md";
 const SCRIPT: &str = "crates/tcg-loader/tests/common/scripts/leader.rs";
+const LOCAL_GAME: &str = "crates/tcg-wasm/tests/local_game_leader.rs";
 
 fn read(relative: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(relative))
@@ -93,6 +94,7 @@ fn the_current_ruleset_documents_name_no_other_version() {
         &[
             (SPECIFICATION, not_yet_section(&read(SPECIFICATION))),
             (SCRIPT, module_header(&read(SCRIPT))),
+            (LOCAL_GAME, comment_lines(&read(LOCAL_GAME))),
         ],
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -128,6 +130,29 @@ fn the_module_header_is_the_leading_doc_lines() {
     assert_eq!(
         module_header("//! v2\n//! more\nuse a::b;\n//! v3\n"),
         "//! v2\n//! more"
+    );
+}
+
+#[test]
+fn an_older_version_in_a_comment_is_named_and_one_in_code_is_not() {
+    let failures = |source: &str| other_versions(12, &[("c.rs", comment_lines(source))]);
+    // In a module, a doc and an indented line comment.
+    for source in [
+        "//! the v11 decks\nfn a() {}\n",
+        "/// The Seeds of the v11 decks.\nconst A: u64 = 1;\n",
+        "fn a() {\n    // Version 11 of the ruleset.\n}\n",
+    ] {
+        assert_eq!(
+            failures(source),
+            vec!["c.rs: names version 11, not 12".to_owned()],
+            "{source}"
+        );
+    }
+    assert!(failures("// the v12 decks\nconst A: &str = \"v11\";\n").is_empty());
+    // A source without a comment is a failure: nothing was read.
+    assert_eq!(
+        failures("const A: &str = \"v11\";\n"),
+        vec!["c.rs: no text".to_owned()]
     );
 }
 

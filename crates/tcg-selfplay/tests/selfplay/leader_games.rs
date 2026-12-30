@@ -14,14 +14,17 @@
 //! `observation_subsets.rs`.
 
 use tcg_engine::deck_list::DeckList;
+use tcg_engine::declarative::{Action, Event, Loss, LossReason};
+use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset_definition::{FieldName, FieldValue};
+use tcg_engine::ruleset::Ruleset;
+use tcg_engine::ruleset_definition::{FieldName, FieldValue, PlayerStateId};
 use tcg_selfplay::{self_play, Checks, TriggerCapRejections};
 
 use crate::common::{
     digest_line, edit, fnv1a, leader, leader_decks, pin_difference, record_round_trip_failure,
-    ruleset_from, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START, LEADER_CATALOG,
-    LEADER_DECK_A, LEADER_DECK_B, LEADER_RULESET, MAX_STEPS,
+    ruleset_from, steps, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START,
+    LEADER_CATALOG, LEADER_DECK_A, LEADER_DECK_B, LEADER_RULESET, MAX_STEPS,
 };
 use crate::leader_checks::{leader_game_checks, LeaderUse};
 use crate::seed_range::{
@@ -447,6 +450,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             "effects_that_waited_for_the_damage",
             used.effects_that_waited_for_the_damage,
         ),
+        // Ticket [78]: the mulligan.
+        ("redraws_taken", used.redraws_taken),
+        ("redraws_declined", used.redraws_declined),
     ] {
         assert!(
             count >= 1,
@@ -461,6 +467,11 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         usize::try_from(PINNED_SEEDS).expect("a small count")
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
+    // Every Game asks each of its two Players once whether to redraw.
+    assert_eq!(
+        used.redraws_taken + used.redraws_declined,
+        usize::try_from(2 * PINNED_SEEDS).expect("a small count")
+    );
 
     // The summed counts are exactly the ones ADR-0091 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
@@ -564,6 +575,10 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             triggers_used_on_the_first_damage_of_two: 14,
             characters_played_by_a_trigger: 128,
             effects_that_waited_for_the_damage: 132,
+            // Ticket [78]: not yet measured. These two, and every count above, are measured again
+            // with the pin.
+            redraws_taken: 0,
+            redraws_declined: 0,
         },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0091's table"
     );
@@ -751,6 +766,60 @@ fn replay_reproduces_a_leader_game() {
             "Seed {seed}: the Terminal Outcome is reproduced"
         );
         assert_eq!(replay.state.outcome(), game.state.outcome());
+    }
+}
+
+// ---- conceding (ticket [78])
+
+/// In every state of a Game in which it is still on, setup included, both Players may concede: the
+/// Game ends with their Loss alone.
+#[test]
+fn a_concession_is_accepted_in_every_state_of_a_leader_game() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    // By a Player who is not the Deciding Player, with a decision pending, in a Battle, and before
+    // the first Turn.
+    let (mut not_deciding, mut pending, mut in_battle, mut before_turn_1) = (0, 0, 0, 0);
+    for seed in 0..5 {
+        let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::Off).expect("played");
+        let states = std::iter::once(game.creation.opening.state.clone())
+            .chain(steps(&ruleset, &game).into_iter().map(|step| step.next));
+        for state in states.filter(|state| state.outcome().is_none()) {
+            let attacking = state
+                .player_state_value(state.active_player(), &PlayerStateId::new("attacking"))
+                == Some(&FieldValue::Bool(true));
+            for player in [PlayerId(0), PlayerId(1)] {
+                let transition = ruleset
+                    .transition(&state, &Action::Concede { player })
+                    .unwrap_or_else(|rejection| panic!("Seed {seed}: {rejection:?}\n{state:?}"));
+                assert_eq!(
+                    transition.trace.events(),
+                    [Event::GameEnded {
+                        losses: vec![Loss {
+                            player,
+                            reason: LossReason::Conceded,
+                        }]
+                    }],
+                    "Seed {seed}"
+                );
+                let outcome = transition.state.outcome().expect("the Game has ended");
+                assert_eq!(outcome.winners(), [PlayerId(1 - player.0)], "Seed {seed}");
+                assert!(transition.state.pending_decision().is_none(), "Seed {seed}");
+                assert!(transition.state.stack().is_empty(), "Seed {seed}");
+                not_deciding += usize::from(player != state.deciding_player());
+                pending += usize::from(state.pending_decision().is_some());
+                in_battle += usize::from(attacking);
+                before_turn_1 += usize::from(state.turn_number().is_none());
+            }
+        }
+    }
+    for (name, count) in [
+        ("by a Player who is not deciding", not_deciding),
+        ("with a decision pending", pending),
+        ("in a Battle", in_battle),
+        ("before the first Turn", before_turn_1),
+    ] {
+        assert!(count >= 1, "no concession {name}");
     }
 }
 

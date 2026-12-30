@@ -53,6 +53,20 @@ fn every_action_shape() -> Vec<Action> {
             card: CardInstanceId(u32::MAX),
             ability: u32::MAX,
         },
+        Action::Answer {
+            player: PlayerId(0),
+            answer: Answer::Redraw(false),
+        },
+        Action::Answer {
+            player: PlayerId(1),
+            answer: Answer::Redraw(true),
+        },
+        Action::Concede {
+            player: PlayerId(0),
+        },
+        Action::Concede {
+            player: PlayerId(u32::MAX),
+        },
     ]
 }
 
@@ -194,6 +208,37 @@ fn an_action_document_is_written_in_the_canonical_layout() {
     "player": 1,
     "card": 77,
     "ability": 0
+  }
+}
+"#
+    );
+    assert_eq!(
+        write_action(&Action::Answer {
+            player: PlayerId(0),
+            answer: Answer::Redraw(true),
+        }),
+        r#"{
+  "format_version": 1,
+  "action": {
+    "kind": "answer",
+    "player": 0,
+    "answer": {
+      "kind": "redraw",
+      "redraw": true
+    }
+  }
+}
+"#
+    );
+    assert_eq!(
+        write_action(&Action::Concede {
+            player: PlayerId(0)
+        }),
+        r#"{
+  "format_version": 1,
+  "action": {
+    "kind": "concede",
+    "player": 0
   }
 }
 "#
@@ -400,6 +445,51 @@ fn a_value_of_the_wrong_type_is_a_wire_error() {
             },
         }
     );
+}
+
+#[test]
+fn a_misshapen_concession_or_redraw_answer_is_a_wire_error() {
+    let cases = [
+        (
+            r#"{"kind":"concede"}"#,
+            at(&["action"]),
+            WireErrorKind::MissingField {
+                field: "player".to_string(),
+            },
+        ),
+        (
+            r#"{"kind":"concede","player":0,"card":1}"#,
+            at(&["action"]),
+            WireErrorKind::UnknownField {
+                field: "card".to_string(),
+            },
+        ),
+        (
+            r#"{"kind":"answer","player":0,"answer":{"kind":"redraw"}}"#,
+            at(&["action", "answer"]),
+            WireErrorKind::MissingField {
+                field: "redraw".to_string(),
+            },
+        ),
+        (
+            r#"{"kind":"answer","player":0,"answer":{"kind":"redraw","redraw":1}}"#,
+            at(&["action", "answer", "redraw"]),
+            WireErrorKind::WrongType {
+                expected: WireType::Boolean,
+            },
+        ),
+        (
+            r#"{"kind":"answer","player":0,"answer":{"kind":"redraw","redraw":true,"index":0}}"#,
+            at(&["action", "answer"]),
+            WireErrorKind::UnknownField {
+                field: "index".to_string(),
+            },
+        ),
+    ];
+    for (action, path, kind) in cases {
+        let text = format!(r#"{{"format_version":1,"action":{action}}}"#);
+        assert_eq!(error_of(&text), WireError { path, kind }, "{text}");
+    }
 }
 
 #[test]

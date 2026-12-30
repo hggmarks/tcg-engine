@@ -11,9 +11,10 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use tcg_engine::declarative::{
-    ActiveChange, DeclarativeRuleset, ObservedAction, ObservedAnswer, ObservedArgument,
-    ObservedCard, ObservedEvent, ObservedGameStateParts, ObservedStackItem, ObservedStackSource,
-    ObservedStep, ObservedZone, TakenAction, TakenArgument,
+    Action, ActiveChange, DecisionKind, DeclarativeRuleset, Loss, LossReason, ObservedAction,
+    ObservedAnswer, ObservedArgument, ObservedCard, ObservedEvent, ObservedGameStateParts,
+    ObservedPendingDecision, ObservedStackItem, ObservedStackSource, ObservedStep, ObservedZone,
+    TakenAction, TakenArgument,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::FieldValue;
@@ -324,6 +325,106 @@ fn a_local_game_of_the_leader_ruleset_reaches_its_terminal_outcome_and_a_record_
                 "seed {seed}, Human Seat {human}"
             );
         }
+    }
+}
+
+// ---- before the first Turn, and conceding (ticket [78])
+
+/// The Human Seat concedes at the decision it is at: the Game ends with its Loss alone, and the
+/// record ends with its concession and verifies.
+fn assert_the_human_seat_concedes(mut local: LocalGame, human: PlayerId) {
+    let concede = |player| ObservedAction::Concede { player };
+    let error = local
+        .act(&write_observed_action(&concede(opponent_of(human))))
+        .expect_err("a Viewer concedes for itself alone");
+    assert_eq!(error.kind, SessionErrorKind::OtherSeat);
+
+    let steps = act(&mut local, &concede(human));
+    let [step] = steps.as_slice() else {
+        panic!("one step, of the concession: {steps:?}")
+    };
+    assert_eq!(step.taken, Some(TakenAction::Concede { player: human }));
+    let loss = Loss {
+        player: human,
+        reason: LossReason::Conceded,
+    };
+    assert_eq!(
+        step.events,
+        [ObservedEvent::GameEnded {
+            losses: vec![loss.clone()]
+        }]
+    );
+    let outcome = step.state.outcome().expect("a Terminal Outcome");
+    assert_eq!(outcome.winners(), [opponent_of(human)]);
+    assert_eq!(outcome.losses(), [loss]);
+    assert!(step.state.pending_decision().is_none());
+    assert!(step.legal_actions.is_empty());
+
+    let definition = load_ruleset_definition(RULESET).expect("the Leader Ruleset");
+    let catalog = load_card_catalog(&definition, CATALOG).expect("the Leader catalog");
+    let ruleset = DeclarativeRuleset::new(definition, catalog);
+    let record = local.record().expect("the Game has ended");
+    let record = read_game_record(&record, &ruleset).expect("the record reads");
+    assert_eq!(
+        record.actions().last(),
+        Some(&Action::Concede { player: human })
+    );
+    let replay = verify_record(&ruleset, &record).unwrap_or_else(|failure| panic!("{failure}"));
+    assert_eq!(replay.state.outcome(), Some(outcome));
+
+    let error = local
+        .act(&write_observed_action(&concede(human)))
+        .expect_err("the Game is over");
+    assert_eq!(error.kind, SessionErrorKind::GameOver);
+}
+
+#[test]
+fn the_human_seat_answers_the_mulligan_and_may_concede() {
+    for human in [PlayerId(0), PlayerId(1)] {
+        let answers = [false, true].map(|yes| ObservedAction::Answer {
+            player: human,
+            answer: ObservedAnswer::Redraw(yes),
+        });
+        // The Game waits for the Human Seat before any Turn: for seat 1, after the policy's answer
+        // for seat 0.
+        let at_the_question = || {
+            let mut local = new_game(0, human.0);
+            let last = read(drain(&mut local).last().expect("a step"));
+            assert_eq!(
+                last.state.pending_decision(),
+                Some(&ObservedPendingDecision {
+                    decider: human,
+                    kind: DecisionKind::Redraw,
+                })
+            );
+            assert_eq!(last.state.turn_number(), None);
+            assert_eq!(last.legal_actions, answers);
+            (local, last)
+        };
+
+        let (local, _) = at_the_question();
+        assert_the_human_seat_concedes(local, human);
+
+        let (mut local, asked) = at_the_question();
+        let old: BTreeSet<ObservedCard> = cards_in(&asked, human, "hand").iter().copied().collect();
+        let steps = act(&mut local, &answers[1]);
+        let first = steps.first().expect("the step of the Answer");
+        assert_eq!(
+            first.taken,
+            Some(TakenAction::Answer {
+                player: human,
+                answer: ObservedAnswer::Redraw(true),
+            })
+        );
+        let new: BTreeSet<ObservedCard> = cards_in(first, human, "hand").iter().copied().collect();
+        assert_eq!((old.len(), new.len()), (5, 5), "Human Seat {human:?}");
+        assert!(old.is_disjoint(&new), "Human Seat {human:?}");
+
+        // It may concede at a later decision too.
+        let last = steps.last().expect("a step");
+        assert!(last.state.outcome().is_none());
+        assert!(last.state.turn_number().is_some());
+        assert_the_human_seat_concedes(local, human);
     }
 }
 
