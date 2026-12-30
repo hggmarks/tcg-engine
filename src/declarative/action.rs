@@ -244,7 +244,9 @@ pub enum Rejection {
     /// is an internal inconsistency that is never expected (ADR-0090).
     ChoiceOutsideTriggeredEffect,
     /// An inconsistency of a Paused Resolution that has no card to name: its action, or the path in
-    /// the `effects` of the action, is not what the ruleset holds (ADR-0090).
+    /// the `effects` of the action, is not what the ruleset holds (ADR-0090); or a pause of setup
+    /// is not at a `redraw` step, or its source names a Player who is not the Deciding Player
+    /// (ADR-0092).
     PausedEffectMismatch,
     /// The rest of setup, run after an Answer, fails at the Setup Step `step`. Game creation tries
     /// setup with every hand kept before it asks, so this needs a ruleset in which a redraw changes

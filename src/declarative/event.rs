@@ -83,13 +83,14 @@ pub enum Event {
     },
     /// A draw found the zone empty. It changes nothing; win conditions read it (ADR-0014).
     DrawFromEmptyZone { player: PlayerId, zone: ZoneId },
-    /// The Game ended: these Players lost, in seat order, each for one win condition. Applying it
-    /// sets the Terminal Outcome (the winners are the other Players), and no Event applies after
-    /// it. It is the last Event of the trace that emits it (ADR-0014).
+    /// The Game ended: these Players lost, in seat order, each for one win condition or by
+    /// conceding (ADR-0093). Applying it sets the Terminal Outcome (the winners are the other
+    /// Players), and no Event applies after it. It is the last Event of the trace that emits it
+    /// (ADR-0014).
     GameEnded { losses: Vec<Loss> },
-    /// A Resolution paused for a decision: `decider` must answer. It is the last Event of the trace
-    /// that emits it, before `GameEnded` if the same transition ends the Game. While it is applied,
-    /// only `DecisionAnswered` and `GameEnded` apply (ADR-0033).
+    /// A Resolution, or setup (ADR-0092), paused for a decision: `decider` must answer. It is
+    /// the last Event of the trace that emits it, before `GameEnded` if the same transition ends
+    /// the Game. While it is applied, only `DecisionAnswered` and `GameEnded` apply (ADR-0033).
     DecisionPending {
         decider: PlayerId,
         kind: DecisionKind,

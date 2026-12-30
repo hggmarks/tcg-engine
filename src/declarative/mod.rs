@@ -3,8 +3,9 @@
 //! [`CardCatalog`](crate::card_catalog::CardCatalog) (ADR-0004, ADR-0005).
 //!
 //! Its [`GameState`] changes only by applying [`Event`]s (ADR-0010), and Game creation returns the
-//! Event Trace of its setup and of the first Turn's start (ADR-0011, ADR-0012). Names here are
-//! unprefixed, unlike the Toy Ruleset's.
+//! Event Trace of its setup and of the first Turn's start (ADR-0011, ADR-0012), or, when setup
+//! asks a Player, of setup up to the first question (ADR-0092). Names here are unprefixed, unlike
+//! the Toy Ruleset's.
 
 mod action;
 mod action_effects;

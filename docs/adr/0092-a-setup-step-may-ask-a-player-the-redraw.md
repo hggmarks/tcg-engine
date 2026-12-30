@@ -1,6 +1,6 @@
 # A Setup Step may ask a Player: the redraw
 
-Amends ADR-0011 (that setup has no step that asks a Player and runs to its end inside Game creation), ADR-0012 (that the first Turn begins as the last part of Game creation), ADR-0014 (when the Win Conditions are judged during creation), ADR-0018 (the candidates of a pending decision), ADR-0029 (the Observed Answer), ADR-0033 (that only a Choice of a Resolution pauses, and what a Pending Decision, an Answer and a Paused Resolution hold), ADR-0055 (the shapes of an Answer) and ADR-0056 (the decision kinds and the Observed Answer). Ticket [78] (#197) of the Phase L roadmap #187.
+Amends ADR-0011 (that setup has no step that asks a Player and runs to its end inside Game creation), ADR-0012 (that the first Turn begins as the last part of Game creation), ADR-0014 (when the Win Conditions are judged during creation), ADR-0018 (the candidates of a pending decision), ADR-0029 (the Observed Answer), ADR-0033 (that only a Choice of a Resolution pauses, and what a Pending Decision, an Answer and a Paused Resolution hold), ADR-0055 (the shapes of an Answer), ADR-0056 (the decision kinds and the Observed Answer), ADR-0010 (that the Opening Position includes the start of the first Turn), ADR-0037 and ADR-0041 (when the win conditions are run), ADR-0077 (that a ruleset without a `turn` section lists nothing), ADR-0083 (that the Win Conditions are judged at the end of Game creation) and ADR-0090 (the sources of a Paused Resolution and its mismatch). Ticket [78] (#197) of the Phase L roadmap #187.
 
 **Permission.** The Leader Ruleset follows rules in which each Player may redraw the opening hand once, before the Life cards are dealt. The YAML cannot say it: no setup step asks anybody. The ticket allows the one step below.
 
@@ -18,7 +18,7 @@ Amends ADR-0011 (that setup has no step that asks a Player and runs to its end i
 
 **Rejected alternatives.** Creation taking the redraw choices as inputs would make a Player decide without the opening hand. A `redraw` action in the first Turn would let the Life cards be dealt first. A `count` key would let a ruleset redraw a number of cards nobody holds.
 
-**Conflicts, amended in place.** ADR-0011, ADR-0012, ADR-0014, ADR-0018, ADR-0029, ADR-0033, ADR-0055 and ADR-0056 carry an `Amended by ADR-0092:` line under their titles and a marker where each statement stands.
+**Conflicts, amended in place.** ADR-0010, ADR-0011, ADR-0012, ADR-0014, ADR-0018, ADR-0029, ADR-0033, ADR-0037, ADR-0041, ADR-0055, ADR-0056, ADR-0077, ADR-0083 and ADR-0090 carry an `Amended by ADR-0092:` line under their titles and a marker where each statement stands.
 
 **Amended phrases.**
 - ADR-0011: "Two primitives exist"

@@ -54,7 +54,8 @@ pub trait Ruleset {
 /// ```
 pub trait LegalActions: Ruleset {
     /// Every Action `transition` accepts in `state`, each exactly once, in the Ruleset's
-    /// documented order. Empty once the Game has ended. `state` is never changed.
+    /// documented order. The one exception is the Declarative Ruleset's Concede, which is accepted
+    /// and never listed (ADR-0093). Empty once the Game has ended. `state` is never changed.
     fn legal_actions(&self, state: &Self::State) -> Vec<Self::Action>;
 }
 

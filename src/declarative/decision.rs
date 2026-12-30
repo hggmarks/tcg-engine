@@ -6,6 +6,9 @@
 //! it ends the transition: the GameState holds a [`PendingDecision`], which holds the
 //! [`PausedResolution`], everything the engine needs to go on once the Answer comes. The types here
 //! are plain data, and they are the contract later Choices build on, so they stay minimal.
+//!
+//! A `redraw` Setup Step asks too (ADR-0092): no Resolution is paused then, and the
+//! [`PausedResolution`] holds only its source, [`EffectSource::Setup`], and the index of the step.
 
 use super::event::Event;
 use super::state::CardInstanceId;
@@ -112,7 +115,8 @@ pub struct PausedFrame {
 }
 
 /// A Resolution stopped at a Choice: where, what is still queued, what was not scanned yet, how
-/// many triggers it has taken and the names bound so far.
+/// many triggers it has taken and the names bound so far. A pause of setup has only its source and
+/// the step it is at (ADR-0092).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PausedResolution {
     /// The list that holds the Choice.

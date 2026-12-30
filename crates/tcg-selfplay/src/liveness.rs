@@ -15,8 +15,9 @@ use crate::harness::{failure, FailureKind, SelfPlayFailure};
 /// Step Cap of [`crate::self_play`]. It plays the same Game as `self_play` of the same Seed, and it
 /// checks no Invariant.
 ///
-/// A ruleset without a `turn` section has no action phase, so no Action is ever listed: a Game of
-/// one that is not over is never live, and the check is not called on one.
+/// A ruleset without a `turn` section has no action phase, so no Action but an Answer to a
+/// `redraw` of its setup is ever listed: a Game of one that is not over once setup completes is
+/// never live, and the check is not called on one.
 pub fn check_liveness(
     ruleset: &DeclarativeRuleset,
     decks: &[DeckList],

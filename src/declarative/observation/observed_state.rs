@@ -137,8 +137,8 @@ impl ObservedGameState {
     }
 }
 
-/// The decision a Resolution is paused at, as every Viewer sees it (ADR-0033): who is asked and
-/// what kind. Never the Paused Resolution.
+/// The decision a Resolution or setup is paused at, as every Viewer sees it (ADR-0033,
+/// ADR-0092): who is asked and what kind. Never the Paused Resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ObservedPendingDecision {
     pub decider: PlayerId,
@@ -239,7 +239,7 @@ fn source_card(
 }
 
 impl ObservedGameState {
-    /// The decision a Resolution is paused at; `None` when nothing is pending.
+    /// The decision a Resolution or setup is paused at; `None` when nothing is pending.
     pub fn pending_decision(&self) -> Option<&ObservedPendingDecision> {
         self.pending.as_ref()
     }

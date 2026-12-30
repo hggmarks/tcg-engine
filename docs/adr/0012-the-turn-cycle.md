@@ -1,5 +1,7 @@
 # The Turn cycle
 
+Amended by ADR-0093: a Concede ends the Game without evaluating the win conditions (marked where the clause stands).
+
 Amended by ADR-0092: when setup asks a Player, the first Turn begins in the transition of the last Answer (marked where the clause stands).
 
 Amended by ADR-0042: a Turn has one or more action phases; `end_turn` from an earlier one passes over the later ones, and `advance_phase` moves to the next (marked where each statement stands).
@@ -19,13 +21,13 @@ The instance-state name `tapped` is reserved: the `untap` primitive (and #24's `
 
 **Known gap, closed by ADR-0027** *(Amended by ADR-0027: validation now rejects all of this, and the text below says what was open until then)*. Validation did not check that the Action Phase can be left. It may list no action, or only actions without `end_turn`, and the Game then waits there forever. Nor does it check that an action ends at most one Turn: `[end_turn, end_turn]` ends two Turns in one transition, and the Player in between never gets a Main phase. An action that no phase lists loaded and was always rejected (`ActionNotInCurrentPhase`). None of this was checked because `end_turn` was the only effect.
 
-Amends ADR-0010: the Opening Position now includes the start of the first Turn when the ruleset has a turn, and `Action` and `Rejection` are no longer empty enums. Amends ADR-0011: the `active` selector now exists.
+Amends ADR-0010: the Opening Position now includes the start of the first Turn when the ruleset has a turn, and `Action` and `Rejection` are no longer empty enums. *(Amended by ADR-0092: not when setup asks a Player.)* Amends ADR-0011: the `active` selector now exists.
 
 Amended by ADR-0015: an Action also carries one Argument per Action Parameter, the rejections gain an argument count check and the card checks after the action is found to be listed in the current phase, and `actions` gains `params`, `cost` and the `move` and `set_state` effects. The known gap above is still open. *(Amended by ADR-0027: closed.)*
 
 **Status**: accepted
 
-Amended by ADR-0014: `Rejection::GameOver` is a new first check, before unknown Player, and win conditions are evaluated at the end of every transition, including these automatic steps. The `DrawFromEmptyZone` fact is what they read.
+Amended by ADR-0014: `Rejection::GameOver` is a new first check, before unknown Player, and win conditions are evaluated at the end of every transition, including these automatic steps. *(Amended by ADR-0092: but not while setup waits for a Player. Amended by ADR-0093: and not after a Concede, which ends the Game without them.)* The `DrawFromEmptyZone` fact is what they read.
 
 Amended by ADR-0016: the known gap is still open (no ticket yet) and now also includes an `end_turn` nested in an `if` effect, which the recursive effect runner executes like a top-level one. *(Amended by ADR-0027: closed, including the `end_turn` in an `if`.)*
 

@@ -168,7 +168,7 @@ impl RulesetDefinition {
     }
 
     /// The win conditions in declared order; empty when the ruleset declares none, and the Game
-    /// then never ends.
+    /// then ends only by a concession.
     pub fn win_conditions(&self) -> &[WinCondition] {
         &self.win_conditions
     }
