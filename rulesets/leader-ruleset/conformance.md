@@ -28,7 +28,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-2-2-1 | A Leader damaged with no Life card left is a defeat | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 1-2-2-2 | An empty deck is a defeat by itself, without a draw | done | [72] #191 | `zone_empty::a_player_whose_deck_reaches_0_cards_loses_in_the_transition_that_emptied_it`, `zone_empty::a_deck_emptied_by_setup_loses_at_creation`, `zone_empty::a_deck_of_1_card_does_not_lose` |
 | 1-2-3 | A Player may concede at any moment and loses at once | done | [78] #197 | `concede::a_player_may_concede_at_any_moment` |
-| 1-2-4 | No card forces, stops or replaces a concession | done | [78] #197 | `concede::a_player_may_concede_at_any_moment` |
+| 1-2-4 | No card forces, stops or replaces a concession (it holds in every state: conceding reads no card and no effect) | done | [78] #197 | `concede::a_player_may_concede_at_any_moment` |
 | 1-2-5 | A card effect may make a Player win or lose | deferred | after this phase |  |
 | 1-3-1 | Card text wins over the general rules | deferred | after this phase |  |
 | 1-3-2 | The impossible part of an instruction is skipped and the rest is carried out | deferred | [83] #202 |  |
@@ -259,7 +259,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-6-2-1 | A [Trigger] interrupts the damage | done | [77] #196 | `leader_trigger::with_double_attack_the_first_card_is_settled_before_the_second_moves`, `leader_trigger::the_second_damage_comes_even_if_the_first_trigger_kos_the_attacker` |
 | 8-6-3 | An effect woken by another one waits until that one has resolved | done | [67] #170 | `leader_main_abilities::a_phase_activate_wakes_triggers` |
 | 9-1-1 | Some rules apply by themselves when something happens | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
-| 9-1-2 | Such a rule applies at once, even in the middle of an effect | different on purpose | [72] #191 | Win Conditions are judged once, at the end of a transition (ADR-0014, ADR-0083). No card of the ruleset can tell the two apart: nothing puts a card back into a deck, and no transition can empty one Player's deck and defeat the other |
+| 9-1-2 | Such a rule applies at once, even in the middle of an effect | different on purpose | [72] #191 | Win Conditions are judged once, at the end of a transition (ADR-0014, ADR-0083). No card of the ruleset can tell the two apart: after setup, nothing puts a card back into a deck, and no transition can empty one Player's deck and defeat the other |
 | 9-2-1 | Every Player who meets a defeat condition loses at that moment, both if both do | done | [72] #191 | `zone_empty::both_decks_reaching_0_cards_in_one_transition_is_a_drawn_game`, `zone_empty::a_player_meeting_two_defeat_conditions_has_one_loss` |
 | 9-2-1-1 | Defeat by damage with no Life card | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 9-2-1-2 | Defeat by an empty deck | done | [72] #191 | `zone_empty::a_player_whose_deck_reaches_0_cards_loses_in_the_transition_that_emptied_it`, `leader_ruleset::a_player_whose_last_deck_card_is_drawn_loses_by_deck_out`, `leader_ruleset::a_player_whose_when_attacking_draw_empties_the_deck_loses_before_the_attack_resolves`, `leader_main_abilities::a_phase_activate_draw_of_the_last_deck_card_loses_by_deck_out` |

@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [77], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085, ADR-0087, ADR-0089, ADR-0091, ADR-0094): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [78], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085, ADR-0087, ADR-0089, ADR-0091, ADR-0094): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); every Character that leaves the
@@ -508,7 +508,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             when_attacking_fired_by_leader: 1919,
             when_attacking_fired_by_character: 646,
             ko_fired_after_a_battle: 74,
-            ko_fired_after_an_effect: 1023,
+            ko_fired_after_an_effect: 23,
             characters_returned_to_the_hand: 988,
             returned_characters_played_again: 175,
             characters_trashed_without_a_ko: 248,
@@ -578,8 +578,7 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             triggers_used_on_the_first_damage_of_two: 16,
             characters_played_by_a_trigger: 143,
             effects_that_waited_for_the_damage: 150,
-            // Ticket [78]: not yet measured. These two, and every count above, are measured again
-            // with the pin.
+            // Ticket [78] (ADR-0094): the counts of the mulligan, measured with the pin.
             redraws_taken: 997,
             redraws_declined: 1003,
         },

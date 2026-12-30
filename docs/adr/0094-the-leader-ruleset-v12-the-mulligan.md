@@ -1,12 +1,12 @@
 # The Leader Ruleset v12: the mulligan
 
-Amends ADR-0069 (its out-of-scope clause naming the mulligan), ADR-0087 (that the End Phases that end `turn` effects of both Players are at least 1 over the pinned Seeds) and ADR-0091 (the version, the coverage table, the longest Game, the deck-out figure, the Observation Subset figures and its out-of-scope clause naming [78]). Builds on ADR-0092 (the redraw), ADR-0093 (conceding), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [78] (#197) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
+Amends ADR-0069 (its out-of-scope clause naming the mulligan), ADR-0083 (that nothing puts a card back into a Deck, which holds after setup only), ADR-0087 (that the End Phases that end `turn` effects of both Players are at least 1 over the pinned Seeds) and ADR-0091 (the version, the coverage table, the longest Game, the deck-out figure, the Observation Subset figures and its out-of-scope clause naming [78]). Builds on ADR-0092 (the redraw), ADR-0093 (conceding), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [78] (#197) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
 **Decision.** The Leader Ruleset is v12 (`meta.version: 12`, the catalog's `ruleset_version: 12`). Its setup has `redraw: { player: each, from: deck, to: hand }` between the opening draw and the Life cards: each Player, Player 0 first, may once take a mulligan, returning the five cards to the Deck, which is shuffled, and drawing five. Player 1 decides after Player 0's choice is public, and before any Life card is dealt. Player 0 always starts. The cards and the decks do not change. A Player may concede at any moment (ADR-0093). The Conformance Table's 1-2-3, 1-2-4 and 5-2-1-6 are `done`.
 
 **Keeping changes nothing.** A Player who keeps draws nothing from the Random State, so a Game in which both keep has the hands, the Life cards and the Card Instance Ids of v11. The tests of the Leader Ruleset answer "keep" for both Players through one shared helper and keep their Seeds and expected values. The Uniform Random Policy draws once for each of the two Answers, so every Game it plays differs from v11's.
 
-**The net over v12.** `LeaderUse` gains `redraws_taken` and `redraws_declined`, each at least 1, together two for each Game. Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole):
+**The net over v12.** `LeaderUse` gains `redraws_taken` and `redraws_declined`, each at least 1, together two for each Game. What setup does raises no other count: the last Answer to the mulligan runs Turn 1's Refresh, Draw and DON!! Phases, so those three are counted right after setup and `ko_fired_after_an_effect`, which reads a move from the DON!! deck after an Answer, leaves out the Answers to the mulligan (guardrail #227). Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole):
 
 | Count | Over Seeds 0..1000 |
 |---|---|
@@ -32,7 +32,7 @@ Amends ADR-0069 (its out-of-scope clause naming the mulligan), ADR-0087 (that th
 | `when_attacking_fired_by_leader` | 1,919 |
 | `when_attacking_fired_by_character` | 646 |
 | `ko_fired_after_a_battle` | 74 |
-| `ko_fired_after_an_effect` | 1,023 |
+| `ko_fired_after_an_effect` | 23 |
 | `characters_returned_to_the_hand` | 988 |
 | `returned_characters_played_again` | 175 |
 | `characters_trashed_without_a_ko` | 248 |
@@ -103,7 +103,7 @@ The Leader Self-Play Pin, the Golden Snapshot, the two observed snapshots, the G
 
 **The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v12 `selfplay` binary measured 116.4 s of wall time at a reference of 23.1 s, **53.9 s normalised** (v11 had measured 53.9 s). The CI job `selfplay-time-budget` judges the pull request.
 
-**Conflicts, amended in place.** ADR-0069, ADR-0087 and ADR-0091 carry an `Amended by ADR-0094:` line under their titles and a marker where each statement stands. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` state v12.
+**Conflicts, amended in place.** ADR-0069, ADR-0083, ADR-0087 and ADR-0091 carry an `Amended by ADR-0094:` line under their titles and a marker where each statement stands. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` state v12.
 
 **Amended phrases.**
 - ADR-0069: "a mulligan;"

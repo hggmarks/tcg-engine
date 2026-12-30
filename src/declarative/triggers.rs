@@ -480,12 +480,19 @@ pub(super) fn asked(
     state: &GameState,
     paused: &PausedResolution,
 ) -> Result<Asked, Rejection> {
-    if let EffectSource::Setup { .. } = paused.source {
+    if let EffectSource::Setup { player } = paused.source {
         let step = usize::try_from(paused.at.choice)
             .ok()
             .and_then(|index| ruleset.definition().setup().get(index));
         return match step {
-            Some(SetupStep::Redraw { .. }) if paused.at.branches.is_empty() => Ok(Asked::Redraw),
+            Some(SetupStep::Redraw { .. })
+                if paused.at.branches.is_empty()
+                    && state
+                        .pending_decision()
+                        .is_some_and(|pending| pending.decider() == player) =>
+            {
+                Ok(Asked::Redraw)
+            }
             _ => Err(Rejection::PausedEffectMismatch),
         };
     }

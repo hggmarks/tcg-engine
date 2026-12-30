@@ -16,9 +16,10 @@ use opening::keep_opening_hands;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, CardInstanceId, DecisionKind, DeclarativeRuleset, EffectPath, EffectSource,
-    Event, GameCreation, GameCreationError, GameState, Loss, LossReason, ObservedAction,
-    ObservedAnswer, ObservedCard, ObservedEvent, PausedResolution, Rejection, TakenAction, Viewer,
+    Action, Answer, Branch, BranchKind, CardInstanceId, DecisionKind, DeclarativeRuleset,
+    EffectPath, EffectSource, Event, GameCreation, GameCreationError, GameState, Loss, LossReason,
+    ObservedAction, ObservedAnswer, ObservedCard, ObservedEvent, PausedResolution, Rejection,
+    TakenAction, Viewer,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -494,7 +495,18 @@ fn only_the_asked_player_answers_a_redraw() {
 #[test]
 fn a_setup_pause_that_is_not_at_a_redraw_is_a_paused_effect_mismatch() {
     let (ruleset, creation) = created();
-    // The same question, held at the draw step, and held as a question of another kind.
+    // The same question, held at the draw step, held as a question of another kind, held inside a
+    // nested list, and held with a source that names the Player who does not decide.
+    let in_a_branch = PausedResolution {
+        at: EffectPath {
+            branches: vec![Branch {
+                effect: 0,
+                into: BranchKind::Then,
+            }],
+            choice: REDRAW_STEP,
+        },
+        ..setup_pause(0)
+    };
     let at_the_draw = PausedResolution {
         at: EffectPath {
             branches: vec![],
@@ -505,6 +517,8 @@ fn a_setup_pause_that_is_not_at_a_redraw_is_a_paused_effect_mismatch() {
     for (kind, paused) in [
         (DecisionKind::Redraw, at_the_draw),
         (DecisionKind::Option, setup_pause(0)),
+        (DecisionKind::Redraw, in_a_branch),
+        (DecisionKind::Redraw, setup_pause(1)),
     ] {
         let mut state = creation.opening.state.clone();
         state
@@ -514,14 +528,16 @@ fn a_setup_pause_that_is_not_at_a_redraw_is_a_paused_effect_mismatch() {
             .apply(&Event::DecisionPending {
                 decider: p(0),
                 kind,
-                paused,
+                paused: paused.clone(),
             })
             .expect("a question");
+        let before = state.clone();
         assert_eq!(
             ruleset.transition(&state, &redraw(0, false)).err(),
             Some(Rejection::PausedEffectMismatch),
-            "{kind:?}"
+            "{kind:?} {paused:?}"
         );
+        assert_eq!(state, before);
     }
 }
 

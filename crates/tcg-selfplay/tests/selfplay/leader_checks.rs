@@ -7,14 +7,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameState,
+    Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameRecord, GameState,
     LastingEffect, LossReason, StackSource,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
-use tcg_selfplay::SelfPlayGame;
+use tcg_selfplay::{SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{declared, leader, leader_decks};
 use crate::opening::keep_opening_hands;
@@ -967,7 +967,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     usize::from(defeated && given_power.get(target).copied().unwrap_or(0) > 0);
             }
         }
-        if matches!(action, Action::Answer { .. }) {
+        // Not the Answers to the mulligan (guardrail #227): the last one runs Turn 1's DON!! Phase.
+        if matches!(
+            action,
+            Action::Answer {
+                answer: Answer::Card(_) | Answer::Option(_),
+                ..
+            }
+        ) {
             used.ko_fired_after_an_effect += usize::from(trace.events().iter().any(|event| {
                 matches!(event, Event::CardMoved { from, to, .. }
                     if from.as_str() == "don_deck" && to.as_str() == "cost_area")
@@ -2325,4 +2332,70 @@ pub(crate) fn leader_game_checks(
             .map(|failure| format!("seed {seed}: {failure}")),
     );
     (counts, failures)
+}
+
+/// The Game of `seed` cut right after setup, `redraws` being the two Players' Answers in seat
+/// order: the record, the creation and the two Event Traces, and no Action of Turn 1.
+fn cut_after_setup(ruleset: &DeclarativeRuleset, seed: u64, redraws: [bool; 2]) -> SelfPlayGame {
+    let decks = leader_decks(ruleset);
+    let creation = ruleset
+        .create_game(&decks, Seed(seed))
+        .expect("the Game is created");
+    let mut state = creation.opening.state.clone();
+    let mut actions = Vec::new();
+    let mut traces = Vec::new();
+    for (player, redraw) in [PlayerId(0), PlayerId(1)].into_iter().zip(redraws) {
+        let action = Action::Answer {
+            player,
+            answer: Answer::Redraw(redraw),
+        };
+        let transition = ruleset
+            .transition(&state, &action)
+            .expect("the Answer is legal");
+        actions.push(action);
+        traces.push(transition.trace);
+        state = transition.state;
+    }
+    let meta = ruleset.definition().meta();
+    let record = GameRecord::from_parts(
+        meta.id().clone(),
+        meta.version(),
+        meta.content_hash(),
+        ruleset.catalog().meta().clone(),
+        decks,
+        Seed(seed),
+        actions,
+    );
+    SelfPlayGame {
+        record,
+        creation,
+        traces,
+        state,
+        trigger_cap_rejections: TriggerCapRejections::NotMeasured,
+    }
+}
+
+/// Guardrail #227: what setup alone does raises no coverage count. The transition that takes the
+/// last Answer of the mulligan also begins Turn 1 and runs its Refresh, Draw and DON!! Phases, so
+/// right after it the redraws and those three Phases are the only counts.
+#[test]
+fn setup_alone_raises_only_the_redraw_counts_and_the_phases_of_turn_1() {
+    let ruleset = leader();
+    for seed in 0..10 {
+        for redraws in [[false, false], [false, true], [true, false], [true, true]] {
+            let game = cut_after_setup(&ruleset, seed, redraws);
+            let (used, failures) = leader_game_checks(&ruleset, seed, &game);
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+            let taken = redraws.into_iter().filter(|redraw| *redraw).count();
+            let only = LeaderUse {
+                redraws_taken: taken,
+                redraws_declined: redraws.len() - taken,
+                refresh_phases: 1,
+                draw_phases: 1,
+                don_phases: 1,
+                ..LeaderUse::default()
+            };
+            assert_eq!(used, only, "seed {seed}, {redraws:?}");
+        }
+    }
 }
