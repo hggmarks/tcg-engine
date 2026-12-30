@@ -484,13 +484,15 @@ fn the_human_seat_answers_an_attack_with_a_pass() {
     let life = count(&decision, human, "life_area");
     let hand = count(&decision, human, "hand");
 
+    // The Pass resolves the attack up to the question about the Life Card it moved (ADR-0091).
     let steps = act(&mut local, &pass_of(human));
-    let after = &steps[0];
-    assert!(passed(after, human));
-    assert!(after.state.stack().is_empty());
-    assert_eq!(count(after, human, "life_area"), life - 1);
-    assert_eq!(count(after, human, "hand"), hand + 1);
-    let taken: Vec<ObservedCard> = after
+    let asked = &steps[0];
+    assert!(passed(asked, human));
+    assert!(asked.state.stack().is_empty());
+    assert!(asks_about_a_damaged_card(asked, human));
+    assert_eq!(count(asked, human, "life_area"), life - 1);
+    assert_eq!(count(asked, human, "hand"), hand);
+    let seen: Vec<ObservedCard> = asked
         .events
         .iter()
         .filter_map(|event| match event {
@@ -500,15 +502,27 @@ fn the_human_seat_answers_an_attack_with_a_pass() {
                 from,
                 to,
                 ..
-            } if *player == human && from.as_str() == "life_area" && to.as_str() == "hand" => {
+            } if *player == human
+                && from.as_str() == "life_area"
+                && to.as_str() == "damage_area" =>
+            {
                 Some(*card)
             }
             _ => None,
         })
         .collect();
-    let [life_card] = taken.as_slice() else {
-        panic!("one Life Card comes into sight: {:?}", after.events)
+    let [life_card] = seen.as_slice() else {
+        panic!("one Life Card comes into sight: {:?}", asked.events)
     };
+
+    // Naming its Leader, the Human Seat takes the card.
+    let takes = ObservedAction::Answer {
+        player: human,
+        answer: ObservedAnswer::Card(TakenArgument::Card(leader_of(asked, human))),
+    };
+    let steps = act(&mut local, &takes);
+    let after = &steps[0];
+    assert_eq!(count(after, human, "hand"), hand + 1);
     assert!(cards_in(after, human, "hand").contains(life_card));
 }
 
@@ -744,8 +758,8 @@ fn resolves_a_banish_attack_on(step: &ObservedStep, defender: PlayerId) -> bool 
 }
 
 /// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], that a card
-/// of a Life area is named only as it goes to the Human Seat's Hand or as a [Banish] hit sends it to
-/// its owner's trash, and that a card leaves sight only as a Character of the other Player returned
+/// of a Life area is named only as it goes to the Human Seat's Damage Area or as a [Banish] hit sends
+/// it to its owner's trash, and that a card leaves sight only as a Character of the other Player returned
 /// to their Hand (ADR-0083).
 fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
     let unseen = unseen_zones(human);
@@ -763,7 +777,7 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
                     if to.as_str() == "trash" {
                         assert!(resolves_a_banish_attack_on(step, *player), "{event:?}");
                     } else {
-                        assert_eq!((*player, to.as_str()), (human, "hand"), "{event:?}");
+                        assert_eq!((*player, to.as_str()), (human, "damage_area"), "{event:?}");
                     }
                 }
             }
@@ -835,7 +849,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                             player, from, to, ..
                         } if *player == human
                             && from.as_str() == "life_area"
-                            && to.as_str() == "hand" =>
+                            && to.as_str() == "damage_area" =>
                         {
                             own_life_taken += 1;
                         }
@@ -846,7 +860,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                         }
                         ObservedEvent::UnseenCardMoved { player, from, to }
                             if *player == opponent
-                                && from.as_str() == "life_area"
+                                && from.as_str() == "damage_area"
                                 && to.as_str() == "hand" =>
                         {
                             opponents_life_taken += 1;
