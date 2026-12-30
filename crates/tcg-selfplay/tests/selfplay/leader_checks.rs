@@ -12,6 +12,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
+use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
 use tcg_selfplay::SelfPlayGame;
 
@@ -40,8 +41,8 @@ pub(crate) struct LeaderUse {
     /// Resolved attacks whose Attack Power is below the defending power (which changes nothing but
     /// the attacker's tap).
     pub(crate) failed_attacks: usize,
-    /// `CardMoved` Events from the Life area: a Life card moved by a hit, to its owner's hand or,
-    /// with [Banish], to their trash.
+    /// `CardMoved` Events from the Life area: a Life card moved by a hit, to its owner's Damage
+    /// Area or, with [Banish], to their trash.
     pub(crate) life_cards_moved: usize,
     /// `give_don` Actions onto a Leader (ticket [64], ADR-0073).
     pub(crate) don_given_to_leader: usize,
@@ -196,6 +197,25 @@ pub(crate) struct LeaderUse {
     /// Transitions (creation included) that hold a draw from an empty `life_area` and a Loss for
     /// `deck_out` at once: the only way a Game of this ruleset could be drawn, so asserted 0.
     pub(crate) transitions_with_both_defeats: usize,
+    /// `DecisionPending` Events while a Life card is in a Damage Area: the owner of a damaged card
+    /// is asked (ticket [77], ADR-0091).
+    pub(crate) trigger_questions: usize,
+    /// Those about a card with no [Trigger]: the only Answer takes it.
+    pub(crate) trigger_questions_with_one_answer: usize,
+    /// Answers that take a card with [Trigger] to the Hand.
+    pub(crate) triggers_declined: usize,
+    /// `CardMoved` Events from a Damage Area to a Trigger Area of a Character.
+    pub(crate) triggers_used_by_characters: usize,
+    /// The same of an Event card.
+    pub(crate) triggers_used_by_event_cards: usize,
+    /// [Trigger]s used on the first damage of a Battle that went on to deal a second one.
+    pub(crate) triggers_used_on_the_first_damage_of_two: usize,
+    /// `CardMoved` Events from a Trigger Area to a Character area.
+    pub(crate) characters_played_by_a_trigger: usize,
+    /// Transitions in which a Battle that damaged a Life card without [Banish] ended and effects
+    /// resolved after it (8-6-2): the Events after the attacker's `attacking` became false, the end
+    /// of the Game apart.
+    pub(crate) effects_that_waited_for_the_damage: usize,
 }
 
 impl std::ops::AddAssign for LeaderUse {
@@ -278,6 +298,15 @@ impl std::ops::AddAssign for LeaderUse {
         self.end_phases_ending_turn_effects_of_both_players +=
             other.end_phases_ending_turn_effects_of_both_players;
         self.transitions_with_both_defeats += other.transitions_with_both_defeats;
+        self.trigger_questions += other.trigger_questions;
+        self.trigger_questions_with_one_answer += other.trigger_questions_with_one_answer;
+        self.triggers_declined += other.triggers_declined;
+        self.triggers_used_by_characters += other.triggers_used_by_characters;
+        self.triggers_used_by_event_cards += other.triggers_used_by_event_cards;
+        self.triggers_used_on_the_first_damage_of_two +=
+            other.triggers_used_on_the_first_damage_of_two;
+        self.characters_played_by_a_trigger += other.characters_played_by_a_trigger;
+        self.effects_that_waited_for_the_damage += other.effects_that_waited_for_the_damage;
     }
 }
 
@@ -312,11 +341,14 @@ fn owners_of(game: &SelfPlayGame) -> BTreeMap<CardInstanceId, PlayerId> {
         .collect()
 }
 
-/// What a hit on a Leader must do (ADR-0085), judged from the Life cards its defender had before the
-/// Pass that resolves it and from that Pass's Events: it moves as many Life cards as its damage (2
-/// with [Double Attack], 1 without) or as there were, if fewer, each to the trash with [Banish] and
-/// to the hand without, and it draws from the empty Life area exactly when there was none. Each move
-/// and draw is the defender's. `None` when the Events do that.
+/// What a hit on a Leader must do (ADR-0085, ADR-0091), judged from the Life cards its defender had
+/// before the Pass that resolves it and from the Events of the whole hit, that Pass and the Answers
+/// up to the end of the Battle: it moves as many Life cards as its damage (2 with [Double Attack], 1
+/// without) or as there were, if fewer, each to the trash with [Banish] and to the Damage Area
+/// without, and it draws from the empty Life area exactly when there was none. Each move and draw is
+/// the defender's. A card in the Damage Area goes to the Hand or to the Trigger Area, and from there
+/// somewhere else, before the next one moves; only a Game that ends leaves the last one. `None` when
+/// the Events do that.
 fn hit_failure(
     defender: PlayerId,
     life_before: usize,
@@ -325,7 +357,7 @@ fn hit_failure(
     events: &[Event],
 ) -> Option<String> {
     let damage = if double_attack { 2 } else { 1 };
-    let destination = if banish { "trash" } else { "hand" };
+    let destination = if banish { "trash" } else { "damage_area" };
     // Each Life card that moved, by its Player and the zone it went to.
     let moved: Vec<(PlayerId, &str)> = events
         .iter()
@@ -348,60 +380,158 @@ fn hit_failure(
         .collect();
     let expected = vec![(defender, destination); life_before.min(damage)];
     let expected_draws = vec![defender; usize::from(life_before == 0)];
-    (moved != expected || empty_draws != expected_draws).then(|| {
-        format!(
+    if moved != expected || empty_draws != expected_draws {
+        return Some(format!(
             "a hit on {life_before} Life cards of {defender:?} moved {moved:?} with empty draws of \
              {empty_draws:?}, not {expected:?} with {expected_draws:?}"
-        )
-    })
+        ));
+    }
+    // The card a damage set aside and that is not settled yet.
+    let mut set_aside = None;
+    for event in events {
+        let Event::CardMoved { card, from, to, .. } = event else {
+            continue;
+        };
+        if from.as_str() == "life_area" {
+            if let Some(unsettled) = set_aside {
+                return Some(format!(
+                    "a damage comes before {unsettled:?}, the card of the one before, is settled"
+                ));
+            }
+            set_aside = (to.as_str() == "damage_area").then_some(*card);
+        } else if set_aside == Some(*card) {
+            match (from.as_str(), to.as_str()) {
+                ("damage_area", "trigger_area") => {}
+                ("damage_area", "hand") | ("trigger_area", _) => set_aside = None,
+                (from, to) => {
+                    return Some(format!(
+                        "{card:?} is set aside and moves from {from} to {to}"
+                    ));
+                }
+            }
+        }
+    }
+    let over = events
+        .iter()
+        .any(|event| matches!(event, Event::GameEnded { .. }));
+    set_aside
+        .filter(|_| !over)
+        .map(|card| format!("the hit ends with {card:?} set aside and the Game going on"))
 }
 
 #[test]
 fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
-    use tcg_engine::ruleset_definition::ZoneId;
+    use tcg_engine::ruleset_definition::{WinConditionId, ZoneId};
     let zone = |id: &str| ZoneId::new(id);
     let (defender, attacker) = (PlayerId(1), PlayerId(0));
-    let life_of = |player: PlayerId, to: &str| Event::CardMoved {
-        card: CardInstanceId(1),
+    let step = |card: u32, player: PlayerId, from: &str, to: &str| Event::CardMoved {
+        card: CardInstanceId(card),
         player,
-        from: zone("life_area"),
+        from: zone(from),
         to: zone(to),
     };
+    let set = |card| step(card, defender, "life_area", "damage_area");
+    let taken = |card| step(card, defender, "damage_area", "hand");
+    let shown = |card| step(card, defender, "damage_area", "trigger_area");
+    let spent = |card| step(card, defender, "trigger_area", "trash");
+    let played = |card| step(card, defender, "trigger_area", "character_area");
+    let banished = |card| step(card, defender, "life_area", "trash");
     let empty_of = |player: PlayerId| Event::DrawFromEmptyZone {
         player,
         zone: zone("life_area"),
     };
     let empty = empty_of(defender);
-    let (hand, trash) = (life_of(defender, "hand"), life_of(defender, "trash"));
+    let over = Event::GameEnded {
+        losses: vec![tcg_engine::declarative::Loss {
+            player: defender,
+            reason: WinConditionId::new("deck_out"),
+        }],
+    };
 
-    // (Life cards before, [Double Attack], [Banish], the Events of the Pass, whether they hold).
+    // (Life cards before, [Double Attack], [Banish], the Events of the hit, whether they hold).
     let cases = [
-        (3, false, false, vec![hand.clone()], true),
-        (3, true, false, vec![hand.clone(), hand.clone()], true),
-        (1, true, false, vec![hand.clone()], true),
-        (2, true, true, vec![trash.clone(), trash.clone()], true),
-        (0, true, true, vec![empty.clone()], true),
-        // One damage short, one too many, and none.
-        (2, true, false, vec![hand.clone()], false),
-        (3, false, false, vec![hand.clone(), hand.clone()], false),
-        (1, false, false, vec![], false),
-        // The wrong zone, for each keyword and for one of two cards.
-        (3, false, true, vec![hand.clone()], false),
-        (3, false, false, vec![trash.clone()], false),
-        (3, true, true, vec![trash, hand.clone()], false),
-        // The attacker's own Life card, alone or as the second, and an empty draw of the attacker.
-        (3, false, false, vec![life_of(attacker, "hand")], false),
+        (3, false, false, vec![set(1), taken(1)], true),
         (
             3,
             true,
             false,
-            vec![hand.clone(), life_of(attacker, "hand")],
+            vec![set(1), taken(1), set(2), taken(2)],
+            true,
+        ),
+        (3, false, false, vec![set(1), shown(1), spent(1)], true),
+        (3, false, false, vec![set(1), shown(1), played(1)], true),
+        (1, true, false, vec![set(1), taken(1)], true),
+        (2, true, true, vec![banished(1), banished(2)], true),
+        (0, true, true, vec![empty.clone()], true),
+        (
+            3,
+            true,
+            false,
+            vec![set(1), taken(1), set(2), over.clone()],
+            true,
+        ),
+        // One damage short, one too many, and none.
+        (2, true, false, vec![set(1), taken(1)], false),
+        (
+            3,
+            false,
+            false,
+            vec![set(1), taken(1), set(2), taken(2)],
+            false,
+        ),
+        (1, false, false, vec![], false),
+        // The wrong zone, for each keyword and for one of two cards.
+        (3, false, true, vec![set(1), taken(1)], false),
+        (3, false, false, vec![banished(1)], false),
+        (3, true, true, vec![banished(1), set(2), taken(2)], false),
+        (
+            3,
+            false,
+            false,
+            vec![step(1, defender, "life_area", "hand")],
+            false,
+        ),
+        // The attacker's own Life card, alone or as the second, and an empty draw of the attacker.
+        (
+            3,
+            false,
+            false,
+            vec![step(1, attacker, "life_area", "damage_area")],
+            false,
+        ),
+        (
+            3,
+            true,
+            false,
+            vec![
+                set(1),
+                taken(1),
+                step(2, attacker, "life_area", "damage_area"),
+            ],
             false,
         ),
         (0, false, false, vec![empty_of(attacker)], false),
+        // A card that is not settled: before the second damage, at the end, and one that leaves the
+        // Damage Area for another zone.
+        (
+            3,
+            true,
+            false,
+            vec![set(1), set(2), taken(1), taken(2)],
+            false,
+        ),
+        (3, false, false, vec![set(1)], false),
+        (3, false, false, vec![set(1), shown(1)], false),
+        (
+            3,
+            false,
+            false,
+            vec![set(1), step(1, defender, "damage_area", "trash")],
+            false,
+        ),
         // A second damage that draws from the empty Life area, a lost hit that draws nothing and
         // a loss judged twice.
-        (1, true, false, vec![hand, empty.clone()], false),
+        (1, true, false, vec![set(1), taken(1), empty.clone()], false),
         (0, false, false, vec![], false),
         (0, true, false, vec![empty.clone(), empty], false),
     ];
@@ -413,6 +543,42 @@ fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
             "{life} Life cards, {double_attack}, {banish}, {events:?}: {failure:?}"
         );
     }
+}
+
+/// A hit on a Leader that is not judged yet: the Battle goes on over the Answers.
+struct Hit {
+    defender: PlayerId,
+    life_before: usize,
+    double_attack: bool,
+    banish: bool,
+    events: Vec<Event>,
+    /// The step of the Pass that resolved the attack.
+    step: usize,
+}
+
+impl Hit {
+    fn failure(&self, game: &SelfPlayGame) -> Option<String> {
+        hit_failure(
+            self.defender,
+            self.life_before,
+            self.double_attack,
+            self.banish,
+            &self.events,
+        )
+        .map(|failure| {
+            format!(
+                "seed {:?}, step {}: {failure}",
+                game.record.seed(),
+                self.step
+            )
+        })
+    }
+}
+
+/// Whether `event` ends a Battle: the attacker's `attacking` becomes false.
+fn ends_the_battle(event: &Event) -> bool {
+    matches!(event, Event::PlayerStateChanged { state, value, .. }
+        if state.as_str() == "attacking" && *value == FieldValue::Bool(false))
 }
 
 /// What the Lasting Effects of `lasting` add to the power of `card`.
@@ -577,6 +743,13 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
     let is_unblockable = |card: &CardInstanceId| definitions[card].as_str() == "mist_adder";
     // Whether the current Battle is that of an [Unblockable] attacker.
     let mut unblockable_battle = false;
+    // The hit being dealt, and what the current Battle's damage did so far: the cards it set aside,
+    // and whether a [Trigger] was used on the first of them.
+    let mut hit: Option<Hit> = None;
+    let mut damages = 0usize;
+    let mut used_on_the_first_damage = false;
+    // The card the pending question about a damaged Life card names.
+    let mut asked_about: Option<CardInstanceId> = None;
     for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
         let answering = match action {
             Action::Answer {
@@ -591,7 +764,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 .is_some_and(|(asking, _)| asking.as_str() == id)
         };
         if let Some((_, chosen)) = &answering {
-            let kos = answering_as("ash_viper") || answering_as("ember_volley");
+            let kos = answering_as("ash_viper")
+                || answering_as("ember_volley")
+                || answering_as("reef_lancer");
             used.kos_prevented += usize::from(kos && prohibited(chosen, "be_koed", &lasting));
             used.event_card_kos += usize::from(
                 answering_as("ember_volley")
@@ -726,7 +901,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     game.record.seed()
                 );
                 // A hit on a Leader deals its damage (ADR-0085), judged against the Life cards the
-                // defender had before this Pass.
+                // defender had before this Pass, over every transition up to the end of the Battle.
                 if target_leader && total_power >= defending_power {
                     let life_before = zones
                         .iter()
@@ -736,18 +911,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                         .count();
                     let (double_attack, banish) =
                         (has(attacker, "double_attack"), has(attacker, "banish"));
-                    failures.extend(
-                        hit_failure(
-                            owners[target],
-                            life_before,
-                            double_attack,
-                            banish,
-                            trace.events(),
-                        )
-                        .map(|failure| {
-                            format!("seed {:?}, step {step}: {failure}", game.record.seed())
-                        }),
-                    );
+                    hit = Some(Hit {
+                        defender: owners[target],
+                        life_before,
+                        double_attack,
+                        banish,
+                        events: Vec::new(),
+                        step,
+                    });
                     used.double_attack_hits_on_two_or_more_life_cards +=
                         usize::from(double_attack && life_before >= 2);
                     used.double_attack_hits_on_exactly_one_life_card +=
@@ -959,10 +1130,71 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 _ => {}
             }
         }
+        if let Some(mut open) = hit.take() {
+            open.events.extend(trace.events().iter().cloned());
+            let over = trace
+                .events()
+                .iter()
+                .any(|event| ends_the_battle(event) || matches!(event, Event::GameEnded { .. }));
+            if over {
+                failures.extend(open.failure(game));
+            } else {
+                hit = Some(open);
+            }
+        }
+        // Effects that resolve after a Battle that set a Life card aside waited for its damage.
+        let mut waiting_for_the_battle = false;
+        let mut waited = false;
         let mut turn_effects_ended_of: BTreeSet<PlayerId> = BTreeSet::new();
         for event in trace.events() {
+            waited |= waiting_for_the_battle && !matches!(event, Event::GameEnded { .. });
+            waiting_for_the_battle |= damages > 0 && ends_the_battle(event);
             match event {
-                Event::CardMoved { card, to, .. } => {
+                Event::ItemResolved { item } if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") =>
+                {
+                    damages = 0;
+                    used_on_the_first_damage = false;
+                }
+                Event::DecisionPending { .. } => {
+                    asked_about = zones
+                        .iter()
+                        .find(|(_, zone)| zone.as_str() == "damage_area")
+                        .map(|(card, _)| *card);
+                    if let Some(card) = &asked_about {
+                        used.trigger_questions += 1;
+                        used.trigger_questions_with_one_answer +=
+                            usize::from(!has(card, "trigger"));
+                    }
+                }
+                Event::DecisionAnswered {
+                    answer: Answer::Card(chosen),
+                    ..
+                } => {
+                    if let Some(card) = asked_about.take() {
+                        used.triggers_declined +=
+                            usize::from(*chosen != card && has(&card, "trigger"));
+                    }
+                }
+                Event::CardMoved { card, from, to, .. } => {
+                    match (from.as_str(), to.as_str()) {
+                        ("life_area", "damage_area") => {
+                            damages += 1;
+                            used.triggers_used_on_the_first_damage_of_two +=
+                                usize::from(damages == 2 && used_on_the_first_damage);
+                        }
+                        ("damage_area", "trigger_area") => {
+                            match card_type(card) {
+                                "character" => used.triggers_used_by_characters += 1,
+                                "event_card" => used.triggers_used_by_event_cards += 1,
+                                other => panic!("{card:?} is a `{other}` with a [Trigger]"),
+                            }
+                            used_on_the_first_damage |= damages == 1;
+                        }
+                        ("trigger_area", "character_area") => {
+                            used.characters_played_by_a_trigger += 1;
+                        }
+                        _ => {}
+                    }
                     zones.insert(*card, to.as_str().to_string());
                     lasting.retain(|effect| effect.card != *card);
                 }
@@ -1039,6 +1271,7 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 _ => {}
             }
         }
+        used.effects_that_waited_for_the_damage += usize::from(waited);
         used.end_phases_ending_turn_effects_of_both_players +=
             usize::from(turn_effects_ended_of.len() == 2);
         // The cards the Refresh Phase of this `pass_turn` left rested.
@@ -1058,19 +1291,34 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
             .iter()
             .any(|event| matches!(event, Event::DecisionPending { .. }))
         {
-            asker = declared(action).and_then(|(_, id, arguments)| {
-                match (id.as_str(), arguments.first()) {
-                    (
-                        "play_character"
-                        | "replace_character"
-                        | "use_event_card"
-                        | "counter_with_event_card",
-                        Some(tcg_engine::declarative::Argument::Card(card)),
-                    ) => Some(definitions[card].clone()),
-                    _ => None,
-                }
-            });
+            let set_aside = |area: &str| {
+                zones
+                    .iter()
+                    .find(|(_, zone)| zone.as_str() == area)
+                    .map(|(card, _)| definitions[card].clone())
+            };
+            // The card of a Choice inside a [Trigger] is in the Trigger Area; the question about a
+            // damaged card asks for none.
+            asker = match (set_aside("trigger_area"), set_aside("damage_area")) {
+                (Some(using), _) => Some(using),
+                (None, Some(_)) => None,
+                (None, None) => declared(action).and_then(|(_, id, arguments)| {
+                    match (id.as_str(), arguments.first()) {
+                        (
+                            "play_character"
+                            | "replace_character"
+                            | "use_event_card"
+                            | "counter_with_event_card",
+                            Some(tcg_engine::declarative::Argument::Card(card)),
+                        ) => Some(definitions[card].clone()),
+                        _ => None,
+                    }
+                }),
+            };
         }
+    }
+    if let Some(open) = hit {
+        failures.extend(open.failure(game));
     }
     if let Some(outcome) = game.state.outcome() {
         if let [loss] = outcome.losses() {
@@ -1086,8 +1334,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
 
 /// The Characters that are K.O.'d in one transition, read from its Events and not from their
 /// `knocked_out`: the target of the attack it resolves, if it moved to the trash, and, in an Answer,
-/// a Character of the other Player that moved to the trash (`ash_viper` and `ember_volley` choose an
-/// opponent's, and `pyre_keeper`, which is no K.O., its controller's own).
+/// a Character of the other Player that moved to the trash (`ash_viper`, `ember_volley` and
+/// `reef_lancer` choose an opponent's, and `pyre_keeper` and the Character limit, which are no K.O.,
+/// their controller's own).
 fn knocked_out_in(
     action: &Action,
     events: &[Event],
@@ -1259,8 +1508,16 @@ fn area_limit_failure(state: &tcg_engine::declarative::GameState) -> Option<Stri
     None
 }
 
-/// The zones an Event card may be in (ADR-0089): it is used from the Hand and never in play.
-const EVENT_CARD_ZONES: [&str; 4] = ["deck", "hand", "life_area", "trash"];
+/// The zones an Event card may be in (ADR-0089, ADR-0091): it is used from the Hand and never in
+/// play, and as a Life card it passes through the Damage Area and the Trigger Area.
+const EVENT_CARD_ZONES: [&str; 6] = [
+    "deck",
+    "hand",
+    "life_area",
+    "trash",
+    "damage_area",
+    "trigger_area",
+];
 
 /// The Invariant of Event cards over one GameState: each is in one of `EVENT_CARD_ZONES`. The zones
 /// are walked as the GameState holds them, so a zone the ruleset adds is judged too. `None` when it
@@ -1292,14 +1549,79 @@ fn event_card_zone_failure(ruleset: &DeclarativeRuleset, state: &GameState) -> O
     None
 }
 
-/// The Invariant of a Battle between two transitions (ADR-0089): with an empty Stack and the Game not
-/// over, no Battle goes on, so both Players' `attacking` and `block_step_over` are false. It holds
-/// after an attack that resolved and after one that Fizzled. `None` when it holds.
+/// The zones a hit sets its Life card aside in (ADR-0091).
+const SET_ASIDE_ZONES: [&str; 2] = ["damage_area", "trigger_area"];
+
+/// The cards in the Damage Areas and the Trigger Areas, each with its Player, or the first zone that
+/// is missing.
+fn set_aside_cards(state: &GameState) -> Result<Vec<(PlayerId, CardInstanceId)>, String> {
+    let mut held = Vec::new();
+    for &player in state.player_order().players() {
+        for area in SET_ASIDE_ZONES {
+            let Some(cards) =
+                state.zone(player, &tcg_engine::ruleset_definition::ZoneId::new(area))
+            else {
+                return Err(format!("Player {}: there is no zone `{area}`", player.0));
+            };
+            held.extend(cards.iter().map(|&card| (player, card)));
+        }
+    }
+    Ok(held)
+}
+
+/// The defender of the hit that waits for an Answer: the Player whose card is set aside while a
+/// decision is pending.
+fn defender_of_a_hit_in_progress(state: &GameState) -> Option<PlayerId> {
+    state.pending_decision()?;
+    set_aside_cards(state)
+        .ok()?
+        .first()
+        .map(|&(player, _)| player)
+}
+
+/// The Invariant of the set-aside zones between two transitions (ADR-0091): at most one card is set
+/// aside, and none when no decision is pending, unless the Game is over. `None` when it holds.
+fn set_aside_failure(state: &GameState) -> Option<String> {
+    let held = match set_aside_cards(state) {
+        Ok(held) => held,
+        Err(missing) => return Some(missing),
+    };
+    if state.outcome().is_some() {
+        return None;
+    }
+    let most = usize::from(state.pending_decision().is_some());
+    (held.len() > most).then(|| {
+        format!(
+            "{held:?} are set aside with {:?} pending",
+            state.pending_decision().map(|pending| pending.kind())
+        )
+    })
+}
+
+/// The Invariant of a Battle between two transitions (ADR-0089, ADR-0091): with an empty Stack, the
+/// Game not over and no hit waiting for an Answer, no Battle goes on, so both Players' `attacking`
+/// and `block_step_over` are false. While a hit waits, the attacker, the Player other than the
+/// defender, is `attacking` still. It holds after an attack that resolved and after one that
+/// Fizzled. `None` when it holds.
 fn battle_rest_failure(state: &GameState) -> Option<String> {
     if !state.stack().is_empty() || state.outcome().is_some() {
         return None;
     }
+    let defender = defender_of_a_hit_in_progress(state);
     for &player in state.player_order().players() {
+        if defender.is_some_and(|defender| defender != player) {
+            let attacking = state.player_state_value(
+                player,
+                &tcg_engine::ruleset_definition::PlayerStateId::new("attacking"),
+            );
+            if attacking != Some(&FieldValue::Bool(true)) {
+                return Some(format!(
+                    "Player {}: `attacking` is {attacking:?} while its hit waits for an Answer",
+                    player.0
+                ));
+            }
+            continue;
+        }
         for name in ["attacking", "block_step_over"] {
             let value = state.player_state_value(
                 player,
@@ -1316,17 +1638,19 @@ fn battle_rest_failure(state: &GameState) -> Option<String> {
     None
 }
 
-/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure` and
+/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure`, `set_aside_failure` and
 /// `event_card_zone_failure` over the GameStates of one Game, in one walk: the Empty GameState with
 /// the Events applied one by one. The area limits are judged after each `CardMoved` into a limited
 /// area, the only way a count grows, and at the end; the Event card zones after each `CardMoved` into
 /// another zone than theirs, the only way one gets there, and at the end; the Lasting Effects and the
-/// Battle after the creation and after every Action. Each Invariant gives its first failure.
+/// Battle and the set-aside zones after the creation and after every Action. Each Invariant gives its
+/// first failure.
 fn state_walk_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
     let mut state = game.creation.empty.clone();
     let mut area = None;
     let mut lasting = None;
     let mut battle = None;
+    let mut set_aside = None;
     let mut event_cards = None;
     let traces = std::iter::once(game.creation.opening.trace.events())
         .chain(game.traces.iter().map(|trace| trace.events()));
@@ -1348,11 +1672,13 @@ fn state_walk_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec
         }
         lasting = lasting.or_else(|| lasting_effect_failure(&state));
         battle = battle.or_else(|| battle_rest_failure(&state));
+        set_aside = set_aside.or_else(|| set_aside_failure(&state));
     }
     area.or_else(|| area_limit_failure(&state))
         .into_iter()
         .chain(lasting)
         .chain(battle)
+        .chain(set_aside)
         .chain(event_cards.or_else(|| event_card_zone_failure(ruleset, &state)))
         .collect()
 }
@@ -1493,7 +1819,8 @@ fn given_don_failure(
 /// the final GameState. The one exception is a Game that ended in an `attack` itself, by the
 /// attacker's [When Attacking] draw of their last deck card: the last Action is that `attack` and
 /// the only Loss is the attacker's `deck_out`. That attack never resolves, so the attacker's
-/// `attacking` stays true. `None` when it holds.
+/// `attacking` stays true. So does it in a Game that ended while a card was set aside, by the
+/// defender's `deck_out` (ADR-0091): the attack's last effects never ran. `None` when it holds.
 fn battle_failure(
     last: Option<&Action>,
     state: &tcg_engine::declarative::GameState,
@@ -1514,6 +1841,24 @@ fn battle_failure(
                 matches!(outcome.losses(), [loss]
                     if loss.player == player && loss.reason.as_str() == "deck_out")
             })
+        })
+        .or_else(|| {
+            let defender = set_aside_cards(state).ok()?.first()?.0;
+            state
+                .outcome()
+                .is_some_and(|outcome| {
+                    matches!(outcome.losses(), [loss]
+                        if loss.player == defender && loss.reason.as_str() == "deck_out")
+                })
+                .then(|| {
+                    state
+                        .player_order()
+                        .players()
+                        .iter()
+                        .copied()
+                        .find(|&player| player != defender)
+                })
+                .flatten()
         });
     for &player in state.player_order().players() {
         let rest = (read(player, "attacking"), read(player, "block_step_over"));
@@ -1533,7 +1878,7 @@ fn battle_failure(
 
 /// The Invariant of Lasting Effects (ADR-0086, ADR-0087) over one GameState: each effect is on a
 /// card of a Leader or Character area; one that lasts a battle is there only while the Stack holds
-/// an attack, or after the Game is over; one that lasts a Turn, only in the Turn it began; and one
+/// an attack, a hit waits for an Answer, or after the Game is over; one that lasts a Turn, only in the Turn it began; and one
 /// that lasts until a later Turn, not past its end. `None` when it holds.
 fn lasting_effect_failure(state: &GameState) -> Option<String> {
     let players = state.player_order().players();
@@ -1541,7 +1886,8 @@ fn lasting_effect_failure(state: &GameState) -> Option<String> {
     let attacking = state
         .stack()
         .iter()
-        .any(|item| matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"));
+        .any(|item| matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"))
+        || defender_of_a_hit_in_progress(state).is_some();
     for effect in state.lasting_effects() {
         let in_play = state
             .zone_of(effect.card)
@@ -1658,6 +2004,125 @@ fn battle_rest_failure_names_a_battle_left_set_with_an_empty_stack() {
     }
 }
 
+/// A GameState in which seat 0's attack on seat 1's Leader waits for seat 1's Answer about its
+/// damaged Life card, with a battle effect on the attacker: reached by play from an arranged one.
+fn a_state_with_a_question(ruleset: &DeclarativeRuleset) -> GameState {
+    let creation = ruleset
+        .create_game(&leader_decks(ruleset), Seed(1))
+        .expect("the decks create a game");
+    let mut state = creation.opening.state;
+    let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
+    let player = PlayerId(0);
+    let attacker = state
+        .cards()
+        .iter()
+        .find(|card| card.owner() == player && card.definition().as_str() == "harbor_crane")
+        .expect("deck A holds a `harbor_crane`")
+        .id();
+    let from = state
+        .zone_of(attacker)
+        .expect("the card is in a zone")
+        .clone();
+    let target = state
+        .zone(PlayerId(1), &zone("leader_area"))
+        .expect("the Leader area exists")[0];
+    for event in [
+        Event::CardMoved {
+            card: attacker,
+            player,
+            from,
+            to: zone("character_area"),
+        },
+        Event::PlayerStateChanged {
+            player,
+            state: tcg_engine::ruleset_definition::PlayerStateId::new("first_turn_over"),
+            value: FieldValue::Bool(true),
+        },
+        Event::LastingEffectBegan {
+            effect: LastingEffect {
+                card: attacker,
+                controller: player,
+                duration: tcg_engine::ruleset_definition::DurationId::new("battle"),
+                change: ActiveChange::Modify {
+                    field: FieldName::new("power"),
+                    amount: 1,
+                },
+                turn: tcg_engine::turn::TurnNumber::new(1).expect("a Turn Number"),
+            },
+        },
+    ] {
+        state.apply(&event).expect("the arranged Event is accepted");
+    }
+    for action in [
+        Action::Declared {
+            player,
+            action: tcg_engine::ruleset_definition::ActionId::new("attack"),
+            arguments: vec![
+                tcg_engine::declarative::Argument::Card(attacker),
+                tcg_engine::declarative::Argument::Card(target),
+            ],
+        },
+        Action::Pass {
+            player: PlayerId(1),
+        },
+    ] {
+        state = ruleset
+            .transition(&state, &action)
+            .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"))
+            .state;
+    }
+    assert!(state.pending_decision().is_some(), "the owner is asked");
+    state
+}
+
+#[test]
+fn a_hit_waiting_for_an_answer_keeps_its_battle() {
+    let state = a_state_with_a_question(&leader());
+    assert!(state.stack().is_empty(), "the attack has resolved");
+    assert_eq!(set_aside_failure(&state), None);
+    assert_eq!(battle_rest_failure(&state), None);
+    assert_eq!(lasting_effect_failure(&state), None);
+}
+
+#[test]
+fn set_aside_failure_names_a_card_left_set_aside_with_nothing_pending() {
+    let ruleset = leader();
+    let creation = ruleset
+        .create_game(&leader_decks(&ruleset), Seed(1))
+        .expect("the decks create a game");
+    let opening = creation.opening.state;
+    let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
+    let player = PlayerId(0);
+    let card = *opening
+        .zone(player, &zone("deck"))
+        .expect("the deck exists")
+        .last()
+        .expect("the deck holds a card");
+
+    assert_eq!(set_aside_failure(&opening), None);
+    for area in SET_ASIDE_ZONES {
+        let mut state = opening.clone();
+        state
+            .apply(&Event::CardMoved {
+                card,
+                player,
+                from: zone("deck"),
+                to: zone(area),
+            })
+            .expect("the arranged Event is accepted");
+        assert!(set_aside_failure(&state).is_some(), "a card in `{area}`");
+        state
+            .apply(&Event::GameEnded {
+                losses: vec![tcg_engine::declarative::Loss {
+                    player,
+                    reason: tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                }],
+            })
+            .expect("the arranged Event is accepted");
+        assert_eq!(set_aside_failure(&state), None, "the Game is over");
+    }
+}
+
 #[test]
 fn event_card_zone_failure_names_an_event_card_in_play() {
     let ruleset = leader();
@@ -1696,7 +2161,15 @@ fn event_card_zone_failure_names_an_event_card_in_play() {
                 })
                 .expect("the arranged Event is accepted");
         }
-        let may_hold = ["deck", "hand", "life_area", "trash"].contains(&zone.id().as_str());
+        let may_hold = [
+            "deck",
+            "hand",
+            "life_area",
+            "trash",
+            "damage_area",
+            "trigger_area",
+        ]
+        .contains(&zone.id().as_str());
         assert_eq!(
             event_card_zone_failure(&ruleset, &state).is_none(),
             may_hold,
@@ -1709,7 +2182,7 @@ fn event_card_zone_failure_names_an_event_card_in_play() {
             refused += 1;
         }
     }
-    assert_eq!(allowed, 4, "each zone an Event card may be in is declared");
+    assert_eq!(allowed, 6, "each zone an Event card may be in is declared");
     assert!(refused >= 1, "some zone is refused");
 }
 

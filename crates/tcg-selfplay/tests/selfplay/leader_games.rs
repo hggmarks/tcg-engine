@@ -420,6 +420,33 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             used.battles_ended_by_a_leaving_target,
         ),
         ("fizzled_attacks", used.fizzled_attacks),
+        // Ticket [77] (ADR-0091): [Trigger].
+        ("trigger_questions", used.trigger_questions),
+        (
+            "trigger_questions_with_one_answer",
+            used.trigger_questions_with_one_answer,
+        ),
+        ("triggers_declined", used.triggers_declined),
+        (
+            "triggers_used_by_characters",
+            used.triggers_used_by_characters,
+        ),
+        (
+            "triggers_used_by_event_cards",
+            used.triggers_used_by_event_cards,
+        ),
+        (
+            "triggers_used_on_the_first_damage_of_two",
+            used.triggers_used_on_the_first_damage_of_two,
+        ),
+        (
+            "characters_played_by_a_trigger",
+            used.characters_played_by_a_trigger,
+        ),
+        (
+            "effects_that_waited_for_the_damage",
+            used.effects_that_waited_for_the_damage,
+        ),
     ] {
         assert!(
             count >= 1,
@@ -528,6 +555,15 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             untaps_prevented: 27,
             end_phases_ending_turn_effects_of_both_players: 3,
             transitions_with_both_defeats: 0,
+            // Ticket [77] (ADR-0091): the counts of [Trigger], measured with the pin.
+            trigger_questions: 0,
+            trigger_questions_with_one_answer: 0,
+            triggers_declined: 0,
+            triggers_used_by_characters: 0,
+            triggers_used_by_event_cards: 0,
+            triggers_used_on_the_first_damage_of_two: 0,
+            characters_played_by_a_trigger: 0,
+            effects_that_waited_for_the_damage: 0,
         },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0089's table"
     );

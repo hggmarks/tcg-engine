@@ -4,7 +4,7 @@
 //!
 //! `windows` is a top-level list `{ id, opened_by, actions }`. An action named in `opened_by` is
 //! pushed when taken outside a window, and every action taken in an open window is pushed; a pushed
-//! action keeps its card params public, ends no Turn and asks no Choice.
+//! action keeps its card params public and ends no Turn. It may ask a Choice (ADR-0090).
 
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
@@ -415,26 +415,13 @@ fn a_pushed_alternative_in_a_non_public_zone_is_rejected_at_its_one_of_position(
 }
 
 #[test]
-fn a_choice_in_a_pushed_action_is_rejected() {
+fn a_choice_in_a_pushed_action_loads() {
     let yaml = edit(
         RESPONSE_RULESET,
         "      - move: { card: { ref: card }, to: holding }\n    effects:\n",
         "      - move: { card: { ref: card }, to: holding }\n    effects:\n      - choose_one: { decider: controller, options: [ [], [] ] }\n",
     );
-    let error = definition_error(&yaml);
-    assert_eq!(
-        error.kind,
-        DefinitionErrorKind::ChoiceOutsideTriggeredEffect
-    );
-    assert_eq!(
-        error.path,
-        path()
-            .key("actions")
-            .id("fast_play")
-            .key("effects")
-            .index(0)
-            .key("choose_one")
-    );
+    load_ruleset_definition(&yaml).expect("a Choice in a pushed action's `effects` loads");
 }
 
 #[test]

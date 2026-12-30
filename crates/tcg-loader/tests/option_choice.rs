@@ -25,8 +25,7 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DefinitionError, DefinitionErrorKind, FieldValue, PhaseId, StateName, WinConditionId,
-    ZoneId,
+    ActionId, DefinitionErrorKind, FieldValue, PhaseId, StateName, WinConditionId, ZoneId,
 };
 use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, parse_card_catalog_draft,
@@ -1189,13 +1188,6 @@ fn edit(text: &str, from: &str, to: &str) -> String {
     text.replace(from, to)
 }
 
-fn definition_error(yaml: &str) -> DefinitionError {
-    match load_ruleset_definition(yaml) {
-        Err(LoadError::Definition(error)) => error,
-        other => panic!("expected a definition error, got {other:?}"),
-    }
-}
-
 fn yaml_error(yaml: &str) -> YamlError {
     match load_ruleset_definition(yaml) {
         Err(LoadError::Yaml(error)) => error,
@@ -1206,48 +1198,21 @@ fn yaml_error(yaml: &str) -> YamlError {
 const CHOOSE_NOTHING: &str = "{ choose_one: { decider: controller, options: [ [], [] ] } }";
 
 #[test]
-fn a_choice_in_a_ruleset_action_is_a_load_error() {
-    // Directly among the effects of an action.
-    let yaml = edit(
-        EFFECTS_RULESET,
-        "    effects: [ { end_turn: {} } ]",
-        &format!("    effects: [ {CHOOSE_NOTHING}, {{ end_turn: {{}} }} ]"),
-    );
-    assert_eq!(
-        definition_error(&yaml),
-        DefinitionError {
-            path: path_of()
-                .key("actions")
-                .id("pass_turn")
-                .key("effects")
-                .index(0)
-                .key("choose_one"),
-            kind: DefinitionErrorKind::ChoiceOutsideTriggeredEffect,
-        }
-    );
-
-    // Nested in an `if` of an action: at its own path.
-    let yaml = edit(
-        EFFECTS_RULESET,
-        "    effects: [ { end_turn: {} } ]",
-        &format!(
+fn a_choice_in_a_ruleset_action_loads() {
+    // Directly among the effects of an action, and nested in an `if` of one (ADR-0090).
+    for effects in [
+        format!("    effects: [ {CHOOSE_NOTHING}, {{ end_turn: {{}} }} ]"),
+        format!(
             "    effects: [ {{ if: true, then: [ {CHOOSE_NOTHING} ] }}, {{ end_turn: {{}} }} ]"
         ),
-    );
-    assert_eq!(
-        definition_error(&yaml),
-        DefinitionError {
-            path: path_of()
-                .key("actions")
-                .id("pass_turn")
-                .key("effects")
-                .index(0)
-                .key("then")
-                .index(0)
-                .key("choose_one"),
-            kind: DefinitionErrorKind::ChoiceOutsideTriggeredEffect,
-        }
-    );
+    ] {
+        let yaml = edit(
+            EFFECTS_RULESET,
+            "    effects: [ { end_turn: {} } ]",
+            &effects,
+        );
+        load_ruleset_definition(&yaml).expect("a Choice in an action's `effects` loads");
+    }
 }
 
 #[test]
