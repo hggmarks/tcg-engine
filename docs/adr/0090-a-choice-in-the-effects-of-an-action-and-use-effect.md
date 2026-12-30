@@ -1,6 +1,6 @@
 # A Choice in the effects of an action, and Use Effect
 
-Amends ADR-0018 (where the option count of a pending decision is read), ADR-0022 (the shapes of a Card Effect), ADR-0031 (what a Relabelling renames in a Paused Resolution), ADR-0033 (where a Choice is allowed, what a Paused Resolution holds, and how the loop resumes), ADR-0034 (where a Card Choice is allowed, and whose card `self` is on resume), ADR-0035 (where the net reads the option of an Answer from), ADR-0037 (a Choice in the effects of an action that a Pass runs) and ADR-0038 (that a Choice stays inside triggered `do`s). Builds on ADR-0088 (the effects of an action that Fizzles). Ticket [77] (#196) of the Phase L roadmap #187.
+Amends ADR-0018 (where the option count of a pending decision is read), ADR-0022 (the shapes of a Card Effect), ADR-0023 (that the win check of an action comes after its triggers), ADR-0031 (what a Relabelling renames in a Paused Resolution), ADR-0033 (where a Choice is allowed, what a Paused Resolution holds, and how the loop resumes), ADR-0034 (where a Card Choice is allowed, and whose card `self` is on resume), ADR-0035 (where the net reads the option of an Answer from), ADR-0037 (a Choice in the effects of an action that a Pass runs) and ADR-0038 (that a Choice stays inside triggered `do`s). Builds on ADR-0088 (the effects of an action that Fizzles). Ticket [77] (#196) of the Phase L roadmap #187.
 
 **Permission.** The roadmap #187 lets a concept into the engine only when the Ruleset YAML cannot say a rule. For this ticket the maintainer's answer on #196 (option 1, 2026-12-29) allows exactly two additions: the attack asks, and runs the [Trigger] in place. The two options refused there were a triggered effect that goes to the front of the Trigger Queue, and doing it in the YAML alone. The rule of #187 is unchanged for later tickets.
 
@@ -14,7 +14,7 @@ Amends ADR-0018 (where the option count of a pending decision is read), ADR-0022
 
 **No new Event and no new Wire Format.** The Events of a Named Card Effect are the Events of its effects, and Format Version 1 does not change. The `Debug` text of the Event `DecisionPending` shows the new fields, so the test-side renderers of the frozen rulesets' Golden Games and pins write it in its former shape; no frozen pin, golden or record changes.
 
-**Conflicts, amended in place.** ADR-0018, ADR-0022, ADR-0031, ADR-0033, ADR-0034, ADR-0035, ADR-0037 and ADR-0038 carry an `Amended by ADR-0090:` line under their titles and a marker where each statement stands. `rulesets/formats.md` and `CONTEXT.md` state the two additions.
+**Conflicts, amended in place.** ADR-0018, ADR-0022, ADR-0023, ADR-0031, ADR-0033, ADR-0034, ADR-0035, ADR-0037 and ADR-0038 carry an `Amended by ADR-0090:` line under their titles and a marker where each statement stands. `rulesets/formats.md` and `CONTEXT.md` state the two additions.
 
 **Amended phrases.**
 - ADR-0033: "It is allowed only in a Triggered Card Effect"
