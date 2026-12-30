@@ -17,6 +17,7 @@ use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initiali
 use tcg_selfplay::SelfPlayGame;
 
 use crate::common::{declared, leader, leader_decks};
+use crate::opening::keep_opening_hands;
 
 /// What the Leader Games of the pinned Seeds exercised, counted from the Game Records, the creation
 /// traces and the Event Traces only, as ADR-0045 counts the Duel's. Each is a count of occurrences
@@ -1712,7 +1713,7 @@ fn area_limit_failure_names_a_state_with_a_sixth_character_or_a_second_stage() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let opening = creation.opening.state;
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let card_types = |card: &tcg_engine::declarative::CardInstanceId| {
         let definition = opening.card(*card).expect("the card exists").definition();
         ruleset
@@ -1948,7 +1949,7 @@ fn battle_rest_failure_names_a_battle_left_set_with_an_empty_stack() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let mut opening = creation.opening.state;
+    let mut opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let apply = |state: &mut GameState, event: Event| {
@@ -2035,7 +2036,7 @@ fn a_state_with_a_question(ruleset: &DeclarativeRuleset) -> GameState {
     let creation = ruleset
         .create_game(&leader_decks(ruleset), Seed(1))
         .expect("the decks create a game");
-    let mut state = creation.opening.state;
+    let mut state = keep_opening_hands(ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let attacker = state
@@ -2115,7 +2116,7 @@ fn set_aside_failure_names_a_card_left_set_aside_with_nothing_pending() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let opening = creation.opening.state;
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let card = *opening
@@ -2156,7 +2157,7 @@ fn event_card_zone_failure_names_an_event_card_in_play() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let opening = creation.opening.state;
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let player = PlayerId(0);
     let deck = tcg_engine::ruleset_definition::ZoneId::new("deck");
     let card = *opening
@@ -2219,7 +2220,7 @@ fn lasting_effect_failure_names_an_effect_that_outlives_its_duration() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let mut opening = creation.opening.state;
+    let mut opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let card = *opening

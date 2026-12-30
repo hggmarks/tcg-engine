@@ -1,7 +1,8 @@
 //! Acceptance tests for ticket #27: listing the Legal Actions of a GameState of the declarative
 //! Ruleset (ADR-0018), on the whole real Small Ruleset, the real catalog and the real sample decks.
 //!
-//! A Legal Action is exactly an Action `transition` accepts. The oracle of these tests is brute
+//! A Legal Action is exactly an Action `transition` accepts. *(Amended by ADR-0093: but for a
+//! Concede, which `transition` accepts and no listing holds.)* The oracle of these tests is brute
 //! force: `brute_force` tries every Player of the Player Order, every declared action, every arity
 //! up to two (no Small Ruleset action has more params) and every tuple of Card Instance Ids, and
 //! keeps the Actions `transition` accepts. It never calls `legal_actions`.

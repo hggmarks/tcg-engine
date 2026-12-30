@@ -12,7 +12,7 @@ cargo install wasm-bindgen-cli --version =0.2.130 --locked
 
 ## The check page
 
-An unstyled static page, `crates/tcg-wasm/www/`, that plays the Leader Ruleset, the current phase's ruleset (ADR-0082): it shows the Human Seat's Observed GameState and Observed Events as text, the Observed Legal Actions as buttons, and the Game Record at the end. A thrown text is shown as it is. No test runs it; `tests/local_game_leader.rs` checks that the files it fetches are the shipped Leader Ruleset, catalog and decks, and that a Local Game starts from them.
+An unstyled static page, `crates/tcg-wasm/www/`, that plays the Leader Ruleset, the current phase's ruleset (ADR-0082): it shows the Human Seat's Observed GameState and Observed Events as text, the Observed Legal Actions as buttons, a *Concede* button (conceding is never a Legal Action, ADR-0093), and the Game Record at the end. A thrown text is shown as it is. No test runs it; `tests/local_game_leader.rs` checks that the files it fetches are the shipped Leader Ruleset, catalog and decks, and that a Local Game starts from them.
 
 From the repository root:
 

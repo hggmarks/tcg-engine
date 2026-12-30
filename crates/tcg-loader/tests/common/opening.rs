@@ -1,5 +1,5 @@
 //! The Answers that keep every opening hand, shared by the test files that include it with
-//! `#[path = "common/opening.rs"] mod opening;`.
+//! `#[path = "common/opening.rs"] mod opening;`, the self-play tests of `tcg-selfplay` among them.
 
 use tcg_engine::declarative::{Action, Answer, DecisionKind, DeclarativeRuleset, Event, GameState};
 use tcg_engine::ruleset::{Ruleset, Transition};

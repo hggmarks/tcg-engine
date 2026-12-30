@@ -805,14 +805,14 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_asked_about_unseen: 727,
-            life_cards_moved_to_a_hand_unseen: 682,
-            life_cards_moved_into_sight: 727,
-            triggers_revealed: 45,
-            life_cards_banished_into_sight: 36,
-            lasting_effects_seen_beginning: 4600,
-            lasting_effects_seen_ending: 4318,
+            life_cards_asked_about_unseen: 683,
+            life_cards_moved_to_a_hand_unseen: 626,
+            life_cards_moved_into_sight: 683,
+            triggers_revealed: 57,
+            life_cards_banished_into_sight: 76,
+            lasting_effects_seen_beginning: 4502,
+            lasting_effects_seen_ending: 4264,
         },
-        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0091's table"
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0094's table"
     );
 }
