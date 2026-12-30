@@ -151,6 +151,7 @@ fn small_ruleset_draft() -> RulesetDraft {
         turn: None,
         win_conditions: vec![],
         effects: None,
+        moments: Vec::new(),
     }
 }
 
@@ -179,6 +180,7 @@ fn draft_with_card_types(card_types: Vec<CardTypeDraft>) -> RulesetDraft {
         turn: None,
         win_conditions: vec![],
         effects: None,
+        moments: Vec::new(),
     }
 }
 
@@ -626,6 +628,7 @@ fn ids_may_repeat_across_lists() {
         turn: None,
         win_conditions: vec![],
         effects: None,
+        moments: Vec::new(),
     };
     let definition = RulesetDefinition::validate(draft).expect("ids are scoped to their list");
     let zone_ids: Vec<&str> = definition.zones().iter().map(|z| z.id().as_str()).collect();
@@ -1342,6 +1345,7 @@ fn automatic_phase(id: &str, steps: Vec<AutomaticStepDraft>) -> PhaseDraft {
         automatic: Some(steps),
         actions: None,
         abilities: false,
+        moment: None,
     }
 }
 
@@ -1351,6 +1355,7 @@ fn action_phase(id: &str, actions: &[&str]) -> PhaseDraft {
         automatic: None,
         actions: Some(actions.iter().map(|action| action.to_string()).collect()),
         abilities: false,
+        moment: None,
     }
 }
 
@@ -1630,6 +1635,7 @@ fn a_phase_is_automatic_or_waits_for_actions_and_never_both() {
         automatic: None,
         actions: None,
         abilities: false,
+        moment: None,
     };
     assert_eq!(
         error_of(small_ruleset_with_phases(vec![
@@ -1647,6 +1653,7 @@ fn a_phase_is_automatic_or_waits_for_actions_and_never_both() {
         automatic: Some(vec![]),
         actions: Some(vec!["pass_turn".to_string()]),
         abilities: false,
+        moment: None,
     };
     assert_eq!(
         error_of(small_ruleset_with_phases(vec![both])),

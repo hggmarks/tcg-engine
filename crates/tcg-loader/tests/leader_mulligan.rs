@@ -98,6 +98,7 @@ fn assert_waits_for(ruleset: &DeclarativeRuleset, state: &GameState, seat: u32) 
             resolutions: 0,
             bound: vec![],
             outer: vec![],
+            then: vec![],
         }
     );
     assert_eq!(state.deciding_player(), p(seat));

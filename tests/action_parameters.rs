@@ -64,6 +64,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
         turn: None,
         win_conditions: vec![],
         effects: None,
+        moments: Vec::new(),
     };
     draft.actions.push(ActionDraft {
         id: "play_creature".to_string(),
@@ -108,6 +109,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
             automatic: None,
             actions: Some(vec!["play_creature".to_string(), "pass_turn".to_string()]),
             abilities: false,
+            moment: None,
         }],
     });
     draft

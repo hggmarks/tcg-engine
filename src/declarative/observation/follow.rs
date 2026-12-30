@@ -433,6 +433,12 @@ impl DeclarativeRuleset {
             (Event::PhaseBegan { phase }, Sight::NoCard) => ObservedEvent::PhaseBegan {
                 phase: phase.clone(),
             },
+            (Event::MomentReached { player, moment }, Sight::NoCard) => {
+                ObservedEvent::MomentReached {
+                    player: *player,
+                    moment: moment.clone(),
+                }
+            }
             (Event::DrawFromEmptyZone { player, zone }, Sight::NoCard) => {
                 ObservedEvent::DrawFromEmptyZone {
                     player: *player,
@@ -560,6 +566,7 @@ mod tests {
             turn: None,
             win_conditions: Vec::new(),
             effects: None,
+            moments: Vec::new(),
         })
         .expect("the unit ruleset is valid");
         let catalog = CardCatalog::validate(

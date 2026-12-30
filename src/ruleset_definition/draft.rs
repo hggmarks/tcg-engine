@@ -32,6 +32,8 @@ pub struct RulesetDraft {
     pub prohibitions: Vec<String>,
     /// The names of Named Card Effects, in order. Empty means none (ADR-0090).
     pub named_effects: Vec<String>,
+    /// The Moment ids, in order. Empty means none (ADR-0096).
+    pub moments: Vec<String>,
 }
 
 /// The `effects` block of the ruleset file (ADR-0023, ADR-0024, ADR-0075). Exactly one of the two
@@ -173,6 +175,8 @@ pub struct WindowDraft {
     /// Whether the activated abilities of cards in an Active Zone may be used while the window is
     /// open (ADR-0038). `abilities`, default false.
     pub abilities: bool,
+    /// `fizzles_after: [<action>, ...]` (ADR-0097). Empty means none.
+    pub fizzles_after: Vec<String>,
 }
 
 /// An unvalidated action, in the order validation checks it: params, then cost, then effects, then
@@ -269,6 +273,8 @@ pub struct RefDraft(pub String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CostDraft {
+    /// `moment: <id>` (ADR-0096).
+    Moment { moment: String },
     /// `tap: { zone: <zone>, count: <int Expression> }`; the count is an Expression as the `count`
     /// of a `draw` is (ADR-0076, after ADR-0072).
     Tap {
@@ -302,6 +308,10 @@ pub enum CostDraft {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EffectDraft {
     EndTurn,
+    /// `moment: <id>` (ADR-0096).
+    Moment {
+        moment: String,
+    },
     /// `advance_phase: {}` (ADR-0042).
     AdvancePhase,
     /// `move: { card, to, face? }`; an absent `face` is today's move (ADR-0047).
@@ -425,12 +435,16 @@ pub struct PhaseDraft {
     /// Whether the Active Player may use the activated abilities of their cards in an Active Zone
     /// in this action phase while the Stack is empty (ADR-0076). `abilities`, default false.
     pub abilities: bool,
+    /// `moment: <id>` of an action phase: the Moment reached when it begins (ADR-0096).
+    pub moment: Option<String>,
 }
 
 /// An unvalidated step of an automatic phase. `player` is a Player Selector (`each` or `active`),
 /// `position` is `top`, and the other strings are ids.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AutomaticStepDraft {
+    /// `moment: <id>` (ADR-0096).
+    Moment { moment: String },
     Untap {
         player: String,
         zones: Vec<String>,

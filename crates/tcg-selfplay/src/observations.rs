@@ -18,9 +18,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, EffectSource, Event, GameState,
-    ObservationError, ObservedEvent, ObservedGameState, ObservedGameStateParts, ObservedStep,
-    Observer, StackSource, Viewer,
+    Action, Answer, Argument, CardInstanceId, Continuation, DeclarativeRuleset, EffectSource,
+    Event, GameState, ObservationError, ObservedEvent, ObservedGameState, ObservedGameStateParts,
+    ObservedStep, Observer, PausedFrame, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::RandomState;
@@ -501,7 +501,16 @@ fn relabel_source(source: &mut EffectSource, map: &impl Fn(CardInstanceId) -> Ca
     match source {
         EffectSource::Trigger(trigger) => trigger.card = map(trigger.card),
         EffectSource::Named { card, .. } => *card = map(*card),
-        EffectSource::Action { .. } | EffectSource::Setup { .. } => {}
+        EffectSource::Action { .. } | EffectSource::Setup { .. } | EffectSource::Fizzled { .. } => {
+        }
+    }
+}
+
+/// Maps the cards a list that waits names through `map`: its source and its bound names.
+fn relabel_frame(frame: &mut PausedFrame, map: &impl Fn(CardInstanceId) -> CardInstanceId) {
+    relabel_source(&mut frame.source, map);
+    for bound in &mut frame.bound {
+        bound.card = map(bound.card);
     }
 }
 
@@ -538,11 +547,14 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
             for bound in &mut paused.bound {
                 bound.card = map(bound.card);
             }
-            // The lists that wait for the paused one (ADR-0090).
+            // The lists that wait for the paused one (ADR-0090), and the one that waits for the
+            // queue to empty (ADR-0096).
             for frame in &mut paused.outer {
-                relabel_source(&mut frame.source, map);
-                for bound in &mut frame.bound {
-                    bound.card = map(bound.card);
+                relabel_frame(frame, map);
+            }
+            for waiting in &mut paused.then {
+                if let Continuation::Effects(frame) = waiting {
+                    relabel_frame(frame, map);
                 }
             }
         }
@@ -567,6 +579,7 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
         | Event::PlayerStateChanged { .. }
         | Event::TurnBegan { .. }
         | Event::PhaseBegan { .. }
+        | Event::MomentReached { .. }
         | Event::DrawFromEmptyZone { .. }
         | Event::GameEnded { .. }
         | Event::DecisionAnswered {

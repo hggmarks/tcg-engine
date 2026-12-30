@@ -83,6 +83,7 @@ impl fmt::Display for DeckErrorKind {
                     ReferenceTarget::Duration => "duration",
                     ReferenceTarget::Prohibition => "prohibition",
                     ReferenceTarget::NamedEffect => "named effect",
+                    ReferenceTarget::Moment => "moment",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }

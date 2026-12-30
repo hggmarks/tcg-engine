@@ -659,6 +659,7 @@ fn find_phase_leaving(
                 }
             }
             EffectDraft::ChooseCard { .. }
+            | EffectDraft::Moment { .. }
             | EffectDraft::Move { .. }
             | EffectDraft::Turn { .. }
             | EffectDraft::Rebind { .. }

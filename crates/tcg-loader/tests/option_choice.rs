@@ -402,6 +402,7 @@ fn pause(
             resolutions,
             bound: Vec::new(),
             outer: Vec::new(),
+            then: vec![],
         },
     }
 }

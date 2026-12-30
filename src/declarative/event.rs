@@ -9,7 +9,7 @@ use crate::card_catalog::CardId;
 use crate::player::PlayerId;
 use crate::random::RandomState;
 use crate::ruleset_definition::{
-    Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
+    Face, FieldValue, MomentId, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -64,6 +64,10 @@ pub enum Event {
     TurnBegan { player: PlayerId, turn: TurnNumber },
     /// A phase of the Turn in progress began.
     PhaseBegan { phase: PhaseId },
+    /// The Moment `moment` was reached for `player` (ADR-0096): a public fact that changes no
+    /// state, which a trigger can match. A `moment` step, effect or cost of the Ruleset emits it,
+    /// and so does an action phase that names one.
+    MomentReached { player: PlayerId, moment: MomentId },
     /// The instance state `state` of a card changed to `value`. The card has that state, and
     /// `value` is of the type of its current value. The Ruleset emits it only for a value that
     /// actually changes.

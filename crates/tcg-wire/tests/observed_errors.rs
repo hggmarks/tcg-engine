@@ -2221,6 +2221,10 @@ fn event_shapes() -> Vec<(&'static str, Vec<Field>)> {
         ("turn_began", vec![number("player"), turn("turn")]),
         ("phase_began", vec![identifier("phase")]),
         (
+            "moment_reached",
+            vec![number("player"), identifier("moment")],
+        ),
+        (
             "draw_from_empty_zone",
             vec![number("player"), identifier("zone")],
         ),
@@ -2242,7 +2246,7 @@ fn event_shapes() -> Vec<(&'static str, Vec<Field>)> {
 #[test]
 fn the_first_error_of_an_observed_event_follows_the_declared_order_of_its_fields() {
     let shapes = event_shapes();
-    assert_eq!(shapes.len(), 27, "one shape per Observed Event");
+    assert_eq!(shapes.len(), 28, "one shape per Observed Event");
     for (kind, fields) in &shapes {
         let document =
             |overrides: &[(&str, &str)]| with_events(&[&object_of(Some(kind), fields, overrides)]);

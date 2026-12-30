@@ -132,6 +132,7 @@ impl Observer {
             | Event::PlayerStateChanged { .. }
             | Event::TurnBegan { .. }
             | Event::PhaseBegan { .. }
+            | Event::MomentReached { .. }
             | Event::DrawFromEmptyZone { .. }
             | Event::GameEnded { .. }
             | Event::DecisionPending { .. }
@@ -285,6 +286,7 @@ mod tests {
             turn: None,
             win_conditions: Vec::new(),
             effects: None,
+            moments: Vec::new(),
         })
         .expect("the unit ruleset is valid");
         let catalog = CardCatalog::validate(

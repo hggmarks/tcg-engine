@@ -52,6 +52,9 @@ pub(crate) struct RulesetDto {
     // The names of Named Card Effects (ADR-0090).
     #[serde(default)]
     named_effects: Vec<String>,
+    // The Moment ids (ADR-0096).
+    #[serde(default)]
+    moments: Vec<String>,
 }
 
 /// A Player-State Schema: `{ id, type, init }`. `init` is a scalar that keeps its YAML type; the
@@ -567,6 +570,9 @@ struct WindowDto {
     /// Whether activated abilities may be used while the window is open; an unquoted bool.
     #[serde(default, deserialize_with = "scalar::strict_bool")]
     abilities: bool,
+    /// The actions of the window after which the Opening Item is checked (ADR-0097).
+    #[serde(default)]
+    fizzles_after: Vec<String>,
 }
 
 /// `{}`: the argument of a primitive that has none.
@@ -764,6 +770,8 @@ pub(crate) enum CostDto {
     Turn(TurnEffectDto),
     SetState(SetPlayerStateDto),
     AddState(AddPlayerStateDto),
+    /// `moment: <id>` (ADR-0096).
+    Moment(String),
 }
 
 /// `tap: { zone, count }` taps mana, `tap: { card }` taps one card. The keys are read into
@@ -812,6 +820,8 @@ impl<'de> Deserialize<'de> for TapDto {
 /// optional, like an `if` step.
 pub(crate) enum EffectDto {
     EndTurn,
+    /// `moment: <id>` (ADR-0096).
+    Moment(String),
     AdvancePhase,
     Move(MoveEffectDto),
     Turn(TurnEffectDto),
@@ -982,6 +992,7 @@ const EFFECT_KEYS: &[&str] = &[
     "end_turn",
     "advance_phase",
     "move",
+    "moment",
     "turn",
     "rebind",
     "set_state",
@@ -1027,6 +1038,7 @@ impl<'de> Deserialize<'de> for EffectDto {
                             Some(EffectDto::AdvancePhase)
                         }
                         "move" => Some(EffectDto::Move(map.next_value()?)),
+                        "moment" => Some(EffectDto::Moment(map.next_value()?)),
                         "turn" => Some(EffectDto::Turn(map.next_value()?)),
                         "rebind" => Some(EffectDto::Rebind(map.next_value()?)),
                         "set_state" => Some(EffectDto::SetState(map.next_value()?)),
@@ -1108,6 +1120,9 @@ struct PhaseDto {
     /// is empty (ADR-0076); an unquoted bool.
     #[serde(default, deserialize_with = "scalar::strict_bool")]
     abilities: bool,
+    /// `moment: <id>` of an action phase (ADR-0096).
+    #[serde(default, deserialize_with = "some")]
+    moment: Option<String>,
 }
 
 /// The condition of an `if` step: a single-key map `{ <condition>: {} }`.
@@ -1154,6 +1169,7 @@ struct MoveDto {
 /// sibling-key form `{ if: <condition>, then: [...], else: [...] }` where `then` is required and
 /// `else` is optional.
 enum AutomaticStepDto {
+    Moment(String),
     Untap(UntapDto),
     SetState(SetStateDto),
     AddState(AddPlayerStateDto),
@@ -1169,6 +1185,7 @@ enum AutomaticStepDto {
 
 /// The keys a step may have, for the error of an unknown one.
 const STEP_KEYS: &[&str] = &[
+    "moment",
     "untap",
     "set_state",
     "add_state",
@@ -1204,6 +1221,7 @@ impl<'de> Deserialize<'de> for AutomaticStepDto {
                 // Step primitive.
                 while let Some(key) = map.next_key::<String>()? {
                     let found = match key.as_str() {
+                        "moment" => Some(AutomaticStepDto::Moment(map.next_value()?)),
                         "untap" => Some(AutomaticStepDto::Untap(map.next_value()?)),
                         "set_state" => Some(AutomaticStepDto::SetState(map.next_value()?)),
                         "add_state" => Some(AutomaticStepDto::AddState(map.next_value()?)),
@@ -1405,6 +1423,7 @@ impl RulesetDto {
             durations: self.durations,
             prohibitions: self.prohibitions,
             named_effects: self.named_effects,
+            moments: self.moments,
             meta: MetaDraft {
                 id: self.meta.id,
                 version: self.meta.version,
@@ -1448,6 +1467,7 @@ impl RulesetDto {
                     opened_by: window.opened_by,
                     actions: window.actions,
                     abilities: window.abilities,
+                    fizzles_after: window.fizzles_after,
                 })
                 .collect(),
             turn: self.turn.map(TurnDto::into_draft),
@@ -1500,6 +1520,7 @@ impl CostDto {
             .into_iter()
             .map(|cost| match cost {
                 CostDto::Tap(tap) => tap.0,
+                CostDto::Moment(moment) => CostDraft::Moment { moment },
                 CostDto::Move(step) => CostDraft::Move {
                     card: RefDraft(step.card.reference),
                     to: step.to,
@@ -1532,6 +1553,7 @@ impl EffectDto {
     fn into_draft(self) -> EffectDraft {
         match self {
             Self::EndTurn => EffectDraft::EndTurn,
+            Self::Moment(moment) => EffectDraft::Moment { moment },
             Self::AdvancePhase => EffectDraft::AdvancePhase,
             Self::Move(step) => EffectDraft::Move {
                 card: RefDraft(step.card.reference),
@@ -1640,6 +1662,7 @@ impl PhaseDto {
             automatic: self.automatic.map(AutomaticStepDto::into_drafts),
             actions: self.actions,
             abilities: self.abilities,
+            moment: self.moment,
         }
     }
 }
@@ -1654,6 +1677,7 @@ impl AutomaticStepDto {
 
     fn into_draft(self) -> AutomaticStepDraft {
         match self {
+            Self::Moment(moment) => AutomaticStepDraft::Moment { moment },
             Self::Untap(step) => AutomaticStepDraft::Untap {
                 player: step.player,
                 zones: step.zones,

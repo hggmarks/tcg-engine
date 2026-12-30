@@ -29,8 +29,8 @@ mod turn_cycle;
 pub use action::{Action, Argument, Rejection};
 pub use creation::{DeclarativeRuleset, GameCreation, GameCreationError};
 pub use decision::{
-    Answer, BoundName, Branch, BranchKind, DecisionKind, EffectPath, EffectSource, PausedFrame,
-    PausedResolution, PendingDecision, QueuedTrigger,
+    Answer, BoundName, Branch, BranchKind, Continuation, DecisionKind, EffectPath, EffectSource,
+    PausedFrame, PausedResolution, PendingDecision, QueuedTrigger, TurnGoal,
 };
 pub use event::Event;
 pub use lasting::{ActiveChange, LastingEffect};

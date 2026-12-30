@@ -8,49 +8,183 @@
 //! current one, passes over the action phases among them (a phase begins only when the Game enters
 //! it, and the Game waits in an action phase it enters), then begins the next Player's Turn, all
 //! as one transition.
+//!
+//! A `moment` step is a Resolution Point (ADR-0096): the cycle stops there and returns the
+//! [`Continuation`] that [`go_on`] takes up once the triggers woken so far have resolved.
 
 use super::action::Rejection;
+use super::decision::{Continuation, TurnGoal};
 use super::event::Event;
 use super::execution::{Execution, StepError};
 use super::lasting;
 use super::state::ApplyError;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    AutomaticStep, Condition, EffectPlayer, FieldValue, Phase, PhaseKind, Position, ProhibitionId,
-    RulesetDefinition, StateName, ZoneId,
+    AutomaticStep, Condition, EffectPlayer, FieldValue, Phase, PhaseId, PhaseKind, Position,
+    ProhibitionId, RulesetDefinition, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
-/// Begins Turn `turn` for `player`, and runs its phases until the one that waits for actions. A
-/// ruleset without a turn has no phases to run.
+/// Begins Turn `turn` for `player`, and runs its phases until the one that waits for actions, or
+/// until a Resolution Point. A ruleset without a turn has no phases to run.
 pub(super) fn begin_turn(
     definition: &RulesetDefinition,
     execution: &mut Execution,
     player: PlayerId,
     turn: TurnNumber,
-) -> Result<(), StepError> {
+) -> Result<Option<Continuation>, StepError> {
     execution.apply(Event::TurnBegan { player, turn })?;
-    let Some(structure) = definition.turn() else {
-        return Ok(());
-    };
-    for phase in structure.phases() {
-        enter_phase(execution, phase)?;
-        if matches!(phase.kind(), PhaseKind::Actions(_)) {
-            break;
-        }
+    enter_phases(execution, phases(definition), TurnGoal::ActionPhase)
+}
+
+/// Begins the first Turn, for `player`, inside setup: nothing resolves there, so the cycle goes
+/// on through every Resolution Point, and the Moments it reaches wake nothing (ADR-0023,
+/// ADR-0096).
+pub(super) fn begin_first_turn(
+    definition: &RulesetDefinition,
+    execution: &mut Execution,
+    player: PlayerId,
+) -> Result<(), StepError> {
+    let mut stopped = begin_turn(definition, execution, player, TurnNumber::FIRST)?;
+    while let Some(Continuation::Turn {
+        phase,
+        next_step,
+        goal,
+    }) = stopped
+    {
+        stopped = rest_of_turn(definition, execution, &phase, next_step, goal)?;
     }
     Ok(())
 }
 
-/// Enters a phase: `PhaseBegan`, and then its steps in order if it is automatic.
-fn enter_phase(execution: &mut Execution, phase: &Phase) -> Result<(), StepError> {
-    execution.apply(Event::PhaseBegan {
-        phase: phase.id().clone(),
-    })?;
-    if let PhaseKind::Automatic(steps) = phase.kind() {
-        run_steps(execution, steps)?;
+/// Goes on from a Resolution Point of the Turn cycle: the steps of `phase` from `next_step`, then
+/// the later phases up to `goal`, where `NextTurn` begins the next Player's Turn. It stops again
+/// at the next Resolution Point.
+pub(super) fn go_on(
+    definition: &RulesetDefinition,
+    execution: &mut Execution,
+    phase: &PhaseId,
+    next_step: u32,
+    goal: TurnGoal,
+) -> Result<Option<Continuation>, Rejection> {
+    match rest_of_turn(definition, execution, phase, next_step, goal)? {
+        None if goal == TurnGoal::NextTurn => begin_next_turn(definition, execution),
+        stopped => Ok(stopped),
     }
-    Ok(())
+}
+
+/// The phases of the Turn; none for a ruleset without a turn.
+fn phases(definition: &RulesetDefinition) -> &[Phase] {
+    definition
+        .turn()
+        .map_or(&[], |structure| structure.phases())
+}
+
+/// The steps of the phase in progress from `next_step`, then the later phases up to `goal`,
+/// without beginning the next Turn.
+fn rest_of_turn(
+    definition: &RulesetDefinition,
+    execution: &mut Execution,
+    phase: &PhaseId,
+    next_step: u32,
+    goal: TurnGoal,
+) -> Result<Option<Continuation>, StepError> {
+    let phases = phases(definition);
+    let position = phases
+        .iter()
+        .position(|candidate| candidate.id() == phase)
+        .ok_or(ApplyError::NoTurnInProgress)?;
+    let Some((current, later)) = phases.get(position..).and_then(<[Phase]>::split_first) else {
+        return Ok(None);
+    };
+    if let PhaseKind::Automatic(steps) = current.kind() {
+        if let Some(stopped) = run_from_step(execution, current, steps, next_step, goal)? {
+            return Ok(Some(stopped));
+        }
+    }
+    enter_phases(execution, later, goal)
+}
+
+/// Enters `phases` in order: `PhaseBegan`, then the steps of an automatic phase. With the goal
+/// `ActionPhase` it stops at the first action phase, which begins, reaching its Moment if it has
+/// one; with `NextTurn` the action phases are passed over without beginning (ADR-0042).
+fn enter_phases(
+    execution: &mut Execution,
+    phases: &[Phase],
+    goal: TurnGoal,
+) -> Result<Option<Continuation>, StepError> {
+    for phase in phases {
+        match phase.kind() {
+            PhaseKind::Automatic(steps) => {
+                execution.apply(Event::PhaseBegan {
+                    phase: phase.id().clone(),
+                })?;
+                if let Some(stopped) = run_from_step(execution, phase, steps, 0, goal)? {
+                    return Ok(Some(stopped));
+                }
+            }
+            PhaseKind::Actions(_) if goal == TurnGoal::ActionPhase => {
+                execution.apply(Event::PhaseBegan {
+                    phase: phase.id().clone(),
+                })?;
+                if let Some(moment) = phase.moment() {
+                    execution.apply(Event::MomentReached {
+                        player: execution.state.active_player(),
+                        moment: moment.clone(),
+                    })?;
+                }
+                return Ok(None);
+            }
+            PhaseKind::Actions(_) => {}
+        }
+    }
+    Ok(None)
+}
+
+/// Runs the steps of `phase` from `next_step`, up to a `moment` step, after which the cycle waits.
+fn run_from_step(
+    execution: &mut Execution,
+    phase: &Phase,
+    steps: &[AutomaticStep],
+    next_step: u32,
+    goal: TurnGoal,
+) -> Result<Option<Continuation>, StepError> {
+    let start = usize::try_from(next_step).unwrap_or(usize::MAX);
+    for (index, step) in steps.iter().enumerate().skip(start) {
+        run_step(execution, step)?;
+        if matches!(step, AutomaticStep::Moment(_)) {
+            return Ok(Some(Continuation::Turn {
+                phase: phase.id().clone(),
+                next_step: u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),
+                goal,
+            }));
+        }
+    }
+    Ok(None)
+}
+
+/// The next Player in seat order and the next Turn Number: a typed refusal when there is none.
+fn next_turn_of(execution: &Execution) -> Result<(PlayerId, TurnNumber), Rejection> {
+    let event_rejected = Rejection::EventRejected;
+    let active = execution.state.active_player();
+    let Some(next_player) = execution.state.player_order().next_after(active) else {
+        return Err(event_rejected(ApplyError::UnknownPlayer { player: active }));
+    };
+    let Some(turn) = execution.state.turn_number() else {
+        return Err(event_rejected(ApplyError::NoTurnInProgress));
+    };
+    let Some(next_turn) = turn.checked_next() else {
+        return Err(Rejection::TurnNumberOverflow);
+    };
+    Ok((next_player, next_turn))
+}
+
+fn begin_next_turn(
+    definition: &RulesetDefinition,
+    execution: &mut Execution,
+) -> Result<Option<Continuation>, Rejection> {
+    let (player, turn) = next_turn_of(execution)?;
+    Ok(begin_turn(definition, execution, player, turn)?)
 }
 
 /// The phases after the current one: where the Game is waiting, which is an action phase of the
@@ -71,55 +205,41 @@ fn phases_after_current<'a>(
 }
 
 /// Moves to the next action phase of the Turn: enters each phase after the current one, running
-/// the automatic ones, and stops at the first phase with actions (ADR-0042). A load-checked
-/// Ruleset never takes this from the last action phase; if it happens, the Action is rejected
-/// before any Event.
+/// the automatic ones, and stops at the first phase with actions (ADR-0042) or at a Resolution
+/// Point. A load-checked Ruleset never takes this from the last action phase; if it happens, the
+/// Action is rejected before any Event.
 pub(super) fn advance_phase(
     definition: &RulesetDefinition,
     execution: &mut Execution,
-) -> Result<(), Rejection> {
+) -> Result<Option<Continuation>, Rejection> {
     let rest = phases_after_current(definition, execution)?;
-    let Some(target) = rest
+    if !rest
         .iter()
-        .position(|phase| matches!(phase.kind(), PhaseKind::Actions(_)))
-    else {
+        .any(|phase| matches!(phase.kind(), PhaseKind::Actions(_)))
+    {
         return Err(Rejection::NoLaterActionPhase);
-    };
-    for phase in rest.iter().take(target.saturating_add(1)) {
-        enter_phase(execution, phase)?;
     }
-    Ok(())
+    Ok(enter_phases(execution, rest, TurnGoal::ActionPhase)?)
 }
 
 /// Ends the Turn in progress: runs every phase after the current one, then begins the Turn of the
-/// next Player in seat order, one Turn Number later.
+/// next Player in seat order, one Turn Number later. It stops at the first Resolution Point. What
+/// could refuse the next Turn is checked before the first Event, so no Answer to a later pause
+/// can fail on it.
 pub(super) fn end_turn(
     definition: &RulesetDefinition,
     execution: &mut Execution,
-) -> Result<(), Rejection> {
-    let event_rejected = Rejection::EventRejected;
-    let active = execution.state.active_player();
-    let Some(next_player) = execution.state.player_order().next_after(active) else {
-        return Err(event_rejected(ApplyError::UnknownPlayer { player: active }));
-    };
-    let Some(turn) = execution.state.turn_number() else {
-        return Err(event_rejected(ApplyError::NoTurnInProgress));
-    };
-    let Some(next_turn) = turn.checked_next() else {
-        return Err(Rejection::TurnNumberOverflow);
-    };
-
+) -> Result<Option<Continuation>, Rejection> {
+    next_turn_of(execution)?;
     // Every phase after the current one: the automatic ones run, and the action phases are passed
     // over without beginning (ADR-0042).
-    for phase in phases_after_current(definition, execution)? {
-        if matches!(phase.kind(), PhaseKind::Automatic(_)) {
-            enter_phase(execution, phase)?;
-        }
+    let rest = phases_after_current(definition, execution)?;
+    match enter_phases(execution, rest, TurnGoal::NextTurn)? {
+        Some(stopped) => Ok(Some(stopped)),
+        None => begin_next_turn(definition, execution),
     }
-    Ok(begin_turn(definition, execution, next_player, next_turn)?)
 }
 
-/// Runs steps in order.
 fn run_steps(execution: &mut Execution, steps: &[AutomaticStep]) -> Result<(), StepError> {
     for step in steps {
         run_step(execution, step)?;
@@ -220,6 +340,12 @@ fn run_step(execution: &mut Execution, step: &AutomaticStep) -> Result<(), StepE
                     }
                 }
             }
+        }
+        AutomaticStep::Moment(moment) => {
+            execution.apply(Event::MomentReached {
+                player: execution.state.active_player(),
+                moment: moment.clone(),
+            })?;
         }
         AutomaticStep::If {
             condition,

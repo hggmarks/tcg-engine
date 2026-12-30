@@ -164,9 +164,11 @@ pub fn render_with_header(played: &Played, header: &str) -> String {
 /// `line`, a `Debug` line, with a pause of a Triggered Card Effect written as the struct it was
 /// before ADR-0090, `trigger: QueuedTrigger { .. }` and no `outer`, so that the Golden Snapshots,
 /// pins and digests of the frozen rulesets stay byte for byte (the `Debug`-line convention of
-/// ADR-0017 and ADR-0033). A pause of an action or of a Named Card Effect is left as it is.
+/// ADR-0017 and ADR-0033). A pause of an action or of a Named Card Effect keeps its source. A pause
+/// that nothing waits behind is written without `then`, as it was before ADR-0096.
 pub fn former_pause(line: String) -> String {
     const NOW: &str = "source: Trigger(QueuedTrigger {";
+    let line = line.replace(", then: [] }", " }");
     let Some((before, from)) = line.split_once(NOW) else {
         return line;
     };

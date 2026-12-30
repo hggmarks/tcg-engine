@@ -460,6 +460,7 @@ fn paused(
         resolutions,
         bound,
         outer: Vec::new(),
+        then: vec![],
     }
 }
 

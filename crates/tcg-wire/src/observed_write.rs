@@ -483,6 +483,13 @@ fn event_out(event: &ObservedEvent) -> Out {
         ObservedEvent::PhaseBegan { phase } => {
             tagged("phase_began", vec![("phase", text(phase.as_str()))])
         }
+        ObservedEvent::MomentReached { player, moment } => tagged(
+            "moment_reached",
+            vec![
+                ("player", player_out(*player)),
+                ("moment", text(moment.as_str())),
+            ],
+        ),
         ObservedEvent::DrawFromEmptyZone { player, zone } => tagged(
             "draw_from_empty_zone",
             vec![

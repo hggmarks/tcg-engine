@@ -137,6 +137,7 @@ fn automatic_phase(id: &str, steps: Vec<AutomaticStepDraft>) -> PhaseDraft {
         automatic: Some(steps),
         actions: None,
         abilities: false,
+        moment: None,
     }
 }
 
@@ -146,6 +147,7 @@ fn action_phase(id: &str, actions: &[&str]) -> PhaseDraft {
         automatic: None,
         actions: Some(actions.iter().map(|action| action.to_string()).collect()),
         abilities: false,
+        moment: None,
     }
 }
 

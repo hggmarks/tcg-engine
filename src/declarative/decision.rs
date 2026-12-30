@@ -13,7 +13,7 @@
 use super::event::Event;
 use super::state::CardInstanceId;
 use crate::player::PlayerId;
-use crate::ruleset_definition::{ActionId, NamedEffectId, ParamName};
+use crate::ruleset_definition::{ActionId, NamedEffectId, ParamName, PhaseId};
 
 /// What a Player answers to a pending decision: the index of an option of an Option Choice, the
 /// card picked in a Card Choice (ADR-0034), or whether to redraw during setup (ADR-0092).
@@ -102,6 +102,9 @@ pub enum EffectSource {
     /// `at.choice` of the Paused Resolution is the index of that step in the ruleset's setup, and
     /// every other member of it is empty or 0.
     Setup { player: PlayerId },
+    /// The `on_fizzle` of an action, whose item `player` controlled: no param is in its scope
+    /// (ADR-0088, ADR-0096).
+    Fizzled { action: ActionId, player: PlayerId },
 }
 
 /// A list that waits for the one inside it: the list that ran a `use_effect` whose Named Card
@@ -112,6 +115,35 @@ pub struct PausedFrame {
     pub source: EffectSource,
     pub at: EffectPath,
     pub bound: Vec<BoundName>,
+}
+
+/// What goes on once the queue of a Resolution is empty: what waits at a Resolution Point for
+/// every trigger woken so far (ADR-0096).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Continuation {
+    /// The rest of an action's list, after its `moment`: `at.choice` is the index of that effect
+    /// in the list of `source`, and `at.branches` is empty, a `moment` being only a top-level
+    /// effect.
+    Effects(PausedFrame),
+    /// The rest of the Turn cycle: the steps of `phase` from `next_step` on, then on to `goal`.
+    Turn {
+        phase: PhaseId,
+        next_step: u32,
+        goal: TurnGoal,
+    },
+    /// The check of the Opening Item: left alone on the Stack, it Fizzles if a card it bound has
+    /// left (ADR-0097).
+    OpeningItem,
+}
+
+/// Where the Turn cycle stops once it goes on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TurnGoal {
+    /// At the next action phase, entering every phase before it.
+    ActionPhase,
+    /// At the first action phase of the next Turn: the automatic phases left run, the action
+    /// phases left are passed over.
+    NextTurn,
 }
 
 /// A Resolution stopped at a Choice: where, what is still queued, what was not scanned yet, how
@@ -139,6 +171,9 @@ pub struct PausedResolution {
     /// The lists that wait for `source`, outermost first; empty unless `source` runs inside a
     /// `use_effect` (ADR-0090).
     pub outer: Vec<PausedFrame>,
+    /// What goes on once the queue is empty, the last first (ADR-0096); empty when the pause is
+    /// not inside a Resolution Point or before one.
+    pub then: Vec<Continuation>,
 }
 
 /// The decision a Player is asked for while the Game is paused.

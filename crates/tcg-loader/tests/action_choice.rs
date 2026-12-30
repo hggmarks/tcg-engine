@@ -265,6 +265,7 @@ fn pending_action(
             resolutions: 0,
             bound,
             outer: Vec::new(),
+            then: vec![],
         },
     }
 }
@@ -571,6 +572,7 @@ fn a_trigger_woken_before_the_pause_of_an_action_fires_after_its_last_effect() {
                     resolutions: 2,
                     bound: vec![],
                     outer: vec![],
+                    then: vec![],
                 },
             },
         ]
@@ -768,6 +770,7 @@ fn a_pause_that_names_no_choice_of_its_action_is_an_inconsistency() {
                     resolutions: 0,
                     bound: vec![bound("card", card)],
                     outer: vec![],
+                    then: vec![],
                 },
             })
             .expect("the arranged Event is accepted");

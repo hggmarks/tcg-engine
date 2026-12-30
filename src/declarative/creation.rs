@@ -32,7 +32,6 @@ use crate::ruleset_definition::{
     CardValue, FieldValue, Initializer, PlayerStateId, RulesetDefinition, RulesetId,
     RulesetVersion, SetupCount, SetupStep, StateName, ZoneId,
 };
-use crate::turn::TurnNumber;
 
 /// A Ruleset that interprets a [`RulesetDefinition`] and a [`CardCatalog`] (ADR-0004, ADR-0005).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -448,7 +447,7 @@ impl DeclarativeRuleset {
         }
         if self.definition.turn().is_some() {
             let starting = execution.state.active_player();
-            turn_cycle::begin_turn(&self.definition, execution, starting, TurnNumber::FIRST)
+            turn_cycle::begin_first_turn(&self.definition, execution, starting)
                 .map_err(GameCreationError::from)?;
         }
         game_end::end_game_if_lost(self, execution).map_err(|rejection| match rejection {
@@ -631,6 +630,7 @@ impl DeclarativeRuleset {
                                 resolutions: 0,
                                 bound: Vec::new(),
                                 outer: Vec::new(),
+                                then: Vec::new(),
                             },
                         }));
                     }

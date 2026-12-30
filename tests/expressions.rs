@@ -132,6 +132,7 @@ fn base() -> RulesetDraft {
         turn: None,
         win_conditions: vec![],
         effects: None,
+        moments: Vec::new(),
     }
 }
 
@@ -287,6 +288,7 @@ fn draft_with(params: Vec<ParamDraft>, effects: Vec<EffectDraft>) -> RulesetDraf
             automatic: None,
             actions: Some(vec!["attack".to_string(), "pass_turn".to_string()]),
             abilities: false,
+            moment: None,
         }],
     });
     draft

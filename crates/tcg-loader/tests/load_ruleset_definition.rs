@@ -157,6 +157,7 @@ fn small_ruleset_draft() -> RulesetDraft {
         turn: None,
         win_conditions: vec![],
         effects: None,
+        moments: Vec::new(),
     }
 }
 

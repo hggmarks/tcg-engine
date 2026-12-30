@@ -65,6 +65,10 @@ id_type!(
     NamedEffectId
 );
 id_type!(
+    /// The identity of a Moment, unique among the ruleset's `moments` (ADR-0096).
+    MomentId
+);
+id_type!(
     /// The identity of a win condition, unique among the win conditions. It is the reason of a
     /// Loss by that win condition.
     WinConditionId
@@ -88,6 +92,7 @@ pub struct RulesetDefinition {
     pub(super) durations: Vec<DurationId>,
     pub(super) named_effects: Vec<NamedEffectId>,
     pub(super) prohibitions: Vec<ProhibitionId>,
+    pub(super) moments: Vec<MomentId>,
 }
 
 impl RulesetDefinition {
@@ -206,6 +211,13 @@ impl RulesetDefinition {
     /// engine gives a Prohibition no meaning of its own: the ruleset reads it where it applies.
     pub fn prohibitions(&self) -> &[ProhibitionId] {
         &self.prohibitions
+    }
+
+    /// The Moments in declared order; empty when the ruleset declares none (ADR-0096). The engine
+    /// gives a Moment no meaning of its own: a step, an effect, a cost or an action phase says
+    /// where one is reached.
+    pub fn moments(&self) -> &[MomentId] {
+        &self.moments
     }
 }
 
@@ -595,6 +607,7 @@ pub struct Window {
     pub(super) opened_by: Vec<ActionId>,
     pub(super) actions: Vec<ActionId>,
     pub(super) abilities: bool,
+    pub(super) fizzles_after: Vec<ActionId>,
 }
 
 impl Window {
@@ -617,6 +630,13 @@ impl Window {
     /// open (ADR-0038). The declaration of the window, never a property of an ability.
     pub fn abilities(&self) -> bool {
         self.abilities
+    }
+
+    /// The actions of this window after which the Opening Item is checked, in declared order:
+    /// once an opener among them is pushed, or a response among them resolves or Fizzles, an
+    /// Opening Item left alone on the Stack that Fizzles does so at once (ADR-0097).
+    pub fn fizzles_after(&self) -> &[ActionId] {
+        &self.fizzles_after
     }
 }
 
@@ -822,6 +842,8 @@ pub enum CardValue {
 /// A cost of an action, paid before its effects run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Cost {
+    /// Reaches the Moment for the acting Player (ADR-0096). In a cost it only emits the Event.
+    Moment(MomentId),
     /// Taps the first `count` untapped cards (a card whose card type declares `tapped` and whose
     /// value is false), in list order, of the acting Player's `zone`.
     Tap { zone: ZoneId, count: TapCount },
@@ -855,6 +877,9 @@ pub enum Cost {
 /// An effect of an action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
+    /// Reaches the Moment for the acting Player, and resolves every trigger woken so far before
+    /// the next effect (ADR-0096).
+    Moment(MomentId),
     /// Ends the Turn: the phases after the current one run, then the next Player's Turn begins.
     EndTurn,
     /// Moves to the next action phase of the Turn, running the automatic phases between (ADR-0042).
@@ -1055,6 +1080,7 @@ pub struct Phase {
     pub(super) id: PhaseId,
     pub(super) kind: PhaseKind,
     pub(super) abilities: bool,
+    pub(super) moment: Option<MomentId>,
 }
 
 impl Phase {
@@ -1070,6 +1096,12 @@ impl Phase {
     /// phase.
     pub fn abilities(&self) -> bool {
         self.abilities
+    }
+
+    /// The Moment reached when this action phase begins, for the Active Player (ADR-0096); `None`
+    /// for every automatic phase, whose steps say where a Moment is reached.
+    pub fn moment(&self) -> Option<&MomentId> {
+        self.moment.as_ref()
     }
 }
 
@@ -1100,6 +1132,9 @@ pub enum Condition {
 /// Definition it was validated with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AutomaticStep {
+    /// Reaches the Moment for the Active Player, and resolves every trigger woken so far before
+    /// the next step (ADR-0096).
+    Moment(MomentId),
     /// Sets `tapped` to false on every card of the listed zones of each selected Player whose card
     /// type declares it, except a card a Lasting Effect forbids `unless_prohibited` (ADR-0086).
     Untap {

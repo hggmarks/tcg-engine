@@ -7,6 +7,10 @@
 //! an Event is scanned: a trigger once enqueued fires even if its card has moved since, and only
 //! its `if` is read when it fires.
 //!
+//! A Resolution Point (ADR-0096) is where a `moment` step or effect stops its list: what is left of
+//! it waits in the `then` of the Resolution while the queue empties, cascades included, and goes on
+//! after, the last one that stopped first.
+//!
 //! A `do` may reach a Choice, which pauses the Resolution. It spans the Answers that follow: the
 //! queue, the Events not yet scanned and the Trigger Cap count are carried by the
 //! [`PausedResolution`], and [`resume`] goes on from them. The Events of a paused `do` are scanned
@@ -19,17 +23,19 @@
 use std::collections::VecDeque;
 
 use super::action::Rejection;
-use super::action_effects::{self, Flow, From};
+use super::action_effects::{self, Flow, From, Stop};
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
 use super::decision::{
-    Answer, BoundName, DecisionKind, EffectSource, PausedFrame, PausedResolution, QueuedTrigger,
+    Answer, BoundName, Continuation, DecisionKind, EffectPath, EffectSource, PausedFrame,
+    PausedResolution, QueuedTrigger,
 };
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
-use super::stack::StackSource;
+use super::stack::{StackItem, StackSource};
 use super::state::{CardInstance, CardInstanceId, GameState};
+use super::turn_cycle;
 use crate::card_catalog::{CardEffect, TriggerMatcher, TriggeredCardEffect};
 use crate::player::PlayerId;
 use crate::ruleset_definition::{ActionId, Effect, Face, ParamName, SetupStep};
@@ -58,24 +64,28 @@ impl Pause {
 }
 
 /// Where a Resolution is: the queue, the Events still to scan (the ones a pause carried, then the
-/// transition's own from `scanned`) and the Trigger Cap count.
+/// transition's own from `scanned`), the Trigger Cap count and what goes on once the queue is
+/// empty, the last first.
 struct Progress {
     queue: VecDeque<QueuedTrigger>,
     carried: Vec<Event>,
     scanned: usize,
     resolutions: u32,
+    then: Vec<Continuation>,
 }
 
-/// Resolves triggered Card Effects against the transition's Events until none is pending or a `do`
-/// pauses at a Choice: scans Events in order from the first (cost Events included), enqueues woken
+/// Resolves triggered Card Effects against the transition's Events until none is pending and
+/// nothing waits, or a list pauses at a Choice: scans Events in order from the first (cost Events included), enqueues woken
 /// triggers FIFO, fires each by evaluating its `if` and running its `do`, whose Events are scanned
 /// in turn.
 ///
 /// Every dequeue counts toward [`TRIGGER_CAP`], a false `if` included; the one after the cap is a
-/// `TriggerCapExceeded` rejection of the whole transition.
+/// `TriggerCapExceeded` rejection of the whole transition. `then` is what goes on once the queue
+/// is empty (ADR-0096).
 pub(super) fn resolve(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
+    then: Vec<Continuation>,
 ) -> Result<Option<Pause>, Rejection> {
     run(
         ruleset,
@@ -85,6 +95,7 @@ pub(super) fn resolve(
             carried: Vec::new(),
             scanned: 0,
             resolutions: 0,
+            then,
         },
     )
 }
@@ -97,6 +108,7 @@ pub(super) fn pause_action(
     action: ActionId,
     player: PlayerId,
     pause: action_effects::Pause,
+    then: Vec<Continuation>,
 ) -> Pause {
     paused_at(
         EffectSource::Action { action, player },
@@ -105,7 +117,72 @@ pub(super) fn pause_action(
         Vec::new(),
         execution.events.clone(),
         0,
+        then,
     )
+}
+
+/// What waits for a list of `source` that stopped at a Resolution Point.
+pub(super) fn waiting(source: EffectSource, stop: Stop) -> Continuation {
+    match stop {
+        Stop::Effect { at, bound } => Continuation::Effects(PausedFrame {
+            source,
+            at: EffectPath {
+                branches: Vec::new(),
+                choice: at,
+            },
+            bound,
+        }),
+        Stop::Turn(continuation) => continuation,
+    }
+}
+
+/// The top item Fizzles: `ItemFizzled`, then the `on_fizzle` list of its action, with no card
+/// bound, one of them maybe the card that left (ADR-0088). Returns what is left of that list if it
+/// stopped at a Resolution Point.
+pub(super) fn fizzle(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    item: &StackItem,
+) -> Result<Option<Continuation>, Rejection> {
+    execution
+        .apply(Event::ItemFizzled { item: item.clone() })
+        .map_err(Rejection::EventRejected)?;
+    let StackSource::Action(id) = &item.source else {
+        return Ok(None);
+    };
+    let Some(declared) = ruleset.definition().action(id) else {
+        return Err(Rejection::UnknownAction { action: id.clone() });
+    };
+    let bound = BoundCards::of_item(&[], item.controller);
+    match action_effects::run_from(ruleset, execution, &bound, declared.on_fizzle(), 0)? {
+        Flow::Done => Ok(None),
+        Flow::Stopped(stop) => {
+            let source = EffectSource::Fizzled {
+                action: id.clone(),
+                player: item.controller,
+            };
+            Ok(Some(waiting(source, stop)))
+        }
+        Flow::Paused(_) | Flow::Skipped => Err(Rejection::ChoiceOutsideTriggeredEffect),
+    }
+}
+
+/// The check of the Opening Item (ADR-0097): left alone on the Stack, it Fizzles if a card it
+/// bound has left, and `then` takes up what its `on_fizzle` list leaves.
+fn check_opening_item(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    then: &mut Vec<Continuation>,
+) -> Result<(), Rejection> {
+    let [item] = execution.state.stack() else {
+        return Ok(());
+    };
+    if !item.fizzles() {
+        return Ok(());
+    }
+    let item = item.clone();
+    then.extend(fizzle(ruleset, execution, &item)?);
+    Ok(())
 }
 
 /// The Paused Resolution of a list of `source` that stopped with `pause`, `outer` the lists that
@@ -118,6 +195,7 @@ fn paused_at(
     queue: Vec<QueuedTrigger>,
     unscanned: Vec<Event>,
     resolutions: u32,
+    then: Vec<Continuation>,
 ) -> Pause {
     let (source, at, bound) = match pause.used {
         None => (source, pause.at, pause.bound),
@@ -145,6 +223,7 @@ fn paused_at(
             resolutions,
             bound,
             outer,
+            then,
         },
     }
 }
@@ -195,6 +274,17 @@ fn list_of<'a, 'b>(
                 names,
             })
         }
+        EffectSource::Fizzled { action, player } => {
+            let declared = ruleset
+                .definition()
+                .action(action)
+                .ok_or(Rejection::PausedEffectMismatch)?;
+            Ok(List {
+                body: declared.on_fizzle(),
+                scope: BoundCards::of_action(&[], *player),
+                names: bound,
+            })
+        }
         // Setup is not a list of effects: it goes on in `creation`.
         EffectSource::Setup { .. } => Err(Rejection::PausedEffectMismatch),
     }
@@ -234,23 +324,31 @@ pub(super) fn resume(
     answer: Answer,
 ) -> Result<Option<Pause>, Rejection> {
     let mut outer = paused.outer.clone();
+    let mut then = paused.then.clone();
     let mut source = paused.source.clone();
     let from = From::Answered(answer);
     let mut flow = resume_list(ruleset, execution, &source, &paused.bound, &paused.at, from)?;
     loop {
-        if let Flow::Paused(pause) = flow {
-            // Paused again before anything was scanned: everything not scanned is carried on, in
-            // order: what the first pause carried, then what this trace emitted after the Answer.
-            let mut unscanned = paused.unscanned.clone();
-            unscanned.extend(execution.events.iter().skip(1).cloned());
-            return Ok(Some(paused_at(
-                source,
-                pause,
-                outer,
-                paused.queue.clone(),
-                unscanned,
-                paused.resolutions,
-            )));
+        match flow {
+            Flow::Paused(pause) => {
+                // Paused again before anything was scanned: everything not scanned is carried
+                // on, in order: what the first pause carried, then what this trace emitted after
+                // the Answer.
+                let mut unscanned = paused.unscanned.clone();
+                unscanned.extend(execution.events.iter().skip(1).cloned());
+                return Ok(Some(paused_at(
+                    source,
+                    pause,
+                    outer,
+                    paused.queue.clone(),
+                    unscanned,
+                    paused.resolutions,
+                    then,
+                )));
+            }
+            // Only the list of an action reaches a Resolution Point, and none waits for it.
+            Flow::Stopped(stop) => then.push(waiting(source.clone(), stop)),
+            Flow::Done | Flow::Skipped => {}
         }
         let Some(frame) = outer.pop() else { break };
         source = frame.source;
@@ -271,6 +369,7 @@ pub(super) fn resume(
             carried: paused.unscanned.clone(),
             scanned: 1,
             resolutions: paused.resolutions,
+            then,
         },
     )
 }
@@ -285,6 +384,7 @@ fn run(
         carried,
         mut scanned,
         mut resolutions,
+        mut then,
     } = progress;
     let mut carried_at = 0;
     loop {
@@ -297,7 +397,40 @@ fn run(
             scanned = scanned.saturating_add(1);
         }
         let Some(trigger) = queue.pop_front() else {
-            return Ok(None);
+            let Some(next) = then.pop() else {
+                return Ok(None);
+            };
+            let before = execution.events.len();
+            match next {
+                Continuation::Effects(frame) => match go_on_after(ruleset, execution, &frame)? {
+                    Flow::Paused(pause) => {
+                        return Ok(Some(paused_at(
+                            frame.source,
+                            pause,
+                            Vec::new(),
+                            Vec::new(),
+                            execution.events.iter().skip(before).cloned().collect(),
+                            resolutions,
+                            then,
+                        )));
+                    }
+                    Flow::Stopped(stop) => then.push(waiting(frame.source, stop)),
+                    Flow::Done | Flow::Skipped => {}
+                },
+                Continuation::Turn {
+                    phase,
+                    next_step,
+                    goal,
+                } => then.extend(turn_cycle::go_on(
+                    ruleset.definition(),
+                    execution,
+                    &phase,
+                    next_step,
+                    goal,
+                )?),
+                Continuation::OpeningItem => check_opening_item(ruleset, execution, &mut then)?,
+            }
+            continue;
         };
         resolutions = resolutions.saturating_add(1);
         if resolutions > TRIGGER_CAP {
@@ -313,9 +446,27 @@ fn run(
                 queue.into_iter().collect(),
                 execution.events.iter().skip(before).cloned().collect(),
                 resolutions,
+                then,
             )));
         }
     }
+}
+
+/// Goes on with the list of a frame that waits after its `moment`.
+fn go_on_after(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    frame: &PausedFrame,
+) -> Result<Flow, Rejection> {
+    let list = list_of(ruleset, &execution.state, &frame.source, &frame.bound)?;
+    action_effects::run_after(
+        ruleset,
+        execution,
+        &list.scope,
+        list.body,
+        frame.at.choice,
+        list.names,
+    )
 }
 
 /// The triggers `event` wakes, in the canonical order: cards of the active Player first, then of

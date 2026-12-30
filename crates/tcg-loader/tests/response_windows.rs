@@ -910,6 +910,7 @@ fn a_choice_during_a_push_makes_the_decider_decide_then_priority_returns() {
                     resolutions: 1,
                     bound: vec![],
                     outer: vec![],
+                    then: vec![],
                 }
             }
         ]

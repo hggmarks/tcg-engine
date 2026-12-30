@@ -11,7 +11,7 @@ use std::fmt;
 use super::action_effects::{self, Flow};
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
-use super::decision::{Answer, DecisionKind, EffectSource, QueuedTrigger};
+use super::decision::{Answer, Continuation, DecisionKind, EffectSource, QueuedTrigger};
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
@@ -657,18 +657,27 @@ impl DeclarativeRuleset {
                 .apply(Event::ItemPushed { item })
                 .map_err(Rejection::EventRejected)?;
         } else {
-            let paused = self.run_action(&mut execution, id, player, &bound, declared.effects())?;
-            if paused.is_some() {
-                return self.finish(execution, paused);
-            }
+            let effects = declared.effects();
+            let paused =
+                self.run_action(&mut execution, id, player, &bound, effects, Vec::new())?;
+            return self.finish(execution, paused);
         }
-        let paused = triggers::resolve(self, &mut execution)?;
+        // An opener the window checks after (ADR-0097): a response is checked when it resolves.
+        let then = match self.definition().window_opened_by(id) {
+            Some(opened) if window.is_none() && opened.fizzles_after().contains(id) => {
+                vec![Continuation::OpeningItem]
+            }
+            _ => Vec::new(),
+        };
+        let paused = triggers::resolve(self, &mut execution, then)?;
         self.finish(execution, paused)
     }
 
-    /// Runs the `effects` of the action `id`, which `player` takes. At a Choice it returns the
-    /// pause: the rest of the effects, and then the Trigger Resolution, run after the Answer
-    /// (ADR-0090). A Card Choice with no Candidate skips the rest of the effects.
+    /// Runs the `effects` of the action `id`, which `player` takes, then the Trigger Resolution,
+    /// after which `then` goes on. At a Choice of the effects it returns the pause: the rest of
+    /// them, and then the Trigger Resolution, run after the Answer (ADR-0090). At a `moment` the
+    /// rest of them waits for the triggers woken so far (ADR-0096). A Card Choice with no
+    /// Candidate skips the rest of the effects.
     fn run_action(
         &self,
         execution: &mut Execution,
@@ -676,16 +685,28 @@ impl DeclarativeRuleset {
         player: PlayerId,
         bound: &BoundCards,
         effects: &[Effect],
+        mut then: Vec<Continuation>,
     ) -> Result<Option<triggers::Pause>, Rejection> {
         match action_effects::run_from(self, execution, bound, effects, 0)? {
-            Flow::Paused(pause) => Ok(Some(triggers::pause_action(
-                execution,
-                id.clone(),
-                player,
-                pause,
-            ))),
-            Flow::Done | Flow::Skipped => Ok(None),
+            Flow::Paused(pause) => {
+                return Ok(Some(triggers::pause_action(
+                    execution,
+                    id.clone(),
+                    player,
+                    pause,
+                    then,
+                )));
+            }
+            Flow::Stopped(stop) => {
+                let source = EffectSource::Action {
+                    action: id.clone(),
+                    player,
+                };
+                then.push(triggers::waiting(source, stop));
+            }
+            Flow::Done | Flow::Skipped => {}
         }
+        triggers::resolve(self, execution, then)
     }
 
     /// The Response Window that is open: the one whose `opened_by` holds the source of the bottom
@@ -832,7 +853,7 @@ impl DeclarativeRuleset {
                 action_effects::run(self, &mut execution, &bound, effect)?;
             }
         }
-        let paused = triggers::resolve(self, &mut execution)?;
+        let paused = triggers::resolve(self, &mut execution, Vec::new())?;
         self.finish(execution, paused)
     }
 
@@ -860,27 +881,21 @@ impl DeclarativeRuleset {
 
     /// A Pass: the top item of the Stack resolves, or Fizzles when a card it bound has left. The
     /// item is popped first, so its effects never mark it; then its effects run, or the `on_fizzle`
-    /// of its action when it Fizzled (ADR-0088), then the triggers they wake resolve.
+    /// of its action when it Fizzled (ADR-0088), then the triggers they wake resolve, and then the
+    /// Opening Item is checked if its window says so for this response (ADR-0097).
     fn pass(&self, state: &GameState) -> Result<Transition<GameState, Event>, Rejection> {
         let Some(item) = state.stack().last() else {
             return Err(Rejection::PassWithoutWindow);
         };
+        let mut then = match (&item.source, self.open_window(state)) {
+            (StackSource::Action(id), Some(window)) if window.fizzles_after().contains(id) => {
+                vec![Continuation::OpeningItem]
+            }
+            _ => Vec::new(),
+        };
         let mut execution = Execution::new(state.clone());
         if item.fizzles() {
-            execution
-                .apply(Event::ItemFizzled { item: item.clone() })
-                .map_err(Rejection::EventRejected)?;
-            // The `on_fizzle` of an action runs in place of its `effects`, with no card bound:
-            // one of them may be the card that left (ADR-0088).
-            if let StackSource::Action(id) = &item.source {
-                let Some(declared) = self.definition().action(id) else {
-                    return Err(Rejection::UnknownAction { action: id.clone() });
-                };
-                let bound = BoundCards::of_item(&[], item.controller);
-                for effect in declared.on_fizzle() {
-                    action_effects::run(self, &mut execution, &bound, effect)?;
-                }
-            }
+            then.extend(triggers::fizzle(self, &mut execution, item)?);
         } else {
             execution
                 .apply(Event::ItemResolved { item: item.clone() })
@@ -892,11 +907,10 @@ impl DeclarativeRuleset {
                         return Err(Rejection::UnknownAction { action: id.clone() });
                     };
                     let effects = declared.effects();
+                    let controller = item.controller;
                     let paused =
-                        self.run_action(&mut execution, id, item.controller, &bound, effects)?;
-                    if paused.is_some() {
-                        return self.finish(execution, paused);
-                    }
+                        self.run_action(&mut execution, id, controller, &bound, effects, then)?;
+                    return self.finish(execution, paused);
                 }
                 StackSource::Ability { card, ability } => {
                     for effect in self.activated_effect(state, *card, *ability)?.body() {
@@ -905,7 +919,7 @@ impl DeclarativeRuleset {
                 }
             }
         }
-        let paused = triggers::resolve(self, &mut execution)?;
+        let paused = triggers::resolve(self, &mut execution, then)?;
         self.finish(execution, paused)
     }
 
@@ -933,9 +947,9 @@ impl DeclarativeRuleset {
             return Err(match &paused.source {
                 EffectSource::Trigger(QueuedTrigger { card, .. })
                 | EffectSource::Named { card, .. } => Rejection::CardDataMismatch { card: *card },
-                EffectSource::Action { .. } | EffectSource::Setup { .. } => {
-                    Rejection::PausedEffectMismatch
-                }
+                EffectSource::Action { .. }
+                | EffectSource::Setup { .. }
+                | EffectSource::Fizzled { .. } => Rejection::PausedEffectMismatch,
             });
         }
         match (asked, answer) {

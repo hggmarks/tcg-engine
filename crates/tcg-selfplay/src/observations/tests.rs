@@ -490,6 +490,7 @@ fn a_relabelling_reshuffles_a_shuffle_carried_in_a_paused_resolution() {
             unscanned,
             resolutions: 1,
             outer: Vec::new(),
+            then: vec![],
         },
     };
     // The same Events once in a trace and once carried by the pause at the same position.
@@ -631,6 +632,7 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
             unscanned,
             resolutions: 1,
             outer: Vec::new(),
+            then: vec![],
         },
     };
     // The carried shuffle is of a zone Viewer 0 sees, so that only the ids in it move: a shuffle of
@@ -813,6 +815,7 @@ fn the_relabelling_maps_every_card_of_a_pause_inside_a_used_effect() {
                     bound: Vec::new(),
                 },
             ],
+            then: vec![],
         },
     };
     let named = [id(1), id(2), id(3), id(4), id(5)];

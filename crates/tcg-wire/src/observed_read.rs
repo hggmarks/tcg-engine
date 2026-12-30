@@ -22,7 +22,7 @@ use tcg_engine::declarative::{
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::{PlayerId, PlayerOrder};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DurationId, Face, FieldName, FieldValue, ParamName, PhaseId,
+    ActionId, CardTypeId, DurationId, Face, FieldName, FieldValue, MomentId, ParamName, PhaseId,
     PlayerStateId, ProhibitionId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
@@ -163,6 +163,10 @@ impl Reader {
 
     fn phase(&mut self, node: &Node, at: &DefinitionPath) -> Result<PhaseId, WireError> {
         self.ident(node, at, PhaseId::parse, |text| PhaseId::new(text))
+    }
+
+    fn moment(&mut self, node: &Node, at: &DefinitionPath) -> Result<MomentId, WireError> {
+        self.ident(node, at, MomentId::parse, |text| MomentId::new(text))
     }
 
     fn action_id(&mut self, node: &Node, at: &DefinitionPath) -> Result<ActionId, WireError> {
@@ -738,6 +742,12 @@ impl Reader {
                 Ok(ObservedEvent::PhaseBegan {
                     phase: self.phase(phase, &key("phase"))?,
                 })
+            }
+            "moment_reached" => {
+                let [_, player, moment] = take(members, at, ["kind", "player", "moment"])?;
+                let player = Self::player(player, &key("player"))?;
+                let moment = self.moment(moment, &key("moment"))?;
+                Ok(ObservedEvent::MomentReached { player, moment })
             }
             "draw_from_empty_zone" => {
                 let [_, player, zone] = take(members, at, ["kind", "player", "zone"])?;

@@ -774,6 +774,12 @@ impl ObservedGameState {
                 self.phase = None;
                 Ok(())
             }
+            ObservedEvent::MomentReached { player, .. } => {
+                if !self.player_order.contains(*player) {
+                    return Err(misfit);
+                }
+                Ok(())
+            }
             ObservedEvent::PhaseBegan { phase } => {
                 if !self.stack.is_empty() || self.turn_number.is_none() {
                     return Err(misfit);
