@@ -358,9 +358,10 @@ fn each_hit_that_moves_a_life_card_asks_its_owner() {
 fn a_life_card_without_trigger_has_one_answer_the_owners_leader() {
     let (ruleset, decks) = real();
     let mut game = new_game(&ruleset, &decks);
-    let cards = life(&mut game, &["tinker_mole", "tide_herald"]);
+    let cards = life(&mut game, &["tinker_mole", "tide_herald", "vanishing_act"]);
     let attacker = game.bring("harbor_crane", 0, "character_area");
     let other = game.bring("pyre_keeper", 0, "character_area");
+    let third = game.bring("harbor_crane", 0, "character_area");
     let mole = game.bring("tinker_mole", 0, "character_area");
     let own = leader(&game, 1);
 
@@ -406,39 +407,54 @@ fn a_life_card_without_trigger_has_one_answer_the_owners_leader() {
     // A card with [Trigger] has two: the Leader, to take it, and the card, to use it.
     hit(&mut game, other);
     assert_eq!(game.legal(), answers(&[own, cards[1]]));
+    game.act(answer(1, own));
+
+    // An Event card with a [Counter] effect and no [Trigger] has one: an effect uses a [Counter]
+    // effect only when it says so.
+    hit(&mut game, third);
+    assert_eq!(game.zone(1, "damage_area"), [cards[2]]);
+    assert_eq!(game.legal(), answers(&[own]));
+    assert_refused(
+        &game,
+        &answer(1, cards[2]),
+        Rejection::CardNotCandidate { card: cards[2] },
+    );
 }
 
 #[test]
 fn the_opponent_observes_the_same_for_a_declined_trigger_and_for_no_trigger() {
-    // Two Games alike but for the top Life card of seat 1 having a [Trigger].
-    let games = [real(), without_the_trigger_of("scouts_ledger")];
-    let [with, without] = games.each_ref().map(|(ruleset, decks)| {
-        let mut game = new_game(ruleset, decks);
-        life(&mut game, &["scouts_ledger", "tinker_mole"]);
-        let attacker = game.bring("harbor_crane", 0, "character_area");
-        let own = leader(&game, 1);
-        declare_attack(&mut game, attacker);
-        let question = documents(&mut game, pass(1));
-        assert!(
-            game.state.pending_decision().is_some(),
-            "the owner is asked"
-        );
-        let declined = documents(&mut game, answer(1, own));
-        assert_nothing_set_aside(&game);
-        [question, declined]
-    });
+    // Two Games alike but for the top Life card of seat 1 having a [Trigger]: an Event card and
+    // then a Character.
+    for card in ["scouts_ledger", "tide_herald"] {
+        let games = [real(), without_the_trigger_of(card)];
+        let [with, without] = games.each_ref().map(|(ruleset, decks)| {
+            let mut game = new_game(ruleset, decks);
+            life(&mut game, &[card, "tinker_mole"]);
+            let attacker = game.bring("harbor_crane", 0, "character_area");
+            let own = leader(&game, 1);
+            declare_attack(&mut game, attacker);
+            let question = documents(&mut game, pass(1));
+            assert!(
+                game.state.pending_decision().is_some(),
+                "the owner is asked"
+            );
+            let declined = documents(&mut game, answer(1, own));
+            assert_nothing_set_aside(&game);
+            [question, declined]
+        });
 
-    for (step, (with, without)) in with.iter().zip(&without).enumerate() {
-        assert_eq!(with[0], without[0], "step {step} of the opponent");
+        for (step, (with, without)) in with.iter().zip(&without).enumerate() {
+            assert_eq!(with[0], without[0], "{card}, step {step} of the opponent");
+            assert!(
+                !with[0].contains(card),
+                "{card}, step {step}: the opponent is not shown the card"
+            );
+        }
         assert!(
-            !with[0].contains("scouts_ledger"),
-            "step {step}: the opponent is not shown the card"
+            with.iter().all(|seats| seats[1].contains(card)),
+            "{card}: the owner sees the card"
         );
     }
-    assert!(
-        with.iter().all(|seats| seats[1].contains("scouts_ledger")),
-        "the owner sees the card"
-    );
 }
 
 // ---- a used [Trigger]

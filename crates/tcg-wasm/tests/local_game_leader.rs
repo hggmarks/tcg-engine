@@ -591,11 +591,12 @@ fn the_human_seat_uses_an_activated_ability_in_the_main_phase() {
 // ---- the Human Seat's documents reveal nothing hidden
 
 /// The zones the Human Seat `human` sees as a count only.
-fn unseen_zones(human: PlayerId) -> [(PlayerId, &'static str); 7] {
+fn unseen_zones(human: PlayerId) -> [(PlayerId, &'static str); 8] {
     let opponent = opponent_of(human);
     [
         (human, "life_area"),
         (opponent, "life_area"),
+        (opponent, "damage_area"),
         (opponent, "hand"),
         (human, "deck"),
         (opponent, "deck"),
@@ -864,6 +865,90 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     assert!(opponents_hand >= 1);
     assert!(returned_out_of_sight >= 1);
     assert!(banished_into_sight >= 1);
+}
+
+// ---- a damaged Life card, and its [Trigger]
+
+/// Whether `step` moves a card of `player` into sight from their Damage Area to their Trigger Area:
+/// that card.
+fn reveals_a_trigger(step: &ObservedStep, player: PlayerId) -> Option<ObservedCard> {
+    step.events.iter().find_map(|event| match event {
+        ObservedEvent::CardMovedIntoSight {
+            card,
+            player: owner,
+            from,
+            to,
+            ..
+        } if *owner == player
+            && from.as_str() == "damage_area"
+            && to.as_str() == "trigger_area" =>
+        {
+            Some(*card)
+        }
+        _ => None,
+    })
+}
+
+/// Whether the owner of `player`'s Damage Area is asked about the card in it, as `step` shows it.
+fn asks_about_a_damaged_card(step: &ObservedStep, player: PlayerId) -> bool {
+    step.state
+        .pending_decision()
+        .is_some_and(|pending| pending.decider == player)
+        && count(step, player, "damage_area") == 1
+}
+
+#[test]
+fn a_damaged_life_card_is_seen_by_its_owner_alone_until_its_trigger_is_used() {
+    // The owner: asked about a card with [Trigger], it sees it in its Damage Area.
+    let human = PlayerId(0);
+    let (mut local, decision) = find(human.0, &|step| {
+        asks_about_a_damaged_card(step, human) && step.legal_actions.len() == 2
+    });
+    let [card] = cards_in(&decision, human, "damage_area") else {
+        panic!("one card is damaged: {decision:?}")
+    };
+    let card = *card;
+    let uses = ObservedAction::Answer {
+        player: human,
+        answer: ObservedAnswer::Card(TakenArgument::Card(card)),
+    };
+    assert!(decision.legal_actions.contains(&uses), "{decision:?}");
+    let steps = act(&mut local, &uses);
+    assert!(
+        steps[0].events.iter().any(|event| matches!(
+            event,
+            ObservedEvent::CardMoved { card: moved, from, to, .. }
+                if *moved == card
+                    && from.as_str() == "damage_area"
+                    && to.as_str() == "trigger_area"
+        )),
+        "{:?}",
+        steps[0].events
+    );
+
+    // The other Player: a count while the owner is asked, and the card from the reveal on.
+    let owner = opponent_of(human);
+    for seed in SEARCH_SEEDS {
+        let steps = play(&mut new_game(seed, human.0), &mut |_, step| {
+            pass_or_first(step)
+        });
+        for pair in steps.windows(2) {
+            let [(document, pending), (_, answered)] = pair else {
+                unreachable!("a window of 2")
+            };
+            let Some(card) = asks_about_a_damaged_card(pending, owner)
+                .then(|| reveals_a_trigger(answered, owner))
+                .flatten()
+            else {
+                continue;
+            };
+            assert_the_unseen_zones_are_counts(document, pending, human);
+            assert_eq!(zone(pending, owner, "damage_area").cards(), None);
+            assert!(answered.state.card(card).is_some(), "a Visible Card");
+            return;
+        }
+    }
+    panic!("no Seed of {SEARCH_SEEDS:?} has the other Player use a [Trigger]");
 }
 
 // ---- the check page
