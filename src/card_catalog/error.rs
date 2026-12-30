@@ -71,6 +71,12 @@ pub enum CatalogErrorKind {
     /// `cards[goblin].effects[0].on`: only `enter`, `moved`, `pushed`, `turn_start` and
     /// `turned_face_up` exist.
     UnknownTriggerMatcher { matcher: String },
+    /// `cards[x].effects[i].on.pushed`: a `pushed` with both `param` and `by`, or neither
+    /// (ADR-0097).
+    PushedNeedsParamOrBy,
+    /// `cards[x].effects[i].on.rebound.param`: a `param` that no action which opens a Response
+    /// Window declares (ADR-0097).
+    ReboundParamNotInOpener { param: String },
     /// `cards[goblin].effects[0].modify.field`: the card type declares no field of that name (an
     /// instance state is not a field).
     UnknownModifyField { field: String },
@@ -159,6 +165,13 @@ impl fmt::Display for CatalogErrorKind {
             ),
             Self::EmptyDo => write!(f, "`do` must list at least one effect"),
             Self::MissingModify => write!(f, "a continuous Card Effect needs a `modify`"),
+            Self::PushedNeedsParamOrBy => {
+                f.write_str("`pushed` takes exactly one of `param` and `by`")
+            }
+            Self::ReboundParamNotInOpener { param } => write!(
+                f,
+                "no action that opens a Response Window has the param `{param}`"
+            ),
             Self::UnknownTriggerMatcher { matcher } => write!(
                 f,
                 "`{matcher}` is not a trigger matcher; they are `enter`, `moved`, `pushed`, `turn_start` and `turned_face_up`"

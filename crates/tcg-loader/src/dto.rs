@@ -78,6 +78,9 @@ struct EffectsDto {
     active_zone: Option<String>,
     #[serde(default, deserialize_with = "some")]
     active_zones: Option<Vec<String>>,
+    /// Whether a queued trigger is lost when its card moves (ADR-0097); an unquoted bool.
+    #[serde(default, deserialize_with = "scalar::strict_bool")]
+    lost_when_moved: bool,
 }
 
 /// A value of a key that is present: unlike `Option`, a null is not accepted as `None`.
@@ -1479,6 +1482,7 @@ impl RulesetDto {
             effects: self.effects.map(|effects| EffectsDraft {
                 active_zone: effects.active_zone,
                 active_zones: effects.active_zones,
+                lost_when_moved: effects.lost_when_moved,
             }),
         }
     }

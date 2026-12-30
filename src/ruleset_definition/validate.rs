@@ -387,6 +387,9 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         Some(effects) => validate_active_zones(effects, &valid_zones)?,
         None => Vec::new(),
     };
+    let triggers_lost_when_moved = effects
+        .as_ref()
+        .is_some_and(|effects| effects.lost_when_moved);
 
     // A window or an action phase that allows abilities in a ruleset where no Card Effect is ever
     // active could never do anything (ADR-0038, ADR-0076). The windows are checked first, then the
@@ -456,6 +459,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         turn: valid_turn,
         win_conditions: valid_win_conditions,
         effects_active_zones,
+        triggers_lost_when_moved,
         durations: valid_durations,
         prohibitions: valid_prohibitions,
         named_effects: valid_named_effects,

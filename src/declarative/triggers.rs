@@ -36,7 +36,7 @@ use super::expression;
 use super::stack::{StackItem, StackSource};
 use super::state::{CardInstance, CardInstanceId, GameState};
 use super::turn_cycle;
-use crate::card_catalog::{CardEffect, TriggerMatcher, TriggeredCardEffect};
+use crate::card_catalog::{CardEffect, RelativePlayer, TriggerMatcher, TriggeredCardEffect};
 use crate::player::PlayerId;
 use crate::ruleset_definition::{ActionId, Effect, Face, ParamName, SetupStep};
 
@@ -389,11 +389,11 @@ fn run(
     let mut carried_at = 0;
     loop {
         while let Some(event) = carried.get(carried_at) {
-            queue.extend(woken_by(ruleset, execution, event)?);
+            scan(ruleset, execution, event, &mut queue)?;
             carried_at = carried_at.saturating_add(1);
         }
         while let Some(event) = execution.events.get(scanned) {
-            queue.extend(woken_by(ruleset, execution, event)?);
+            scan(ruleset, execution, event, &mut queue)?;
             scanned = scanned.saturating_add(1);
         }
         let Some(trigger) = queue.pop_front() else {
@@ -469,6 +469,24 @@ fn go_on_after(
     )
 }
 
+/// Scans one Event: the triggers it wakes join the queue. Where the ruleset says a trigger is
+/// lost when its card moves, a move first drops the queued triggers of the card, so only those the
+/// move itself wakes stay; a dropped trigger never counts toward the Trigger Cap (ADR-0097).
+fn scan(
+    ruleset: &DeclarativeRuleset,
+    execution: &Execution,
+    event: &Event,
+    queue: &mut VecDeque<QueuedTrigger>,
+) -> Result<(), Rejection> {
+    if ruleset.definition().triggers_lost_when_moved() {
+        if let Event::CardMoved { card, .. } | Event::CardMovedFaceDown { card, .. } = event {
+            queue.retain(|queued| queued.card != *card);
+        }
+    }
+    queue.extend(woken_by(ruleset, execution, event)?);
+    Ok(())
+}
+
 /// The triggers `event` wakes, in the canonical order: cards of the active Player first, then of
 /// the other Players in seat order, within a Player in `state.cards()` order, within a card in the
 /// order of its `effects`.
@@ -480,7 +498,7 @@ fn woken_by(
     let mut woken: Vec<(usize, QueuedTrigger)> = Vec::new();
     let state = &execution.state;
     for instance in state.cards() {
-        if !could_wake(event, instance) {
+        if !could_wake(ruleset, execution, event, instance) {
             continue;
         }
         let card = instance.id();
@@ -520,17 +538,37 @@ fn woken_by(
 }
 
 /// A cheap test that keeps the scan of every card from reading catalogs for Events that no matcher
-/// reads: only a card that moved (`enter`, `moved`), a card that was turned (`turned_face_up`), a card
-/// bound by a pushed item (`pushed`) and the cards of the Player whose Turn began (`turn_start`) can
-/// be woken. A matcher that reads other Events
-/// must widen this.
-fn could_wake(event: &Event, instance: &CardInstance) -> bool {
+/// reads: only a card that moved (`enter`, `moved`), a card that was turned (`turned_face_up`), a
+/// card that took the place of a Bound Card (`rebound`), the cards of the Player whose Turn began
+/// (`turn_start`) and, for a pushed item (`pushed`) or a Moment (`moment`), the cards in an Active
+/// Zone can be woken. A matcher that reads other Events must widen this.
+fn could_wake(
+    ruleset: &DeclarativeRuleset,
+    execution: &Execution,
+    event: &Event,
+    instance: &CardInstance,
+) -> bool {
     match event {
-        Event::CardMoved { card, .. } | Event::CardTurned { card, .. } => *card == instance.id(),
+        Event::CardMoved { card, .. }
+        | Event::CardTurned { card, .. }
+        | Event::OpeningItemRebound { card, .. } => *card == instance.id(),
         Event::TurnBegan { player, .. } => *player == instance.owner(),
-        Event::ItemPushed { item } => item.bound.iter().any(|bound| bound.card == instance.id()),
+        Event::ItemPushed { .. } | Event::MomentReached { .. } => {
+            in_active_zone(ruleset, execution, instance.id())
+        }
         _ => false,
     }
+}
+
+fn in_active_zone(
+    ruleset: &DeclarativeRuleset,
+    execution: &Execution,
+    card: CardInstanceId,
+) -> bool {
+    execution
+        .state
+        .zone_of(card)
+        .is_some_and(|zone| ruleset.definition().is_effects_active_zone(zone))
 }
 
 /// Whether `event` wakes a trigger with this matcher on `instance`. Without an Active Zone no
@@ -541,8 +579,11 @@ fn could_wake(event: &Event, instance: &CardInstance) -> bool {
 /// wherever the card is when the Event is scanned, so a monster turned up and destroyed by the same
 /// attack still wakes (never a `CardMoved`, which lands face-up, nor a turn to `down`);
 /// `turn_start` matches only while the card is in an Active Zone; `pushed` matches an `ItemPushed`
-/// whose source is the matcher's Action and which binds the card to the matcher's param, only
-/// while the card is in an Active Zone (so never an `OpeningItemRebound`, ADR-0075).
+/// whose source is the matcher's Action and which binds the card to the matcher's param, or whose
+/// controller is the matcher's relative Player, only while the card is in an Active Zone;
+/// `rebound` matches the `OpeningItemRebound` of the matcher's param to the card, and `moment` the
+/// `MomentReached` of the matcher's Moment, for its relative Player if it names one, both only
+/// while the card is in an Active Zone (ADR-0096, ADR-0097).
 fn matches(
     ruleset: &DeclarativeRuleset,
     execution: &Execution,
@@ -554,11 +595,9 @@ fn matches(
     if definition.effects_active_zones().is_empty() {
         return false;
     }
-    let in_active_zone = || {
-        execution
-            .state
-            .zone_of(instance.id())
-            .is_some_and(|zone| definition.is_effects_active_zone(zone))
+    let in_active_zone = || in_active_zone(ruleset, execution, instance.id());
+    let is = |relative: RelativePlayer, player: PlayerId| {
+        (player == instance.owner()) == (relative == RelativePlayer::Controller)
     };
     match (matcher, event) {
         (TriggerMatcher::Enter(zone), Event::CardMoved { card, to, .. }) => {
@@ -587,6 +626,30 @@ fn matches(
                     .any(|bound| &bound.param == param && bound.card == instance.id())
                 && in_active_zone()
         }
+        (TriggerMatcher::PushedBy { action, by }, Event::ItemPushed { item }) => {
+            matches!(&item.source, StackSource::Action(pushed) if pushed == action)
+                && is(*by, item.controller)
+                && in_active_zone()
+        }
+        (
+            TriggerMatcher::Moment { moment, player },
+            Event::MomentReached {
+                player: reached_for,
+                moment: reached,
+            },
+        ) => {
+            moment == reached
+                && player.is_none_or(|relative| is(relative, *reached_for))
+                && in_active_zone()
+        }
+        (
+            TriggerMatcher::Rebound { param },
+            Event::OpeningItemRebound {
+                param: rebound,
+                card,
+                ..
+            },
+        ) => param == rebound && *card == instance.id() && in_active_zone(),
         _ => false,
     }
 }

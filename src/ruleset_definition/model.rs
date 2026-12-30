@@ -89,6 +89,7 @@ pub struct RulesetDefinition {
     pub(super) turn: Option<TurnStructure>,
     pub(super) win_conditions: Vec<WinCondition>,
     pub(super) effects_active_zones: Vec<ZoneId>,
+    pub(super) triggers_lost_when_moved: bool,
     pub(super) durations: Vec<DurationId>,
     pub(super) named_effects: Vec<NamedEffectId>,
     pub(super) prohibitions: Vec<ProhibitionId>,
@@ -189,6 +190,12 @@ impl RulesetDefinition {
     /// included.
     pub fn effects_active_zones(&self) -> &[ZoneId] {
         &self.effects_active_zones
+    }
+
+    /// Whether a queued trigger is lost when its card moves before it fires
+    /// (`effects.lost_when_moved`, ADR-0097): the trigger woken by the move itself stays.
+    pub fn triggers_lost_when_moved(&self) -> bool {
+        self.triggers_lost_when_moved
     }
 
     /// Whether `zone` is one of the Active Zones (ADR-0075).

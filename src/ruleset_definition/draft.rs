@@ -44,6 +44,9 @@ pub struct EffectsDraft {
     pub active_zone: Option<String>,
     /// `active_zones: [<zone>, ...]`, the several-zone form (ADR-0075).
     pub active_zones: Option<Vec<String>>,
+    /// `lost_when_moved: true`: a queued trigger is lost when its card moves (ADR-0097). Default
+    /// false.
+    pub lost_when_moved: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

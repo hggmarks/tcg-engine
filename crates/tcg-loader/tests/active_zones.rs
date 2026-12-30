@@ -466,7 +466,6 @@ fn a_pushed_matcher_names_a_param_of_its_action() {
 #[test]
 fn a_matcher_with_a_missing_or_extra_key_is_a_syntax_error() {
     for matcher in [
-        "{ pushed: { action: attack } }",
         "{ pushed: { param: attacker } }",
         "{ pushed: { action: attack, param: attacker, zone: character_area } }",
         "{ moved: { from: character_area } }",

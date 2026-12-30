@@ -6,7 +6,7 @@ use super::error::CatalogError;
 use crate::content_hash::ContentHash;
 use crate::id::id_type;
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, NamedEffectId,
+    ActionId, CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, MomentId, NamedEffectId,
     ParamName, RulesetDefinition, RulesetId, RulesetVersion, ZoneId,
 };
 
@@ -243,6 +243,30 @@ pub enum TriggerMatcher {
     /// `pushed: { action, param }`: `ItemPushed` with source `StackSource::Action(action)` binding
     /// the card itself to `param`, while the card is in an Active Zone (ADR-0075).
     Pushed { action: ActionId, param: ParamName },
+    /// `pushed: { action, by }`: `ItemPushed` with source `StackSource::Action(action)` whose
+    /// controller is `by`, while the card is in an Active Zone (ADR-0097).
+    PushedBy {
+        action: ActionId,
+        by: RelativePlayer,
+    },
+    /// `moment: { id, player? }`: `MomentReached` of `moment`, for `player` when it is given,
+    /// while the card is in an Active Zone (ADR-0096).
+    Moment {
+        moment: MomentId,
+        player: Option<RelativePlayer>,
+    },
+    /// `rebound: { param }`: `OpeningItemRebound` of `param` to the card itself, while the card is
+    /// in an Active Zone (ADR-0097).
+    Rebound { param: ParamName },
+}
+
+/// A Player relative to the owner of the card that carries a matcher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RelativePlayer {
+    /// The owner of the card.
+    Controller,
+    /// Any other Player.
+    Opponent,
 }
 
 /// `while` and `modify`: while the condition holds, the Field Modifier applies to the carrying

@@ -887,8 +887,11 @@ impl DeclarativeRuleset {
         let Some(item) = state.stack().last() else {
             return Err(Rejection::PassWithoutWindow);
         };
+        // A response the window checks after: the Opening Item itself is not one (ADR-0097).
         let mut then = match (&item.source, self.open_window(state)) {
-            (StackSource::Action(id), Some(window)) if window.fizzles_after().contains(id) => {
+            (StackSource::Action(id), Some(window))
+                if state.stack().len() > 1 && window.fizzles_after().contains(id) =>
+            {
                 vec![Continuation::OpeningItem]
             }
             _ => Vec::new(),

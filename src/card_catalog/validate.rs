@@ -9,8 +9,8 @@ use super::draft::{
 use super::error::{CatalogError, CatalogErrorKind};
 use super::model::{
     AbilityParam, ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId,
-    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, NamedCardEffect, ScopeOwner,
-    TriggerMatcher, TriggeredCardEffect,
+    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, NamedCardEffect,
+    RelativePlayer, ScopeOwner, TriggerMatcher, TriggeredCardEffect,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -407,6 +407,83 @@ fn validate_do(
     Ok(checked)
 }
 
+/// A `pushed` matcher at `at`: an Action that is pushed, then exactly one of `param`, a param of
+/// the Action, and `by`, a relative Player.
+fn validate_pushed(
+    ruleset: &RulesetDefinition,
+    action: &str,
+    param: Option<&str>,
+    by: Option<&str>,
+    at: &DefinitionPath,
+) -> Result<TriggerMatcher, CatalogError> {
+    let action_id = ActionId::new(action);
+    let Some(declared) = ruleset.action(&action_id) else {
+        return fail(
+            at.clone().key("action"),
+            CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::Action,
+                id: action.to_string(),
+            },
+        );
+    };
+    // An Action is pushed when a window lists it in `opened_by` or in `actions` (ADR-0037); any
+    // other never reaches the Stack.
+    let pushed = ruleset.windows().iter().any(|window| {
+        window.opened_by().contains(&action_id) || window.actions().contains(&action_id)
+    });
+    if !pushed {
+        return fail(
+            at.clone().key("action"),
+            CatalogErrorKind::TriggerActionNeverPushed {
+                action: action.to_string(),
+            },
+        );
+    }
+    match (param, by) {
+        (Some(param), None) => {
+            let param_name = ParamName::new(param);
+            if !declared
+                .params()
+                .iter()
+                .any(|declared| declared.name() == &param_name)
+            {
+                return fail(
+                    at.clone().key("param"),
+                    CatalogErrorKind::UnknownTriggerParam {
+                        action: action.to_string(),
+                        param: param.to_string(),
+                    },
+                );
+            }
+            Ok(TriggerMatcher::Pushed {
+                action: action_id,
+                param: param_name,
+            })
+        }
+        (None, Some(by)) => Ok(TriggerMatcher::PushedBy {
+            action: action_id,
+            by: relative_player(by, at.clone().key("by"))?,
+        }),
+        _ => fail(at.clone(), CatalogErrorKind::PushedNeedsParamOrBy),
+    }
+}
+
+/// `controller` or `opponent` at `at`.
+fn relative_player(player: &str, at: DefinitionPath) -> Result<RelativePlayer, CatalogError> {
+    match player {
+        "controller" => Ok(RelativePlayer::Controller),
+        "opponent" => Ok(RelativePlayer::Opponent),
+        other => fail(
+            at,
+            CatalogErrorKind::InvalidCardEffect {
+                error: Box::new(DefinitionErrorKind::UnknownPlayerSelector {
+                    selector: other.to_string(),
+                }),
+            },
+        ),
+    }
+}
+
 /// `on`, then `if`, then `do`.
 fn validate_triggered(
     ruleset: &RulesetDefinition,
@@ -450,49 +527,58 @@ fn validate_triggered(
                 to: declared("to", to)?,
             }
         }
-        TriggerMatcherDraft::Pushed { action, param } => {
-            let at = on.key("pushed");
-            let action_id = ActionId::new(action);
-            let Some(declared) = ruleset.action(&action_id) else {
+        TriggerMatcherDraft::Pushed { action, param, by } => validate_pushed(
+            ruleset,
+            action,
+            param.as_deref(),
+            by.as_deref(),
+            &on.key("pushed"),
+        )?,
+        TriggerMatcherDraft::Moment { id, player } => {
+            let at = on.key("moment");
+            let Some(moment) = ruleset
+                .moments()
+                .iter()
+                .find(|moment| moment.as_str() == id)
+            else {
                 return fail(
-                    at.key("action"),
+                    at.key("id"),
                     CatalogErrorKind::DanglingReference {
-                        target: ReferenceTarget::Action,
-                        id: action.clone(),
+                        target: ReferenceTarget::Moment,
+                        id: id.clone(),
                     },
                 );
             };
-            // An Action is pushed when a window lists it in `opened_by` or in `actions`
-            // (ADR-0037); any other never reaches the Stack.
-            let pushed = ruleset.windows().iter().any(|window| {
-                window.opened_by().contains(&action_id) || window.actions().contains(&action_id)
-            });
-            if !pushed {
-                return fail(
-                    at.key("action"),
-                    CatalogErrorKind::TriggerActionNeverPushed {
-                        action: action.clone(),
-                    },
-                );
+            TriggerMatcher::Moment {
+                moment: moment.clone(),
+                player: player
+                    .as_deref()
+                    .map(|player| relative_player(player, at.key("player")))
+                    .transpose()?,
             }
+        }
+        TriggerMatcherDraft::Rebound { param } => {
             let param_name = ParamName::new(param);
-            if !declared
-                .params()
+            let opens_with_param = ruleset
+                .windows()
                 .iter()
-                .any(|declared| declared.name() == &param_name)
-            {
+                .flat_map(|window| window.opened_by())
+                .filter_map(|id| ruleset.action(id))
+                .any(|action| {
+                    action
+                        .params()
+                        .iter()
+                        .any(|declared| declared.name() == &param_name)
+                });
+            if !opens_with_param {
                 return fail(
-                    at.key("param"),
-                    CatalogErrorKind::UnknownTriggerParam {
-                        action: action.clone(),
+                    on.key("rebound").key("param"),
+                    CatalogErrorKind::ReboundParamNotInOpener {
                         param: param.clone(),
                     },
                 );
             }
-            TriggerMatcher::Pushed {
-                action: action_id,
-                param: param_name,
-            }
+            TriggerMatcher::Rebound { param: param_name }
         }
         TriggerMatcherDraft::TurnStart => TriggerMatcher::TurnStart,
         TriggerMatcherDraft::TurnedFaceUp => TriggerMatcher::TurnedFaceUp,
