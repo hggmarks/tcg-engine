@@ -18,6 +18,9 @@
 # Seed does the order of a list decide which cards are dealt to the Life area.
 # Version 11 (ADR-0091) takes one copy each of `rune_scribe`, `ash_viper`, `banner_squire` and `cairn_wisp` out
 # for two each of the Characters with [Trigger], `tide_herald` and `reef_lancer`, listed after `cairn_wisp`.
+# Version 13 (ADR-0098) takes the single copies of `dusk_moth`, `lantern_newt`, `rune_scribe`, `glacier_elk`,
+# `ember_ox`, `cinder_wyrm`, `hollow_titan`, `cinder_shrike`, `dune_jackal` and `twin_boar` out for two each of
+# `hearth_keeper`, `dusk_reaper`, `forge_adept`, `bulwark_tortoise` and `ink_scholar`, listed after `reef_lancer`.
 
 inputs:
   - input: leader
@@ -26,15 +29,8 @@ inputs:
   - input: main_deck
     cards:
       - { card: pebble_imp,    count: 2 }
-      - { card: dusk_moth,     count: 1 }
       - { card: tinker_mole,   count: 2 }
-      - { card: lantern_newt,  count: 1 }
-      - { card: rune_scribe,   count: 1 }
       - { card: quartz_golem,  count: 2 }
-      - { card: glacier_elk,   count: 1 }
-      - { card: ember_ox,      count: 1 }
-      - { card: cinder_wyrm,   count: 1 }
-      - { card: hollow_titan,  count: 1 }
       - { card: spark_hound,   count: 2 }
       - { card: herald_finch,  count: 1 }
       - { card: grave_beetle,  count: 2 }
@@ -46,18 +42,20 @@ inputs:
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
       - { card: mist_adder,    count: 1 }
-      - { card: cinder_shrike, count: 1 }
       - { card: vanishing_act, count: 2 }
       - { card: shield_hymn,   count: 2 }
       - { card: scouts_ledger, count: 2 }
-      - { card: dune_jackal,   count: 1 }
-      - { card: twin_boar,     count: 1 }
       - { card: null_sage,     count: 2 }
       - { card: hush_moth,     count: 2 }
       - { card: frost_binder,  count: 2 }
       - { card: cairn_wisp,    count: 1 }
       - { card: tide_herald,   count: 2 }
       - { card: reef_lancer,   count: 2 }
+      - { card: hearth_keeper, count: 2 }
+      - { card: dusk_reaper,   count: 2 }
+      - { card: forge_adept,   count: 2 }
+      - { card: bulwark_tortoise, count: 2 }
+      - { card: ink_scholar,   count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

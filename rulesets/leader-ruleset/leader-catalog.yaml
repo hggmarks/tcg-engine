@@ -2,7 +2,7 @@
 # Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
 # the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 12 }
+meta: { ruleset: leader, ruleset_version: 13 }
 
 cards:
   # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
@@ -428,6 +428,110 @@ cards:
           - set_state: { card: { ref: chosen }, state: ability_used, value: false }
           - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
           - move: { card: { ref: chosen }, to: hand }
+
+  # Characters with a timing or a condition (ticket [80], ADR-0098). A return to the Hand takes the steps of
+  # `harbor_crane`; [Once Per Turn] is the `if` on `ability_used` and the first step of the `do` that sets it.
+  # Bramble Guard: [Blocker]. [On Block], a Character of an opponent of cost 3 or less returns to its owner's Hand.
+  - id: bramble_guard
+    type: character
+    fields: { name: "Bramble Guard", cost: 4, power: 4000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { rebound: { param: target } }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: chosen.cost }, 3 ] } }
+          - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: chosen.given_don_count } }
+          - set_state: { card: { ref: chosen }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: chosen }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: chosen }, state: tapped, value: false }
+          - set_state: { card: { ref: chosen }, state: recently_played, value: false }
+          - set_state: { card: { ref: chosen }, state: ability_used, value: false }
+          - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
+          - move: { card: { ref: chosen }, to: hand }
+  # Squall Kite: [When Attacking], a Character of an opponent of cost 2 or less returns to its owner's Hand.
+  - id: squall_kite
+    type: character
+    fields: { name: "Squall Kite", cost: 4, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { pushed: { action: attack, param: attacker } }
+        do:
+          - choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: chosen.cost }, 2 ] } }
+          - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: chosen.given_don_count } }
+          - set_state: { card: { ref: chosen }, state: given_don_count, value: 0 }
+          - set_state: { card: { ref: chosen }, state: given_don_power, value: 0 }
+          - set_state: { card: { ref: chosen }, state: tapped, value: false }
+          - set_state: { card: { ref: chosen }, state: recently_played, value: false }
+          - set_state: { card: { ref: chosen }, state: ability_used, value: false }
+          - set_state: { card: { ref: chosen }, state: knocked_out, value: false }
+          - move: { card: { ref: chosen }, to: hand }
+  # Vigil Owl: [On Your Opponent's Attack] [Once Per Turn], if its controller has 4 cards or fewer in Hand, a
+  # Character of an opponent has -1000 power during this turn.
+  - id: vigil_owl
+    type: character
+    fields: { name: "Vigil Owl", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { pushed: { action: attack, by: opponent } }
+        if: { and: [ { eq: [ { ref: self.ability_used }, false ] }, { lte: [ { count: { zone: hand, player: controller } }, 4 ] } ] }
+        do:
+          - set_state: { card: { ref: self }, state: ability_used, value: true }
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
+          - lasting: { card: { ref: victim }, duration: turn, modify: { field: power, amount: -1000 } }
+  # Hearth Keeper: [Blocker]. [End of Your Turn], it becomes active (not under the prohibition `become_active`).
+  - id: hearth_keeper
+    type: character
+    fields: { name: "Hearth Keeper", cost: 3, power: 3000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { moment: { id: own_turn_end, player: controller } }
+        do:
+          - if: { eq: [ { prohibited: [ { ref: self }, become_active ] }, false ] }
+            then: [ { set_state: { card: { ref: self }, state: tapped, value: false } } ]
+  # Dusk Reaper: [End of Your Opponent's Turn], it rests an active Character of an opponent of cost 3 or less.
+  - id: dusk_reaper
+    type: character
+    fields: { name: "Dusk Reaper", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { moment: { id: opponents_turn_end, player: opponent } }
+        do:
+          - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { and: [ { eq: [ { ref: victim.tapped }, false ] }, { lte: [ { ref: victim.cost }, 3 ] } ] } }
+          - set_state: { card: { ref: victim }, state: tapped, value: true }
+  # Dawn Cantor: at the start of your Turn, it has +1000 power during this turn.
+  - id: dawn_cantor
+    type: character
+    fields: { name: "Dawn Cantor", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { moment: { id: turn_start, player: controller } }
+        do: [ { lasting: { card: { ref: self }, duration: turn, modify: { field: power, amount: 1000 } } } ]
+  # Forge Adept: at the start of your Main Phase, if you have 2 cards or fewer in Hand, draw a card.
+  - id: forge_adept
+    type: character
+    fields: { name: "Forge Adept", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { moment: { id: main_start, player: controller } }
+        if: { lte: [ { count: { zone: hand, player: controller } }, 2 ] }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+  # Bulwark Tortoise: [Opponent's Turn] +2000 power.
+  - id: bulwark_tortoise
+    type: character
+    fields: { name: "Bulwark Tortoise", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - { while: { eq: [ { own_turn: {} }, false ] }, modify: { field: power, amount: 2000 } }
+  # Spark Tender: [Once Per Turn], at the end of a battle, either Player's, its controller moves a card from the
+  # DON!! deck to the cost area.
+  - id: spark_tender
+    type: character
+    fields: { name: "Spark Tender", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { moment: { id: battle_end } }
+        if: { eq: [ { ref: self.ability_used }, false ] }
+        do:
+          - set_state: { card: { ref: self }, state: ability_used, value: true }
+          - draw: { player: controller, from: don_deck, to: cost_area, count: 1 }
+  # Ink Scholar: when you use an Event card, it has +1000 power during this turn.
+  - id: ink_scholar
+    type: character
+    fields: { name: "Ink Scholar", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
+    effects:
+      - on: { moment: { id: event_card_used, player: controller } }
+        do: [ { lasting: { card: { ref: self }, duration: turn, modify: { field: power, amount: 1000 } } } ]
 
   # DON!!: the DON!! card has no fields, so one definition serves the whole DON!! deck.
   - { id: don, type: don, fields: {} }
