@@ -441,7 +441,7 @@ impl GameState {
     }
 
     /// The Turn Number of the Turn in progress; `None` before the first Turn has begun (in the
-    /// Empty GameState, or in a Game whose ruleset has no turn).
+    /// Empty GameState, while setup waits for a Player, or in a Game whose ruleset has no turn).
     pub fn turn_number(&self) -> Option<TurnNumber> {
         self.turn_number
     }

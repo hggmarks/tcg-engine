@@ -21,12 +21,11 @@ impl LegalActions for DeclarativeRuleset {
 }
 
 impl DeclarativeRuleset {
-    /// A Concede is never a candidate (ADR-0093).
-    ///
     /// Every candidate Action of `state` in Listing Order, each with the Rejection that refused
     /// it, or `None` when `transition` accepts it. Filtering to the `None`s and dropping the
     /// rejections gives exactly `legal_actions(state)`, in the same order: both walk the same
-    /// candidates through the same `transition` (ADR-0018, ADR-0026).
+    /// candidates through the same `transition` (ADR-0018, ADR-0026). A Concede is never a
+    /// candidate (ADR-0093).
     pub fn listing_with_rejections(&self, state: &GameState) -> Vec<(Action, Option<Rejection>)> {
         self.walk(state, true)
     }
