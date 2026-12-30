@@ -1,5 +1,7 @@
 # The Leader Ruleset v10: Event cards
 
+Amended by ADR-0098: the Leader Ruleset is v13: effects react to using an Event card, and the battle ends through `battle_end` (marked where the clauses stand).
+
 Amended by ADR-0091: the Leader Ruleset is v11, with [Trigger]; the figures of the net and the Seed are re-measured (marked where the clauses stand).
 
 Amends ADR-0069 (the card types of a deck and its out-of-scope "events and non-creature cards"), ADR-0074 (the actions of the window `battle` and its out-of-scope "counter event cards"), ADR-0075 and ADR-0076 (no attack Fizzles), ADR-0083 (what sets `block_step_over` and what declines the block), ADR-0084 (the card types of a deck and its out-of-scope clause naming [76]), ADR-0085 (its out-of-scope clause naming [76]) and ADR-0087 (the version, the coverage table, the longest Game, the Golden Game's Seed, the Seeds of the Local Game test, the Observation Subset, what places the Life Cards and its out-of-scope clause naming [76]). Builds on ADR-0088 (the effects of an action that Fizzles), ADR-0037 (the Stack and the Response Window), ADR-0086 (Lasting Effects), ADR-0034 (a Card Choice with no candidate skips the rest of the `do`) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [76] (#195) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
@@ -12,7 +14,7 @@ Amends ADR-0069 (the card types of a deck and its out-of-scope "events and non-c
 
 **[Counter].** `counter_with_event_card` is an action of the window `battle`: its cost rests the DON!! cards, moves the card to the trash and sets `block_step_over`, so the effect resolves **as the card is used**, before the attacker has Priority. The item the action pushes has `effects: []`, and the attacker's `Pass` takes it off. A Character counter instead adds its power at the attacker's `Pass`. The two differ in timing and in no result, since nothing of either Player happens between them; the engine needs no way to hold a trigger until an item resolves.
 
-**Leaving the Battle.** A [Counter] effect may make the attacker or the target leave (`undertow`, `vanishing_act`). The attack then Fizzles at the defender's `Pass`: no comparison is made, and `on_fizzle` (ADR-0088) runs the four steps that end a resolved attack, which end the `battle` effects and clear the two Battle states. The **Counter Step ends with the defender's Pass**: until then the defender may still counter, to no effect on the battle. A card that leaves and is neither attacker nor target changes nothing of the attack.
+**Leaving the Battle.** A [Counter] effect may make the attacker or the target leave (`undertow`, `vanishing_act`). The attack then Fizzles at the defender's `Pass`: no comparison is made, and `on_fizzle` (ADR-0088) runs the four steps that end a resolved attack, which end the `battle` effects and clear the two Battle states. *(Amended by ADR-0098: in v13 it reaches `battle_end` before them)* The **Counter Step ends with the defender's Pass**: until then the defender may still counter, to no effect on the battle. A card that leaves and is neither attacker nor target changes nothing of the attack.
 
 **No Candidate.** An Event card may be used when its effect finds no Candidate: the cost is paid, the card is in the trash and the rest of the effect is skipped (ADR-0034). No Action reads ahead whether an effect can do something.
 
@@ -111,6 +113,6 @@ The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed
 - ADR-0084: "Event cards ([76]); attack keywords"
 - ADR-0087: "found again at Seed 1209"
 
-**Out of scope, by design.** [Trigger] on an Event card ([77]) *(Amended by ADR-0091: done in v11.)*; effects that react to using an Event card ([80]); discarding ([83]); "up to" ([83]); colours and types ([82]); a card with both timings; a general "battle ends" hook; `on_fizzle` for abilities; any change to a frozen ruleset; the check page.
+**Out of scope, by design.** [Trigger] on an Event card ([77]) *(Amended by ADR-0091: done in v11.)*; effects that react to using an Event card ([80]) *(Amended by ADR-0098: done in v13)*; discarding ([83]); "up to" ([83]); colours and types ([82]); a card with both timings; a general "battle ends" hook; `on_fizzle` for abilities; any change to a frozen ruleset; the check page.
 
 **Status**: accepted

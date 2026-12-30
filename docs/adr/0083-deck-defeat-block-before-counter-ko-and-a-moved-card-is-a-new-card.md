@@ -1,5 +1,7 @@
 # Deck defeat, block before counter, K.O. and a moved card is a new card
 
+Amended by ADR-0098: [On Block], out of scope here, is done in v13 (marked where the clause stands).
+
 Amended by ADR-0094: in v12 a mulligan puts cards back into a Deck during setup (marked where the clause stands).
 
 Amended by ADR-0093: conceding, out of scope here, is done, and a Concede ends the Game without judging the Win Conditions (marked where the clauses stand).
@@ -91,6 +93,6 @@ No Game is drawn; the longest has 452 Actions (the Step Cap is 1,000 and `longes
 - ADR-0076: "keeps `ability_used` true in the Trash"
 - ADR-0076: "no rule of the ruleset returns a card from the Field to the Hand"
 
-**Out of scope, by design.** Any change to a frozen ruleset; the limit of Characters and Stage cards ([73]) *(Amended by ADR-0084: done in v7.)*; "cannot be K.O.'d" and a choice of the card a counter helps ([75]) *(Amended by ADR-0087: done in v9)*; "up to 1" choices ([83]); conceding ([78]) *(Amended by ADR-0093: done.)*; [On Block] ([80]); a K.O., a reset or a "decline the block" of the engine.
+**Out of scope, by design.** Any change to a frozen ruleset; the limit of Characters and Stage cards ([73]) *(Amended by ADR-0084: done in v7.)*; "cannot be K.O.'d" and a choice of the card a counter helps ([75]) *(Amended by ADR-0087: done in v9)*; "up to 1" choices ([83]); conceding ([78]) *(Amended by ADR-0093: done.)*; [On Block] ([80]) *(Amended by ADR-0098: done in v13)*; a K.O., a reset or a "decline the block" of the engine.
 
 **Status**: accepted

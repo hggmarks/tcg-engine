@@ -158,14 +158,14 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 5-2-1-8 | The first Player's Turn begins the Game | done | [63] #166 | `leader_abilities::a_rush_character_never_attacks_on_its_owners_first_turn` |
 | 6-1-1 | A Turn has the Refresh, Draw, DON!!, Main and End Phases, in that order | done | [70] #189 | `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-2-1 | Effects that last until your next Turn end as it starts | done | [75] #194 | `leader_durations::an_effect_until_the_start_of_your_next_turn_ends_before_the_refresh` |
-| 6-2-2 | Effects at the start of a Turn | deferred | [80] #199 |  |
+| 6-2-2 | Effects at the start of a Turn | done | [80] #199 | `leader_timings::a_start_of_turn_effect_resolves_after_your_next_turn_effects_end_and_before_the_don_cards_return` |
 | 6-2-3 | Given DON!! cards go back to the cost area | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-2-4 | The Turn player's rested cards become active | done | [64] #167 | `leader_given_don::given_don_cards_return_active_in_their_owners_refresh_phase`, `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
 | 6-3-1 | The Turn player draws one card, but not on the first Turn of the Game | done | [63] #166 | `leader_golden_game::the_leader_life_out_golden_game_matches_its_snapshot`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-4-1 | Two DON!! cards are placed, and one on the first Turn of the Game | done | [63] #166 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after`, `leader_ruleset::the_refresh_draw_and_don_phases_run_in_order_what_start_ran` |
 | 6-4-2 | The last DON!! card is placed alone | done | [64] #167 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
 | 6-4-3 | An empty DON!! deck places nothing | done | [67] #170 | `leader_ruleset::the_starting_player_places_one_don_card_on_turn_1_and_two_after` |
-| 6-5-1 | Effects at the start of the Main Phase | deferred | [80] #199 |  |
+| 6-5-1 | Effects at the start of the Main Phase | done | [80] #199 | `leader_timings::a_start_of_main_effect_resolves_after_the_don_phase` |
 | 6-5-2 | The actions of the Main Phase are taken in any order, any number of times, until its Player ends it | done | [67] #170 | `leader_main_abilities::the_legal_actions_of_main_list_the_phase_activates_after_the_declared_actions` |
 | 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_main_event_card_in_a_battle_is_rejected` |
 | 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
@@ -174,9 +174,9 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-5-5-3 | DON!! cards may be given any number of times | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
 | 6-5-5-4 | DON!! cards given to a card that leaves return rested to the cost area | done | [64] #167 | `leader_given_don::a_ko_hosts_given_don_cards_return_to_its_owners_cost_area_rested` |
 | 6-5-6-1 | No Player attacks on their own first Turn | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
-| 6-6-1-1 | Effects at the end of your Turn and at the end of the opponent's Turn wake in the End Phase | deferred | [80] #199 |  |
-| 6-6-1-1-1 | Each end-of-Turn effect wakes and resolves once only | deferred | [80] #199 |  |
-| 6-6-1-1-2 | All effects at the end of your Turn resolve before those at the end of the opponent's Turn | deferred | [80] #199 |  |
+| 6-6-1-1 | Effects at the end of your Turn and at the end of the opponent's Turn wake in the End Phase | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent`, `leader_timings::a_choice_in_the_end_phase_pauses_the_turn_and_the_answer_ends_it` |
+| 6-6-1-1-1 | Each end-of-Turn effect wakes and resolves once only | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent`, `leader_timings::a_choice_in_the_end_phase_pauses_the_turn_and_the_answer_ends_it` |
+| 6-6-1-1-2 | All effects at the end of your Turn resolve before those at the end of the opponent's Turn | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent` |
 | 6-6-1-1-3 | The Turn player chooses the order of their own end-of-Turn effects | deferred | [84] #203 |  |
 | 6-6-1-1-4 | The other Player chooses the order of their own end-of-Turn effects | deferred | [84] #203 |  |
 | 6-6-1-2 | Effects that last to the end of the Turn stop, the Turn player's first | done | [75] #194 | `leader_durations::an_effect_until_the_end_of_the_opponents_next_turn_lasts_through_that_turn`, `leader_durations::effects_that_end_together_end_the_turn_players_first`, `lasting_effects::an_effect_begun_in_the_opponents_turn_lasts_until_the_end_of_their_next_one` |
@@ -184,11 +184,11 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-6-1-4 | The other Player's Turn follows | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
 | 7-1-1-1 | An attack is declared by resting an active Leader or Character | done | [65] #168 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
 | 7-1-1-2 | The target is the opponent's Leader or a rested Character of theirs | done | [63] #166 | `leader_ruleset::the_leader_attacks_a_leader_and_a_rested_character` |
-| 7-1-1-3 | Effects of both Players wake when an attack is declared ([When Attacking] is done, see 10-2-5) | deferred | [80] #199 |  |
-| 7-1-1-4 | The battle ends when the attacker or the target leaves in the Attack Step | deferred | [80] #199 |  |
+| 7-1-1-3 | Effects of both Players wake when an attack is declared ([When Attacking] is done, see 10-2-5) | done | [80] #199 | `leader_timings::an_on_your_opponents_attack_effect_resolves_after_when_attacking` |
+| 7-1-1-4 | The battle ends when the attacker or the target leaves in the Attack Step | done | [80] #199 | `leader_timings::the_battle_ends_in_the_attack_step_when_the_target_leaves`, `leader_timings::the_battle_ends_in_the_attack_step_when_the_attacker_leaves` |
 | 7-1-2-1 | The defender may block once in a battle | done | [65] #168 | `leader_battle::a_second_block_is_rejected`, `leader_battle::a_block_after_a_counter_is_rejected`, `leader_battle::a_block_is_possible_again_in_the_next_battle` |
-| 7-1-2-2 | Effects wake when a block is made | deferred | [80] #199 |  |
-| 7-1-2-3 | The battle ends when the attacker or the target leaves in the Block Step | deferred | [80] #199 |  |
+| 7-1-2-2 | Effects wake when a block is made | done | [80] #199 | `leader_timings::an_on_block_effect_resolves_after_the_block_took_effect` |
+| 7-1-2-3 | The battle ends when the attacker or the target leaves in the Block Step | done | [80] #199 | `leader_timings::the_battle_ends_in_the_block_step_when_the_attacker_leaves`, `leader_timings::the_battle_ends_in_the_block_step_when_the_blocker_leaves`, `leader_timings::a_first_target_that_leaves_in_the_block_step_does_not_end_the_battle` |
 | 7-1-3 | The Counter Step comes after the Block Step | done | [72] #191 | `leader_battle::a_block_after_a_counter_is_rejected`, `leader_battle::a_block_after_the_defender_declined_is_rejected`, `leader_battle::counters_after_a_block_apply_to_the_blocker` |
 | 7-1-3-1-1 | The defender may trash Characters from the hand to add their counter value | done | [75] #194 | `leader_durations::a_counter_for_the_defending_card_saves_it`, `leader_durations::a_counter_for_another_card_leaves_the_result_of_the_battle`, `leader_durations::a_counter_for_a_card_that_is_not_the_defenders_is_rejected` |
 | 7-1-3-1-2 | The defender may pay for and use Event cards with [Counter] | done | [76] #195 | `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only`, `leader_event_cards::counter_event_cards_and_character_counters_mix_in_any_order`, `leader_event_cards::a_counter_event_card_follows_a_block_and_ends_the_block_step` |
@@ -199,14 +199,14 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-4-1-1-3 | Damage of two or more repeats the move of a Life card | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on`, `leader_attack_keywords::a_double_attack_hit_on_an_empty_life_area_loses_once` |
 | 7-1-4-1-2 | A Character that loses the comparison is K.O.'d | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
 | 7-1-4-2 | An attacker with less power changes nothing | done | [65] #168 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
-| 7-1-5-2 | Effects at the end of a battle | deferred | [80] #199 |  |
+| 7-1-5-2 | Effects at the end of a battle | done | [80] #199 | `leader_timings::an_end_of_battle_effect_resolves_before_the_battle_effects_end` |
 | 7-1-5-3 | The Turn player's effects that last during the battle stop | done | [75] #194 | `leader_durations::an_effect_during_this_battle_ends_as_the_battle_ends`, `leader_durations::battle_effects_of_both_players_end_the_attackers_first` |
 | 7-1-5-4 | The other Player's effects that last during the battle stop after them | done | [75] #194 | `leader_durations::battle_effects_of_both_players_end_the_attackers_first` |
 | 7-1-5-5 | The Main Phase goes on after a battle | done | [65] #168 | `leader_battle::the_counter_effects_are_gone_after_the_battle_whatever_the_result` |
 | 8-1-2 | An effect that says "may" can be declined; any other runs as far as it can | deferred | [83] #202 |  |
 | 8-1-3-1 | An automatic effect wakes each time its moment happens | done | [66] #169 | `leader_abilities::a_character_with_a_when_attacking_ability_draws_when_it_attacks`, `triggered_effects::exceeding_the_trigger_cap_rejects_the_transition` |
 | 8-1-3-1-2 | An automatic effect may have a condition (an activation cost on one comes with [83]) | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
-| 8-1-3-1-3 | An automatic effect is lost when its card leaves before the effect wakes | deferred | [80] #199 |  |
+| 8-1-3-1-3 | An automatic effect is lost when its card leaves before the effect wakes | done | [80] #199 | `leader_timings::an_automatic_effect_is_lost_when_its_card_leaves_before_it_resolves`, `moments::a_queued_trigger_of_a_card_that_moved_is_lost_only_with_lost_when_moved` |
 | 8-1-3-2 | An activated effect is used by the Turn player in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_outside_main_is_rejected` |
 | 8-1-3-3 | A permanent effect works as long as it is valid | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
 | 8-1-3-3-3 | A permanent effect "under the rules" works from a secret area too | deferred | after this phase |  |
@@ -234,11 +234,11 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-3-1-5 | A cost may be to rest a number of DON!! cards | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once` |
 | 8-3-1-6 | A cost may be to return DON!! cards to their deck | deferred | [81] #200 |  |
 | 8-3-1-7 | An activation cost may be replaced, and then the effect is lost | deferred | [87] #206 |  |
-| 8-3-2-1 | Every condition of an effect must hold | deferred | [80] #199 |  |
+| 8-3-2-1 | Every condition of an effect must hold | done | [80] #199 | `leader_timings::every_condition_of_an_effect_must_hold` |
 | 8-3-2-2 | Conditions added by other effects must hold too | deferred | after this phase |  |
 | 8-3-2-3 | A condition on the number of DON!! cards given to the card | deferred | [81] #200 |  |
 | 8-3-2-4 | A condition on your own Turn | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
-| 8-3-2-5 | A condition on the opponent's Turn | deferred | [80] #199 |  |
+| 8-3-2-5 | A condition on the opponent's Turn | done | [80] #199 | `leader_timings::an_opponents_turn_effect_counts_when_its_card_is_attacked` |
 | 8-3-3 | What follows an "if" that does not hold is not carried out | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 8-4-1-1 | An effect whose conditions do not hold cannot be used | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
 | 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (an Event card is used from the Hand for one effect, its [Main] or its [Counter], and a [Trigger] is asked about on its own, so there is none to name) | done | [76] #195 | `leader_event_cards::the_opponent_sees_the_definition_of_a_used_event_card` |
@@ -250,9 +250,9 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-4-4-2 | A Player may decline to find a card in a secret area | deferred | [83] #202 |  |
 | 8-4-4-3 | Where a text names no card or Player, the effect means its source card or its Player | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only`, `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 8-4-4-4 | Choosing from the deck means looking at its cards | deferred | [83] #202 |  |
-| 8-4-5 | An effect that wakes on a move needs the card to arrive in an open area | deferred | [80] #199 |  |
+| 8-4-5 | An effect that wakes on a move needs the card to arrive in an open area | done | [80] #199 | `leader_timings::every_move_that_wakes_an_effect_ends_in_an_open_area` |
 | 8-4-6 | An effect resolves with the effects already in force | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_only` |
-| 8-5-2 | Using an Event card and using an effect are different moments | deferred | [80] #199 |  |
+| 8-5-2 | Using an Event card and using an effect are different moments | done | [80] #199 | `leader_timings::an_effect_that_reacts_to_an_event_card_resolves_after_the_cards_own_effect`, `leader_timings::a_trigger_that_runs_a_main_effect_is_not_the_use_of_an_event_card` |
 | 8-6-1 | Of effects that wake together, the Turn player's resolve first | deferred | [84] #203 |  |
 | 8-6-1-1 | An effect woken by the first of several waits for the others | deferred | [84] #203 |  |
 | 8-6-2 | Effects woken by damage wait until all the damage is taken | done | [77] #196 | `leader_trigger::effects_woken_by_the_damage_wait_until_all_of_it_is_resolved` |
@@ -283,20 +283,20 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | done | [77] #196 | `leader_trigger::a_trigger_that_uses_a_counter_effect_ends_with_its_battle`, `leader_trigger::a_life_card_without_trigger_has_one_answer_the_owners_leader` |
 | 10-2-5 | [When Attacking] | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 10-2-6 | [On Play] | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
-| 10-2-7 | [End of Your Turn] | deferred | [80] #199 |  |
-| 10-2-8 | [End of Your Opponent's Turn] | deferred | [80] #199 |  |
+| 10-2-7 | [End of Your Turn] | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent` |
+| 10-2-8 | [End of Your Opponent's Turn] | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent` |
 | 10-2-9 | [DON!! xX] | deferred | [81] #200 |  |
 | 10-2-10 | DON!! −X | deferred | [81] #200 |  |
 | 10-2-11 | [Your Turn] | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
-| 10-2-12 | [Opponent's Turn] | deferred | [80] #199 |  |
+| 10-2-12 | [Opponent's Turn] | done | [80] #199 | `leader_timings::an_opponents_turn_effect_counts_when_its_card_is_attacked` |
 | 10-2-13-1 | [Once Per Turn]: one use in a Turn | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
 | 10-2-13-2 | [Once Per Turn] is counted for each card | done | [67] #170 | `leader_main_abilities::once_per_turn_is_counted_for_each_card` |
 | 10-2-13-3 | A second use in the Turn is refused, and its cost is not paid | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
 | 10-2-13-4 | A card that left and came back may use its effect again | done | [72] #191 | `leader_differences::a_character_returned_and_played_again_may_use_its_once_per_turn_ability_again` |
 | 10-2-13-5 | A use lost to a cost that became impossible still counts | deferred | [87] #206 |  |
 | 10-2-14 | Trashing a card chosen from the hand | deferred | [83] #202 |  |
-| 10-2-15 | [On Block] | deferred | [80] #199 |  |
-| 10-2-16 | [On Your Opponent's Attack] | deferred | [80] #199 |  |
+| 10-2-15 | [On Block] | done | [80] #199 | `leader_timings::an_on_block_effect_resolves_after_the_block_took_effect` |
+| 10-2-16 | [On Your Opponent's Attack] | done | [80] #199 | `leader_timings::an_on_your_opponents_attack_effect_resolves_after_when_attacking` |
 | 10-2-17 | [On K.O.] resolves with its card in the trash (what counts as a K.O. is 10-2-1) | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
 | 11-1-1 | What happens to an endless loop | different on purpose | [63] #166 | The Trigger Cap refuses an Action whose effects never end, so no loop has to be settled (decided at checkpoint #171). |
 | 11-2-1 | A card moved between secret areas because of what it is must be shown | deferred | [83] #202 |  |

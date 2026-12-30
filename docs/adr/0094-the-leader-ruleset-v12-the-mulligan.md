@@ -1,12 +1,14 @@
 # The Leader Ruleset v12: the mulligan
 
+Amended by ADR-0098: the Leader Ruleset is v13; its figures are re-measured (marked where the clauses stand).
+
 Amends ADR-0069 (its out-of-scope clause naming the mulligan, the order of setup, and that a card is drawn from a deck in a Turn only), ADR-0083 (that nothing puts a card back into a Deck, which holds after setup only), ADR-0087 (that the End Phases that end `turn` effects of both Players are at least 1 over the pinned Seeds) and ADR-0091 (the version, the coverage table, the longest Game, the deck-out figure, the Observation Subset figures and its out-of-scope clause naming [78]). Builds on ADR-0092 (the redraw), ADR-0093 (conceding), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [78] (#197) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
-**Decision.** The Leader Ruleset is v12 (`meta.version: 12`, the catalog's `ruleset_version: 12`). Its setup has `redraw: { player: each, from: deck, to: hand }` between the opening draw and the Life cards: each Player, Player 0 first, may once take a mulligan, returning the five cards to the Deck, which is shuffled, and drawing five. Player 1 decides after Player 0's choice is public, and before any Life card is dealt. Player 0 always starts. The cards and the decks do not change. A Player may concede at any moment (ADR-0093). The Conformance Table's 1-2-3, 1-2-4 and 5-2-1-6 are `done`.
+**Decision.** The Leader Ruleset is v12 (`meta.version: 12`, the catalog's `ruleset_version: 12`). *(Amended by ADR-0098: it is v13 now)* Its setup has `redraw: { player: each, from: deck, to: hand }` between the opening draw and the Life cards: each Player, Player 0 first, may once take a mulligan, returning the five cards to the Deck, which is shuffled, and drawing five. Player 1 decides after Player 0's choice is public, and before any Life card is dealt. Player 0 always starts. The cards and the decks do not change. A Player may concede at any moment (ADR-0093). The Conformance Table's 1-2-3, 1-2-4 and 5-2-1-6 are `done`.
 
 **Keeping changes nothing.** A Player who keeps draws nothing from the Random State, so a Game in which both keep has the hands, the Life cards and the Card Instance Ids of v11. The tests of the Leader Ruleset answer "keep" for both Players through one shared helper and keep their Seeds and expected values. The Uniform Random Policy draws once for each of the two Answers, so every Game it plays differs from v11's.
 
-**The net over v12.** `LeaderUse` gains `redraws_taken` and `redraws_declined`, each at least 1, together two for each Game. What setup does raises no other count: the last Answer to the mulligan runs Turn 1's Refresh, Draw and DON!! Phases, so those three are counted right after setup and `ko_fired_after_an_effect`, which reads a move from the DON!! deck after an Answer, leaves out the Answers to the mulligan (guardrail #227). Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole):
+**The net over v12.** `LeaderUse` gains `redraws_taken` and `redraws_declined`, each at least 1, together two for each Game. What setup does raises no other count: the last Answer to the mulligan runs Turn 1's Refresh, Draw and DON!! Phases, so those three are counted right after setup and `ko_fired_after_an_effect`, which reads a move from the DON!! deck after an Answer, leaves out the Answers to the mulligan (guardrail #227). Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole): *(Amended by ADR-0098: the counts, the longest Game, the deck-out figure and the Observation Subset figures here are those of v12; ADR-0098 has those of v13)*
 
 | Count | Over Seeds 0..1000 |
 |---|---|
@@ -95,7 +97,7 @@ Amends ADR-0069 (its out-of-scope clause naming the mulligan, the order of setup
 
 No Game is drawn; the longest has 350 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`). The test with a main deck of 25 ends 60 of 100 Games by `deck_out`. Over the Observation Subset (Seeds `0..100`) the 1,800 Life cards dealt unseen stay, `life_cards_asked_about_unseen` is 683, `life_cards_moved_to_a_hand_unseen` 626, `life_cards_moved_into_sight` 683, `triggers_revealed` 57, `life_cards_banished_into_sight` 76, `lasting_effects_seen_beginning` 4,502 and `lasting_effects_seen_ending` 4,264.
 
-**The rare count.** No pinned Seed ends a Turn with `turn` effects of both Players any more: the count was 1 over v11 and is 0 over v12, a change of the policy's stream and of no rule. The decks were not reordered to bring it back, as that would change the hands every arranged test reads. It is asserted at least 1 in a Game of its own, Seed 6163, with every check of the Leader Games; the 1,000 Seeds still assert its exact value.
+**The rare count.** No pinned Seed ends a Turn with `turn` effects of both Players any more: the count was 1 over v11 and is 0 over v12, a change of the policy's stream and of no rule. The decks were not reordered to bring it back, as that would change the hands every arranged test reads. It is asserted at least 1 in a Game of its own, Seed 6163, with every check of the Leader Games; the 1,000 Seeds still assert its exact value. *(Amended by ADR-0098: it is at least 1 over the pinned Seeds again, and that Game is Seed 62)*
 
 A concession is in no Legal Action, so self-play never concedes; a test of its own concedes, for both Players, in every state of five Games.
 
@@ -111,6 +113,6 @@ The Leader Self-Play Pin, the Golden Snapshot, the two observed snapshots, the G
 - ADR-0069: "for its new Active Player alone"
 - ADR-0091: "The mulligan and conceding ([78])"
 
-**Out of scope, by design.** Choosing who starts; effects at the start of the Game; abilities that react to using an Event card ([80]); discarding ([83]); any change to a frozen ruleset.
+**Out of scope, by design.** Choosing who starts; effects at the start of the Game; abilities that react to using an Event card ([80]) *(Amended by ADR-0098: done in v13)*; discarding ([83]); any change to a frozen ruleset.
 
 **Status**: accepted

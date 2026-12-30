@@ -4,7 +4,7 @@
 //! Event that matches the trigger of a card enqueues it, first in first out; the front of the queue
 //! fires by evaluating its `if` and running its `do`, and the Events it emits are scanned in turn.
 //! Resolution ends when every Event was scanned and the queue is empty. Eligibility is decided when
-//! an Event is scanned: a trigger once enqueued fires even if its card has moved since, unless the
+//! an Event is scanned: a queued trigger still fires after its card has moved, unless the
 //! ruleset says it is lost when its card moves (ADR-0097), and only its `if` is read when it fires.
 //!
 //! A Resolution Point (ADR-0096) is where a `moment` step or effect stops its list: what is left of
