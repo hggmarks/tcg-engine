@@ -29,6 +29,8 @@ pub struct RulesetDraft {
     pub durations: Vec<String>,
     /// The Prohibition ids, in order. Empty means none (ADR-0086).
     pub prohibitions: Vec<String>,
+    /// The names of Named Card Effects, in order. Empty means none (ADR-0090).
+    pub named_effects: Vec<String>,
 }
 
 /// The `effects` block of the ruleset file (ADR-0023, ADR-0024, ADR-0075). Exactly one of the two
@@ -380,6 +382,11 @@ pub enum EffectDraft {
         duration: String,
         controller: String,
         from_earlier_turns: bool,
+    },
+    /// `use_effect: { card, effect }` (ADR-0090).
+    UseEffect {
+        card: RefDraft,
+        effect: String,
     },
 }
 

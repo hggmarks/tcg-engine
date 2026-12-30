@@ -47,10 +47,10 @@ const TEST_CARDS: &str = "
   - { id: bright_leader, type: leader, fields: { name: \"Bright Leader\", power: 5000, life: 4, double_attack: false, banish: false, rush: false }, effects: [ { while: true, modify: { field: power, amount: 2000 } } ] }
   - { id: proud_leader, type: leader, fields: { name: \"Proud Leader\", power: 5000, life: 4, double_attack: false, banish: false, rush: false }, effects: [ { while: { own_turn: {} }, modify: { field: power, amount: 1000 } } ] }
   - { id: sage_leader, type: leader, fields: { name: \"Sage Leader\", power: 5000, life: 4, double_attack: false, banish: false, rush: false }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
-  - { id: bright_imp, type: character, fields: { name: \"Bright Imp\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }, effects: [ { while: true, modify: { field: power, amount: 2000 } } ] }
-  - { id: aura_imp, type: character, fields: { name: \"Aura Imp\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }, effects: [ { while: true, scope: { zone: character_area, card_type: character }, modify: { field: power, amount: 1000 } } ] }
-  - { id: sage, type: character, fields: { name: \"Sage\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
-  - { id: sentinel, type: character, fields: { name: \"Sentinel\", cost: 1, power: 3000, counter: 0, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false }, effects: [ { on: { pushed: { action: attack, param: target } }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ]  }
+  - { id: bright_imp, type: character, fields: { name: \"Bright Imp\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }, effects: [ { while: true, modify: { field: power, amount: 2000 } } ] }
+  - { id: aura_imp, type: character, fields: { name: \"Aura Imp\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }, effects: [ { while: true, scope: { zone: character_area, card_type: character }, modify: { field: power, amount: 1000 } } ] }
+  - { id: sage, type: character, fields: { name: \"Sage\", cost: 1, power: 1000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }, effects: [ { activated: { do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } } ] }
+  - { id: sentinel, type: character, fields: { name: \"Sentinel\", cost: 1, power: 3000, counter: 0, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }, effects: [ { on: { pushed: { action: attack, param: target } }, do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ] } ]  }
 ";
 
 /// How many of each character a main deck holds: 50 cards in all.
@@ -73,6 +73,14 @@ const DECK_COUNTS: [(&str, u32); 12] = [
 
 fn p(seat: u32) -> PlayerId {
     PlayerId(seat)
+}
+
+/// The Answer by which seat 1 takes a damaged Life card: its Leader (ADR-0091).
+fn took(leader: CardInstanceId) -> Event {
+    Event::DecisionAnswered {
+        player: p(1),
+        answer: Answer::Card(leader),
+    }
 }
 
 fn zone(id: &str) -> ZoneId {
@@ -417,6 +425,28 @@ impl<'a> Game<'a> {
         events
     }
 
+    /// [`Game::act`], then the Answers that take each Life card a hit moved (ADR-0091; `leader_trigger`
+    /// tests the question): the Events of it all, the pauses left out.
+    fn act_and_take(&mut self, action: Action) -> Vec<Event> {
+        let mut events = self.act(action);
+        while let Some(decider) = self
+            .state
+            .pending_decision()
+            .map(|pending| pending.decider())
+        {
+            if self.zone(decider.0, "damage_area").is_empty() {
+                break;
+            }
+            let leader = self.leader(decider.0);
+            events.extend(self.act(Action::Answer {
+                player: decider,
+                answer: Answer::Card(leader),
+            }));
+        }
+        events.retain(|event| !matches!(event, Event::DecisionPending { .. }));
+        events
+    }
+
     /// Asserts the exact Rejection of `action`, and that the GameState is what it was.
     fn assert_rejected(&self, action: &Action, expected: Rejection) {
         let before = self.state.clone();
@@ -536,10 +566,12 @@ fn a_when_attacking_ability_resolves_before_the_defender_has_priority() {
 
     // The Pass that resolves the attack fires nothing more: 5000 against 5000 is a hit on the Leader.
     assert_eq!(
-        game.act(pass(1)),
+        game.act_and_take(pass(1)),
         vec![
             resolved(attack_item(0, veyra, "leader_area", brisel, "leader_area")),
-            moved(life_top, 1, "life_area", "hand"),
+            moved(life_top, 1, "life_area", "damage_area"),
+            took(brisel),
+            moved(life_top, 1, "damage_area", "hand"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -893,7 +925,7 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
     let life_top = game.top(1, "life_area");
     game.act(attack(0, wolf, brisel));
     assert_eq!(
-        game.act(pass(1)),
+        game.act_and_take(pass(1)),
         vec![
             resolved(attack_item(
                 0,
@@ -902,7 +934,9 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
                 brisel,
                 "leader_area"
             )),
-            moved(life_top, 1, "life_area", "hand"),
+            moved(life_top, 1, "life_area", "damage_area"),
+            took(brisel),
+            moved(life_top, 1, "damage_area", "hand"),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );

@@ -3,18 +3,19 @@
 use std::collections::BTreeMap;
 
 use super::draft::{
-    ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, ScopeDraft, TriggerMatcherDraft,
+    ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, NamedDraft, ScopeDraft,
+    TriggerMatcherDraft,
 };
 use super::error::{CatalogError, CatalogErrorKind};
 use super::model::{
     AbilityParam, ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId,
-    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, ScopeOwner, TriggerMatcher,
-    TriggeredCardEffect,
+    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, NamedCardEffect, ScopeOwner,
+    TriggerMatcher, TriggeredCardEffect,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
 use crate::ruleset_definition::{
-    ActionId, CardType, CardTypeId, DefinitionError, DefinitionErrorKind, EffectDraft,
+    ActionId, CardType, CardTypeId, DefinitionError, DefinitionErrorKind, Effect, EffectDraft,
     ExpressionDraft, FieldName, FieldType, FieldValue, ParamName, ReferenceTarget,
     RulesetDefinition, SelfScope, ZoneId,
 };
@@ -99,7 +100,9 @@ fn check_from_item_below(
                 .enumerate()
                 .filter_map(move |(index, effect)| match effect {
                     CardEffect::Activated(ability) => Some((card, index, ability)),
-                    CardEffect::Triggered(_) | CardEffect::Continuous(_) => None,
+                    CardEffect::Triggered(_) | CardEffect::Continuous(_) | CardEffect::Named(_) => {
+                        None
+                    }
                 })
         })
     };
@@ -248,28 +251,34 @@ fn validate_effects(
     let mut effects = Vec::with_capacity(card.effects.len());
     for (index, draft) in card.effects.iter().enumerate() {
         let at = list.clone().index(index);
-        effects.push(validate_card_effect(
-            ruleset, card_type, &scope, draft, &at,
-        )?);
+        let effect = validate_card_effect(ruleset, card_type, &scope, draft, &effects, &at)?;
+        effects.push(effect);
     }
     Ok(effects)
 }
 
-/// A Card Effect is triggered (`on`, `if`, `do`), continuous (`while`, `modify`) or activated
-/// (`activated`). An element with keys of two shapes is mixed; one with none of `on`, `while` and
-/// `activated` has no shape.
+/// A Card Effect is triggered (`on`, `if`, `do`), continuous (`while`, `modify`), activated
+/// (`activated`) or named (`named`). An element with keys of two shapes is mixed; one with none of
+/// `on`, `while`, `activated` and `named` has no shape. `earlier` are the effects of the card
+/// before this one.
 fn validate_card_effect(
     ruleset: &RulesetDefinition,
     card_type: &CardType,
     scope: &SelfScope<'_>,
     draft: &CardEffectDraft,
+    earlier: &[CardEffect],
     at: &DefinitionPath,
 ) -> Result<CardEffect, CatalogError> {
     let triggered_keys = draft.on.is_some() || draft.condition.is_some() || draft.body.is_some();
     let continuous_keys =
         draft.while_condition.is_some() || draft.modify.is_some() || draft.scope.is_some();
     let activated_keys = draft.activated.is_some();
-    let shapes = [triggered_keys, continuous_keys, activated_keys];
+    let shapes = [
+        triggered_keys,
+        continuous_keys,
+        activated_keys,
+        draft.named.is_some(),
+    ];
     if shapes.iter().filter(|present| **present).count() > 1 {
         return fail(at.clone(), CatalogErrorKind::MixedCardEffectShapes);
     }
@@ -280,6 +289,8 @@ fn validate_card_effect(
     } else if let Some(condition) = &draft.while_condition {
         validate_continuous(ruleset, card_type, scope, condition, draft, at)
             .map(CardEffect::Continuous)
+    } else if let Some(named) = &draft.named {
+        validate_named(ruleset, scope, named, earlier, at).map(CardEffect::Named)
     } else {
         fail(at.clone(), CatalogErrorKind::MissingCardEffectShape)
     }
@@ -333,6 +344,67 @@ fn validate_activated(
         costs,
         body: checked,
     })
+}
+
+/// `named`: its `name`, a declared one that the card does not have yet, then its `do`, checked as a
+/// triggered one is (ADR-0090).
+fn validate_named(
+    ruleset: &RulesetDefinition,
+    scope: &SelfScope<'_>,
+    draft: &NamedDraft,
+    earlier: &[CardEffect],
+    at: &DefinitionPath,
+) -> Result<NamedCardEffect, CatalogError> {
+    let named = at.clone().key("named");
+    let name_path = named.clone().key("name");
+    let Some(name) = ruleset
+        .named_effects()
+        .iter()
+        .find(|name| name.as_str() == draft.name)
+    else {
+        return fail(
+            name_path,
+            CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::NamedEffect,
+                id: draft.name.clone(),
+            },
+        );
+    };
+    let taken = earlier
+        .iter()
+        .any(|effect| matches!(effect, CardEffect::Named(other) if other.name() == name));
+    if taken {
+        return fail(
+            name_path,
+            CatalogErrorKind::DuplicateNamedEffect { name: name.clone() },
+        );
+    }
+    let body = validate_do(scope, draft.body.as_deref(), named.key("do"))?;
+    Ok(NamedCardEffect {
+        name: name.clone(),
+        body,
+    })
+}
+
+/// The `do` of a triggered or a named Card Effect: there, not empty, checked in `scope`, and
+/// leaving no phase.
+fn validate_do(
+    scope: &SelfScope<'_>,
+    body: Option<&[EffectDraft]>,
+    do_path: DefinitionPath,
+) -> Result<Vec<Effect>, CatalogError> {
+    let body = match body {
+        None => return fail(do_path, CatalogErrorKind::MissingDo),
+        Some([]) => return fail(do_path, CatalogErrorKind::EmptyDo),
+        Some(body) => body,
+    };
+    let checked = scope
+        .check_effects(body, do_path.clone())
+        .map_err(invalid)?;
+    if let Some((leaving, kind)) = find_phase_leaving(body, &do_path) {
+        return fail(leaving, kind);
+    }
+    Ok(checked)
 }
 
 /// `on`, then `if`, then `do`.
@@ -441,23 +513,12 @@ fn validate_triggered(
         .transpose()
         .map_err(invalid)?;
 
-    let do_path = at.clone().key("do");
-    let body = match &draft.body {
-        None => return fail(do_path, CatalogErrorKind::MissingDo),
-        Some(body) if body.is_empty() => return fail(do_path, CatalogErrorKind::EmptyDo),
-        Some(body) => body,
-    };
-    let checked = scope
-        .check_effects(body, do_path.clone())
-        .map_err(invalid)?;
-    if let Some((leaving, kind)) = find_phase_leaving(body, &do_path) {
-        return fail(leaving, kind);
-    }
+    let body = validate_do(scope, draft.body.as_deref(), at.clone().key("do"))?;
 
     Ok(TriggeredCardEffect {
         matcher,
         condition,
-        body: checked,
+        body,
     })
 }
 
@@ -608,7 +669,8 @@ fn find_phase_leaving(
             | EffectDraft::MalformedStateTarget { .. }
             | EffectDraft::Draw { .. }
             | EffectDraft::Lasting { .. }
-            | EffectDraft::EndLasting { .. } => {}
+            | EffectDraft::EndLasting { .. }
+            | EffectDraft::UseEffect { .. } => {}
         }
     }
     None

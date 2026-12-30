@@ -1,7 +1,7 @@
-# The Leader Ruleset v10 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# The Leader Ruleset v11 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
 # ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
 # [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084; v8 is ticket
-# [74], ADR-0085; v9 is ticket [75], ADR-0087; v10 is ticket [76], ADR-0088 and ADR-0089): a Leader
+# [74], ADR-0085; v9 is ticket [75], ADR-0087; v10 is ticket [76], ADR-0088 and ADR-0089; v11 is ticket [77], ADR-0090 and ADR-0091): a Leader
 # that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
 # cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
 # abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
@@ -13,10 +13,11 @@
 # [Unblockable]. A card's power or what it may do is changed for a battle, for a Turn or until a later
 # Turn by a Lasting Effect (ADR-0086), which is what a counter gives the card it helps. An Event card is used
 # from the Hand by paying its cost, goes to the trash and then has its effect: a [Main] one in the Main Phase, a
-# [Counter] one by the defender in the window of an attack (ADR-0089). The terms and the
-# numbers are those of the game it follows; the card names are our own.
+# [Counter] one by the defender in the window of an attack (ADR-0089). Each Life card a hit takes goes to
+# the Damage area first, where its owner takes it to the Hand or uses its [Trigger] (ADR-0091). The terms
+# and the numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 10 }
+meta: { id: leader, version: 11 }
 
 parameters:
   players: 2
@@ -40,6 +41,11 @@ zones:
   - { id: given_don,      visibility: public, ordered: true }
   # The Stage area: at most 1 Stage card (`play_stage`, `replace_stage`, ADR-0084).
   - { id: stage_area,     visibility: public, ordered: false }
+  # The two zones of a damage (ADR-0091); both are empty whenever no decision is pending, and neither is an
+  # Active Zone. The Damage area holds the Life card while its owner decides, unseen by the opponent. The
+  # Trigger area stands for "in no area": it holds the card, revealed, while its [Trigger] resolves.
+  - { id: damage_area,    visibility: owner,  ordered: true }
+  - { id: trigger_area,   visibility: public, ordered: true }
 
 # The Durations of the Lasting Effects (ADR-0086): the engine ends none by itself, the `end_lasting`
 # steps below do. `battle`: until the attack ends, as it resolves or Fizzles. `turn`: until the End Phase.
@@ -48,6 +54,9 @@ zones:
 durations: [battle, turn, opponents_next_turn, own_next_turn]
 # What a Lasting Effect may forbid a card: each is read where the rule it forbids is written.
 prohibitions: [attack, block, become_active, be_koed]
+# [Trigger] (ADR-0090, ADR-0091): the Named Card Effect of a card that the attack runs when the owner of a
+# damaged Life card uses it.
+named_effects: [trigger]
 
 card_types:
   - id: leader
@@ -68,9 +77,11 @@ card_types:
       # Always false: a Leader is never played. It is read as `rush` is (ADR-0085).
       - { name: recently_played, type: bool, init: false }
       # How many DON!! cards are given to it, which every way out of the Character area (the attack,
-      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh
-      # Phase resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so
-      # `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
+      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`, `ember_volley`, `undertow`, `vanishing_act`,
+      # the [Trigger] of `reef_lancer` and the limit of `tide_herald`'s [Trigger]) reads to return them and its
+      # owner's Refresh Phase resets; and the power they add, 1,000 each, to the attack comparison and to a power
+      # threshold that can resolve on its owner's Turn (the [Trigger] of `reef_lancer`, ADR-0091). The two change
+      # together, so `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
       - { name: given_don_count, type: int, init: 0 }
       - { name: given_don_power, type: int, init: 0 }
       # Whether the Leader's [Once Per Turn] ability was used this Turn: the ability's own `if` reads
@@ -96,6 +107,9 @@ card_types:
       - { name: rush_character, type: bool }
       - { name: double_attack,  type: bool }
       - { name: banish,         type: bool }
+      # Whether the card has [Trigger] (ADR-0091): true exactly for the cards with the Named Card Effect
+      # `trigger`, which the attack's question reads, as a `where` reads a field and no effect.
+      - { name: trigger,        type: bool }
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
@@ -123,6 +137,7 @@ card_types:
     fields:
       - { name: name, type: text }
       - { name: cost, type: int }
+      - { name: trigger, type: bool }
     instance_state:
       - { name: tapped, type: bool, init: false }
     effects: true
@@ -136,6 +151,7 @@ card_types:
       - { name: cost,           type: int }
       - { name: main_timing,    type: bool }
       - { name: counter_timing, type: bool }
+      - { name: trigger,        type: bool }
     instance_state: []
     effects: true
 
@@ -291,8 +307,8 @@ actions:
 
   # Giving a DON!! card (ADR-0073): the Active Player moves one active DON!! card to their given DON!!
   # cards and counts it on a host, their Leader or one of their Characters. Each given card adds 1,000
-  # to the host's power in the attack comparison, during its owner's Turn only (the attacker is the
-  # Active Player's, the target never is).
+  # to the host's power in the attack comparison and in a power threshold (the [Trigger] of `reef_lancer`,
+  # ADR-0091), during its owner's Turn only (the attacker is the Active Player's, the target never is).
   - id: give_don
     params:
       - { name: card, zone: cost_area, card_type: don }
@@ -321,8 +337,9 @@ actions:
   # its owner's trash after as many of its owner's given DON!!
   # cards as its `given_don_count` returned to its owner's cost area (rested), its states reset and its
   # `knocked_out` set (ADR-0083); a Leader hit that way
-  # sends the top card of its owner's Life area to its owner's Hand, or to their trash when the attacker
-  # has `banish`, and a hit on an empty Life area is a draw from an empty zone, which loses (`life_out`).
+  # sends the top card of its owner's Life area to their Damage area, where its owner takes it to the Hand
+  # or uses its [Trigger] (ADR-0091), or to their trash, with nothing asked, when the attacker has
+  # `banish`; a hit on an empty Life area is a draw from an empty zone, which loses (`life_out`).
   # With `double_attack` the hit deals a second damage, one more card moved the same way, after the
   # first one and only while a Life card is left: so defeat is judged once, before the damage, and a hit
   # against exactly 1 Life card moves it and the Game goes on (ADR-0085). The two are two `draw`s of 1,
@@ -394,16 +411,55 @@ actions:
         else:
           - if: { gte: [{ add: [{ ref: attacker.power }, { ref: attacker.given_don_power }] }, { ref: target.power }] }
             then:
-              # The first damage.
+              # The first damage. Without [Banish] the Life card goes to the Damage area and its owner is asked
+              # (ADR-0091): the Answer is their Leader, to take the card to the Hand, or the card, to use its
+              # [Trigger]. It is revealed to the Trigger area, its effect runs, and it goes to the trash unless the
+              # effect moved it. An empty Life area asks nothing.
               - if: { eq: [{ ref: attacker.banish }, true] }
                 then: [ { draw: { player: opponent, from: life_area, to: trash, count: 1 } } ]
-                else: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
+                else:
+                  - draw: { player: opponent, from: life_area, to: damage_area, count: 1 }
+                  - if: { gte: [ { count: { zone: damage_area, player: opponent } }, 1 ] }
+                    then:
+                      - choose_card:
+                          name: answer
+                          decider: opponent
+                          one_of:
+                            - { zone: leader_area, card_type: leader, owner: opponent }
+                            - { zone: damage_area, card_type: character, owner: opponent, where: { eq: [ { ref: answer.trigger }, true ] } }
+                            - { zone: damage_area, card_type: stage, owner: opponent, where: { eq: [ { ref: answer.trigger }, true ] } }
+                            - { zone: damage_area, card_type: event_card, owner: opponent, where: { eq: [ { ref: answer.trigger }, true ] } }
+                      - if: { is_card_type: [ { ref: answer }, leader ] }
+                        then: [ { draw: { player: opponent, from: damage_area, to: hand, count: 1 } } ]
+                        else:
+                          - move: { card: { ref: answer }, to: trigger_area }
+                          - use_effect: { card: { ref: answer }, effect: trigger }
+                          - if: { gte: [ { count: { zone: trigger_area, player: opponent } }, 1 ] }
+                            then: [ { draw: { player: opponent, from: trigger_area, to: trash, count: 1 } } ]
               # The second damage of [Double Attack], only while a Life card is left after the first.
               - if: { and: [ { eq: [{ ref: attacker.double_attack }, true] }, { gte: [ { count: { zone: life_area, player: opponent } }, 1 ] } ] }
                 then:
                   - if: { eq: [{ ref: attacker.banish }, true] }
                     then: [ { draw: { player: opponent, from: life_area, to: trash, count: 1 } } ]
-                    else: [ { draw: { player: opponent, from: life_area, to: hand, count: 1 } } ]
+                    else:
+                      - draw: { player: opponent, from: life_area, to: damage_area, count: 1 }
+                      - if: { gte: [ { count: { zone: damage_area, player: opponent } }, 1 ] }
+                        then:
+                          - choose_card:
+                              name: answer
+                              decider: opponent
+                              one_of:
+                                - { zone: leader_area, card_type: leader, owner: opponent }
+                                - { zone: damage_area, card_type: character, owner: opponent, where: { eq: [ { ref: answer.trigger }, true ] } }
+                                - { zone: damage_area, card_type: stage, owner: opponent, where: { eq: [ { ref: answer.trigger }, true ] } }
+                                - { zone: damage_area, card_type: event_card, owner: opponent, where: { eq: [ { ref: answer.trigger }, true ] } }
+                          - if: { is_card_type: [ { ref: answer }, leader ] }
+                            then: [ { draw: { player: opponent, from: damage_area, to: hand, count: 1 } } ]
+                            else:
+                              - move: { card: { ref: answer }, to: trigger_area }
+                              - use_effect: { card: { ref: answer }, effect: trigger }
+                              - if: { gte: [ { count: { zone: trigger_area, player: opponent } }, 1 ] }
+                                then: [ { draw: { player: opponent, from: trigger_area, to: trash, count: 1 } } ]
       - end_lasting: { duration: battle, controller: active }
       - end_lasting: { duration: battle, controller: opponent }
       - set_state: { player: active, state: block_step_over, value: false }
@@ -498,13 +554,16 @@ windows:
 # by having no card in their main deck, whatever emptied it, without waiting for a draw (ADR-0083).
 # Both are judged once, at the end of a transition. Neither Player can lose both ways in one
 # transition, and no transition empties one Player's deck and defeats the other: a card leaves a deck
-# only by a draw or a move of the Player who acts or whose Turn begins (the Draw Phase, an [On Play]
+# only by a draw or a move of the Player who acts, answers or whose Turn begins (the Draw Phase, an [On Play]
 # or [When Attacking] draw, `pyre_keeper` in the Answer to its Card Choice, `keeper_odran` or
-# `archive_tower` in their own Phase Activate, `scouts_ledger` as it is used), a Life card
-# moves in the Pass that resolves an attack, no ability draws from the deck in that Pass (an
-# [On K.O.] ability draws from the DON!! deck, which has no win condition), and no `on_fizzle` draws. So no
-# transition ends the Game as a draw. A [When Attacking] draw of the last card ends the Game before the attack
-# resolves: `attacking` stays set, which nothing can read, as the Game is over.
+# `archive_tower` in their own Phase Activate, `scouts_ledger` as it is used or by its [Trigger], `tide_herald`'s
+# [On Play] after its [Trigger] plays it). A Life card moves in the Pass that resolves an attack and in the
+# defender's Answer to its first damage: the deck that a [Trigger] empties is the defender's, who is also the
+# only Player a damage defeats, and the second damage only comes while a Life card is left. No ability draws
+# from the attacker's deck in those transitions (an [On K.O.] ability draws from the DON!! deck, which has no
+# win condition), and no `on_fizzle` draws. So no transition ends the Game as a draw. A [When Attacking] draw
+# of the last card ends the Game before the attack resolves: `attacking` stays set, which nothing can read, as
+# the Game is over; so may a [Trigger]'s draw of the last card while the second damage's question is pending.
 win_conditions:
   - id: life_out
     when: { draw_from_empty: life_area }

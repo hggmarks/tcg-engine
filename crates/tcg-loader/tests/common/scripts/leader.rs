@@ -1,12 +1,13 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; given DON!! cards
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
-//! numbers of ADR-0081; the card a counter names; the Seed and the ids of v10, ADR-0089), defined once:
+//! numbers of ADR-0081; the card a counter names; the Answers that take each damaged Life card and the
+//! Seed and the ids of v11, ADR-0091), defined once:
 //! `leader_golden_game.rs` plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
 //! dead code.
 
-use tcg_engine::declarative::{Action, Argument, CardInstanceId};
+use tcg_engine::declarative::{Action, Answer, Argument, CardInstanceId};
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset_definition::ActionId;
 
@@ -14,24 +15,25 @@ use tcg_engine::ruleset_definition::ActionId;
 /// Golden Observed Steps.
 pub const NAME: &str = "leader-life-out";
 
-/// The Seed of the Golden Game, with the Leader sample decks of v10 (ADR-0089): seat 0 Marshal Veyra
-/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (33, cost 3, power
-/// 4000) by Turn 3, a `pyre_keeper` (25, cost 4, power 5000) by Turn 5 and a `rune_scribe` (5,
-/// counter 1000) by Turn 6, and seat 1 holds an `ember_ox` (73, cost 4, power 6000) by Turn 4 and a
-/// `glacier_elk` (72) by Turn 6. It was re-found, with the ids of the script's cards, because the
-/// decks of v10 swap cards for Event cards; the script has the shape of v9's.
-pub const SEED: u64 = 2611;
+/// The Seed of the Golden Game, with the Leader sample decks of v11 (ADR-0091): seat 0 Marshal Veyra
+/// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (31, cost 3, power
+/// 4000) by Turn 3, a `pyre_keeper` (23, cost 4, power 5000) by Turn 5 and a `rune_scribe` (6,
+/// counter 1000) by Turn 6, and seat 1 holds an `ember_ox` (72, cost 4, power 6000) by Turn 4 and a
+/// `glacier_elk` (71) by Turn 6. It was re-found, with the ids of the script's cards, because the
+/// decks of v11 swap cards for the Characters with [Trigger]; the script has the shape of v10's, with
+/// an Answer after each hit that moves a Life card.
+pub const SEED: u64 = 729;
 
 pub const LEADER_0: CardInstanceId = CardInstanceId(0);
 pub const LEADER_1: CardInstanceId = CardInstanceId(61);
 /// The `dune_jackal` of seat 0, which it plays on Turn 3 (3 DON!! cards): with a given DON!! card
 /// its power is that of a Leader.
-pub const CHARACTER_A: CardInstanceId = CardInstanceId(33);
+pub const CHARACTER_A: CardInstanceId = CardInstanceId(31);
 /// The `pyre_keeper` of seat 0 (power 5000, cost 4), which it plays on Turn 5 (4 of 5 DON!! cards).
 /// Its [On Play] finds no Character of cost 2 or less, so it asks nothing.
-pub const CHARACTER_B: CardInstanceId = CardInstanceId(25);
+pub const CHARACTER_B: CardInstanceId = CardInstanceId(23);
 /// The `ember_ox` of seat 1 (power 6000), which it plays on Turn 4 (4 DON!! cards).
-pub const OX: CardInstanceId = CardInstanceId(73);
+pub const OX: CardInstanceId = CardInstanceId(72);
 /// The last DON!! card of seat 1's cost area (the `glacier_elk` rests the first five), which it gives
 /// to the `ember_ox` on Turn 6.
 pub const DON_1: CardInstanceId = CardInstanceId(116);
@@ -44,9 +46,9 @@ pub const DON_2: CardInstanceId = CardInstanceId(59);
 pub const DON_3: CardInstanceId = CardInstanceId(56);
 /// The `glacier_elk` of seat 1 (power 5000, a blocker), which it plays on Turn 6 (5 DON!! cards)
 /// and blocks with on Turn 7.
-pub const ELK: CardInstanceId = CardInstanceId(72);
+pub const ELK: CardInstanceId = CardInstanceId(71);
 /// The `rune_scribe` of seat 0 (counter 1000), which it counters the `ember_ox`'s attack with on Turn 6.
-pub const COUNTER_CARD: CardInstanceId = CardInstanceId(5);
+pub const COUNTER_CARD: CardInstanceId = CardInstanceId(6);
 
 fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
     Action::Declared {
@@ -97,9 +99,18 @@ fn window_pass(player: u32) -> Action {
     }
 }
 
+/// The owner of a damaged Life card takes it: their Answer names their Leader (ADR-0091).
+fn take(player: u32, leader: CardInstanceId) -> Action {
+    Action::Answer {
+        player: PlayerId(player),
+        answer: Answer::Card(leader),
+    }
+}
+
 /// The Actions of the Game, in order. Every one is accepted. Every attack opens the window `battle`
 /// for its defender (ADR-0074), and the attack resolves in the Pass of the defender once the stack
-/// above it is resolved: the attacker's own Pass resolves a block or a counter. Seat 0 takes the
+/// above it is resolved: the attacker's own Pass resolves a block or a counter. A hit that moves a
+/// Life card then asks its owner, who takes it every time (ADR-0091). Seat 0 takes the
 /// Leader of seat 1 (life 5) down with five hits that each move a Life card to the hand and a sixth
 /// that finds the Life area empty; on the way the `ember_ox` (power 6000) of seat 1 hits the Leader of
 /// seat 0 despite a counter, the `ember_ox` with a given DON!! card is defeated by a given DON!! card
@@ -116,6 +127,7 @@ pub fn script() -> Vec<Action> {
         // Life card 1 of 5 goes to the hand of seat 1 when seat 1 passes. Then a Character.
         attack(0, LEADER_0, LEADER_1),
         window_pass(1),
+        take(1, LEADER_1),
         play(0, CHARACTER_A),
         pass(0),
         // Turn 4, seat 1: the `ember_ox`, power 6000.
@@ -127,8 +139,10 @@ pub fn script() -> Vec<Action> {
         give_don(0, DON_3, CHARACTER_A),
         attack(0, LEADER_0, LEADER_1),
         window_pass(1),
+        take(1, LEADER_1),
         attack(0, CHARACTER_A, LEADER_1),
         window_pass(1),
+        take(1, LEADER_1),
         pass(0),
         // Turn 6, seat 1: the `glacier_elk`, a blocker (5 of 6 DON!! cards), then the `ember_ox` hits
         // the Leader of seat 0, 6000 against 5000. Seat 0 counters with a `rune_scribe` (counter
@@ -140,6 +154,7 @@ pub fn script() -> Vec<Action> {
         counter(0, COUNTER_CARD, LEADER_0),
         window_pass(1),
         window_pass(0),
+        take(0, LEADER_0),
         give_don(1, DON_1, OX),
         pass(1),
         // Turn 7, seat 0: the Leader is given a DON!! card, 5000 + 1000 = 6000, which decides: 5000
@@ -158,6 +173,7 @@ pub fn script() -> Vec<Action> {
         window_pass(1),
         attack(0, CHARACTER_B, LEADER_1),
         window_pass(1),
+        take(1, LEADER_1),
         pass(0),
         // Turn 8, seat 1: Keeper Odran's ability, in the Main Phase: 2 DON!! cards are rested and
         // seat 1 draws a card (a Phase Activate, ADR-0076: nothing goes on the Stack).
@@ -168,6 +184,7 @@ pub fn script() -> Vec<Action> {
         // hits it with its Life area empty: seat 1 loses by `life_out`, when it passes.
         attack(0, LEADER_0, LEADER_1),
         window_pass(1),
+        take(1, LEADER_1),
         give_don(0, DON_2, CHARACTER_A),
         attack(0, CHARACTER_A, LEADER_1),
         window_pass(1),

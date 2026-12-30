@@ -6,8 +6,8 @@ use super::error::CatalogError;
 use crate::content_hash::ContentHash;
 use crate::id::id_type;
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, ParamName,
-    RulesetDefinition, RulesetId, RulesetVersion, ZoneId,
+    ActionId, CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, NamedEffectId,
+    ParamName, RulesetDefinition, RulesetId, RulesetVersion, ZoneId,
 };
 
 id_type!(
@@ -113,18 +113,40 @@ impl CardDefinition {
     }
 
     /// The Card Effects the card carries, in file order: triggered ones are resolved from Events
-    /// (ADR-0023) and continuous ones read as Field Modifiers (ADR-0022, ADR-0024).
+    /// (ADR-0023), continuous ones read as Field Modifiers (ADR-0022, ADR-0024) and named ones run
+    /// by a `use_effect` (ADR-0090).
     pub fn effects(&self) -> &[CardEffect] {
         &self.effects
     }
 }
 
-/// An ability carried by a Card Definition, in one of three shapes (ADR-0022, ADR-0038).
+/// An ability carried by a Card Definition, in one of four shapes (ADR-0022, ADR-0038, ADR-0090).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardEffect {
     Triggered(TriggeredCardEffect),
     Continuous(ContinuousCardEffect),
     Activated(ActivatedCardEffect),
+    Named(NamedCardEffect),
+}
+
+/// `named: { name, do }` (ADR-0090): effects that run only when a `use_effect` of an action names
+/// them. Nothing wakes it and no Player activates it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedCardEffect {
+    pub(super) name: NamedEffectId,
+    pub(super) body: Vec<Effect>,
+}
+
+impl NamedCardEffect {
+    /// One of the ruleset's `named_effects`; a card has at most one effect of a name.
+    pub fn name(&self) -> &NamedEffectId {
+        &self.name
+    }
+
+    /// The Action Effects to run; never empty.
+    pub fn body(&self) -> &[Effect] {
+        &self.body
+    }
 }
 
 /// `activated: { if?, params?, cost, do }`: an ability the card's controller uses as a response

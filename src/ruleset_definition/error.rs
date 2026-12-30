@@ -33,6 +33,8 @@ pub enum ReferenceTarget {
     Duration,
     /// A Prohibition that the ruleset's `prohibitions` does not declare (ADR-0086).
     Prohibition,
+    /// A name that the ruleset's `named_effects` does not declare (ADR-0090).
+    NamedEffect,
 }
 
 /// What a ref evaluates to, or what a slot needs.
@@ -204,10 +206,15 @@ pub enum DefinitionErrorKind {
     /// An action that no phase lists, such as `actions[idle]`; every action of a ruleset without a
     /// `turn` is one.
     UnlistedAction,
-    /// A `choose_one` or `choose_card` outside a Triggered Card Effect's `do`, at its own path, such as
-    /// `actions[x].effects[0].choose_one` (also nested in an `if`): a Choice asks the Deciding
-    /// Player while a Resolution is paused, which only a Triggered Card Effect can be (ADR-0033).
+    /// A `choose_one` or `choose_card` where a Resolution cannot pause (ADR-0033, ADR-0090), at
+    /// its own path, such as `actions[x].on_fizzle[0].choose_one` or
+    /// `cards[owl].effects[0].activated.do[0].choose_one` (also nested in an `if`): a Choice asks
+    /// the Deciding Player while a Resolution is paused, which only the `do` of a Triggered or a
+    /// Named Card Effect and the `effects` of an action can be.
     ChoiceOutsideTriggeredEffect,
+    /// A `use_effect` outside the `effects` of an action, at its own path, such as
+    /// `actions[x].on_fizzle[0].use_effect` (ADR-0090): no Card Effect uses another.
+    UseEffectOutsideAction,
     /// The `options` of a `choose_one`, such as `cards[owl].effects[0].do[0].choose_one.options`:
     /// a Choice has at least 2 options, and `found` is how many it has.
     TooFewOptions { found: u64 },
@@ -390,6 +397,7 @@ impl fmt::Display for DefinitionErrorKind {
                     ReferenceTarget::PlayerState => "player state",
                     ReferenceTarget::Duration => "duration",
                     ReferenceTarget::Prohibition => "prohibition",
+                    ReferenceTarget::NamedEffect => "named effect",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -488,7 +496,7 @@ impl fmt::Display for DefinitionErrorKind {
             ),
             Self::EndTurnInIfEffect => write!(
                 f,
-                "`end_turn` cannot be inside an `if`: it is only the last top-level effect of an action"
+                "`end_turn` cannot be inside an `if` or an option: it is only the last top-level effect of an action"
             ),
             Self::EndTurnNotLast => write!(
                 f,
@@ -496,7 +504,7 @@ impl fmt::Display for DefinitionErrorKind {
             ),
             Self::AdvancePhaseInIfEffect => write!(
                 f,
-                "`advance_phase` cannot be inside an `if`: it is only the last top-level effect of an action"
+                "`advance_phase` cannot be inside an `if` or an option: it is only the last top-level effect of an action"
             ),
             Self::AdvancePhaseNotLast => write!(
                 f,
@@ -521,8 +529,11 @@ impl fmt::Display for DefinitionErrorKind {
             Self::UnlistedAction => write!(f, "no phase lists this action, so it could never be taken"),
             Self::ChoiceOutsideTriggeredEffect => write!(
                 f,
-                "`choose_one` and `choose_card` are only allowed in the `do` of a triggered Card Effect"
+                "`choose_one` and `choose_card` are only allowed in the `do` of a triggered or named Card Effect and in the `effects` of an action"
             ),
+            Self::UseEffectOutsideAction => {
+                write!(f, "`use_effect` is only allowed in the `effects` of an action")
+            }
             Self::TooFewOptions { found } => {
                 write!(f, "a `choose_one` needs at least 2 options, found {found}")
             }

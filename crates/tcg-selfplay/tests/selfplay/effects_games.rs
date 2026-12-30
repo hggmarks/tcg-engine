@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 use tcg_engine::card_catalog::{CardEffect, CardId};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, BranchKind, CardInstanceId, DeclarativeRuleset, EffectPath, Event,
-    GameState, PausedResolution, Rejection,
+    Action, Answer, Argument, BranchKind, CardInstanceId, DeclarativeRuleset, EffectPath,
+    EffectSource, Event, GameState, PausedResolution, QueuedTrigger, Rejection,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -356,6 +356,17 @@ fn effect_at<'a>(body: &'a [Effect], at: &EffectPath) -> Option<&'a Effect> {
     list.get(usize::try_from(at.choice).ok()?)
 }
 
+/// The trigger a pause is in: the Effects Ruleset pauses in Triggered Card Effects only.
+fn trigger_of(paused: &PausedResolution) -> QueuedTrigger {
+    let EffectSource::Trigger(trigger) = paused.source else {
+        panic!(
+            "a pause of a Triggered Card Effect, got {:?}",
+            paused.source
+        );
+    };
+    trigger
+}
+
 /// Whether the option `index` of the Option Choice `paused` stopped at holds no effect, read from
 /// the catalog through the Paused Resolution's trigger and path, never from the length of a trace.
 fn option_is_empty(
@@ -364,12 +375,13 @@ fn option_is_empty(
     paused: &PausedResolution,
     index: u32,
 ) -> bool {
+    let trigger = trigger_of(paused);
     let carrier = game
         .state
-        .card(paused.trigger.card)
+        .card(trigger.card)
         .expect("the paused trigger's card exists");
     let effect = effects_of(ruleset, carrier.definition())
-        .get(usize::try_from(paused.trigger.effect).expect("an index"))
+        .get(usize::try_from(trigger.effect).expect("an index"))
         .expect("the paused trigger names an effect of its card");
     let CardEffect::Triggered(triggered) = effect else {
         panic!("a Resolution pauses only in a Triggered Card Effect");
@@ -412,7 +424,7 @@ fn completed_without_pausing_for(card: CardInstanceId, traces: &[&[Event]]) -> b
                     paused: stopped, ..
                 } => {
                     paused = true;
-                    asked |= stopped.trigger.card == card;
+                    asked |= trigger_of(stopped).card == card;
                 }
                 Event::DecisionAnswered { .. } => paused = false,
                 Event::GameEnded { .. } => return false,
@@ -446,7 +458,7 @@ fn choice_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> ChoiceUse {
                         Answer::Card(_) => {
                             let owner = game
                                 .state
-                                .card(paused.trigger.card)
+                                .card(trigger_of(paused).card)
                                 .expect("the paused trigger's card exists")
                                 .owner();
                             if decider == owner {

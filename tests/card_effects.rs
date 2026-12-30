@@ -109,6 +109,7 @@ fn triggered() -> CardEffectDraft {
         modify: None,
         scope: None,
         activated: None,
+        named: None,
     }
 }
 
@@ -125,6 +126,7 @@ fn continuous() -> CardEffectDraft {
         }),
         scope: None,
         activated: None,
+        named: None,
     }
 }
 

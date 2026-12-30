@@ -81,7 +81,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 2-10-2 | Only Characters have a counter value | done | [65] #168 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life` |
 | 2-10-3 | An effect may change a counter value | deferred | after this phase |  |
 | 2-10-4 | Of several counter values, only the highest is applied | deferred | after this phase |  |
-| 2-11-1 | The [Trigger] effect of a Life card may be used in place of taking the card | deferred | [77] #196 |  |
+| 2-11-1 | The [Trigger] effect of a Life card may be used in place of taking the card | done | [77] #196 | `leader_trigger::a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash`, `leader_trigger::each_hit_that_moves_a_life_card_asks_its_owner` |
 | 2-14-2 | At most four copies of a card are in a deck | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |
 | 3-1-1 | The areas of a Player | done | [73] #192 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
 | 3-1-3 | Each Player has one of each area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `declarative_game::each_player_has_every_zone_of_the_ruleset_definition`, `observations::each_player_observes_their_hand_and_the_public_zones_at_the_opening_position`, `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
@@ -131,7 +131,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 4-5-4 | Drawing up to a number may stop after each card | deferred | [83] #202 |  |
 | 4-6-2 | Damage of more than one is taken one Life card at a time | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on` |
 | 4-6-2-1 | One damage moves the top Life card to its owner's hand | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
-| 4-6-3 | A damaged Player may use the [Trigger] of the Life card | deferred | [77] #196 |  |
+| 4-6-3 | A damaged Player may use the [Trigger] of the Life card | done | [77] #196 | `leader_trigger::each_hit_that_moves_a_life_card_asks_its_owner`, `leader_trigger::a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash` |
 | 4-6-3-1 | No [Trigger] when an effect keeps the Life card from the hand | deferred | [87] #206 |  |
 | 4-8-1 | "Up to" a number lets the Player choose from none to that number | deferred | [83] #202 |  |
 | 4-9-2 | The base value is the printed one | deferred | [85] #204 |  |
@@ -170,7 +170,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 6-5-3-1 | Characters, Stages and Event cards with [Main] are played in the Main Phase | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_main_event_card_in_a_battle_is_rejected` |
 | 6-5-4-1 | The Turn player uses activated effects in the Main Phase | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once` |
 | 6-5-5-1 | An active DON!! card may be given to a Leader or a Character | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
-| 6-5-5-2 | Each given DON!! card adds 1000 power during its owner's Turn | done | [70] #189 | `leader_given_don::an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without`, `leader_given_don::a_given_don_card_does_not_count_during_the_opponents_turn`, `leader_ruleset::power_and_counter_take_the_games_scale` |
+| 6-5-5-2 | Each given DON!! card adds 1000 power during its owner's Turn | done | [70] #189 | `leader_given_don::an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without`, `leader_given_don::a_given_don_card_does_not_count_during_the_opponents_turn`, `leader_ruleset::power_and_counter_take_the_games_scale`, `leader_trigger::a_trigger_reads_the_given_don_cards_of_the_attackers_characters` |
 | 6-5-5-3 | DON!! cards may be given any number of times | done | [64] #167 | `leader_given_don::giving_an_active_don_card_moves_it_to_the_given_don_cards_and_counts_it_on_the_host` |
 | 6-5-5-4 | DON!! cards given to a card that leaves return rested to the cost area | done | [64] #167 | `leader_given_don::a_ko_hosts_given_don_cards_return_to_its_owners_cost_area_rested` |
 | 6-5-6-1 | No Player attacks on their own first Turn | done | [63] #166 | `leader_ruleset::no_player_attacks_on_their_own_first_turn` |
@@ -195,7 +195,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 7-1-3-1-3 | The battle ends when the attacker or the target leaves in the Counter Step | done | [76] #195 | `leader_event_cards::the_battle_ends_with_no_comparison_when_the_attacker_leaves`, `leader_event_cards::the_battle_ends_with_no_comparison_when_the_target_leaves`, `leader_event_cards::a_blocker_that_leaves_ends_the_battle_and_the_first_target_that_leaves_does_not` |
 | 7-1-4-1 | The attacker wins when its power is at least the target's | done | [65] #168 | `leader_battle::an_attacker_with_a_given_don_card_and_the_counters_are_both_in_the_comparison` |
 | 7-1-4-1-1-1 | A hit on a Leader with no Life card wins the Game | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
-| 7-1-4-1-1-2 | A hit on a Leader with Life cards moves the top one to the hand (its [Trigger] comes with [77]) | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
+| 7-1-4-1-1-2 | A hit on a Leader with Life cards moves the top one to the hand, unless its [Trigger] is used | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand`, `leader_trigger::a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash` |
 | 7-1-4-1-1-3 | Damage of two or more repeats the move of a Life card | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on`, `leader_attack_keywords::a_double_attack_hit_on_an_empty_life_area_loses_once` |
 | 7-1-4-1-2 | A Character that loses the comparison is K.O.'d | done | [66] #169 | `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o` |
 | 7-1-4-2 | An attacker with less power changes nothing | done | [65] #168 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
@@ -241,7 +241,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-3-2-5 | A condition on the opponent's Turn | deferred | [80] #199 |  |
 | 8-3-3 | What follows an "if" that does not hold is not carried out | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 8-4-1-1 | An effect whose conditions do not hold cannot be used | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected` |
-| 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (every Event card of the catalog has one effect, so there is none to name) | done | [76] #195 | `leader_event_cards::the_opponent_sees_the_definition_of_a_used_event_card` |
+| 8-4-1-2 | The effect to use is named, and a card used from the hand is revealed (an Event card is used from the Hand for one effect, its [Main] or its [Counter], and a [Trigger] is asked about on its own, so there is none to name) | done | [76] #195 | `leader_event_cards::the_opponent_sees_the_definition_of_a_used_event_card` |
 | 8-4-1-3 | Using an effect is: check, pay, resolve | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once`, `leader_main_abilities::a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks` |
 | 8-4-2 | Using an Event card trashes it and carries out its effect | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only` |
 | 8-4-3 | The effect of a card in play is carried out from where it is | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_a_character_resolves_at_once`, `leader_limits_and_stages::an_activated_ability_of_a_stage_rests_it_until_the_refresh_phase` |
@@ -255,8 +255,8 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-5-2 | Using an Event card and using an effect are different moments | deferred | [80] #199 |  |
 | 8-6-1 | Of effects that wake together, the Turn player's resolve first | deferred | [84] #203 |  |
 | 8-6-1-1 | An effect woken by the first of several waits for the others | deferred | [84] #203 |  |
-| 8-6-2 | Effects woken by damage wait until all the damage is taken | deferred | [77] #196 |  |
-| 8-6-2-1 | A [Trigger] interrupts the damage | deferred | [77] #196 |  |
+| 8-6-2 | Effects woken by damage wait until all the damage is taken | done | [77] #196 | `leader_trigger::effects_woken_by_the_damage_wait_until_all_of_it_is_resolved` |
+| 8-6-2-1 | A [Trigger] interrupts the damage | done | [77] #196 | `leader_trigger::with_double_attack_the_first_card_is_settled_before_the_second_moves`, `leader_trigger::the_second_damage_comes_even_if_the_first_trigger_kos_the_attacker` |
 | 8-6-3 | An effect woken by another one waits until that one has resolved | done | [67] #170 | `leader_main_abilities::a_phase_activate_wakes_triggers` |
 | 9-1-1 | Some rules apply by themselves when something happens | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_with_an_empty_life_area_loses` |
 | 9-1-2 | Such a rule applies at once, even in the middle of an effect | different on purpose | [72] #191 | Win Conditions are judged once, at the end of a transition (ADR-0014, ADR-0083). No card of the ruleset can tell the two apart: nothing puts a card back into a deck, and no transition can empty one Player's deck and defeat the other |
@@ -267,20 +267,20 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-1-2 | [Double Attack] | done | [74] #193 | `leader_attack_keywords::a_double_attack_hit_moves_two_life_cards_one_after_the_other`, `leader_attack_keywords::a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on`, `leader_attack_keywords::a_double_attack_hit_on_an_empty_life_area_loses_once`, `leader_attack_keywords::a_double_attack_that_loses_the_comparison_or_hits_a_character_moves_no_life_card` |
 | 10-1-3 | [Banish] | done | [74] #193 | `leader_attack_keywords::a_banish_hit_moves_the_life_card_to_the_trash_where_both_players_see_it`, `leader_attack_keywords::a_banish_double_attack_moves_both_life_cards_to_the_trash` |
 | 10-1-4 | [Blocker] | done | [65] #168 | `leader_battle::a_block_makes_the_blocker_the_target_and_taps_it` |
-| 10-1-5 | [Trigger] | deferred | [77] #196 |  |
-| 10-1-5-1 | On damage, the Life card may be revealed and its [Trigger] used instead of taking the card | deferred | [77] #196 |  |
-| 10-1-5-2 | A Player who declines the [Trigger] takes the card without revealing it | deferred | [77] #196 |  |
-| 10-1-5-3 | The card is in no area while its [Trigger] resolves, and is trashed after it unless the effect says otherwise | deferred | [77] #196 |  |
+| 10-1-5 | [Trigger] | done | [77] #196 | `leader_trigger::a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash`, `leader_trigger::the_catalog_has_trigger_on_characters_and_on_event_cards` |
+| 10-1-5-1 | On damage, the Life card may be revealed and its [Trigger] used instead of taking the card | done | [77] #196 | `leader_trigger::each_hit_that_moves_a_life_card_asks_its_owner`, `leader_trigger::a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash` |
+| 10-1-5-2 | A Player who declines the [Trigger] takes the card without revealing it | done | [77] #196 | `leader_trigger::the_opponent_observes_the_same_for_a_declined_trigger_and_for_no_trigger` |
+| 10-1-5-3 | The card is in no area while its [Trigger] resolves, and is trashed after it unless the effect says otherwise | done | [77] #196 | `leader_trigger::a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash`, `leader_trigger::a_trigger_that_plays_its_card_leaves_it_in_the_character_area` |
 | 10-1-6 | [Rush: Character] | done | [74] #193 | `leader_attack_keywords::a_rush_character_character_attacks_a_rested_character_and_not_the_leader_on_the_turn_it_was_played`, `leader_attack_keywords::a_rush_character_character_attacks_the_leader_on_its_next_turn`, `leader_attack_keywords::no_attack_keyword_works_on_its_owners_first_turn` |
 | 10-1-7 | [Unblockable] | done | [74] #193 | `leader_attack_keywords::an_unblockable_attack_cannot_be_blocked_and_can_be_countered`, `leader_attack_keywords::a_block_is_possible_again_after_an_unblockable_attack` |
 | 10-2-1 | A K.O. is a defeat in battle or by an effect that says so, and no other trashing | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o`, `leader_abilities::a_when_ko_d_ability_resolves_from_the_trash_after_an_effect_k_o` |
 | 10-2-1-3 | [On K.O.] and "cannot be K.O.'d" count only a K.O., not another way of being trashed | done | [72] #191 | `leader_differences::an_on_ko_ability_does_not_wake_for_a_character_trashed_otherwise`, `leader_durations::a_character_that_cannot_be_ko_d_survives_a_lost_battle`, `leader_durations::a_character_that_cannot_be_ko_d_survives_a_ko_effect`, `leader_durations::a_character_that_cannot_be_ko_d_is_still_trashed_by_another_effect` |
 | 10-2-2 | [Activate: Main], never during a battle | done | [67] #170 | `leader_main_abilities::a_phase_activate_in_the_battle_window_is_rejected` |
 | 10-2-3 | [Main] on an Event card | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::ember_volley_kos_the_chosen_character`, `leader_event_cards::a_main_event_card_in_a_battle_is_rejected` |
-| 10-2-3-1-1 | A [Trigger] or another effect may use a [Main] effect at another moment | deferred | [77] #196 |  |
+| 10-2-3-1-1 | A [Trigger] or another effect may use a [Main] effect at another moment | done | [77] #196 | `leader_trigger::a_trigger_may_use_its_cards_main_effect` |
 | 10-2-4 | [Counter] on an Event card | done | [76] #195 | `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only`, `leader_event_cards::a_counter_event_card_in_the_main_phase_is_rejected` |
-| 10-2-4-1-1 | A [Trigger] or another effect may use a [Counter] effect at another moment | deferred | [77] #196 |  |
-| 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | deferred | [77] #196 |  |
+| 10-2-4-1-1 | A [Trigger] or another effect may use a [Counter] effect at another moment | done | [77] #196 | `leader_trigger::a_trigger_that_uses_a_counter_effect_ends_with_its_battle` |
+| 10-2-4-1-2 | An effect uses a [Counter] effect only when it says so | done | [77] #196 | `leader_trigger::a_trigger_that_uses_a_counter_effect_ends_with_its_battle`, `leader_trigger::a_life_card_without_trigger_has_one_answer_the_owners_leader` |
 | 10-2-5 | [When Attacking] | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
 | 10-2-6 | [On Play] | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 10-2-7 | [End of Your Turn] | deferred | [80] #199 |  |

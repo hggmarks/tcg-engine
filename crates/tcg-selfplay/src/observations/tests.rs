@@ -450,7 +450,9 @@ fn the_relabelling_shuffles_only_the_hidden_positions_of_an_unseen_zones_shuffle
 
 #[test]
 fn a_relabelling_reshuffles_a_shuffle_carried_in_a_paused_resolution() {
-    use tcg_engine::declarative::{DecisionKind, EffectPath, PausedResolution, QueuedTrigger};
+    use tcg_engine::declarative::{
+        DecisionKind, EffectPath, EffectSource, PausedResolution, QueuedTrigger,
+    };
 
     let (ruleset, _) = effects();
     // Seen from seat 0, as in the test of the shuffle in a trace: the Hidden Cards 0 and 1 are
@@ -475,10 +477,10 @@ fn a_relabelling_reshuffles_a_shuffle_carried_in_a_paused_resolution() {
         decider: PlayerId(0),
         kind: DecisionKind::Option,
         paused: PausedResolution {
-            trigger: QueuedTrigger {
+            source: EffectSource::Trigger(QueuedTrigger {
                 card: id(2),
                 effect: 0,
-            },
+            }),
             at: EffectPath {
                 branches: Vec::new(),
                 choice: 0,
@@ -487,6 +489,7 @@ fn a_relabelling_reshuffles_a_shuffle_carried_in_a_paused_resolution() {
             queue: Vec::new(),
             unscanned,
             resolutions: 1,
+            outer: Vec::new(),
         },
     };
     // The same Events once in a trace and once carried by the pause at the same position.
@@ -580,7 +583,7 @@ fn the_relabelling_maps_the_card_of_a_lasting_effect() {
 #[test]
 fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
     use tcg_engine::declarative::{
-        Answer, BoundName, DecisionKind, EffectPath, PausedResolution, QueuedTrigger,
+        Answer, BoundName, DecisionKind, EffectPath, EffectSource, PausedResolution, QueuedTrigger,
     };
     use tcg_engine::ruleset_definition::ParamName;
     use tcg_engine::ruleset_definition::{FieldValue, StateName};
@@ -600,10 +603,10 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
         decider: PlayerId(0),
         kind: DecisionKind::Option,
         paused: PausedResolution {
-            trigger: QueuedTrigger {
+            source: EffectSource::Trigger(QueuedTrigger {
                 card: id(trigger),
                 effect: 0,
-            },
+            }),
             at: EffectPath {
                 branches: Vec::new(),
                 choice: 0,
@@ -627,6 +630,7 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
                 .collect(),
             unscanned,
             resolutions: 1,
+            outer: Vec::new(),
         },
     };
     // The carried shuffle is of a zone Viewer 0 sees, so that only the ids in it move: a shuffle of
@@ -688,7 +692,14 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
         let Event::DecisionPending { paused, .. } = &trace[5] else {
             panic!("the pause is still the last Event");
         };
-        assert_eq!(paused.trigger.card, to(1), "stream {stream}: the trigger");
+        assert_eq!(
+            paused.source,
+            EffectSource::Trigger(QueuedTrigger {
+                card: to(1),
+                effect: 0
+            }),
+            "stream {stream}: the trigger"
+        );
         assert_eq!(
             paused
                 .queue
@@ -740,6 +751,100 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
                 answer: Answer::Card(to(2)),
             }),
             "stream {stream}: the recorded Action"
+        );
+    }
+    assert!(moved_a_card, "no stream relabelled a card");
+}
+
+#[test]
+fn the_relabelling_maps_every_card_of_a_pause_inside_a_used_effect() {
+    use tcg_engine::declarative::{
+        BoundName, DecisionKind, EffectPath, EffectSource, PausedFrame, PausedResolution,
+        QueuedTrigger,
+    };
+    use tcg_engine::ruleset_definition::{FieldValue, NamedEffectId, ParamName, StateName};
+
+    let (ruleset, _) = effects();
+    let changed = |card: u32| Event::CardStateChanged {
+        card: id(card),
+        state: StateName::new("tapped"),
+        value: FieldValue::Bool(true),
+    };
+    let creation: Vec<Event> = (0..6).map(|card| created(card, 0, "deck")).collect();
+    let path = || EffectPath {
+        branches: Vec::new(),
+        choice: 0,
+    };
+    let bound = |name: &str, card: CardInstanceId| BoundName {
+        name: ParamName::new(name),
+        card,
+    };
+    // The pause of a Named Card Effect (ADR-0090): the card whose effect runs and its own bound
+    // name, and two lists that wait for it, an action's and a triggered effect's, each with its
+    // cards.
+    let pause = |cards: [CardInstanceId; 5]| Event::DecisionPending {
+        decider: PlayerId(0),
+        kind: DecisionKind::Option,
+        paused: PausedResolution {
+            source: EffectSource::Named {
+                card: cards[0],
+                effect: NamedEffectId::new("trigger"),
+            },
+            at: path(),
+            queue: Vec::new(),
+            unscanned: Vec::new(),
+            resolutions: 0,
+            bound: vec![bound("chosen", cards[1])],
+            outer: vec![
+                PausedFrame {
+                    source: EffectSource::Action {
+                        action: ActionId::new("attack"),
+                        player: PlayerId(0),
+                    },
+                    at: path(),
+                    bound: vec![bound("attacker", cards[2]), bound("answer", cards[3])],
+                },
+                PausedFrame {
+                    source: EffectSource::Trigger(QueuedTrigger {
+                        card: cards[4],
+                        effect: 0,
+                    }),
+                    at: path(),
+                    bound: Vec::new(),
+                },
+            ],
+        },
+    };
+    let named = [id(1), id(2), id(3), id(4), id(5)];
+    let events = GameEvents {
+        creation,
+        traces: vec![vec![
+            changed(1),
+            changed(2),
+            changed(3),
+            changed(4),
+            changed(5),
+            pause(named),
+        ]],
+    };
+    let hidden = hidden_cards(&ruleset, viewer(0), &events);
+    assert_eq!(hidden, set(&[0, 1, 2, 3, 4, 5]));
+
+    let mut moved_a_card = false;
+    for stream in 0..16 {
+        let mut rng = RandomState::from_seed(Seed(stream));
+        let relabelled = relabel(&ruleset, viewer(0), &hidden, &events, None, &mut rng);
+        let trace = &relabelled.events.traces[0];
+        // Where each card went, read off the marker Events.
+        let to = |card: u32| match &trace[usize::try_from(card - 1).expect("an index")] {
+            Event::CardStateChanged { card, .. } => *card,
+            other => panic!("a marker Event, got {other:?}"),
+        };
+        moved_a_card |= (1..=5).any(|card| to(card) != id(card));
+        assert_eq!(
+            trace[5],
+            pause([to(1), to(2), to(3), to(4), to(5)]),
+            "stream {stream}"
         );
     }
     assert!(moved_a_card, "no stream relabelled a card");

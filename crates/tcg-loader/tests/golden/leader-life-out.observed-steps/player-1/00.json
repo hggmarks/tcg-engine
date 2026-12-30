@@ -739,45 +739,10 @@
       "player": 1,
       "from": "deck",
       "to": "hand",
-      "definition": "ember_ox",
+      "definition": "archive_tower",
       "state": [
         {
           "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
           "value": {
             "kind": "bool",
             "value": false
@@ -791,7 +756,7 @@
       "player": 1,
       "from": "deck",
       "to": "hand",
-      "definition": "glacier_elk",
+      "definition": "ember_ox",
       "state": [
         {
           "state": "tapped",
@@ -843,24 +808,7 @@
       "player": 1,
       "from": "deck",
       "to": "hand",
-      "definition": "archive_tower",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
-    },
-    {
-      "kind": "card_moved_into_sight",
-      "card": 5,
-      "player": 1,
-      "from": "deck",
-      "to": "hand",
-      "definition": "null_sage",
+      "definition": "grave_beetle",
       "state": [
         {
           "state": "tapped",
@@ -908,11 +856,20 @@
     },
     {
       "kind": "card_moved_into_sight",
+      "card": 5,
+      "player": 1,
+      "from": "deck",
+      "to": "hand",
+      "definition": "vanishing_act",
+      "state": []
+    },
+    {
+      "kind": "card_moved_into_sight",
       "card": 6,
       "player": 1,
       "from": "deck",
       "to": "hand",
-      "definition": "raider_wolf",
+      "definition": "spark_hound",
       "state": [
         {
           "state": "tapped",
@@ -1174,6 +1131,16 @@
             "kind": "seen",
             "zone": "stage_area",
             "cards": []
+          },
+          {
+            "kind": "unseen",
+            "zone": "damage_area",
+            "count": 0
+          },
+          {
+            "kind": "seen",
+            "zone": "trigger_area",
+            "cards": []
           }
         ]
       },
@@ -1236,6 +1203,16 @@
           {
             "kind": "seen",
             "zone": "stage_area",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "damage_area",
+            "cards": []
+          },
+          {
+            "kind": "seen",
+            "zone": "trigger_area",
             "cards": []
           }
         ]
@@ -1331,45 +1308,10 @@
       {
         "card": 2,
         "owner": 1,
-        "definition": "ember_ox",
+        "definition": "archive_tower",
         "state": [
           {
             "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -1381,7 +1323,7 @@
       {
         "card": 3,
         "owner": 1,
-        "definition": "glacier_elk",
+        "definition": "ember_ox",
         "state": [
           {
             "state": "tapped",
@@ -1431,22 +1373,7 @@
       {
         "card": 4,
         "owner": 1,
-        "definition": "archive_tower",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 5,
-        "owner": 1,
-        "definition": "null_sage",
+        "definition": "grave_beetle",
         "state": [
           {
             "state": "tapped",
@@ -1494,9 +1421,16 @@
         "face": "up"
       },
       {
+        "card": 5,
+        "owner": 1,
+        "definition": "vanishing_act",
+        "state": [],
+        "face": "up"
+      },
+      {
         "card": 6,
         "owner": 1,
-        "definition": "raider_wolf",
+        "definition": "spark_hound",
         "state": [
           {
             "state": "tapped",
@@ -1585,67 +1519,57 @@
     {
       "card": 2,
       "field": "cost",
+      "value": "1"
+    },
+    {
+      "card": 3,
+      "field": "cost",
       "value": "4"
     },
     {
-      "card": 2,
+      "card": 3,
       "field": "power",
       "value": "6000"
     },
     {
-      "card": 2,
+      "card": 3,
       "field": "counter",
       "value": "1000"
-    },
-    {
-      "card": 3,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 3,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 3,
-      "field": "counter",
-      "value": "0"
     },
     {
       "card": 4,
       "field": "cost",
+      "value": "2"
+    },
+    {
+      "card": 4,
+      "field": "power",
+      "value": "3000"
+    },
+    {
+      "card": 4,
+      "field": "counter",
+      "value": "2000"
+    },
+    {
+      "card": 5,
+      "field": "cost",
       "value": "1"
     },
     {
-      "card": 5,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 5,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 5,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
       "card": 6,
       "field": "cost",
-      "value": "4"
+      "value": "1"
     },
     {
       "card": 6,
       "field": "power",
-      "value": "5000"
+      "value": "2000"
     },
     {
       "card": 6,
       "field": "counter",
-      "value": "1000"
+      "value": "2000"
     }
   ],
   "legal_actions": []

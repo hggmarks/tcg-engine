@@ -11,14 +11,20 @@
 //! queue, the Events not yet scanned and the Trigger Cap count are carried by the
 //! [`PausedResolution`], and [`resume`] goes on from them. The Events of a paused `do` are scanned
 //! only after the `do` completes, together with those after the pause, so a pause changes no order.
+//!
+//! The `effects` of an action may reach a Choice too, before any Event of the transition was
+//! scanned: [`pause_action`] carries them all, so no trigger fires until the effects are over
+//! (ADR-0090).
 
 use std::collections::VecDeque;
 
 use super::action::Rejection;
-use super::action_effects::{self, Flow};
+use super::action_effects::{self, Flow, From};
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
-use super::decision::{Answer, BoundName, DecisionKind, PausedResolution, QueuedTrigger};
+use super::decision::{
+    Answer, BoundName, DecisionKind, EffectSource, PausedFrame, PausedResolution, QueuedTrigger,
+};
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
@@ -26,8 +32,7 @@ use super::stack::StackSource;
 use super::state::{CardInstance, CardInstanceId, GameState};
 use crate::card_catalog::{CardEffect, TriggerMatcher, TriggeredCardEffect};
 use crate::player::PlayerId;
-use crate::ruleset_definition::Effect;
-use crate::ruleset_definition::{Face, ParamName};
+use crate::ruleset_definition::{ActionId, Effect, Face, ParamName};
 
 /// The Trigger Cap: the hard limit of trigger resolutions in one Resolution, which spans the pauses
 /// it makes (ADR-0023, ADR-0033).
@@ -73,45 +78,177 @@ pub(super) fn resolve(
     )
 }
 
+/// The pause of the `effects` of `action`, which `player` takes, at a Choice: every Event of the
+/// transition so far is carried, none scanned, the queue empty and the Trigger Cap count 0
+/// (ADR-0090).
+pub(super) fn pause_action(
+    execution: &Execution,
+    action: ActionId,
+    player: PlayerId,
+    pause: action_effects::Pause,
+) -> Pause {
+    paused_at(
+        EffectSource::Action { action, player },
+        pause,
+        Vec::new(),
+        Vec::new(),
+        execution.events.clone(),
+        0,
+    )
+}
+
+/// The Paused Resolution of a list of `source` that stopped with `pause`, `outer` the lists that
+/// wait for it. A pause inside a `use_effect` is the Named Card Effect's, and `source` waits for it
+/// (ADR-0090).
+fn paused_at(
+    source: EffectSource,
+    pause: action_effects::Pause,
+    mut outer: Vec<PausedFrame>,
+    queue: Vec<QueuedTrigger>,
+    unscanned: Vec<Event>,
+    resolutions: u32,
+) -> Pause {
+    let (source, at, bound) = match pause.used {
+        None => (source, pause.at, pause.bound),
+        Some(used) => {
+            outer.push(PausedFrame {
+                source,
+                at: pause.at,
+                bound: pause.bound,
+            });
+            let named = EffectSource::Named {
+                card: used.card,
+                effect: used.effect,
+            };
+            (named, used.at, used.bound)
+        }
+    };
+    Pause {
+        decider: pause.decider,
+        kind: pause.kind,
+        paused: PausedResolution {
+            source,
+            at,
+            queue,
+            unscanned,
+            resolutions,
+            bound,
+            outer,
+        },
+    }
+}
+
+/// A list of effects a Paused Resolution names, read from the Ruleset Definition or the catalog:
+/// its effects, the scope it started with and the names it bound since.
+struct List<'a, 'b> {
+    body: &'a [Effect],
+    scope: BoundCards,
+    names: &'b [BoundName],
+}
+
+fn list_of<'a, 'b>(
+    ruleset: &'a DeclarativeRuleset,
+    state: &GameState,
+    source: &EffectSource,
+    bound: &'b [BoundName],
+) -> Result<List<'a, 'b>, Rejection> {
+    let own = |card| BoundCards::of(ParamName::new("self"), card);
+    match source {
+        EffectSource::Trigger(trigger) => Ok(List {
+            body: triggered_of(ruleset, state, *trigger)?.body(),
+            scope: own(trigger.card),
+            names: bound,
+        }),
+        EffectSource::Named { card, effect } => {
+            let card = *card;
+            let body = action_effects::named_body(ruleset, state, card, effect)?
+                .ok_or(Rejection::CardDataMismatch { card })?;
+            Ok(List {
+                body,
+                scope: own(card),
+                names: bound,
+            })
+        }
+        EffectSource::Action { action, player } => {
+            let declared = ruleset
+                .definition()
+                .action(action)
+                .ok_or(Rejection::PausedEffectMismatch)?;
+            let count = declared.params().len();
+            let (params, names) = bound
+                .split_at_checked(count)
+                .ok_or(Rejection::PausedEffectMismatch)?;
+            Ok(List {
+                body: declared.effects(),
+                scope: BoundCards::of_action(params, *player),
+                names,
+            })
+        }
+    }
+}
+
+/// Goes on with the list of `source` from the effect at `at`.
+fn resume_list(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    source: &EffectSource,
+    bound: &[BoundName],
+    at: &super::decision::EffectPath,
+    from: From,
+) -> Result<Flow, Rejection> {
+    let list = list_of(ruleset, &execution.state, source, bound)?;
+    action_effects::resume(
+        ruleset,
+        execution,
+        &list.scope,
+        list.body,
+        at,
+        from,
+        list.names,
+    )
+}
+
 /// Goes on with a paused Resolution after the decision was answered with `answer`. The first Event
 /// of `execution` is the `DecisionAnswered` that was applied: the scan skips it. The rest of the
-/// `do` runs first (a `do` that ends early at a Card Choice with no Candidate is a `do` that
-/// completed), then the carried Events are scanned, then those of this trace, with the queue and
-/// the Trigger Cap count of the pause. It may pause again.
+/// paused list runs first (a list that ends early at a Card Choice with no Candidate is a list that
+/// completed), then the rest of each list that waits for it, innermost first; then the carried
+/// Events are scanned, then those of this trace, with the queue and the Trigger Cap count of the
+/// pause. It may pause again.
 pub(super) fn resume(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
     paused: &PausedResolution,
     answer: Answer,
 ) -> Result<Option<Pause>, Rejection> {
-    let triggered = triggered_of(ruleset, &execution.state, paused.trigger)?;
-    let bound = BoundCards::of(ParamName::new("self"), paused.trigger.card);
-    let flow = action_effects::resume(
-        ruleset,
-        execution,
-        &bound,
-        triggered.body(),
-        &paused.at,
-        answer,
-        &paused.bound,
-    )?;
-    if let Flow::Paused(pause) = flow {
-        // Paused again before anything was scanned: everything not scanned is carried on, in
-        // order: what the first pause carried, then what this trace emitted after the Answer.
-        let mut unscanned = paused.unscanned.clone();
-        unscanned.extend(execution.events.iter().skip(1).cloned());
-        return Ok(Some(Pause {
-            decider: pause.decider,
-            kind: pause.kind,
-            paused: PausedResolution {
-                trigger: paused.trigger,
-                at: pause.at,
-                queue: paused.queue.clone(),
+    let mut outer = paused.outer.clone();
+    let mut source = paused.source.clone();
+    let from = From::Answered(answer);
+    let mut flow = resume_list(ruleset, execution, &source, &paused.bound, &paused.at, from)?;
+    loop {
+        if let Flow::Paused(pause) = flow {
+            // Paused again before anything was scanned: everything not scanned is carried on, in
+            // order: what the first pause carried, then what this trace emitted after the Answer.
+            let mut unscanned = paused.unscanned.clone();
+            unscanned.extend(execution.events.iter().skip(1).cloned());
+            return Ok(Some(paused_at(
+                source,
+                pause,
+                outer,
+                paused.queue.clone(),
                 unscanned,
-                resolutions: paused.resolutions,
-                bound: pause.bound,
-            },
-        }));
+                paused.resolutions,
+            )));
+        }
+        let Some(frame) = outer.pop() else { break };
+        source = frame.source;
+        flow = resume_list(
+            ruleset,
+            execution,
+            &source,
+            &frame.bound,
+            &frame.at,
+            From::Returned,
+        )?;
     }
     run(
         ruleset,
@@ -156,18 +293,14 @@ fn run(
         let before = execution.events.len();
         // A `do` that ended early at a Card Choice with no Candidate is a `do` that completed.
         if let Flow::Paused(pause) = fire(ruleset, execution, trigger)? {
-            return Ok(Some(Pause {
-                decider: pause.decider,
-                kind: pause.kind,
-                paused: PausedResolution {
-                    trigger,
-                    at: pause.at,
-                    queue: queue.into_iter().collect(),
-                    unscanned: execution.events.iter().skip(before).cloned().collect(),
-                    resolutions,
-                    bound: pause.bound,
-                },
-            }));
+            return Ok(Some(paused_at(
+                EffectSource::Trigger(trigger),
+                pause,
+                Vec::new(),
+                queue.into_iter().collect(),
+                execution.events.iter().skip(before).cloned().collect(),
+                resolutions,
+            )));
         }
     }
 }
@@ -331,24 +464,25 @@ pub(super) fn asked(
     state: &GameState,
     paused: &PausedResolution,
 ) -> Result<Asked, Rejection> {
-    let card = paused.trigger.card;
-    let mismatch = || Rejection::CardDataMismatch { card };
-    let triggered = triggered_of(ruleset, state, paused.trigger)?;
-    match action_effects::choice_at(triggered.body(), &paused.at) {
+    let List {
+        body,
+        mut scope,
+        names,
+    } = list_of(ruleset, state, &paused.source, &paused.bound)?;
+    match action_effects::choice_at(body, &paused.at) {
         Some(Effect::ChooseOne { options, .. }) => Ok(Asked::Options(
-            u32::try_from(options.len()).map_err(|_| mismatch())?,
+            u32::try_from(options.len()).map_err(|_| action_effects::mismatch(&scope))?,
         )),
         Some(Effect::ChooseCard { param, .. }) => {
-            let controller = state.card(card).ok_or_else(mismatch)?.owner();
-            let mut scope = BoundCards::of(ParamName::new("self"), card);
-            for BoundName { name, card } in &paused.bound {
+            let controller = action_effects::controller_of(state, &scope)?;
+            for BoundName { name, card } in names {
                 scope = scope.with(name.clone(), *card);
             }
             Ok(Asked::Candidates(arguments::candidates(
                 ruleset, state, controller, &scope, param,
             )))
         }
-        _ => Err(mismatch()),
+        _ => Err(action_effects::mismatch(&scope)),
     }
 }
 

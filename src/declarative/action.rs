@@ -8,10 +8,10 @@
 
 use std::fmt;
 
-use super::action_effects;
+use super::action_effects::{self, Flow};
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
-use super::decision::{Answer, DecisionKind};
+use super::decision::{Answer, DecisionKind, EffectSource, QueuedTrigger};
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
@@ -23,8 +23,8 @@ use crate::card_catalog::{ActivatedCardEffect, CardEffect};
 use crate::player::PlayerId;
 use crate::ruleset::{EventTrace, Ruleset, Transition};
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldName, ParamName, PhaseKind, PlayerStateId, StateName, Window,
-    WindowId, ZoneId,
+    ActionId, CardTypeId, Effect, Face, FieldName, ParamName, PhaseKind, PlayerStateId, StateName,
+    Window, WindowId, ZoneId,
 };
 
 /// An Action of the declarative Ruleset: a Declared Action, an Answer to the decision a Resolution
@@ -234,9 +234,12 @@ pub enum Rejection {
     /// ref reads a value the card does not have or of another type. An internal inconsistency that
     /// is never expected.
     CardDataMismatch { card: CardInstanceId },
-    /// An effect of a ruleset action paused at a Choice. Validation refuses a Choice there, so this
-    /// is an internal inconsistency that is never expected.
+    /// Effects that cannot pause stopped at a Choice. Validation refuses a Choice there, so this
+    /// is an internal inconsistency that is never expected (ADR-0090).
     ChoiceOutsideTriggeredEffect,
+    /// An inconsistency of a Paused Resolution that has no card to name: its action, or the path in
+    /// the `effects` of the action, is not what the ruleset holds (ADR-0090).
+    PausedEffectMismatch,
     /// An expression has a value of another type than its operator or slot needs. Validation
     /// guarantees the types, so this is an internal inconsistency that is never expected.
     ExpressionTypeMismatch,
@@ -444,7 +447,10 @@ impl fmt::Display for Rejection {
                 card.0
             ),
             Self::ChoiceOutsideTriggeredEffect => {
-                write!(f, "an effect of a ruleset action paused at a Choice")
+                write!(f, "an effect that cannot pause stopped at a Choice")
+            }
+            Self::PausedEffectMismatch => {
+                write!(f, "the paused effects do not fit the ruleset")
             }
             Self::ExpressionTypeMismatch => write!(
                 f,
@@ -613,12 +619,35 @@ impl DeclarativeRuleset {
                 .apply(Event::ItemPushed { item })
                 .map_err(Rejection::EventRejected)?;
         } else {
-            for effect in declared.effects() {
-                action_effects::run(self, &mut execution, &bound, effect)?;
+            let paused = self.run_action(&mut execution, id, player, &bound, declared.effects())?;
+            if paused.is_some() {
+                return self.finish(execution, paused);
             }
         }
         let paused = triggers::resolve(self, &mut execution)?;
         self.finish(execution, paused)
+    }
+
+    /// Runs the `effects` of the action `id`, which `player` takes. At a Choice it returns the
+    /// pause: the rest of the effects, and then the Trigger Resolution, run after the Answer
+    /// (ADR-0090). A Card Choice with no Candidate skips the rest of the effects.
+    fn run_action(
+        &self,
+        execution: &mut Execution,
+        id: &ActionId,
+        player: PlayerId,
+        bound: &BoundCards,
+        effects: &[Effect],
+    ) -> Result<Option<triggers::Pause>, Rejection> {
+        match action_effects::run_from(self, execution, bound, effects, 0)? {
+            Flow::Paused(pause) => Ok(Some(triggers::pause_action(
+                execution,
+                id.clone(),
+                player,
+                pause,
+            ))),
+            Flow::Done | Flow::Skipped => Ok(None),
+        }
     }
 
     /// The Response Window that is open: the one whose `opened_by` holds the source of the bottom
@@ -819,19 +848,23 @@ impl DeclarativeRuleset {
                 .apply(Event::ItemResolved { item: item.clone() })
                 .map_err(Rejection::EventRejected)?;
             let bound = BoundCards::of_item(&item.bound, item.controller);
-            let effects = match &item.source {
+            match &item.source {
                 StackSource::Action(id) => {
                     let Some(declared) = self.definition().action(id) else {
                         return Err(Rejection::UnknownAction { action: id.clone() });
                     };
-                    declared.effects()
+                    let effects = declared.effects();
+                    let paused =
+                        self.run_action(&mut execution, id, item.controller, &bound, effects)?;
+                    if paused.is_some() {
+                        return self.finish(execution, paused);
+                    }
                 }
                 StackSource::Ability { card, ability } => {
-                    self.activated_effect(state, *card, *ability)?.body()
+                    for effect in self.activated_effect(state, *card, *ability)?.body() {
+                        action_effects::run(self, &mut execution, &bound, effect)?;
+                    }
                 }
-            };
-            for effect in effects {
-                action_effects::run(self, &mut execution, &bound, effect)?;
             }
         }
         let paused = triggers::resolve(self, &mut execution)?;
@@ -858,8 +891,10 @@ impl DeclarativeRuleset {
                 | (triggers::Asked::Candidates(_), DecisionKind::Card)
         );
         if !consistent {
-            return Err(Rejection::CardDataMismatch {
-                card: paused.trigger.card,
+            return Err(match &paused.source {
+                EffectSource::Trigger(QueuedTrigger { card, .. })
+                | EffectSource::Named { card, .. } => Rejection::CardDataMismatch { card: *card },
+                EffectSource::Action { .. } => Rejection::PausedEffectMismatch,
             });
         }
         match (asked, answer) {

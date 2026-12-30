@@ -31,7 +31,7 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, ActiveChange, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event,
+    Action, ActiveChange, Answer, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event,
     GameState, LastingEffect, ObservedBoundCard, ObservedEvent, ObservedStackItem,
     ObservedStackSource, Rejection, StackItem, StackSource, Viewer,
 };
@@ -73,6 +73,14 @@ const DECK_COUNTS: [(&str, u32); 7] = [
 
 fn p(seat: u32) -> PlayerId {
     PlayerId(seat)
+}
+
+/// The Answer by which seat 1 takes a damaged Life card: its Leader (ADR-0091).
+fn took(leader: CardInstanceId) -> Event {
+    Event::DecisionAnswered {
+        player: p(1),
+        answer: Answer::Card(leader),
+    }
 }
 
 fn zone(id: &str) -> ZoneId {
@@ -239,7 +247,7 @@ fn battle_ruleset() -> (DeclarativeRuleset, Vec<DeckList>) {
     let mut catalog = CATALOG.to_string();
     for (id, power, counter, blocker) in TEST_CHARACTERS {
         catalog.push_str(&format!(
-            "  - {{ id: {id}, type: character, fields: {{ name: \"{id}\", cost: 1, power: {power}, counter: {counter}, blocker: {blocker}, rush: false, rush_character: false, double_attack: false, banish: false }} }}\n"
+            "  - {{ id: {id}, type: character, fields: {{ name: \"{id}\", cost: 1, power: {power}, counter: {counter}, blocker: {blocker}, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }} }}\n"
         ));
     }
     let text = edit(
@@ -354,6 +362,28 @@ impl<'a> Game<'a> {
         let events = transition.trace.events().to_vec();
         self.events.extend(events.iter().cloned());
         self.state = transition.state;
+        events
+    }
+
+    /// [`Game::act`], then the Answers that take each Life card a hit moved (ADR-0091; `leader_trigger`
+    /// tests the question): the Events of it all, the pauses left out.
+    fn act_and_take(&mut self, action: Action) -> Vec<Event> {
+        let mut events = self.act(action);
+        while let Some(decider) = self
+            .state
+            .pending_decision()
+            .map(|pending| pending.decider())
+        {
+            if self.zone(decider.0, "damage_area").is_empty() {
+                break;
+            }
+            let leader = self.leader(decider.0);
+            events.extend(self.act(Action::Answer {
+                player: decider,
+                answer: Answer::Card(leader),
+            }));
+        }
+        events.retain(|event| !matches!(event, Event::DecisionPending { .. }));
         events
     }
 
@@ -534,10 +564,12 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
     // Control: nobody blocks, the Leader is hit (5000 against 5000), its top Life card goes to its Hand.
     let mut unblocked = control.clone();
     assert_eq!(
-        unblocked.act(pass(1)),
+        unblocked.act_and_take(pass(1)),
         vec![
             resolved(attack_item(striker, leader, "leader_area")),
-            moved(top_life, 1, "life_area", "hand"),
+            moved(top_life, 1, "life_area", "damage_area"),
+            took(leader),
+            moved(top_life, 1, "damage_area", "hand"),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );

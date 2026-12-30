@@ -17,16 +17,15 @@ use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, Argument, BoundName, Branch, BranchKind, CardInstanceId, DecisionKind,
-    DeclarativeRuleset, EffectPath, Event, GameRecord, GameState, PausedResolution, QueuedTrigger,
-    Rejection,
+    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, PausedResolution,
+    QueuedTrigger, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DefinitionError, DefinitionErrorKind, FieldValue, ParamName, ReferenceTarget,
-    StateName, ZoneId,
+    ActionId, DefinitionErrorKind, FieldValue, ParamName, ReferenceTarget, StateName, ZoneId,
 };
 use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, parse_ruleset_draft,
@@ -451,15 +450,16 @@ fn paused(
     bound: Vec<BoundName>,
 ) -> PausedResolution {
     PausedResolution {
-        trigger: QueuedTrigger {
+        source: EffectSource::Trigger(QueuedTrigger {
             card: trigger.0,
             effect: trigger.1,
-        },
+        }),
         at,
         queue,
         unscanned,
         resolutions,
         bound,
+        outer: Vec::new(),
     }
 }
 
@@ -1284,13 +1284,6 @@ fn edit(text: &str, from: &str, to: &str) -> String {
     text.replace(from, to)
 }
 
-fn definition_error(yaml: &str) -> DefinitionError {
-    match load_ruleset_definition(yaml) {
-        Err(LoadError::Definition(error)) => error,
-        other => panic!("expected a definition error, got {other:?}"),
-    }
-}
-
 fn yaml_error(yaml: &str) -> YamlError {
     match load_ruleset_definition(yaml) {
         Err(LoadError::Yaml(error)) => error,
@@ -1610,46 +1603,20 @@ fn siblings_and_later_lists_may_reuse_a_name() {
 }
 
 #[test]
-fn a_card_choice_in_an_action_does_not_load() {
+fn a_card_choice_in_an_action_loads() {
     let pick = pick_opponent_creature("t");
-    // Directly among the effects of an action.
-    let yaml = edit(
-        EFFECTS_RULESET,
-        "    effects: [ { end_turn: {} } ]",
-        &format!("    effects: [ {pick}, {{ end_turn: {{}} }} ]"),
-    );
-    assert_eq!(
-        definition_error(&yaml),
-        DefinitionError {
-            path: path_of()
-                .key("actions")
-                .id("pass_turn")
-                .key("effects")
-                .index(0)
-                .key("choose_card"),
-            kind: DefinitionErrorKind::ChoiceOutsideTriggeredEffect,
-        }
-    );
-    // Nested in an `if` of an action.
-    let yaml = edit(
-        EFFECTS_RULESET,
-        "    effects: [ { end_turn: {} } ]",
-        &format!("    effects: [ {{ if: true, then: [ {pick} ] }}, {{ end_turn: {{}} }} ]"),
-    );
-    assert_eq!(
-        definition_error(&yaml),
-        DefinitionError {
-            path: path_of()
-                .key("actions")
-                .id("pass_turn")
-                .key("effects")
-                .index(0)
-                .key("then")
-                .index(0)
-                .key("choose_card"),
-            kind: DefinitionErrorKind::ChoiceOutsideTriggeredEffect,
-        }
-    );
+    // Directly among the effects of an action, and nested in an `if` of one (ADR-0090).
+    for effects in [
+        format!("    effects: [ {pick}, {{ end_turn: {{}} }} ]"),
+        format!("    effects: [ {{ if: true, then: [ {pick} ] }}, {{ end_turn: {{}} }} ]"),
+    ] {
+        let yaml = edit(
+            EFFECTS_RULESET,
+            "    effects: [ { end_turn: {} } ]",
+            &effects,
+        );
+        load_ruleset_definition(&yaml).expect("a Choice in an action's `effects` loads");
+    }
 }
 
 #[test]

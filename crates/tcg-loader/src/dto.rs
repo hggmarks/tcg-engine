@@ -49,6 +49,9 @@ pub(crate) struct RulesetDto {
     durations: Vec<String>,
     #[serde(default)]
     prohibitions: Vec<String>,
+    // The names of Named Card Effects (ADR-0090).
+    #[serde(default)]
+    named_effects: Vec<String>,
 }
 
 /// A Player-State Schema: `{ id, type, init }`. `init` is a scalar that keeps its YAML type; the
@@ -814,6 +817,15 @@ pub(crate) enum EffectDto {
     ChooseCard(ChooseCardDto),
     Lasting(LastingDto),
     EndLasting(EndLastingDto),
+    UseEffect(UseEffectDto),
+}
+
+/// `use_effect: { card, effect }` (ADR-0090).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct UseEffectDto {
+    card: RefDto,
+    effect: String,
 }
 
 /// `lasting: { card, duration, modify | prohibit }` (ADR-0086). The keys are read into
@@ -968,6 +980,7 @@ const EFFECT_KEYS: &[&str] = &[
     "choose_card",
     "lasting",
     "end_lasting",
+    "use_effect",
     "if",
     "then",
     "else",
@@ -1012,6 +1025,7 @@ impl<'de> Deserialize<'de> for EffectDto {
                         "choose_card" => Some(EffectDto::ChooseCard(map.next_value()?)),
                         "lasting" => Some(EffectDto::Lasting(map.next_value()?)),
                         "end_lasting" => Some(EffectDto::EndLasting(map.next_value()?)),
+                        "use_effect" => Some(EffectDto::UseEffect(map.next_value()?)),
                         "if" => {
                             condition = Some(map.next_value()?);
                             None
@@ -1379,6 +1393,7 @@ impl RulesetDto {
         RulesetDraft {
             durations: self.durations,
             prohibitions: self.prohibitions,
+            named_effects: self.named_effects,
             meta: MetaDraft {
                 id: self.meta.id,
                 version: self.meta.version,
@@ -1586,6 +1601,10 @@ impl EffectDto {
                 duration: end.duration,
                 controller: end.controller,
                 from_earlier_turns: end.from_earlier_turns,
+            },
+            Self::UseEffect(used) => EffectDraft::UseEffect {
+                card: RefDraft(used.card.reference),
+                effect: used.effect,
             },
             Self::ChooseOne(choice) => EffectDraft::ChooseOne {
                 decider: choice.decider,

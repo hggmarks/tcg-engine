@@ -9,8 +9,9 @@ use super::draft::{ExpressionDraft, RefDraft};
 use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 use super::model::{
     Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, DurationId, Expression,
-    FieldName, FieldType, FieldValue, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector,
-    PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount, ValueRef, Zone, ZoneCount, ZoneId,
+    FieldName, FieldType, FieldValue, NamedEffectId, ParamAlternative, ParamName, PlayerRef,
+    PlayerRefSelector, PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount, ValueRef, Zone,
+    ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -66,6 +67,8 @@ pub(super) struct Refs<'a> {
     /// The declared Durations and Prohibitions (ADR-0086).
     pub(super) durations: &'a [DurationId],
     pub(super) prohibitions: &'a [ProhibitionId],
+    /// The declared names of Named Card Effects (ADR-0090).
+    pub(super) named_effects: &'a [NamedEffectId],
     pub(super) player_state: &'a [PlayerStateSchema],
     /// The number of Players of the ruleset: `opponent` is defined for exactly 2.
     pub(super) players: u32,
@@ -77,8 +80,9 @@ pub(super) struct Refs<'a> {
     /// Whether `self`, the carrying card, is in scope: only in a Card Effect, where the
     /// `controller` of a `draw` is its owner.
     pub(super) has_self: bool,
-    /// Whether a Choice may stand in the effects: only in a triggered Card Effect, which can pause
-    /// for a decision (ADR-0033). An activated ability has `self` but no Choice (ADR-0038).
+    /// Whether a Choice may stand in the effects: only where the Resolution can pause for a
+    /// decision, the `do` of a triggered or a named Card Effect and the `effects` of an action
+    /// (ADR-0033, ADR-0090). A cost, an `on_fizzle` and an activated `do` take none (ADR-0038).
     pub(super) choices: bool,
     /// Whether the effects are the `on_fizzle` of an action, where no `rebind` may stand
     /// (ADR-0088).
@@ -589,6 +593,24 @@ fn check_expression(
     }
 }
 
+/// The declared name `id` of a Named Card Effect (ADR-0090), or the dangling reference at `at`.
+pub(super) fn check_named_effect(
+    id: &str,
+    named_effects: &[NamedEffectId],
+    at: DefinitionPath,
+) -> Result<NamedEffectId, DefinitionError> {
+    match named_effects.iter().find(|one| one.as_str() == id) {
+        Some(named) => Ok(named.clone()),
+        None => fail(
+            at,
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::NamedEffect,
+                id: id.to_string(),
+            },
+        ),
+    }
+}
+
 /// The declared Duration `id` (ADR-0086), or the dangling reference at `at`.
 pub(super) fn check_duration(
     id: &str,
@@ -920,6 +942,7 @@ mod tests {
             card_types: &[],
             durations: &[],
             prohibitions: &[],
+            named_effects: &[],
             player_state: &[],
             players: 2,
             scope: Scope::Action,

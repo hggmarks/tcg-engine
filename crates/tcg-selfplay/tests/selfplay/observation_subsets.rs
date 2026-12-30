@@ -633,12 +633,19 @@ struct LeaderObservationCoverage {
     /// `UnseenCardMoved` Observed Events into the Life area, over both Viewers: the Life cards dealt
     /// at setup, which no Viewer sees.
     life_cards_dealt_unseen: usize,
-    /// `UnseenCardMoved` Observed Events from the Life area to a hand: the Viewer is not the owner
-    /// of the card that a hit moved.
+    /// `UnseenCardMoved` Observed Events from the Life area to the Damage Area: the Viewer is not
+    /// the owner of the card a hit set aside, and the owner's question is pending, so the
+    /// Observation Invariants, the leak check among them, judged a pending question.
+    life_cards_asked_about_unseen: usize,
+    /// `UnseenCardMoved` Observed Events from the Damage Area to a hand: the Viewer is not the owner
+    /// of the card that was taken.
     life_cards_moved_to_a_hand_unseen: usize,
-    /// `CardMovedIntoSight` Observed Events from the Life area to a hand: the owner sees the card
-    /// enter its hand.
+    /// `CardMovedIntoSight` Observed Events from the Life area to the Damage Area: the owner sees
+    /// the card it is asked about.
     life_cards_moved_into_sight: usize,
+    /// `CardMovedIntoSight` Observed Events from the Damage Area to the Trigger Area: a used
+    /// [Trigger] shows its card to the other Viewer.
+    triggers_revealed: usize,
     /// `CardMovedIntoSight` Observed Events from the Life area to the trash, over both Viewers: each
     /// banished Life card counts twice.
     life_cards_banished_into_sight: usize,
@@ -652,8 +659,10 @@ struct LeaderObservationCoverage {
 impl AddAssign for LeaderObservationCoverage {
     fn add_assign(&mut self, other: Self) {
         self.life_cards_dealt_unseen += other.life_cards_dealt_unseen;
+        self.life_cards_asked_about_unseen += other.life_cards_asked_about_unseen;
         self.life_cards_moved_to_a_hand_unseen += other.life_cards_moved_to_a_hand_unseen;
         self.life_cards_moved_into_sight += other.life_cards_moved_into_sight;
+        self.triggers_revealed += other.triggers_revealed;
         self.life_cards_banished_into_sight += other.life_cards_banished_into_sight;
         self.lasting_effects_seen_beginning += other.lasting_effects_seen_beginning;
         self.lasting_effects_seen_ending += other.lasting_effects_seen_ending;
@@ -668,6 +677,8 @@ fn leader_coverage(
     let life = tcg_engine::ruleset_definition::ZoneId::new("life_area");
     let hand = tcg_engine::ruleset_definition::ZoneId::new("hand");
     let trash = tcg_engine::ruleset_definition::ZoneId::new("trash");
+    let damage = tcg_engine::ruleset_definition::ZoneId::new("damage_area");
+    let trigger = tcg_engine::ruleset_definition::ZoneId::new("trigger_area");
     walk_observed(ruleset, game, |_, events, _| {
         for event in events {
             match event {
@@ -675,20 +686,32 @@ fn leader_coverage(
                     used.life_cards_dealt_unseen += 1;
                 }
                 ObservedEvent::UnseenCardMoved { from, to, .. } if from == &life => {
-                    assert_eq!(to, &hand, "a Life card moves unseen only into a hand");
+                    assert_eq!(
+                        to, &damage,
+                        "a Life card moves unseen only into a Damage Area"
+                    );
+                    used.life_cards_asked_about_unseen += 1;
+                }
+                ObservedEvent::UnseenCardMoved { from, to, .. } if from == &damage => {
+                    assert_eq!(to, &hand, "a damaged card moves unseen only into a hand");
                     used.life_cards_moved_to_a_hand_unseen += 1;
                 }
                 ObservedEvent::CardMovedIntoSight { from, to, .. }
-                    if from == &life && to == &hand =>
+                    if from == &life && to == &damage =>
                 {
                     used.life_cards_moved_into_sight += 1;
                 }
                 ObservedEvent::CardMovedIntoSight { from, to, .. } if from == &life => {
                     assert_eq!(
                         to, &trash,
-                        "a Life card comes into sight in a hand or the trash"
+                        "a Life card comes into sight in a Damage Area or the trash"
                     );
                     used.life_cards_banished_into_sight += 1;
+                }
+                ObservedEvent::CardMovedIntoSight { from, to, .. }
+                    if from == &damage && to == &trigger =>
+                {
+                    used.triggers_revealed += 1;
                 }
                 ObservedEvent::LastingEffectBegan { .. } => {
                     used.lasting_effects_seen_beginning += 1;
@@ -745,6 +768,10 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         &[
             ("life_cards_dealt_unseen", used.life_cards_dealt_unseen),
             (
+                "life_cards_asked_about_unseen",
+                used.life_cards_asked_about_unseen,
+            ),
+            (
                 "life_cards_moved_to_a_hand_unseen",
                 used.life_cards_moved_to_a_hand_unseen,
             ),
@@ -756,6 +783,7 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
                 "life_cards_banished_into_sight",
                 used.life_cards_banished_into_sight,
             ),
+            ("triggers_revealed", used.triggers_revealed),
             (
                 "lasting_effects_seen_beginning",
                 used.lasting_effects_seen_beginning,
@@ -776,12 +804,14 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_moved_to_a_hand_unseen: 701,
-            life_cards_moved_into_sight: 701,
-            life_cards_banished_into_sight: 46,
-            lasting_effects_seen_beginning: 4558,
-            lasting_effects_seen_ending: 4274,
+            life_cards_asked_about_unseen: 727,
+            life_cards_moved_to_a_hand_unseen: 682,
+            life_cards_moved_into_sight: 727,
+            triggers_revealed: 45,
+            life_cards_banished_into_sight: 36,
+            lasting_effects_seen_beginning: 4600,
+            lasting_effects_seen_ending: 4318,
         },
-        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0089's table"
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0091's table"
     );
 }

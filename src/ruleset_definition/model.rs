@@ -61,6 +61,10 @@ id_type!(
     ProhibitionId
 );
 id_type!(
+    /// The name of a Named Card Effect, unique among the ruleset's `named_effects` (ADR-0090).
+    NamedEffectId
+);
+id_type!(
     /// The identity of a win condition, unique among the win conditions. It is the reason a Player
     /// lost.
     WinConditionId
@@ -82,6 +86,7 @@ pub struct RulesetDefinition {
     pub(super) win_conditions: Vec<WinCondition>,
     pub(super) effects_active_zones: Vec<ZoneId>,
     pub(super) durations: Vec<DurationId>,
+    pub(super) named_effects: Vec<NamedEffectId>,
     pub(super) prohibitions: Vec<ProhibitionId>,
 }
 
@@ -190,6 +195,11 @@ impl RulesetDefinition {
     /// gives a Duration no meaning of its own: an `end_lasting` says where one ends.
     pub fn durations(&self) -> &[DurationId] {
         &self.durations
+    }
+
+    /// The declared names of Named Card Effects, in declared order (ADR-0090).
+    pub fn named_effects(&self) -> &[NamedEffectId] {
+        &self.named_effects
     }
 
     /// The Prohibitions in declared order; empty when the ruleset declares none (ADR-0086). The
@@ -884,15 +894,16 @@ pub enum Effect {
         otherwise: Vec<Effect>,
     },
     /// An Option Choice (ADR-0033): `decider` picks one of `options`, at least two effect lists
-    /// (any of them may be empty), and the chosen one runs. Only a Triggered Card Effect has it.
+    /// (any of them may be empty), and the chosen one runs. Only the `do` of a Triggered or a Named
+    /// Card Effect and the `effects` of an action have it (ADR-0090).
     ChooseOne {
         decider: Decider,
         options: Vec<Vec<Effect>>,
     },
     /// A Card Choice (ADR-0034): `decider` picks one card among the Candidates of `param`, and the
     /// name `param.name()` reads it in the effects after this one in the same list and in
-    /// everything nested in them. `param` is an Action Param validated like any other. Only a
-    /// Triggered Card Effect has it.
+    /// everything nested in them. `param` is an Action Param validated like any other. It stands
+    /// where `ChooseOne` does (ADR-0090).
     ChooseCard { decider: Decider, param: Param },
     /// Sets the Player state `state` of each target to `value`, if it changes (ADR-0041).
     SetPlayerState {
@@ -917,6 +928,12 @@ pub enum Effect {
     },
     /// Ends the Lasting Effects that match (ADR-0086). Not in a Card Effect.
     EndLasting(EndLasting),
+    /// Use Effect (ADR-0090): runs the Named Card Effect `effect` of `card` at this point, with
+    /// `self` bound to the card. A card without it does nothing. Only in the `effects` of an action.
+    UseEffect {
+        card: CardRef,
+        effect: NamedEffectId,
+    },
 }
 
 /// What a Lasting Effect does to its card while it lasts (ADR-0086).

@@ -85,6 +85,7 @@ fn small_ruleset_draft() -> RulesetDraft {
     RulesetDraft {
         durations: Vec::new(),
         prohibitions: Vec::new(),
+        named_effects: Vec::new(),
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,
@@ -158,6 +159,7 @@ fn draft_with_card_types(card_types: Vec<CardTypeDraft>) -> RulesetDraft {
     RulesetDraft {
         durations: Vec::new(),
         prohibitions: Vec::new(),
+        named_effects: Vec::new(),
         meta: MetaDraft {
             id: "test".to_string(),
             version: 1,
@@ -590,6 +592,7 @@ fn ids_may_repeat_across_lists() {
     let draft = RulesetDraft {
         durations: Vec::new(),
         prohibitions: Vec::new(),
+        named_effects: Vec::new(),
         meta: MetaDraft {
             id: "namespaces".to_string(),
             version: 1,

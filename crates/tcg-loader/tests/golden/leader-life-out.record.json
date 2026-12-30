@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 10,
-    "content_hash": "6d6a61ebbdb578b81c283ba89ae7478c3cd04e5786f474ba158edc1d61574c2b"
+    "version": 11,
+    "content_hash": "1b1e295ba59180e836317d7b5a4497877ecb8cc380cacf12f1e797e94c97dd87"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 10,
-    "content_hash": "d670bd8c58b9d0fba4243284694f130f98c8543650aa5356c612fd985552ad74"
+    "ruleset_version": 11,
+    "content_hash": "666b004f3bf7da34831f8794d007b1c81ad2ca9631fb516259608dc856814d71"
   },
   "decks": [
     {
@@ -75,7 +75,7 @@
             },
             {
               "card": "ash_viper",
-              "count": 2
+              "count": 1
             },
             {
               "card": "banner_squire",
@@ -135,14 +135,22 @@
             },
             {
               "card": "frost_weaver",
-              "count": 2
+              "count": 1
             },
             {
               "card": "chain_warden",
-              "count": 2
+              "count": 1
             },
             {
               "card": "stone_ward",
+              "count": 1
+            },
+            {
+              "card": "tide_herald",
+              "count": 2
+            },
+            {
+              "card": "reef_lancer",
               "count": 2
             }
           ]
@@ -190,7 +198,7 @@
             },
             {
               "card": "rune_scribe",
-              "count": 2
+              "count": 1
             },
             {
               "card": "quartz_golem",
@@ -226,7 +234,7 @@
             },
             {
               "card": "ash_viper",
-              "count": 2
+              "count": 1
             },
             {
               "card": "raider_wolf",
@@ -234,7 +242,7 @@
             },
             {
               "card": "banner_squire",
-              "count": 2
+              "count": 1
             },
             {
               "card": "harbor_crane",
@@ -294,6 +302,14 @@
             },
             {
               "card": "cairn_wisp",
+              "count": 1
+            },
+            {
+              "card": "tide_herald",
+              "count": 2
+            },
+            {
+              "card": "reef_lancer",
               "count": 2
             }
           ]
@@ -310,7 +326,7 @@
       ]
     }
   ],
-  "seed": "2611",
+  "seed": "729",
   "actions": [
     {
       "kind": "declared",
@@ -344,38 +360,12 @@
       "player": 1
     },
     {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 33
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "pass_turn",
-      "arguments": []
-    },
-    {
-      "kind": "declared",
+      "kind": "answer",
       "player": 1,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 73
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "pass_turn",
-      "arguments": []
+      "answer": {
+        "kind": "card",
+        "card": 61
+      }
     },
     {
       "kind": "declared",
@@ -384,62 +374,9 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 25
+          "card": 31
         }
       ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 56
-        },
-        {
-          "kind": "card",
-          "card": 33
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "attack",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 0
-        },
-        {
-          "kind": "card",
-          "card": 61
-        }
-      ]
-    },
-    {
-      "kind": "pass",
-      "player": 1
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "attack",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 33
-        },
-        {
-          "kind": "card",
-          "card": 61
-        }
-      ]
-    },
-    {
-      "kind": "pass",
-      "player": 1
     },
     {
       "kind": "declared",
@@ -461,11 +398,114 @@
     {
       "kind": "declared",
       "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 23
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 56
+        },
+        {
+          "kind": "card",
+          "card": 31
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
       "action": "attack",
       "arguments": [
         {
           "kind": "card",
-          "card": 73
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "answer",
+      "player": 1,
+      "answer": {
+        "kind": "card",
+        "card": 61
+      }
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 31
+        },
+        {
+          "kind": "card",
+          "card": 61
+        }
+      ]
+    },
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "answer",
+      "player": 1,
+      "answer": {
+        "kind": "card",
+        "card": 61
+      }
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 71
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 72
         },
         {
           "kind": "card",
@@ -480,7 +520,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 5
+          "card": 6
         },
         {
           "kind": "card",
@@ -497,6 +537,14 @@
       "player": 0
     },
     {
+      "kind": "answer",
+      "player": 0,
+      "answer": {
+        "kind": "card",
+        "card": 0
+      }
+    },
+    {
       "kind": "declared",
       "player": 1,
       "action": "give_don",
@@ -507,7 +555,7 @@
         },
         {
           "kind": "card",
-          "card": 73
+          "card": 72
         }
       ]
     },
@@ -543,7 +591,7 @@
         },
         {
           "kind": "card",
-          "card": 73
+          "card": 72
         }
       ]
     },
@@ -562,7 +610,7 @@
         },
         {
           "kind": "card",
-          "card": 33
+          "card": 31
         }
       ]
     },
@@ -573,7 +621,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 33
+          "card": 31
         },
         {
           "kind": "card",
@@ -588,7 +636,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 72
+          "card": 71
         }
       ]
     },
@@ -607,7 +655,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 25
+          "card": 23
         },
         {
           "kind": "card",
@@ -618,6 +666,14 @@
     {
       "kind": "pass",
       "player": 1
+    },
+    {
+      "kind": "answer",
+      "player": 1,
+      "answer": {
+        "kind": "card",
+        "card": 61
+      }
     },
     {
       "kind": "declared",
@@ -657,6 +713,14 @@
       "player": 1
     },
     {
+      "kind": "answer",
+      "player": 1,
+      "answer": {
+        "kind": "card",
+        "card": 61
+      }
+    },
+    {
       "kind": "declared",
       "player": 0,
       "action": "give_don",
@@ -667,7 +731,7 @@
         },
         {
           "kind": "card",
-          "card": 33
+          "card": 31
         }
       ]
     },
@@ -678,7 +742,7 @@
       "arguments": [
         {
           "kind": "card",
-          "card": 33
+          "card": 31
         },
         {
           "kind": "card",

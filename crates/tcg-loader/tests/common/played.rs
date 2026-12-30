@@ -83,7 +83,7 @@ pub fn render(played: &Played) -> String {
 pub fn render_with_header(played: &Played, header: &str) -> String {
     let mut text = header.to_string();
     for event in &played.creation {
-        text.push_str(&format!("{event:?}\n"));
+        text.push_str(&former_pause(format!("{event:?}\n")));
     }
     for (index, (action, events)) in played.steps.iter().enumerate() {
         match action {
@@ -142,7 +142,7 @@ pub fn render_with_header(played: &Played, header: &str) -> String {
             }
         }
         for event in events {
-            text.push_str(&format!("{event:?}\n"));
+            text.push_str(&former_pause(format!("{event:?}\n")));
         }
     }
     let outcome = played
@@ -151,4 +151,19 @@ pub fn render_with_header(played: &Played, header: &str) -> String {
         .expect("a Golden Game ends the Game");
     text.push_str(&format!("== outcome\n{outcome:?}\n"));
     text
+}
+
+/// `line`, a `Debug` line, with a pause of a Triggered Card Effect written as the struct it was
+/// before ADR-0090, `trigger: QueuedTrigger { .. }` and no `outer`, so that the Golden Snapshots,
+/// pins and digests of the frozen rulesets stay byte for byte (the `Debug`-line convention of
+/// ADR-0017 and ADR-0033). A pause of an action or of a Named Card Effect is left as it is.
+pub fn former_pause(line: String) -> String {
+    const NOW: &str = "source: Trigger(QueuedTrigger {";
+    let Some((before, from)) = line.split_once(NOW) else {
+        return line;
+    };
+    let (trigger, after) = from.split_once("})").expect("the trigger closes");
+    // A state holds one Pending Decision, and no pause is carried inside another.
+    let after = after.replacen(", outer: [] }", " }", 1);
+    format!("{before}trigger: QueuedTrigger {{{trigger}}}{after}")
 }

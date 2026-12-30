@@ -290,6 +290,28 @@ impl Game<'_> {
         self.top(seat, "leader_area")
     }
 
+    /// [`Game::act`], then the Answers that take each Life card a hit moved (ADR-0091; `leader_trigger`
+    /// tests the question): the Events of it all, the pauses left out.
+    fn act_and_take(&mut self, action: Action) -> Vec<Event> {
+        let mut events = self.act(action);
+        while let Some(decider) = self
+            .state
+            .pending_decision()
+            .map(|pending| pending.decider())
+        {
+            if self.zone(decider.0, "damage_area").is_empty() {
+                break;
+            }
+            let leader = self.leader(decider.0);
+            events.extend(self.act(Action::Answer {
+                player: decider,
+                answer: Answer::Card(leader),
+            }));
+        }
+        events.retain(|event| !matches!(event, Event::DecisionPending { .. }));
+        events
+    }
+
     fn rest(&mut self, card: CardInstanceId) {
         self.arrange(vec![set(card, "tapped", true)]);
     }
@@ -585,10 +607,12 @@ fn a_counter_event_card_raises_the_power_for_that_battle_only() {
     // A second attack of the same Turn compares without it: 5000 against 5000 wins.
     game.act(attack(0, keeper, leader));
     assert_eq!(
-        game.act(pass(1)),
+        game.act_and_take(pass(1)),
         [
             resolved(attack_item(0, keeper, leader, "leader_area")),
-            moved(life[life.len() - 1], 1, "life_area", "hand"),
+            moved(life[life.len() - 1], 1, "life_area", "damage_area"),
+            answered(1, leader),
+            moved(life[life.len() - 1], 1, "damage_area", "hand"),
             battle(0, "attacking", false),
         ]
     );
@@ -1070,10 +1094,12 @@ fn an_attack_goes_on_when_undertow_returns_a_character_outside_the_battle() {
 
     // The attack resolves and compares 5000 with 5000: a hit, and nothing of `on_fizzle`.
     assert_eq!(
-        game.act(pass(1)),
+        game.act_and_take(pass(1)),
         [
             resolved(attack_item(0, crane, leader, "leader_area")),
-            moved(life[life.len() - 1], 1, "life_area", "hand"),
+            moved(life[life.len() - 1], 1, "life_area", "damage_area"),
+            answered(1, leader),
+            moved(life[life.len() - 1], 1, "damage_area", "hand"),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
         ]

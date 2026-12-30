@@ -1,5 +1,7 @@
 # The correctness net over choices
 
+Amended by ADR-0090: the paused trigger is the `source` of the Paused Resolution (marked where the clauses stand).
+
 Amended by ADR-0046: the Effects 1,000-Seed test is split into Seed Ranges, and the five `ChoiceUse` counts are asserted exactly, summed over the ranges, together with the three family counts of ADR-0026 (marked in "Decks" and "Coverage").
 
 Amended by ADR-0039: the Golden Game helpers of `effects_ruleset.rs` moved to `crates/tcg-loader/tests/common/golden.rs` *(Amended by ADR-0055: the part that plays a Golden Game and renders its Event Trace snapshot, `decks`, `GoldenGame`, `Played`, `play_game` and `render`, is in `crates/tcg-loader/tests/common/played.rs`; the observed snapshot, the comparison and the replay check stay in `golden.rs`; the scripts are in `crates/tcg-loader/tests/common/scripts/`)* and the Response Ruleset has its own Golden Game, pin and coverage counts in the same shape; the throughput table has a Response row in ADR-0039.
@@ -18,7 +20,7 @@ Self-play and the Golden Games now exercise Choices on the shipped Effects decks
 | Option Choices answered with an empty option | 401 |
 | Card Choices skipped for want of a candidate | 95 |
 
-An option is empty when `options[i].is_empty()` in the catalog, read through the Paused Resolution's trigger and path (`TriggeredCardEffect::body()`, then the `EffectPath` to the `ChooseOne`), never from the length of a trace; that needs no new public engine API.
+An option is empty when `options[i].is_empty()` in the catalog, read through the Paused Resolution's trigger and path (`TriggeredCardEffect::body()`, then the `EffectPath` to the `ChooseOne`), never from the length of a trace *(Amended by ADR-0090: the field is `source`, a trigger in the Effects Games this counts.)*; that needs no new public engine API.
 
 **Skipped, defined.** A card whose Card Definition holds a `choose_card` entered the field, and no `DecisionPending` with `paused.trigger.card` equal to that card occurs from that trace up to and including the first trace that ends with no Pending Decision and no `GameEnded`: only then has the Resolution certainly completed (a trigger queued behind another pause is asked in a later trace, and a Game that ends mid-Resolution proves nothing). If the Game ends first, nothing is counted. The scan includes the entering trace itself, which can be that completing trace.
 

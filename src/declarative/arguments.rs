@@ -85,6 +85,19 @@ impl BoundCards {
         self.acting
     }
 
+    /// The bindings of an action that its Paused Resolution kept (its params), for `acting`, the
+    /// Player who took it (ADR-0090).
+    pub(super) fn of_action(bound: &[BoundName], acting: PlayerId) -> Self {
+        Self {
+            cards: bound
+                .iter()
+                .map(|bound| (bound.name.clone(), bound.card))
+                .collect(),
+            acting: Some(acting),
+            judged: None,
+        }
+    }
+
     /// The names bound so far, in binding order, `self` left out: what a Paused Resolution keeps
     /// of the scope (ADR-0034).
     pub(super) fn names(&self) -> Vec<BoundName> {

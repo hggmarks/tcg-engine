@@ -255,12 +255,13 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
         "a Leader attacks a Leader"
     );
 
-    // A Life card to the hand: a hit on a Leader moves a card from the Life area to the hand.
+    // A Life card to the hand: a hit on a Leader moves a card from the Life area to the damage area,
+    // and from there, once its owner takes it, to the hand (ADR-0091).
     assert!(
         played.steps.iter().any(|(_, events)| {
             events.iter().any(|event| matches!(
             event,
-            Event::CardMoved { from, to, .. } if from.as_str() == "life_area" && to.as_str() == "hand"
+            Event::CardMoved { from, to, .. } if from.as_str() == "damage_area" && to.as_str() == "hand"
         ))
         }),
         "a Life card moves to the hand"

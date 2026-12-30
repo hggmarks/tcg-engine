@@ -1,5 +1,7 @@
 # Attack keywords: damage card by card, [Unblockable] ends the Block Step, [Rush: Character] limits the target
 
+Amended by ADR-0091: a damage goes to the Damage Area, and [Trigger], out of scope here, is done in v11 (marked where the clauses stand).
+
 Amended by ADR-0089: Event cards, out of scope here, are done in v10 (marked where the clause stands).
 
 Amended by ADR-0088: the open item of a Fizzling attack is decided (marked where the clause stands).
@@ -10,7 +12,7 @@ Amends ADR-0069 (a hit moves one Life card, the two kinds of attacker the first 
 
 **Decision.** The Leader Ruleset is v8 (`meta.version: 8`, the catalog's `ruleset_version: 8`). *(Amended by ADR-0087: it is v9 now, `meta.version: 9`.)* It adds four attack keywords: [Double Attack], [Banish], [Unblockable] and [Rush: Character]. All four are written in the YAML alone.
 
-**Damage is taken card by card.** A winning attack on a Leader is one `draw` of 1 card from `life_area`, to `hand`, or to `trash` for an attacker with `banish`. An attacker with `double_attack` then makes a second `draw` of 1, under `if` a Life card is left. So the defender is judged once, before the damage: a hit on an empty Life area draws from an empty zone and loses (`life_out`), and a hit of two damage on exactly 1 Life card moves it and the Game goes on. The user took this reading of rule 7-1-4-1-1 of the game we follow (ticket, roadmap #187). Ticket [77], which asks a question on each card, finds one move for each.
+**Damage is taken card by card.** A winning attack on a Leader is one `draw` of 1 card from `life_area`, to `hand`, or to `trash` for an attacker with `banish`. *(Amended by ADR-0091: not to `hand` but to the Damage Area, from which the owner's answer moves it; [Banish] is unchanged.)* An attacker with `double_attack` then makes a second `draw` of 1, under `if` a Life card is left. So the defender is judged once, before the damage: a hit on an empty Life area draws from an empty zone and loses (`life_out`), and a hit of two damage on exactly 1 Life card moves it and the Game goes on. The user took this reading of rule 7-1-4-1-1 of the game we follow (ticket, roadmap #187). Ticket [77], which asks a question on each card, finds one move for each.
 
 **[Unblockable] is an effect, not a field.** The card has a triggered effect `on: { pushed: { action: attack, param: attacker } }` that sets the controller's `block_step_over`, which `block`'s `where` already reads. The attack clears it as it resolves. `block`'s `where` cannot see the attack item on the Stack, so it cannot ask what the attacker is, and a cost's `set_state` takes a literal only and a cost has no `if`, so the attack's cost cannot write the attacker's value either.
 
@@ -84,7 +86,7 @@ No Game is drawn; the longest has 389 Actions (the Step Cap is 1,000 and `longes
 
 The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed snapshots, the Golden Record and the Golden Observed Steps are re-taken, because the decks, the cards and the version changed. The Golden Game keeps the shape of its script, found again at Seed 624 (40 Actions; it was Seed 1324 and 37). *(Amended by ADR-0087: Seed 1209 over v9, 40 Actions.)* Its attacking Character is `dune_jackal`, given a DON!! card for each attack on a Leader, since deck A holds no Character of cost 3 or less with the power the script needs.
 
-One test of `tcg-wasm` held a claim that was too narrow since [Banish]: that no Life card is in a document of the Human Seat. A banished one is in the trash, which is public. The check now allows exactly that move, of a `cinder_shrike` or `storm_maw` hit, and asserts that it happens.
+One test of `tcg-wasm` held a claim that was too narrow since [Banish]: that no Life card is in a document of the Human Seat. A banished one is in the trash, which is public. The check now allows exactly that move, of a `cinder_shrike` or `storm_maw` hit, and asserts that it happens. *(Amended by ADR-0091: and, since v11, the Human Seat's own damaged Life card.)*
 
 **The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v8 `selfplay` binary measured 143.7 s of wall time at a reference of 30.2 s, **50.9 s normalised** (v7 had measured 60.6 s). The new counts and `hit_failure` are read from the records and traces already walked, with no replay. The CI job `selfplay-time-budget` judges the pull request.
 
@@ -104,6 +106,6 @@ One test of `tcg-wasm` held a claim that was too narrow since [Banish]: that no 
 - ADR-0084: "go from 731 to 724"
 - ADR-0084: "attack keywords ([74])"
 
-**Out of scope, by design.** [Trigger] ([77]); durations, gained keywords and prohibitions ([75]) *(Amended by ADR-0087: durations and prohibitions are done in v9; gained keywords stay out)*; Event cards ([76]) *(Amended by ADR-0089: done in v10.)*; the Player's order of simultaneous effects ([84]); switching keywords off ([86]); a shipped Leader with a keyword; any change to a frozen ruleset.
+**Out of scope, by design.** [Trigger] ([77]) *(Amended by ADR-0091: done in v11.)*; durations, gained keywords and prohibitions ([75]) *(Amended by ADR-0087: durations and prohibitions are done in v9; gained keywords stay out)*; Event cards ([76]) *(Amended by ADR-0089: done in v10.)*; the Player's order of simultaneous effects ([84]); switching keywords off ([86]); a shipped Leader with a keyword; any change to a frozen ruleset.
 
 **Status**: accepted

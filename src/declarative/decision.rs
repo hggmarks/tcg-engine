@@ -1,7 +1,8 @@
 //! Decisions: a Resolution pauses for a Choice until the Deciding Player answers (ADR-0033,
 //! ADR-0034).
 //!
-//! A Choice in a Triggered Card Effect asks a Player to pick one of several effect lists, or one card. Reaching
+//! A Choice in a Triggered or a Named Card Effect, or in the `effects` of an action (ADR-0090), asks
+//! a Player to pick one of several effect lists, or one card. Reaching
 //! it ends the transition: the GameState holds a [`PendingDecision`], which holds the
 //! [`PausedResolution`], everything the engine needs to go on once the Answer comes. The types here
 //! are plain data, and they are the contract later Choices build on, so they stay minimal.
@@ -9,7 +10,7 @@
 use super::event::Event;
 use super::state::CardInstanceId;
 use crate::player::PlayerId;
-use crate::ruleset_definition::ParamName;
+use crate::ruleset_definition::{ActionId, NamedEffectId, ParamName};
 
 /// What a Player answers to a pending decision: the index of an option of an Option Choice, or the
 /// card picked in a Card Choice (ADR-0034).
@@ -22,8 +23,9 @@ pub enum Answer {
 }
 
 /// What kind of decision is pending. It stores no option count and no candidates: the first is
-/// read from the catalog through the path of the Paused Resolution, the second is recomputed when
-/// the Answer arrives (ADR-0034).
+/// read through the source and path of the Paused Resolution, from the catalog for a Card Effect and
+/// from the ruleset for an action (ADR-0090), and the second is recomputed when the Answer arrives
+/// (ADR-0034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecisionKind {
     /// Pick one of the options of an Option Choice.
@@ -60,8 +62,9 @@ pub struct Branch {
     pub into: BranchKind,
 }
 
-/// The position of a Choice in the `do` of a Triggered Card Effect: the branches entered from the
-/// `do`, outermost first, then the index of the Choice in the innermost list.
+/// The position of an effect in a list of effects ([`EffectSource`]): the branches entered from the
+/// list, outermost first, then the index of the effect in the innermost list. The effect is the
+/// Choice a list is paused at, or the `use_effect` a list waits at (ADR-0090).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EffectPath {
     pub branches: Vec<Branch>,
@@ -76,25 +79,54 @@ pub struct BoundName {
     pub card: CardInstanceId,
 }
 
+/// Which list of effects is running (ADR-0090).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EffectSource {
+    /// The `do` of a Triggered Card Effect; `self` is its card.
+    Trigger(QueuedTrigger),
+    /// The `effects` of an action, `player` acting.
+    Action { action: ActionId, player: PlayerId },
+    /// The `do` of a Named Card Effect, run by a `use_effect`; `self` is `card`.
+    Named {
+        card: CardInstanceId,
+        effect: NamedEffectId,
+    },
+}
+
+/// A list that waits for the one inside it: the list that ran a `use_effect` whose Named Card
+/// Effect is paused. `at` leads to that `use_effect` (`at.choice` is its index), and `bound` are the
+/// names in scope there, as [`PausedResolution::bound`] (ADR-0090).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PausedFrame {
+    pub source: EffectSource,
+    pub at: EffectPath,
+    pub bound: Vec<BoundName>,
+}
+
 /// A Resolution stopped at a Choice: where, what is still queued, what was not scanned yet, how
 /// many triggers it has taken and the names bound so far.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PausedResolution {
-    /// The trigger whose `do` is paused; `self` is `trigger.card`.
-    pub trigger: QueuedTrigger,
+    /// The list that holds the Choice.
+    pub source: EffectSource,
     /// The Choice it is paused at.
     pub at: EffectPath,
     /// The triggers still queued, first in first out, front first.
     pub queue: Vec<QueuedTrigger>,
-    /// The Events the paused `do` emitted that no trigger has scanned yet, in order. They are
-    /// scanned after the `do` completes, together with the Events after the pause, so a pause
-    /// changes no order. Never a Decision Event.
+    /// The Events the paused list emitted that no trigger has scanned yet, in order; for the pause
+    /// of an action, every Event of the transition up to the pause (ADR-0090). They are scanned
+    /// after the list completes, together with the Events after the pause, so a pause changes no
+    /// order. Never a Decision Event.
     pub unscanned: Vec<Event>,
     /// The Trigger Cap count of this Resolution so far, the paused trigger included.
     pub resolutions: u32,
     /// The names in scope at the Choice, in binding order, each with the card it was bound to;
-    /// `self` is not among them, it is `trigger.card` (ADR-0034).
+    /// `self` is not among them, it is the card of `source` (ADR-0034). For an action: its params in
+    /// param order, then the names chosen (ADR-0090).
     pub bound: Vec<BoundName>,
+    /// The lists that wait for `source`, outermost first; empty unless `source` runs inside a
+    /// `use_effect` (ADR-0090).
+    pub outer: Vec<PausedFrame>,
 }
 
 /// The decision a Player is asked for while the Game is paused.

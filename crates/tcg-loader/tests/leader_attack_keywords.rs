@@ -25,8 +25,8 @@ use leader_scene::{activate, declared, moved, p, play, set, zone, Game};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, ActiveChange, BoundCard, CardInstanceId, DeclarativeRuleset, Event, LastingEffect,
-    Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
+    Action, ActiveChange, Answer, BoundCard, CardInstanceId, DeclarativeRuleset, Event,
+    LastingEffect, Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
@@ -184,6 +184,14 @@ fn no_alternative(param: &str, card: CardInstanceId) -> Rejection {
     }
 }
 
+/// The Answer by which seat 1 takes a damaged Life card: its Leader (ADR-0091).
+fn took(leader: CardInstanceId) -> Event {
+    Event::DecisionAnswered {
+        player: p(1),
+        answer: Answer::Card(leader),
+    }
+}
+
 /// Whether `event` is damage, or the loss a hit on an empty Life area is.
 fn touches_life(event: &Event) -> bool {
     match event {
@@ -228,10 +236,32 @@ impl Game<'_> {
         }
     }
 
+    /// [`Game::act`], then the Answers that take each Life card a hit moved (ADR-0091; `leader_trigger`
+    /// tests the question): the Events of it all, the pauses left out.
+    fn act_and_take(&mut self, action: Action) -> Vec<Event> {
+        let mut events = self.act(action);
+        while let Some(decider) = self
+            .state
+            .pending_decision()
+            .map(|pending| pending.decider())
+        {
+            if self.zone(decider.0, "damage_area").is_empty() {
+                break;
+            }
+            let leader = self.leader(decider.0);
+            events.extend(self.act(Action::Answer {
+                player: decider,
+                answer: Answer::Card(leader),
+            }));
+        }
+        events.retain(|event| !matches!(event, Event::DecisionPending { .. }));
+        events
+    }
+
     /// Seat 0 attacks and seat 1 passes: the Events of the Pass, which resolves the attack.
     fn hit(&mut self, attacker: CardInstanceId, target: CardInstanceId) -> Vec<Event> {
         self.act(attack(0, attacker, target));
-        self.act(pass(1))
+        self.act_and_take(pass(1))
     }
 }
 
@@ -255,8 +285,12 @@ fn a_double_attack_hit_moves_two_life_cards_one_after_the_other() {
         game.hit(boar, leader),
         vec![
             hit_resolves(boar, leader),
-            moved(life[4], 1, "life_area", "hand"),
-            moved(life[3], 1, "life_area", "hand"),
+            moved(life[4], 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(life[4], 1, "damage_area", "hand"),
+            moved(life[3], 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(life[3], 1, "damage_area", "hand"),
             battle_cleared(),
         ]
     );
@@ -272,8 +306,12 @@ fn a_double_attack_hit_moves_two_life_cards_one_after_the_other() {
         game.hit(boar, leader),
         vec![
             hit_resolves(boar, leader),
-            moved(life[1], 1, "life_area", "hand"),
-            moved(life[0], 1, "life_area", "hand"),
+            moved(life[1], 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(life[1], 1, "damage_area", "hand"),
+            moved(life[0], 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(life[0], 1, "damage_area", "hand"),
             battle_cleared(),
         ]
     );
@@ -297,7 +335,9 @@ fn a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on() {
         game.hit(boar, leader),
         vec![
             hit_resolves(boar, leader),
-            moved(only, 1, "life_area", "hand"),
+            moved(only, 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(only, 1, "damage_area", "hand"),
             battle_cleared(),
         ],
         "one card: no empty draw and no loss"
@@ -572,8 +612,8 @@ fn an_unblockable_attack_cannot_be_blocked_and_can_be_countered() {
     let mut unanswered = game.clone();
     let top = unanswered.top(1, "life_area");
     assert!(unanswered
-        .act(pass(1))
-        .contains(&moved(top, 1, "life_area", "hand")));
+        .act_and_take(pass(1))
+        .contains(&moved(top, 1, "damage_area", "hand")));
 
     assert_eq!(
         game.act(counter(imp, leader)),
@@ -704,7 +744,9 @@ fn a_rush_character_character_attacks_the_leader_on_its_next_turn() {
         game.hit(jackal, leader),
         vec![
             hit_resolves(jackal, leader),
-            moved(top, 1, "life_area", "hand"),
+            moved(top, 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(top, 1, "damage_area", "hand"),
             battle_cleared(),
         ]
     );
@@ -786,7 +828,9 @@ fn a_rush_attacker_and_the_leader_still_attack_a_leader() {
         game.hit(hound, leader),
         vec![
             hit_resolves(hound, leader),
-            moved(top, 1, "life_area", "hand"),
+            moved(top, 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(top, 1, "damage_area", "hand"),
             battle_cleared(),
         ]
     );
@@ -795,9 +839,9 @@ fn a_rush_attacker_and_the_leader_still_attack_a_leader() {
     assert!(game.listed("attack").contains(&attack(0, own, leader)));
     let top = game.top(1, "life_area");
     game.act(attack(0, own, leader));
-    let events = game.act(pass(1));
+    let events = game.act_and_take(pass(1));
     assert!(
-        events.contains(&moved(top, 1, "life_area", "hand")),
+        events.contains(&moved(top, 1, "damage_area", "hand")),
         "{events:?}"
     );
     assert_eq!(game.zone(1, "life_area").len(), 3, "one card for each hit");
@@ -830,7 +874,9 @@ fn a_character_with_rush_and_rush_character_attacks_the_leader_on_the_turn_it_wa
         game.hit(jackal, leader),
         vec![
             hit_resolves(jackal, leader),
-            moved(top, 1, "life_area", "hand"),
+            moved(top, 1, "life_area", "damage_area"),
+            took(game.leader(1)),
+            moved(top, 1, "damage_area", "hand"),
             battle_cleared(),
         ]
     );

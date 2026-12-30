@@ -1,11 +1,11 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [76], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085, ADR-0087, ADR-0089): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [77], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085, ADR-0087, ADR-0089, ADR-0091): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); every Character that leaves the
 //! Character area, and every Stage that leaves the Stage area, ends that transition as a new card; no
 //! Player ever has more than 5 Characters or more than 1 Stage in play; every hit on a Leader moves
-//! as many Life cards as its damage and the Life area allow, to the hand or, with [Banish], to the
-//! trash; Games replay exactly and are
+//! as many Life cards as its damage and the Life area allow, to the damage area, where their owner
+//! takes each or uses its [Trigger] (ADR-0091), or, with [Banish], to the trash; Games replay exactly and are
 //! deterministic from the same Seed; a hit on an empty Life area and a deck-out never fall in one
 //! transition, so no Game is drawn; and the Duel Ruleset is frozen since this Phase.
 //!
@@ -420,6 +420,33 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             used.battles_ended_by_a_leaving_target,
         ),
         ("fizzled_attacks", used.fizzled_attacks),
+        // Ticket [77] (ADR-0091): [Trigger].
+        ("trigger_questions", used.trigger_questions),
+        (
+            "trigger_questions_with_one_answer",
+            used.trigger_questions_with_one_answer,
+        ),
+        ("triggers_declined", used.triggers_declined),
+        (
+            "triggers_used_by_characters",
+            used.triggers_used_by_characters,
+        ),
+        (
+            "triggers_used_by_event_cards",
+            used.triggers_used_by_event_cards,
+        ),
+        (
+            "triggers_used_on_the_first_damage_of_two",
+            used.triggers_used_on_the_first_damage_of_two,
+        ),
+        (
+            "characters_played_by_a_trigger",
+            used.characters_played_by_a_trigger,
+        ),
+        (
+            "effects_that_waited_for_the_damage",
+            used.effects_that_waited_for_the_damage,
+        ),
     ] {
         assert!(
             count >= 1,
@@ -435,58 +462,58 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
 
-    // The summed counts are exactly the ones ADR-0089 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0091 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            character_plays: 10108,
-            character_attacks_character: 2663,
-            character_attacks_leader: 7680,
-            leader_attacks_character: 2358,
-            leader_attacks_leader: 6429,
-            ties: 3244,
-            failed_attacks: 7175,
-            life_cards_moved: 7275,
-            don_given_to_leader: 26651,
-            don_given_to_character: 34641,
-            given_don_decided_attacks: 2944,
-            hosts_with_given_don_defeated: 3064,
-            given_don_returned_at_refresh: 43619,
-            blocks: 363,
+            character_plays: 10009,
+            character_attacks_character: 2716,
+            character_attacks_leader: 7642,
+            leader_attacks_character: 2354,
+            leader_attacks_leader: 6393,
+            ties: 3296,
+            failed_attacks: 6992,
+            life_cards_moved: 7354,
+            don_given_to_leader: 26441,
+            don_given_to_character: 34654,
+            given_don_decided_attacks: 2978,
+            hosts_with_given_don_defeated: 3099,
+            given_don_returned_at_refresh: 43629,
+            blocks: 362,
             // Ticket [72] (ADR-0083): the two counts of the Block Step. Every count of this list is
-            // re-measured over v10 (ADR-0089).
-            blocks_followed_by_counters: 125,
-            counters_that_ended_the_block_step: 819,
-            counters: 20198,
-            counter_decided_battles: 2670,
+            // re-measured over v11 (ADR-0091).
+            blocks_followed_by_counters: 109,
+            counters_that_ended_the_block_step: 799,
+            counters: 20535,
+            counter_decided_battles: 2778,
             // Ticket [66]: the counts of abilities (ADR-0075); ticket [72] adds those of a Character
             // that leaves the Character area (ADR-0083).
-            on_play_fired: 1668,
-            when_attacking_fired_by_leader: 2111,
-            when_attacking_fired_by_character: 719,
-            ko_fired_after_a_battle: 69,
-            ko_fired_after_an_effect: 13,
-            characters_returned_to_the_hand: 928,
-            returned_characters_played_again: 157,
-            characters_trashed_without_a_ko: 284,
+            on_play_fired: 1713,
+            when_attacking_fired_by_leader: 2043,
+            when_attacking_fired_by_character: 663,
+            ko_fired_after_a_battle: 81,
+            ko_fired_after_an_effect: 18,
+            characters_returned_to_the_hand: 999,
+            returned_characters_played_again: 175,
+            characters_trashed_without_a_ko: 289,
             on_ko_not_woken: 31,
-            own_turn_attacks: 425,
-            rush_attacks_on_the_turn_of_play: 313,
+            own_turn_attacks: 323,
+            rush_attacks_on_the_turn_of_play: 296,
             // Ticket [67]: the counts of Main-phase abilities (ADR-0076).
-            phase_activates_by_leader: 2144,
-            phase_activates_by_character: 832,
-            once_per_turn_reused_on_a_later_turn: 1344,
+            phase_activates_by_leader: 2182,
+            phase_activates_by_character: 705,
+            once_per_turn_reused_on_a_later_turn: 1340,
             // Ticket [76] (ADR-0088, ADR-0089): the attacks that Fizzle and the counts of Event
             // cards.
-            fizzled_attacks: 154,
-            main_event_cards_used: 1115,
-            counter_event_cards_used: 1952,
-            battles_with_event_card_and_character_counters: 1215,
-            event_card_kos: 322,
-            battles_ended_by_a_leaving_attacker: 109,
-            battles_ended_by_a_leaving_target: 45,
+            fizzled_attacks: 158,
+            main_event_cards_used: 1078,
+            counter_event_cards_used: 1994,
+            battles_with_event_card_and_character_counters: 1244,
+            event_card_kos: 320,
+            battles_ended_by_a_leaving_attacker: 115,
+            battles_ended_by_a_leaving_target: 43,
             life_out_losses: 1000,
             // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
             // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100`
@@ -494,42 +521,51 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             deck_out_losses: 0,
             // Ticket [70] (ADR-0081): the Start phase is three phases, each begun once for each Turn
             // of each Game.
-            refresh_phases: 17590,
-            draw_phases: 17590,
-            don_phases: 17590,
+            refresh_phases: 17612,
+            draw_phases: 17612,
+            don_phases: 17612,
             // Ticket [73] (ADR-0084): the counts of the Character limit and of Stage cards.
-            characters_trashed_for_the_limit: 154,
-            stage_plays: 2451,
-            stages_replaced: 935,
-            phase_activates_by_stage: 1370,
-            stage_modifier_attacks: 2475,
+            characters_trashed_for_the_limit: 137,
+            stage_plays: 2405,
+            stages_replaced: 919,
+            phase_activates_by_stage: 1295,
+            stage_modifier_attacks: 2579,
             // Ticket [74] (ADR-0085): the counts of the attack keywords.
-            double_attack_hits_on_two_or_more_life_cards: 322,
-            double_attack_hits_on_exactly_one_life_card: 99,
-            life_cards_banished: 225,
-            banish_double_attack_hits: 68,
-            unblockable_attacks_with_an_active_blocker: 18,
-            counters_against_unblockable_attacks: 240,
-            rush_character_attacks_on_the_turn_of_play: 37,
+            double_attack_hits_on_two_or_more_life_cards: 292,
+            double_attack_hits_on_exactly_one_life_card: 118,
+            life_cards_banished: 249,
+            banish_double_attack_hits: 65,
+            unblockable_attacks_with_an_active_blocker: 12,
+            counters_against_unblockable_attacks: 280,
+            rush_character_attacks_on_the_turn_of_play: 30,
             // Ticket [75] (ADR-0087): the counts of Lasting Effects, measured with the pin.
-            battle_effects_begun: 21472,
-            turn_effects_begun: 627,
-            opponents_next_turn_effects_begun: 321,
-            own_next_turn_effects_begun: 204,
-            power_raised: 21472,
-            power_lowered: 273,
-            power_set_to_0: 126,
-            attack_prohibitions_begun: 145,
-            block_prohibitions_begun: 228,
-            become_active_prohibitions_begun: 176,
-            be_koed_prohibitions_begun: 204,
-            counters_for_another_card: 10589,
-            kos_prevented: 28,
-            untaps_prevented: 27,
-            end_phases_ending_turn_effects_of_both_players: 3,
+            battle_effects_begun: 21944,
+            turn_effects_begun: 467,
+            opponents_next_turn_effects_begun: 286,
+            own_next_turn_effects_begun: 114,
+            power_raised: 21944,
+            power_lowered: 133,
+            power_set_to_0: 135,
+            attack_prohibitions_begun: 95,
+            block_prohibitions_begun: 199,
+            become_active_prohibitions_begun: 191,
+            be_koed_prohibitions_begun: 114,
+            counters_for_another_card: 10777,
+            kos_prevented: 19,
+            untaps_prevented: 46,
+            end_phases_ending_turn_effects_of_both_players: 1,
             transitions_with_both_defeats: 0,
+            // Ticket [77] (ADR-0091): the counts of [Trigger], measured with the pin.
+            trigger_questions: 7105,
+            trigger_questions_with_one_answer: 6146,
+            triggers_declined: 502,
+            triggers_used_by_characters: 244,
+            triggers_used_by_event_cards: 213,
+            triggers_used_on_the_first_damage_of_two: 14,
+            characters_played_by_a_trigger: 128,
+            effects_that_waited_for_the_damage: 132,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0089's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0091's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
@@ -640,7 +676,7 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
         used.transitions_with_both_defeats, 0,
         "no transition hits an empty Life area and empties a deck"
     );
-    assert_eq!(deck_out, 67, "the deck-outs over Seeds 0..100 are pinned");
+    assert_eq!(deck_out, 56, "the deck-outs over Seeds 0..100 are pinned");
 }
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A

@@ -254,6 +254,7 @@ mod tests {
         let definition = RulesetDefinition::validate(RulesetDraft {
             durations: Vec::new(),
             prohibitions: Vec::new(),
+            named_effects: Vec::new(),
             meta: MetaDraft {
                 id: "unit".to_string(),
                 version: 1,

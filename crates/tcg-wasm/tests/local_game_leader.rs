@@ -31,7 +31,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const STEP_CAP: usize = 2_000;
 
 /// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
-/// tests name with the v10 decks (ADR-0089).
+/// tests name with the v11 decks (ADR-0091).
 const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.
@@ -484,13 +484,15 @@ fn the_human_seat_answers_an_attack_with_a_pass() {
     let life = count(&decision, human, "life_area");
     let hand = count(&decision, human, "hand");
 
+    // The Pass resolves the attack up to the question about the Life Card it moved (ADR-0091).
     let steps = act(&mut local, &pass_of(human));
-    let after = &steps[0];
-    assert!(passed(after, human));
-    assert!(after.state.stack().is_empty());
-    assert_eq!(count(after, human, "life_area"), life - 1);
-    assert_eq!(count(after, human, "hand"), hand + 1);
-    let taken: Vec<ObservedCard> = after
+    let asked = &steps[0];
+    assert!(passed(asked, human));
+    assert!(asked.state.stack().is_empty());
+    assert!(asks_about_a_damaged_card(asked, human));
+    assert_eq!(count(asked, human, "life_area"), life - 1);
+    assert_eq!(count(asked, human, "hand"), hand);
+    let seen: Vec<ObservedCard> = asked
         .events
         .iter()
         .filter_map(|event| match event {
@@ -500,15 +502,27 @@ fn the_human_seat_answers_an_attack_with_a_pass() {
                 from,
                 to,
                 ..
-            } if *player == human && from.as_str() == "life_area" && to.as_str() == "hand" => {
+            } if *player == human
+                && from.as_str() == "life_area"
+                && to.as_str() == "damage_area" =>
+            {
                 Some(*card)
             }
             _ => None,
         })
         .collect();
-    let [life_card] = taken.as_slice() else {
-        panic!("one Life Card comes into sight: {:?}", after.events)
+    let [life_card] = seen.as_slice() else {
+        panic!("one Life Card comes into sight: {:?}", asked.events)
     };
+
+    // Naming its Leader, the Human Seat takes the card.
+    let takes = ObservedAction::Answer {
+        player: human,
+        answer: ObservedAnswer::Card(TakenArgument::Card(leader_of(asked, human))),
+    };
+    let steps = act(&mut local, &takes);
+    let after = &steps[0];
+    assert_eq!(count(after, human, "hand"), hand + 1);
     assert!(cards_in(after, human, "hand").contains(life_card));
 }
 
@@ -591,11 +605,12 @@ fn the_human_seat_uses_an_activated_ability_in_the_main_phase() {
 // ---- the Human Seat's documents reveal nothing hidden
 
 /// The zones the Human Seat `human` sees as a count only.
-fn unseen_zones(human: PlayerId) -> [(PlayerId, &'static str); 7] {
+fn unseen_zones(human: PlayerId) -> [(PlayerId, &'static str); 8] {
     let opponent = opponent_of(human);
     [
         (human, "life_area"),
         (opponent, "life_area"),
+        (opponent, "damage_area"),
         (opponent, "hand"),
         (human, "deck"),
         (opponent, "deck"),
@@ -743,8 +758,8 @@ fn resolves_a_banish_attack_on(step: &ObservedStep, defender: PlayerId) -> bool 
 }
 
 /// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], that a card
-/// of a Life area is named only as it goes to the Human Seat's Hand or as a [Banish] hit sends it to
-/// its owner's trash, and that a card leaves sight only as a Character of the other Player returned
+/// of a Life area is named only as it goes to the Human Seat's Damage Area or as a [Banish] hit sends
+/// it to its owner's trash, and that a card leaves sight only as a Character of the other Player returned
 /// to their Hand (ADR-0083).
 fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
     let unseen = unseen_zones(human);
@@ -762,7 +777,7 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
                     if to.as_str() == "trash" {
                         assert!(resolves_a_banish_attack_on(step, *player), "{event:?}");
                     } else {
-                        assert_eq!((*player, to.as_str()), (human, "hand"), "{event:?}");
+                        assert_eq!((*player, to.as_str()), (human, "damage_area"), "{event:?}");
                     }
                 }
             }
@@ -834,7 +849,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                             player, from, to, ..
                         } if *player == human
                             && from.as_str() == "life_area"
-                            && to.as_str() == "hand" =>
+                            && to.as_str() == "damage_area" =>
                         {
                             own_life_taken += 1;
                         }
@@ -845,7 +860,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                         }
                         ObservedEvent::UnseenCardMoved { player, from, to }
                             if *player == opponent
-                                && from.as_str() == "life_area"
+                                && from.as_str() == "damage_area"
                                 && to.as_str() == "hand" =>
                         {
                             opponents_life_taken += 1;
@@ -864,6 +879,90 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     assert!(opponents_hand >= 1);
     assert!(returned_out_of_sight >= 1);
     assert!(banished_into_sight >= 1);
+}
+
+// ---- a damaged Life card, and its [Trigger]
+
+/// Whether `step` moves a card of `player` into sight from their Damage Area to their Trigger Area:
+/// that card.
+fn reveals_a_trigger(step: &ObservedStep, player: PlayerId) -> Option<ObservedCard> {
+    step.events.iter().find_map(|event| match event {
+        ObservedEvent::CardMovedIntoSight {
+            card,
+            player: owner,
+            from,
+            to,
+            ..
+        } if *owner == player
+            && from.as_str() == "damage_area"
+            && to.as_str() == "trigger_area" =>
+        {
+            Some(*card)
+        }
+        _ => None,
+    })
+}
+
+/// Whether the owner of `player`'s Damage Area is asked about the card in it, as `step` shows it.
+fn asks_about_a_damaged_card(step: &ObservedStep, player: PlayerId) -> bool {
+    step.state
+        .pending_decision()
+        .is_some_and(|pending| pending.decider == player)
+        && count(step, player, "damage_area") == 1
+}
+
+#[test]
+fn a_damaged_life_card_is_seen_by_its_owner_alone_until_its_trigger_is_used() {
+    // The owner: asked about a card with [Trigger], it sees it in its Damage Area.
+    let human = PlayerId(0);
+    let (mut local, decision) = find(human.0, &|step| {
+        asks_about_a_damaged_card(step, human) && step.legal_actions.len() == 2
+    });
+    let [card] = cards_in(&decision, human, "damage_area") else {
+        panic!("one card is damaged: {decision:?}")
+    };
+    let card = *card;
+    let uses = ObservedAction::Answer {
+        player: human,
+        answer: ObservedAnswer::Card(TakenArgument::Card(card)),
+    };
+    assert!(decision.legal_actions.contains(&uses), "{decision:?}");
+    let steps = act(&mut local, &uses);
+    assert!(
+        steps[0].events.iter().any(|event| matches!(
+            event,
+            ObservedEvent::CardMoved { card: moved, from, to, .. }
+                if *moved == card
+                    && from.as_str() == "damage_area"
+                    && to.as_str() == "trigger_area"
+        )),
+        "{:?}",
+        steps[0].events
+    );
+
+    // The other Player: a count while the owner is asked, and the card from the reveal on.
+    let owner = opponent_of(human);
+    for seed in SEARCH_SEEDS {
+        let steps = play(&mut new_game(seed, human.0), &mut |_, step| {
+            pass_or_first(step)
+        });
+        for pair in steps.windows(2) {
+            let [(document, pending), (_, answered)] = pair else {
+                unreachable!("a window of 2")
+            };
+            let Some(card) = asks_about_a_damaged_card(pending, owner)
+                .then(|| reveals_a_trigger(answered, owner))
+                .flatten()
+            else {
+                continue;
+            };
+            assert_the_unseen_zones_are_counts(document, pending, human);
+            assert_eq!(zone(pending, owner, "damage_area").cards(), None);
+            assert!(answered.state.card(card).is_some(), "a Visible Card");
+            return;
+        }
+    }
+    panic!("no Seed of {SEARCH_SEEDS:?} has the other Player use a [Trigger]");
 }
 
 // ---- the check page

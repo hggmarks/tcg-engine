@@ -21,8 +21,8 @@ mod liveness;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, ApplyError, Argument, BoundCard, CardInstanceId, DecisionKind,
-    DeclarativeRuleset, EffectPath, Event, GameRecord, GameState, Loss, PausedResolution,
-    QueuedTrigger, Rejection, StackItem, StackSource,
+    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, Loss,
+    PausedResolution, QueuedTrigger, Rejection, StackItem, StackSource,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -897,10 +897,10 @@ fn a_choice_during_a_push_makes_the_decider_decide_then_priority_returns() {
                 decider: p(1),
                 kind: DecisionKind::Option,
                 paused: PausedResolution {
-                    trigger: QueuedTrigger {
+                    source: EffectSource::Trigger(QueuedTrigger {
                         card: asker,
                         effect: 0
-                    },
+                    }),
                     at: EffectPath {
                         branches: vec![],
                         choice: 0
@@ -909,6 +909,7 @@ fn a_choice_during_a_push_makes_the_decider_decide_then_priority_returns() {
                     unscanned: vec![],
                     resolutions: 1,
                     bound: vec![],
+                    outer: vec![],
                 }
             }
         ]

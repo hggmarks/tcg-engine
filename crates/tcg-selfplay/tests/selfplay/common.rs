@@ -178,12 +178,12 @@ pub fn digest_line(seed: u64, game: &SelfPlayGame) -> String {
         hash = fnv1a(hash, b"\n");
     };
     for event in game.creation.opening.trace.events() {
-        line(format!("{event:?}"));
+        line(former_pause(format!("{event:?}")));
     }
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
         line(action_line(action));
         for event in trace.events() {
-            line(format!("{event:?}"));
+            line(former_pause(format!("{event:?}")));
         }
     }
     line(format!("{:?}", game.state.outcome()));
@@ -369,4 +369,19 @@ pub fn replay_from_wire_failure(
     }
     (replay.state != game.state)
         .then(|| format!("seed {seed}: the replay from JSON ends in another final GameState"))
+}
+
+/// `line`, a `Debug` line, with a pause of a Triggered Card Effect written as the struct it was
+/// before ADR-0090, `trigger: QueuedTrigger { .. }` and no `outer`, so that the Golden Snapshots,
+/// pins and digests of the frozen rulesets stay byte for byte (the `Debug`-line convention of
+/// ADR-0017 and ADR-0033). A pause of an action or of a Named Card Effect is left as it is.
+pub fn former_pause(line: String) -> String {
+    const NOW: &str = "source: Trigger(QueuedTrigger {";
+    let Some((before, from)) = line.split_once(NOW) else {
+        return line;
+    };
+    let (trigger, after) = from.split_once("})").expect("the trigger closes");
+    // A state holds one Pending Decision, and no pause is carried inside another.
+    let after = after.replacen(", outer: [] }", " }", 1);
+    format!("{before}trigger: QueuedTrigger {{{trigger}}}{after}")
 }

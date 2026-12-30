@@ -95,6 +95,14 @@ fn pass_turn(seat: u32) -> Action {
     declared(seat, "pass_turn", &[])
 }
 
+/// The Answer by which seat 1 takes a damaged Life card: its Leader (ADR-0091).
+fn took(leader: CardInstanceId) -> Event {
+    Event::DecisionAnswered {
+        player: p(1),
+        answer: Answer::Card(leader),
+    }
+}
+
 fn answer(seat: u32, card: CardInstanceId) -> Action {
     Action::Answer {
         player: p(seat),
@@ -249,6 +257,28 @@ impl Game<'_> {
         self.top(seat, "leader_area")
     }
 
+    /// [`Game::act`], then the Answers that take each Life card a hit moved (ADR-0091; `leader_trigger`
+    /// tests the question): the Events of it all, the pauses left out.
+    fn act_and_take(&mut self, action: Action) -> Vec<Event> {
+        let mut events = self.act(action);
+        while let Some(decider) = self
+            .state
+            .pending_decision()
+            .map(|pending| pending.decider())
+        {
+            if self.zone(decider.0, "damage_area").is_empty() {
+                break;
+            }
+            let leader = self.leader(decider.0);
+            events.extend(self.act(Action::Answer {
+                player: decider,
+                answer: Answer::Card(leader),
+            }));
+        }
+        events.retain(|event| !matches!(event, Event::DecisionPending { .. }));
+        events
+    }
+
     /// The derived `power` of `card` as seat `seat` reads it.
     fn power_of(&self, seat: u32, card: CardInstanceId) -> i64 {
         let observer = self
@@ -315,10 +345,12 @@ fn an_effect_during_this_battle_ends_as_the_battle_ends() {
     // 5000 against the Leader's 5000: the hit lands because of the effect, which ends after the
     // damage, before the Battle is cleared.
     assert_eq!(
-        game.act(pass(1)),
+        game.act_and_take(pass(1)),
         [
             attack_resolved(0, piper, leader, "leader_area"),
-            moved(life, 1, "life_area", "hand"),
+            moved(life, 1, "life_area", "damage_area"),
+            took(leader),
+            moved(life, 1, "damage_area", "hand"),
             ended(&effect),
             battle(0, "attacking", false),
         ]

@@ -98,6 +98,8 @@ pub struct Game<'a> {
     pub empty: GameState,
     pub state: GameState,
     pub events: Vec<Event>,
+    /// The cards [`Game::bring`] has moved.
+    brought: Vec<CardInstanceId>,
 }
 
 impl<'a> Game<'a> {
@@ -109,6 +111,7 @@ impl<'a> Game<'a> {
             empty: creation.empty,
             state: creation.opening.state,
             events: creation.opening.trace.events().to_vec(),
+            brought: Vec::new(),
         };
         for seat in 0..2 {
             for card in game.zone(seat, "hand") {
@@ -133,20 +136,29 @@ impl<'a> Game<'a> {
         self.events.extend(events);
     }
 
-    /// Moves a card of `seat` that is of Card Definition `definition` and in the deck into `to`.
+    /// Moves a card of `seat` that is of Card Definition `definition` into `to`: one of the deck
+    /// or, when the Seed dealt every copy to the Life area, one of those, with the top of the deck
+    /// put in its place so that no count changes. A card is brought once.
     pub fn bring(&mut self, definition: &str, seat: u32, to: &str) -> CardInstanceId {
-        let found = self
-            .state
-            .cards()
-            .iter()
-            .find(|card| {
-                card.owner() == p(seat)
-                    && card.definition().as_str() == definition
-                    && self.state.zone_of(card.id()) == Some(&zone("deck"))
+        let held = |from: &str| {
+            self.zone(seat, from).into_iter().find(|card| {
+                !self.brought.contains(card)
+                    && self
+                        .state
+                        .card(*card)
+                        .is_some_and(|card| card.definition().as_str() == definition)
             })
-            .map(|card| card.id())
+        };
+        let (found, from) = ["deck", "life_area"]
+            .into_iter()
+            .find_map(|from| held(from).map(|card| (card, from)))
             .unwrap_or_else(|| panic!("seat {seat}'s deck holds a `{definition}`"));
-        self.arrange(vec![moved(found, seat, "deck", to)]);
+        self.arrange(vec![moved(found, seat, from, to)]);
+        if from != "deck" {
+            let top = self.top(seat, "deck");
+            self.arrange(vec![moved(top, seat, "deck", from)]);
+        }
+        self.brought.push(found);
         found
     }
 
