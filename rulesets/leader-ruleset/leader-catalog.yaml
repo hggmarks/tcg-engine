@@ -2,7 +2,7 @@
 # Format: rulesets/formats.md. The card names are our own; the terms and the numbers are those of the game
 # the ruleset follows (ADR-0081).
 
-meta: { ruleset: leader, ruleset_version: 10 }
+meta: { ruleset: leader, ruleset_version: 11 }
 
 cards:
   # Leaders: one per Player, starts in the Leader area. The `life` of a Leader is the number of cards
@@ -40,31 +40,31 @@ cards:
   # Characters, cost 1 to 6, power 1000 to 8000. `counter` (cost 1-2: 2000, cost 3-4: 1000, cost 5-6: 0) is what
   # the card gives the Leader or Character it names when it counters from the Hand; `blocker` marks the three Characters with
   # [Blocker] (ADR-0074).
-  - { id: pebble_imp,    type: character, fields: { name: "Pebble Imp",    cost: 1, power: 1000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: thistle_fox,   type: character, fields: { name: "Thistle Fox",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: dusk_moth,     type: character, fields: { name: "Dusk Moth",     cost: 1, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: copper_beetle, type: character, fields: { name: "Copper Beetle", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: reed_heron,    type: character, fields: { name: "Reed Heron",    cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: lantern_newt,  type: character, fields: { name: "Lantern Newt",  cost: 2, power: 4000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: briar_stag,    type: character, fields: { name: "Briar Stag",    cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: quartz_golem,  type: character, fields: { name: "Quartz Golem",  cost: 3, power: 3000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: mist_lynx,     type: character, fields: { name: "Mist Lynx",     cost: 3, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: ridge_bear,    type: character, fields: { name: "Ridge Bear",    cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: tide_warden,   type: character, fields: { name: "Tide Warden",   cost: 4, power: 4000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: ember_ox,      type: character, fields: { name: "Ember Ox",      cost: 4, power: 6000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: cinder_wyrm,   type: character, fields: { name: "Cinder Wyrm",   cost: 5, power: 6000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: glacier_elk,   type: character, fields: { name: "Glacier Elk",   cost: 5, power: 5000, counter: 0, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: thunder_roc,   type: character, fields: { name: "Thunder Roc",   cost: 6, power: 7000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
-  - { id: hollow_titan,  type: character, fields: { name: "Hollow Titan",  cost: 6, power: 8000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false } }
+  - { id: pebble_imp,    type: character, fields: { name: "Pebble Imp",    cost: 1, power: 1000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: thistle_fox,   type: character, fields: { name: "Thistle Fox",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: dusk_moth,     type: character, fields: { name: "Dusk Moth",     cost: 1, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: copper_beetle, type: character, fields: { name: "Copper Beetle", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: reed_heron,    type: character, fields: { name: "Reed Heron",    cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: lantern_newt,  type: character, fields: { name: "Lantern Newt",  cost: 2, power: 4000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: briar_stag,    type: character, fields: { name: "Briar Stag",    cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: quartz_golem,  type: character, fields: { name: "Quartz Golem",  cost: 3, power: 3000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: mist_lynx,     type: character, fields: { name: "Mist Lynx",     cost: 3, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: ridge_bear,    type: character, fields: { name: "Ridge Bear",    cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: tide_warden,   type: character, fields: { name: "Tide Warden",   cost: 4, power: 4000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: ember_ox,      type: character, fields: { name: "Ember Ox",      cost: 4, power: 6000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: cinder_wyrm,   type: character, fields: { name: "Cinder Wyrm",   cost: 5, power: 6000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: glacier_elk,   type: character, fields: { name: "Glacier Elk",   cost: 5, power: 5000, counter: 0, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: thunder_roc,   type: character, fields: { name: "Thunder Roc",   cost: 6, power: 7000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
+  - { id: hollow_titan,  type: character, fields: { name: "Hollow Titan",  cost: 6, power: 8000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false } }
 
   # Characters with abilities (ticket [66], ADR-0075), and one with [Rush]. `rush` lets a Character attack on the
   # Turn it was played, never on its owner's own first Turn.
   # Spark Hound: [Rush].
-  - { id: spark_hound,   type: character, fields: { name: "Spark Hound",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: true, rush_character: false, double_attack: false, banish: false } }
+  - { id: spark_hound,   type: character, fields: { name: "Spark Hound",   cost: 1, power: 2000, counter: 2000, blocker: false, rush: true, rush_character: false, double_attack: false, banish: false, trigger: false } }
   # Herald Finch: [On Play], its controller draws a card.
   - id: herald_finch
     type: character
-    fields: { name: "Herald Finch", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Herald Finch", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
@@ -74,7 +74,7 @@ cards:
   # a chosen Character that cannot be K.O.'d (ADR-0087).
   - id: ash_viper
     type: character
-    fields: { name: "Ash Viper", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Ash Viper", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -94,7 +94,7 @@ cards:
   # Grave Beetle trashed otherwise, or countering from the Hand, does nothing (ADR-0083). It fires from the Trash.
   - id: grave_beetle
     type: character
-    fields: { name: "Grave Beetle", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Grave Beetle", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { moved: { from: character_area, to: trash } }
         if: { eq: [ { ref: self.knocked_out }, true ] }
@@ -102,14 +102,14 @@ cards:
   # Raider Wolf: [When Attacking], its controller draws a card.
   - id: raider_wolf
     type: character
-    fields: { name: "Raider Wolf", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Raider Wolf", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
   # Banner Squire: [Your Turn], its owner's Leader has +1000 power while the squire is in the Character area.
   - id: banner_squire
     type: character
-    fields: { name: "Banner Squire", cost: 3, power: 2000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Banner Squire", cost: 3, power: 2000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - { while: { own_turn: {} }, scope: { zone: leader_area, card_type: leader }, modify: { field: power, amount: 1000 } }
 
@@ -118,7 +118,7 @@ cards:
   # rest limits it to once between two Refresh Phases, which set it active, so it has no `ability_used`.
   - id: tinker_mole
     type: character
-    fields: { name: "Tinker Mole", cost: 2, power: 1000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Tinker Mole", cost: 2, power: 1000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - activated:
           cost: [ { tap: { card: { ref: self } } } ]
@@ -127,7 +127,7 @@ cards:
   # prohibition `become_active` it stays rested, its cost paid (ADR-0087).
   - id: rune_scribe
     type: character
-    fields: { name: "Rune Scribe", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Rune Scribe", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - activated:
           if: { eq: [ { ref: self.ability_used }, false ] }
@@ -144,7 +144,7 @@ cards:
   # Hand.
   - id: harbor_crane
     type: character
-    fields: { name: "Harbor Crane", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Harbor Crane", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -161,7 +161,7 @@ cards:
   # then draws 2 cards.
   - id: pyre_keeper
     type: character
-    fields: { name: "Pyre Keeper", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Pyre Keeper", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -181,31 +181,31 @@ cards:
   # still do. The attack clears the Block Step as it resolves or Fizzles, as after any Battle.
   - id: mist_adder
     type: character
-    fields: { name: "Mist Adder", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Mist Adder", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do: [ { set_state: { player: controller, state: block_step_over, value: true } } ]
   # Cinder Shrike: [Banish], the Life card its hit moves goes to the trash.
-  - { id: cinder_shrike, type: character, fields: { name: "Cinder Shrike", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: true } }
+  - { id: cinder_shrike, type: character, fields: { name: "Cinder Shrike", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: true, trigger: false } }
   # Dune Jackal: [Rush: Character], it may attack a Character, and not a Leader, on the Turn it was played.
-  - { id: dune_jackal,   type: character, fields: { name: "Dune Jackal",   cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: true, double_attack: false, banish: false } }
+  - { id: dune_jackal,   type: character, fields: { name: "Dune Jackal",   cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: true, double_attack: false, banish: false, trigger: false } }
   # Twin Boar: [Double Attack], its hit on a Leader deals 2 damage.
-  - { id: twin_boar,     type: character, fields: { name: "Twin Boar",     cost: 5, power: 6000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: true, banish: false } }
+  - { id: twin_boar,     type: character, fields: { name: "Twin Boar",     cost: 5, power: 6000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: true, banish: false, trigger: false } }
   # Storm Maw: [Double Attack] and [Banish].
-  - { id: storm_maw,     type: character, fields: { name: "Storm Maw",     cost: 6, power: 7000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: true, banish: true } }
+  - { id: storm_maw,     type: character, fields: { name: "Storm Maw",     cost: 6, power: 7000, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: true, banish: true, trigger: false } }
 
   # Stage cards (ticket [73], ADR-0084): each acts from the Stage area, which holds 1.
   # Banner Hall: [Your Turn], its owner's Characters have +1000 power.
   - id: banner_hall
     type: stage
-    fields: { name: "Banner Hall", cost: 2 }
+    fields: { name: "Banner Hall", cost: 2, trigger: false }
     effects:
       - { while: { own_turn: {} }, scope: { zone: character_area, card_type: character }, modify: { field: power, amount: 1000 } }
   # Archive Tower: [Activate: Main], it rests itself and 1 DON!! card (its cost), and its controller draws a card. Its
   # rest limits it to once between two Refresh Phases, which set it active, so it has no `ability_used`.
   - id: archive_tower
     type: stage
-    fields: { name: "Archive Tower", cost: 1 }
+    fields: { name: "Archive Tower", cost: 1, trigger: false }
     effects:
       - activated:
           cost: [ { tap: { card: { ref: self } } }, { tap: { zone: cost_area, count: 1 } } ]
@@ -216,14 +216,14 @@ cards:
   # Gale Piper: [When Attacking], it has +1000 power during this battle.
   - id: gale_piper
     type: character
-    fields: { name: "Gale Piper", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Gale Piper", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do: [ { lasting: { card: { ref: self }, duration: battle, modify: { field: power, amount: 1000 } } } ]
   # Frost Weaver: [On Play], a Character of an opponent has -2000 power during this turn.
   - id: frost_weaver
     type: character
-    fields: { name: "Frost Weaver", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Frost Weaver", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -233,7 +233,7 @@ cards:
   # taken away, so a later change still adds. A Character at 0 or below is left as it is.
   - id: null_sage
     type: character
-    fields: { name: "Null Sage", cost: 4, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Null Sage", cost: 4, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -243,7 +243,7 @@ cards:
   # Hush Moth: [When Attacking], a Character of an opponent cannot block during this turn.
   - id: hush_moth
     type: character
-    fields: { name: "Hush Moth", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Hush Moth", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do:
@@ -252,7 +252,7 @@ cards:
   # Chain Warden: [On Play], a Character of an opponent cannot attack until the end of the opponent's next Turn.
   - id: chain_warden
     type: character
-    fields: { name: "Chain Warden", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Chain Warden", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -261,7 +261,7 @@ cards:
   # Frost Binder: [On Play], a Character of an opponent cannot be made active until the end of the opponent's next Turn.
   - id: frost_binder
     type: character
-    fields: { name: "Frost Binder", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Frost Binder", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -271,7 +271,7 @@ cards:
   # start of its controller's next Turn.
   - id: stone_ward
     type: character
-    fields: { name: "Stone Ward", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Stone Ward", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { enter: character_area }
         do:
@@ -280,7 +280,7 @@ cards:
   # Cairn Wisp: [On K.O.], a Character of an opponent has -1000 power during this turn.
   - id: cairn_wisp
     type: character
-    fields: { name: "Cairn Wisp", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }
+    fields: { name: "Cairn Wisp", cost: 2, power: 2000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }
     effects:
       - on: { moved: { from: character_area, to: trash } }
         if: { eq: [ { ref: self.knocked_out }, true ] }
@@ -288,13 +288,62 @@ cards:
           - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent }
           - lasting: { card: { ref: victim }, duration: turn, modify: { field: power, amount: -1000 } }
 
+  # Characters with [Trigger] (ADR-0091): `trigger` is true, and the Named Card Effect `trigger` is what their
+  # owner may use when a damage moves the card out of their Life area. While it runs the card is in the Trigger
+  # area, and it goes to the trash after unless the effect moved it.
+  #
+  # Tide Herald: [On Play], its controller draws a card. [Trigger]: play this card. It pays no cost, is "recently
+  # played", and wakes its [On Play]; with 5 Characters its controller first trashes one they choose (the steps
+  # of `replace_character`, no K.O.), so a Player never has a 6th.
+  - id: tide_herald
+    type: character
+    fields: { name: "Tide Herald", cost: 3, power: 4000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: true }
+    effects:
+      - on: { enter: character_area }
+        do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+      - named:
+          name: trigger
+          do:
+            - if: { gte: [ { count: { zone: character_area, player: controller } }, 5 ] }
+              then:
+                - choose_card: { name: trashed, decider: controller, zone: character_area, card_type: character }
+                - draw: { player: controller, from: given_don, to: cost_area, count: { ref: trashed.given_don_count } }
+                - set_state: { card: { ref: trashed }, state: given_don_count, value: 0 }
+                - set_state: { card: { ref: trashed }, state: given_don_power, value: 0 }
+                - set_state: { card: { ref: trashed }, state: tapped, value: false }
+                - set_state: { card: { ref: trashed }, state: recently_played, value: false }
+                - set_state: { card: { ref: trashed }, state: ability_used, value: false }
+                - set_state: { card: { ref: trashed }, state: knocked_out, value: false }
+                - move: { card: { ref: trashed }, to: trash }
+            - move: { card: { ref: self }, to: character_area }
+            - set_state: { card: { ref: self }, state: recently_played, value: true }
+  # Reef Lancer: [Trigger], K.O. a Character of an opponent with 4000 power or less (the steps of `ash_viper`).
+  - id: reef_lancer
+    type: character
+    fields: { name: "Reef Lancer", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: true }
+    effects:
+      - named:
+          name: trigger
+          do:
+            - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: victim.power }, 4000 ] } }
+            - if: { eq: [ { prohibited: [ { ref: victim }, be_koed ] }, false ] }
+              then:
+                - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
+                - set_state: { card: { ref: victim }, state: given_don_count, value: 0 }
+                - set_state: { card: { ref: victim }, state: given_don_power, value: 0 }
+                - set_state: { card: { ref: victim }, state: tapped, value: false }
+                - set_state: { card: { ref: victim }, state: recently_played, value: false }
+                - set_state: { card: { ref: victim }, state: ability_used, value: false }
+                - set_state: { card: { ref: victim }, state: knocked_out, value: true }
+                - move: { card: { ref: victim }, to: trash }
+
   # Event cards (ADR-0089), used from the Hand: `main_timing` is [Main], `counter_timing` is [Counter]. The effect of
   # each wakes on its own move from the Hand to the trash, which using it makes.
   #
   # Ember Volley: [Main], K.O. a Character of an opponent with 4000 power or less (the steps of `ash_viper`).
   - id: ember_volley
     type: event_card
-    fields: { name: "Ember Volley", cost: 3, main_timing: true, counter_timing: false }
+    fields: { name: "Ember Volley", cost: 3, main_timing: true, counter_timing: false, trigger: false }
     effects:
       - on: { moved: { from: hand, to: trash } }
         do:
@@ -309,17 +358,21 @@ cards:
               - set_state: { card: { ref: victim }, state: ability_used, value: false }
               - set_state: { card: { ref: victim }, state: knocked_out, value: true }
               - move: { card: { ref: victim }, to: trash }
-  # Scouts' Ledger: [Main], its controller draws 2 cards.
+  # Scouts' Ledger: [Main], its controller draws 2 cards. [Trigger]: use this card's [Main] effect (the same text).
   - id: scouts_ledger
     type: event_card
-    fields: { name: "Scouts' Ledger", cost: 1, main_timing: true, counter_timing: false }
+    fields: { name: "Scouts' Ledger", cost: 1, main_timing: true, counter_timing: false, trigger: true }
     effects:
       - on: { moved: { from: hand, to: trash } }
         do: [ { draw: { player: controller, from: deck, to: hand, count: 2 } } ]
+      - named:
+          name: trigger
+          do: [ { draw: { player: controller, from: deck, to: hand, count: 2 } } ]
   # Shield Hymn: [Counter], its controller's Leader or one of their Characters has +4000 power during this battle.
+  # [Trigger]: use this card's [Counter] effect (the same text); the power lasts for the battle of the damage.
   - id: shield_hymn
     type: event_card
-    fields: { name: "Shield Hymn", cost: 1, main_timing: false, counter_timing: true }
+    fields: { name: "Shield Hymn", cost: 1, main_timing: false, counter_timing: true, trigger: true }
     effects:
       - on: { moved: { from: hand, to: trash } }
         do:
@@ -330,11 +383,21 @@ cards:
                 - { zone: leader_area, card_type: leader }
                 - { zone: character_area, card_type: character }
           - lasting: { card: { ref: helped }, duration: battle, modify: { field: power, amount: 4000 } }
+      - named:
+          name: trigger
+          do:
+            - choose_card:
+                name: helped
+                decider: controller
+                one_of:
+                  - { zone: leader_area, card_type: leader }
+                  - { zone: character_area, card_type: character }
+            - lasting: { card: { ref: helped }, duration: battle, modify: { field: power, amount: 4000 } }
   # Undertow: [Counter], a Character of an opponent of cost 4 or less returns to its owner's Hand (the steps of
   # `harbor_crane`, the given DON!! cards being the opponent's).
   - id: undertow
     type: event_card
-    fields: { name: "Undertow", cost: 2, main_timing: false, counter_timing: true }
+    fields: { name: "Undertow", cost: 2, main_timing: false, counter_timing: true, trigger: false }
     effects:
       - on: { moved: { from: hand, to: trash } }
         do:
@@ -351,7 +414,7 @@ cards:
   # `harbor_crane`).
   - id: vanishing_act
     type: event_card
-    fields: { name: "Vanishing Act", cost: 1, main_timing: false, counter_timing: true }
+    fields: { name: "Vanishing Act", cost: 1, main_timing: false, counter_timing: true, trigger: false }
     effects:
       - on: { moved: { from: hand, to: trash } }
         do:

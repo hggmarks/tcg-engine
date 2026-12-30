@@ -14,6 +14,8 @@
 # `mist_adder` and `cinder_shrike` for two each of the Event cards `ember_volley`, `shield_hymn` and `undertow`,
 # listed together right after `twin_boar`. The deck is shuffled, so only for a given
 # Seed does the order of a list decide which cards are dealt to the Life area.
+# Version 11 (ADR-0091) takes one copy each of `quartz_golem`, `frost_weaver`, `chain_warden` and `stone_ward` out
+# for two each of the Characters with [Trigger], `tide_herald` and `reef_lancer`, listed after `stone_ward`.
 
 inputs:
   - input: leader
@@ -26,7 +28,7 @@ inputs:
       - { card: rune_scribe,   count: 2 }
       - { card: thistle_fox,   count: 1 }
       - { card: dusk_moth,     count: 1 }
-      - { card: quartz_golem,  count: 2 }
+      - { card: quartz_golem,  count: 1 }
       - { card: tide_warden,   count: 1 }
       - { card: glacier_elk,   count: 1 }
       - { card: spark_hound,   count: 2 }
@@ -48,9 +50,11 @@ inputs:
       - { card: ember_volley,  count: 2 }
       - { card: storm_maw,     count: 1 }
       - { card: gale_piper,    count: 2 }
-      - { card: frost_weaver,  count: 2 }
-      - { card: chain_warden,  count: 2 }
-      - { card: stone_ward,    count: 2 }
+      - { card: frost_weaver,  count: 1 }
+      - { card: chain_warden,  count: 1 }
+      - { card: stone_ward,    count: 1 }
+      - { card: tide_herald,   count: 2 }
+      - { card: reef_lancer,   count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }
