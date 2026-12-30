@@ -936,6 +936,56 @@ fn a_pause_with_an_opening_item_to_check_checks_it_after_the_answer() {
 }
 
 #[test]
+fn an_on_fizzle_reached_by_the_check_of_the_opening_item_pauses_and_goes_on() {
+    let mut scene = Scene::new();
+    let asker = scene.bring("asker_pushed", 0);
+    let fleeing = scene.bring("asker_fled", 0);
+    assert_eq!(
+        scene.act(declared(0, "strike", &[asker])),
+        [
+            tapped(asker),
+            Event::ItemPushed {
+                item: item(0, "strike", asker, false)
+            },
+            asked(0, asker, 1, vec![Continuation::OpeningItem]),
+        ]
+    );
+    // The struck card leaves: the item Fizzles, and its `on_fizzle` pauses at its `moment`. The
+    // check of the Opening Item is done, so only the list is left to go on with.
+    let fizzled = Continuation::Effects(PausedFrame {
+        source: EffectSource::Fizzled {
+            action: ActionId::new("strike"),
+            player: p(0),
+        },
+        at: first_choice(),
+        bound: vec![],
+    });
+    assert_eq!(
+        scene.act(option(0, 0)),
+        [
+            answered(0, 0),
+            moved(asker, 0, "field", "discard"),
+            Event::ItemFizzled {
+                item: item(0, "strike", asker, true)
+            },
+            reached(0, "fled"),
+            asked(0, fleeing, 2, vec![fizzled]),
+        ]
+    );
+    let (first, second) = (scene.deck_card(0, 0), scene.deck_card(0, 1));
+    assert_eq!(
+        scene.act(option(0, 0)),
+        [
+            answered(0, 0),
+            discarded_from_deck(first, 0),
+            drew(second, 0),
+        ]
+    );
+    assert!(scene.state.stack().is_empty());
+    assert!(scene.state.pending_decision().is_none());
+}
+
+#[test]
 fn the_opening_item_is_checked_after_a_response_listed_in_fizzles_after() {
     let response = |card| Event::ItemResolved {
         item: item(1, "respond", card, false),
@@ -998,26 +1048,26 @@ fn the_trigger_cap_counts_across_resolution_points() {
     scene.assert_past_the_cap(&declared(0, "twice", &[]));
     assert_eq!(scene.act(declared(0, "ring", &[])).len(), 53);
 
-    // The pauses of the transition do not start the count again.
+    // The pauses of the transition do not start the count again. The Active Player's asker resolves
+    // first at each `bell`, so it asks at resolution 1 and at resolution 52.
     let mut scene = Scene::new();
     for _ in 0..50 {
-        scene.bring("crier", 0);
+        scene.bring("crier", 1);
     }
     scene.bring("asker_bell", 0);
+    let resolutions = |scene: &Scene| {
+        scene
+            .state
+            .pending_decision()
+            .map(|pending| pending.paused().resolutions)
+    };
     scene.act(declared(0, "twice", &[]));
-    let mut refused = false;
-    while scene.state.pending_decision().is_some() && !refused {
-        match scene.ruleset.transition(&scene.state, &option(0, 1)) {
-            Ok(_) => {
-                scene.act(option(0, 1));
-            }
-            Err(rejection) => {
-                assert_eq!(rejection, Rejection::TriggerCapExceeded { cap: 100 });
-                refused = true;
-            }
-        }
-    }
-    assert!(refused, "102 resolutions are over the cap");
+    assert_eq!(resolutions(&scene), Some(1));
+    // The Answer of the first Resolution Point is accepted.
+    scene.act(option(0, 1));
+    assert_eq!(resolutions(&scene), Some(52));
+    // The Answer of the second one leads to the 101st resolution.
+    scene.assert_past_the_cap(&option(0, 1));
 }
 
 // ---- a queued trigger whose card moved

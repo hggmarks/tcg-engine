@@ -26,7 +26,7 @@ use tcg_engine::card_catalog::{CardEffect, RelativePlayer, TriggerMatcher};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, BoundCard, CardInstanceId, DecisionKind, DeclarativeRuleset,
-    Event, LastingEffect, StackItem, StackSource,
+    Event, LastingEffect, Rejection, StackItem, StackSource,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
@@ -935,10 +935,29 @@ fn the_battle_ends_in_the_attack_step_when_the_target_leaves() {
     );
     game.assert_battle_ended_there(0);
     assert_eq!(game.zone(1, "life_area"), life);
-    assert!(game
-        .ruleset
-        .transition(&game.state, &block(1, golem))
-        .is_err());
+    // The defender has nothing to decide, and no window is open for a `block` of anyone.
+    let before = game.state.clone();
+    for (action, rejection) in [
+        (
+            block(1, golem),
+            Rejection::NotDecidingPlayer {
+                player: p(1),
+                deciding: p(0),
+            },
+        ),
+        (
+            block(0, golem),
+            Rejection::ActionNotInCurrentPhase {
+                action: ActionId::new("block"),
+            },
+        ),
+    ] {
+        assert_eq!(
+            game.ruleset.transition(&game.state, &action),
+            Err(rejection)
+        );
+        assert_eq!(game.state, before, "{action:?} changes nothing");
+    }
 }
 
 #[test]
