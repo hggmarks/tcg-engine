@@ -6,11 +6,13 @@
 //! Records. It also checks Liveness within a bound of Actions (ADR-0077). The engine core has no
 //! knowledge of it.
 
+mod checks;
 mod harness;
 mod invariants;
 mod liveness;
 mod observations;
 
+pub use checks::{never_together, state_failures, Stateful};
 pub use harness::{
     self_play, self_play_observed, verify_record, Checks, FailureKind, SelfPlayFailure,
     SelfPlayGame, TriggerCapRejections, FAILURE_RECORD_HEADING,
