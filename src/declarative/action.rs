@@ -234,8 +234,8 @@ pub enum Rejection {
     /// ref reads a value the card does not have or of another type. An internal inconsistency that
     /// is never expected.
     CardDataMismatch { card: CardInstanceId },
-    /// An effect of a ruleset action paused at a Choice. Validation refuses a Choice there, so this
-    /// is an internal inconsistency that is never expected.
+    /// Effects that cannot pause stopped at a Choice. Validation refuses a Choice there, so this
+    /// is an internal inconsistency that is never expected (ADR-0090).
     ChoiceOutsideTriggeredEffect,
     /// An inconsistency of a Paused Resolution that has no card to name: its action, or the path in
     /// the `effects` of the action, is not what the ruleset holds (ADR-0090).

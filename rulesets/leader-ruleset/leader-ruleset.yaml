@@ -13,9 +13,9 @@
 # [Unblockable]. A card's power or what it may do is changed for a battle, for a Turn or until a later
 # Turn by a Lasting Effect (ADR-0086), which is what a counter gives the card it helps. An Event card is used
 # from the Hand by paying its cost, goes to the trash and then has its effect: a [Main] one in the Main Phase, a
-# [Counter] one by the defender in the window of an attack (ADR-0089). Each Life card a hit moves to the
-# Hand asks its owner, who may use its [Trigger] instead of taking it (ADR-0091). The terms and the
-# numbers are those of the game it follows; the card names are our own.
+# [Counter] one by the defender in the window of an attack (ADR-0089). Each Life card a hit takes goes to
+# the Damage area first, where its owner takes it to the Hand or uses its [Trigger] (ADR-0091). The terms
+# and the numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
 meta: { id: leader, version: 11 }
 
@@ -335,8 +335,9 @@ actions:
   # its owner's trash after as many of its owner's given DON!!
   # cards as its `given_don_count` returned to its owner's cost area (rested), its states reset and its
   # `knocked_out` set (ADR-0083); a Leader hit that way
-  # sends the top card of its owner's Life area to its owner's Hand, or to their trash when the attacker
-  # has `banish`, and a hit on an empty Life area is a draw from an empty zone, which loses (`life_out`).
+  # sends the top card of its owner's Life area to their Damage area, where its owner takes it to the Hand
+  # or uses its [Trigger] (ADR-0091), or to their trash, with nothing asked, when the attacker has
+  # `banish`; a hit on an empty Life area is a draw from an empty zone, which loses (`life_out`).
   # With `double_attack` the hit deals a second damage, one more card moved the same way, after the
   # first one and only while a Life card is left: so defeat is judged once, before the damage, and a hit
   # against exactly 1 Life card moves it and the Game goes on (ADR-0085). The two are two `draw`s of 1,

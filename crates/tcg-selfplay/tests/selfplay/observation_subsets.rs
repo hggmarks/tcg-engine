@@ -804,9 +804,9 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_asked_about_unseen: 728,
-            life_cards_moved_to_a_hand_unseen: 683,
-            life_cards_moved_into_sight: 728,
+            life_cards_asked_about_unseen: 727,
+            life_cards_moved_to_a_hand_unseen: 682,
+            life_cards_moved_into_sight: 727,
             triggers_revealed: 45,
             life_cards_banished_into_sight: 36,
             lasting_effects_seen_beginning: 4600,

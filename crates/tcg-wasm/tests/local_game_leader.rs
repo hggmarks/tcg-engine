@@ -31,7 +31,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const STEP_CAP: usize = 2_000;
 
 /// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
-/// tests name with the v10 decks (ADR-0089).
+/// tests name with the v11 decks (ADR-0091).
 const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.

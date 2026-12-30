@@ -24,7 +24,7 @@ mod leader_scene;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, declared, moved, p, play, set, zone, Game};
+use leader_scene::{activate, counted, declared, moved, p, play, set, zone, Game};
 
 use tcg_engine::card_catalog::{CardCatalog, CardEffect, CardId};
 use tcg_engine::deck_list::DeckList;
@@ -610,6 +610,42 @@ fn a_trigger_with_no_candidate_still_goes_to_the_trash() {
             battle_over(),
         ]
     );
+    assert_nothing_set_aside(&game);
+}
+
+/// A [Trigger] runs on the attacker's Turn, when each DON!! card given to a Character of theirs
+/// adds 1000: a power threshold reads that too.
+#[test]
+fn a_trigger_reads_the_given_don_cards_of_the_attackers_characters() {
+    let (ruleset, decks) = real();
+    let mut game = new_game(&ruleset, &decks);
+    let cards = life(&mut game, &["reef_lancer", "tinker_mole"]);
+    let lancer = cards[0];
+    let attacker = game.bring("harbor_crane", 0, "character_area");
+    // Of 4000 with 1 given DON!! card: 5000, no Candidate.
+    let jackal = game.bring("dune_jackal", 0, "character_area");
+    game.give(0, jackal, 1);
+    // Of 3000 with 1: 4000, a Candidate.
+    let moth = game.bring("dusk_moth", 0, "character_area");
+    let given = game.give(0, moth, 1)[0];
+
+    hit(&mut game, attacker);
+    game.act(answer(1, lancer));
+    assert_eq!(game.legal(), answers(&[moth]));
+    assert_eq!(
+        game.act(answer(1, moth)),
+        [
+            answered(moth),
+            moved(given, 0, "given_don", "cost_area"),
+            counted(moth, "given_don_count", 0),
+            counted(moth, "given_don_power", 0),
+            set(moth, "knocked_out", true),
+            moved(moth, 0, "character_area", "trash"),
+            spent(lancer),
+            battle_over(),
+        ]
+    );
+    assert_eq!(game.value(given, "tapped"), FieldValue::Bool(true));
     assert_nothing_set_aside(&game);
 }
 

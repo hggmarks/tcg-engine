@@ -10,94 +10,96 @@ Amends ADR-0069 (what a hit does with the Life card, what the other Player sees 
 
 **More than one damage.** The first card is settled, its [Trigger] included, before the second one moves. The second damage of [Double Attack] is dealt while a Life card is left, also when the first [Trigger] took the attacker out of play. With [Banish] the card goes to the trash and nothing is asked. A damage to a Leader with no Life card asks nothing and loses. An effect woken during the damage waits until the whole attack has finished.
 
+**A power threshold** counts the given DON!! cards of a Character on its owner's Turn. A [Trigger] runs on the attacker's Turn, so `reef_lancer` reads `power` plus `given_don_power`; `ash_viper` and `ember_volley` resolve only on their controller's Turn and read `power`.
+
 **The cards.** Two Characters with [Trigger] are new, with our own names: `tide_herald` (cost 3, [On Play] draw 1; [Trigger] play this card) and `reef_lancer` (cost 4; [Trigger] K.O. an opponent's Character of 4000 power or less). The Event cards `scouts_ledger` and `shield_hymn` get [Trigger], each with its own text repeated. Deck A takes two each of `tide_herald` and `reef_lancer` in place of one each of `ash_viper`, `frost_weaver`, `chain_warden` and `stone_ward`; deck B in place of one each of `rune_scribe`, `ash_viper`, `banner_squire` and `cairn_wisp`. Each deck keeps two of each Stage.
 
 **The net over v11.** `LeaderUse` gains `trigger_questions`, `trigger_questions_with_one_answer`, `triggers_declined`, `triggers_used_by_characters`, `triggers_used_by_event_cards`, `triggers_used_on_the_first_damage_of_two`, `characters_played_by_a_trigger` and `effects_that_waited_for_the_damage`, each at least 1. The check on where an Event card may be now allows the Damage Area and the Trigger Area too. Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole):
 
 | Count | Over Seeds 0..1000 |
 |---|---|
-| `character_plays` | 10,006 |
-| `character_attacks_character` | 2,696 |
-| `character_attacks_leader` | 7,650 |
-| `leader_attacks_character` | 2,342 |
-| `leader_attacks_leader` | 6,392 |
-| `ties` | 3,289 |
-| `failed_attacks` | 6,999 |
-| `life_cards_moved` | 7,346 |
-| `don_given_to_leader` | 26,383 |
-| `don_given_to_character` | 34,474 |
-| `given_don_decided_attacks` | 2,949 |
-| `hosts_with_given_don_defeated` | 3,078 |
-| `given_don_returned_at_refresh` | 43,401 |
-| `blocks` | 360 |
-| `blocks_followed_by_counters` | 108 |
-| `counters_that_ended_the_block_step` | 790 |
-| `counters` | 20,488 |
+| `character_plays` | 10,009 |
+| `character_attacks_character` | 2,716 |
+| `character_attacks_leader` | 7,642 |
+| `leader_attacks_character` | 2,354 |
+| `leader_attacks_leader` | 6,393 |
+| `ties` | 3,296 |
+| `failed_attacks` | 6,992 |
+| `life_cards_moved` | 7,354 |
+| `don_given_to_leader` | 26,441 |
+| `don_given_to_character` | 34,654 |
+| `given_don_decided_attacks` | 2,978 |
+| `hosts_with_given_don_defeated` | 3,099 |
+| `given_don_returned_at_refresh` | 43,629 |
+| `blocks` | 362 |
+| `blocks_followed_by_counters` | 109 |
+| `counters_that_ended_the_block_step` | 799 |
+| `counters` | 20,535 |
 | `counter_decided_battles` | 2,778 |
-| `on_play_fired` | 1,718 |
-| `when_attacking_fired_by_leader` | 2,041 |
-| `when_attacking_fired_by_character` | 667 |
-| `ko_fired_after_a_battle` | 80 |
-| `ko_fired_after_an_effect` | 19 |
-| `characters_returned_to_the_hand` | 997 |
-| `returned_characters_played_again` | 174 |
-| `characters_trashed_without_a_ko` | 294 |
-| `on_ko_not_woken` | 30 |
-| `own_turn_attacks` | 318 |
-| `rush_attacks_on_the_turn_of_play` | 294 |
-| `phase_activates_by_leader` | 2,184 |
-| `phase_activates_by_character` | 700 |
-| `once_per_turn_reused_on_a_later_turn` | 1,341 |
-| `fizzled_attacks` | 156 |
-| `main_event_cards_used` | 1,076 |
+| `on_play_fired` | 1,713 |
+| `when_attacking_fired_by_leader` | 2,043 |
+| `when_attacking_fired_by_character` | 663 |
+| `ko_fired_after_a_battle` | 81 |
+| `ko_fired_after_an_effect` | 18 |
+| `characters_returned_to_the_hand` | 999 |
+| `returned_characters_played_again` | 175 |
+| `characters_trashed_without_a_ko` | 289 |
+| `on_ko_not_woken` | 31 |
+| `own_turn_attacks` | 323 |
+| `rush_attacks_on_the_turn_of_play` | 296 |
+| `phase_activates_by_leader` | 2,182 |
+| `phase_activates_by_character` | 705 |
+| `once_per_turn_reused_on_a_later_turn` | 1,340 |
+| `fizzled_attacks` | 158 |
+| `main_event_cards_used` | 1,078 |
 | `counter_event_cards_used` | 1,994 |
-| `battles_with_event_card_and_character_counters` | 1,242 |
-| `event_card_kos` | 318 |
-| `battles_ended_by_a_leaving_attacker` | 114 |
-| `battles_ended_by_a_leaving_target` | 42 |
+| `battles_with_event_card_and_character_counters` | 1,244 |
+| `event_card_kos` | 320 |
+| `battles_ended_by_a_leaving_attacker` | 115 |
+| `battles_ended_by_a_leaving_target` | 43 |
 | `life_out_losses` | 1,000 |
 | `deck_out_losses` | 0 |
-| `refresh_phases` | 17,580 |
-| `draw_phases` | 17,580 |
-| `don_phases` | 17,580 |
-| `characters_trashed_for_the_limit` | 143 |
-| `stage_plays` | 2,403 |
-| `stages_replaced` | 916 |
-| `phase_activates_by_stage` | 1,296 |
+| `refresh_phases` | 17,612 |
+| `draw_phases` | 17,612 |
+| `don_phases` | 17,612 |
+| `characters_trashed_for_the_limit` | 137 |
+| `stage_plays` | 2,405 |
+| `stages_replaced` | 919 |
+| `phase_activates_by_stage` | 1,295 |
 | `stage_modifier_attacks` | 2,579 |
-| `double_attack_hits_on_two_or_more_life_cards` | 294 |
-| `double_attack_hits_on_exactly_one_life_card` | 117 |
-| `life_cards_banished` | 256 |
-| `banish_double_attack_hits` | 68 |
+| `double_attack_hits_on_two_or_more_life_cards` | 292 |
+| `double_attack_hits_on_exactly_one_life_card` | 118 |
+| `life_cards_banished` | 249 |
+| `banish_double_attack_hits` | 65 |
 | `unblockable_attacks_with_an_active_blocker` | 12 |
 | `counters_against_unblockable_attacks` | 280 |
 | `rush_character_attacks_on_the_turn_of_play` | 30 |
-| `battle_effects_begun` | 21,900 |
-| `turn_effects_begun` | 466 |
-| `opponents_next_turn_effects_begun` | 288 |
-| `own_next_turn_effects_begun` | 115 |
-| `power_raised` | 21,900 |
-| `power_lowered` | 129 |
-| `power_set_to_0` | 137 |
-| `attack_prohibitions_begun` | 97 |
-| `block_prohibitions_begun` | 200 |
+| `battle_effects_begun` | 21,944 |
+| `turn_effects_begun` | 467 |
+| `opponents_next_turn_effects_begun` | 286 |
+| `own_next_turn_effects_begun` | 114 |
+| `power_raised` | 21,944 |
+| `power_lowered` | 133 |
+| `power_set_to_0` | 135 |
+| `attack_prohibitions_begun` | 95 |
+| `block_prohibitions_begun` | 199 |
 | `become_active_prohibitions_begun` | 191 |
-| `be_koed_prohibitions_begun` | 115 |
-| `counters_for_another_card` | 10,749 |
+| `be_koed_prohibitions_begun` | 114 |
+| `counters_for_another_card` | 10,777 |
 | `kos_prevented` | 19 |
-| `untaps_prevented` | 45 |
+| `untaps_prevented` | 46 |
 | `end_phases_ending_turn_effects_of_both_players` | 1 |
 | `transitions_with_both_defeats` | 0 |
-| `trigger_questions` | 7,090 |
-| `trigger_questions_with_one_answer` | 6,129 |
-| `triggers_declined` | 500 |
-| `triggers_used_by_characters` | 246 |
-| `triggers_used_by_event_cards` | 215 |
+| `trigger_questions` | 7,105 |
+| `trigger_questions_with_one_answer` | 6,146 |
+| `triggers_declined` | 502 |
+| `triggers_used_by_characters` | 244 |
+| `triggers_used_by_event_cards` | 213 |
 | `triggers_used_on_the_first_damage_of_two` | 14 |
-| `characters_played_by_a_trigger` | 130 |
-| `effects_that_waited_for_the_damage` | 140 |
+| `characters_played_by_a_trigger` | 128 |
+| `effects_that_waited_for_the_damage` | 132 |
 
-No Game is drawn; the longest has 373 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`). The test with a main deck of 25 ends 56 of 100 Games by `deck_out`. Over the Observation Subset (Seeds `0..100`) the 1,800 Life cards dealt unseen stay, `life_cards_asked_about_unseen` is 728, `life_cards_moved_to_a_hand_unseen` 683, `life_cards_moved_into_sight` 728, `triggers_revealed` 45, `life_cards_banished_into_sight` 36, `lasting_effects_seen_beginning` 4,600 and `lasting_effects_seen_ending` 4,318.
+No Game is drawn; the longest has 373 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`). The test with a main deck of 25 ends 56 of 100 Games by `deck_out`. Over the Observation Subset (Seeds `0..100`) the 1,800 Life cards dealt unseen stay, `life_cards_asked_about_unseen` is 727, `life_cards_moved_to_a_hand_unseen` 682, `life_cards_moved_into_sight` 727, `triggers_revealed` 45, `life_cards_banished_into_sight` 36, `lasting_effects_seen_beginning` 4,600 and `lasting_effects_seen_ending` 4,318.
 
 The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed snapshots, the Golden Record and the Golden Observed Steps are re-taken, because the decks, the zones and the version changed. The Golden Game keeps the shape of its script, found again at Seed 729 (it was Seed 2611), with one more Answer per damage. The test of the Local Game in `tcg-wasm` plays the same Seeds.
 

@@ -1718,8 +1718,9 @@ fn validate_effect(
         }
         EffectDraft::ChooseOne { decider, options } => {
             let at = at.key("choose_one");
-            // Only a triggered Card Effect can pause for a decision (ADR-0033); an activated
-            // one has `self` but no Choice (ADR-0038).
+            // Only the `do` of a triggered or a named Card Effect and the `effects` of an action
+            // can pause for a decision (ADR-0033, ADR-0090); an activated `do` has `self` but no
+            // Choice (ADR-0038).
             if !refs.choices {
                 return fail(at, DefinitionErrorKind::ChoiceOutsideTriggeredEffect);
             }
@@ -1753,8 +1754,9 @@ fn validate_effect(
         }
         EffectDraft::ChooseCard { decider, param } => {
             let at = at.key("choose_card");
-            // Only a triggered Card Effect can pause for a decision (ADR-0033); an activated
-            // one has `self` but no Choice (ADR-0038).
+            // Only the `do` of a triggered or a named Card Effect and the `effects` of an action
+            // can pause for a decision (ADR-0033, ADR-0090); an activated `do` has `self` but no
+            // Choice (ADR-0038).
             if !refs.choices {
                 return fail(at, DefinitionErrorKind::ChoiceOutsideTriggeredEffect);
             }

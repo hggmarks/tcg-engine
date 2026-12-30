@@ -317,7 +317,8 @@ cards:
                 - move: { card: { ref: trashed }, to: trash }
             - move: { card: { ref: self }, to: character_area }
             - set_state: { card: { ref: self }, state: recently_played, value: true }
-  # Reef Lancer: [Trigger], K.O. a Character of an opponent with 4000 power or less (the steps of `ash_viper`).
+  # Reef Lancer: [Trigger], K.O. a Character of an opponent with 4000 power or less (the steps of `ash_viper`). A
+  # [Trigger] runs on the attacker's Turn, so the threshold counts the DON!! cards given to their Characters.
   - id: reef_lancer
     type: character
     fields: { name: "Reef Lancer", cost: 4, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: true }
@@ -325,7 +326,7 @@ cards:
       - named:
           name: trigger
           do:
-            - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { ref: victim.power }, 4000 ] } }
+            - choose_card: { name: victim, decider: controller, zone: character_area, card_type: character, owner: opponent, where: { lte: [ { add: [ { ref: victim.power }, { ref: victim.given_don_power } ] }, 4000 ] } }
             - if: { eq: [ { prohibited: [ { ref: victim }, be_koed ] }, false ] }
               then:
                 - draw: { player: opponent, from: given_don, to: cost_area, count: { ref: victim.given_don_count } }
