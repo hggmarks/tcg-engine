@@ -3,7 +3,8 @@
 //! in the terms and numbers of ADR-0081. One test for each rule of v0 that is not the Small
 //! Ruleset's: the Leader attacks, no Player attacks on their own first Turn, the starting Player
 //! places 1 DON!! card on Turn 1 and 2 after, Life cards are dealt at setup and seen by nobody, a
-//! winning hit moves the top Life card to the hand, and a winning hit on an empty Life area loses.
+//! winning hit moves the top Life card to the hand once its owner takes it (ADR-0091), and a winning
+//! hit on an empty Life area loses.
 //! The tests of ticket [70] at the end assert the scale of power and counter and the order of the
 //! Refresh, Draw and DON!! Phases.
 //!
