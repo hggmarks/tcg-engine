@@ -68,8 +68,8 @@ pub enum CatalogErrorKind {
     /// `cards[goblin].effects[0].on.pushed.action` (ADR-0075): no window lists the action in
     /// `opened_by` or in `actions`, so it is never pushed and the trigger would never fire.
     TriggerActionNeverPushed { action: String },
-    /// `cards[goblin].effects[0].on`: only `enter`, `moved`, `pushed`, `turn_start` and
-    /// `turned_face_up` exist.
+    /// `cards[goblin].effects[0].on`: only `enter`, `moved`, `pushed`, `turn_start`,
+    /// `turned_face_up`, `moment` and `rebound` exist.
     UnknownTriggerMatcher { matcher: String },
     /// `cards[x].effects[i].on.pushed`: a `pushed` with both `param` and `by`, or neither
     /// (ADR-0097).
@@ -174,7 +174,7 @@ impl fmt::Display for CatalogErrorKind {
             ),
             Self::UnknownTriggerMatcher { matcher } => write!(
                 f,
-                "`{matcher}` is not a trigger matcher; they are `enter`, `moved`, `pushed`, `turn_start` and `turned_face_up`"
+                "`{matcher}` is not a trigger matcher; they are `enter`, `moved`, `pushed`, `turn_start`, `turned_face_up`, `moment` and `rebound`"
             ),
             Self::UnknownTriggerParam { action, param } => write!(
                 f,
