@@ -1,8 +1,10 @@
 # The Leader Ruleset v11: [Trigger]
 
+Amended by ADR-0094: the version, the net's figures and the mulligan and conceding, out of scope there, are v12's (marked where the clauses stand).
+
 Amends ADR-0069 (what a hit does with the Life card, what the other Player sees of it, that only the Start phase and an attack draw, and its out-of-scope "a revealed Life card's effect"), ADR-0071 (the one draw of a damage), ADR-0074 (that an attack on a Leader ends with the defender's Pass), ADR-0075 (its out-of-scope "a revealed Life card's effect"), ADR-0081 (that the attack comparison alone reads `given_don_power`), ADR-0082 (the Life cards a document of the Human Seat may hold), ADR-0084 (its out-of-scope clause naming [77]), ADR-0085 (the draw of a damage, the check of the Local Game test and its out-of-scope clause naming [77]), ADR-0087 (the Golden Game's Seed) and ADR-0089 (the version, where an Event card may be, the coverage table, the longest Game, the deck-out figure, the Observation Subset, the Golden Game's Seed and its out-of-scope clause naming [77]). Builds on ADR-0090 (a Choice in the effects of an action, and Use Effect), ADR-0034 (a Card Choice), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [77] (#196) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
-**Decision.** The Leader Ruleset is v11 (`meta.version: 11`, the catalog's `ruleset_version: 11`). It gains the zones `damage_area` (`owner`, ordered) and `trigger_area` (`public`, ordered), the field `trigger: bool` of `character`, `stage` and `event_card`, and `named_effects: [trigger]`.
+**Decision.** The Leader Ruleset is v11 (`meta.version: 11`, the catalog's `ruleset_version: 11`). *(Amended by ADR-0094: the current version is v12.)* It gains the zones `damage_area` (`owner`, ordered) and `trigger_area` (`public`, ordered), the field `trigger: bool` of `character`, `stage` and `event_card`, and `named_effects: [trigger]`.
 
 **Every damage asks.** A damage moves the Life card to the Damage Area, and then a Card Choice asks its owner to pick their Leader, which takes the card to the hand, or the card itself, which uses its [Trigger] and is a candidate only when its `trigger` is true. The question is asked on every damage, with one answer for a card without [Trigger], so that the other Player sees the same of a declined [Trigger] and of no [Trigger]. It is one Card Choice and no Option Choice: an option cannot have a condition.
 
@@ -14,7 +16,7 @@ Amends ADR-0069 (what a hit does with the Life card, what the other Player sees 
 
 **The cards.** Two Characters with [Trigger] are new, with our own names: `tide_herald` (cost 3, [On Play] draw 1; [Trigger] play this card) and `reef_lancer` (cost 4; [Trigger] K.O. an opponent's Character of 4000 power or less). The Event cards `scouts_ledger` and `shield_hymn` get [Trigger], each with its own text repeated. Deck A takes two each of `tide_herald` and `reef_lancer` in place of one each of `ash_viper`, `frost_weaver`, `chain_warden` and `stone_ward`; deck B in place of one each of `rune_scribe`, `ash_viper`, `banner_squire` and `cairn_wisp`. Each deck keeps two of each Stage.
 
-**The net over v11.** `LeaderUse` gains `trigger_questions`, `trigger_questions_with_one_answer`, `triggers_declined`, `triggers_used_by_characters`, `triggers_used_by_event_cards`, `triggers_used_on_the_first_damage_of_two`, `characters_played_by_a_trigger` and `effects_that_waited_for_the_damage`, each at least 1. The check on where an Event card may be now allows the Damage Area and the Trigger Area too. Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole):
+**The net over v11.** `LeaderUse` gains `trigger_questions`, `trigger_questions_with_one_answer`, `triggers_declined`, `triggers_used_by_characters`, `triggers_used_by_event_cards`, `triggers_used_on_the_first_damage_of_two`, `characters_played_by_a_trigger` and `effects_that_waited_for_the_damage`, each at least 1. The check on where an Event card may be now allows the Damage Area and the Trigger Area too. Over the 1,000 pinned Seeds (`LeaderUse`, the Uniform Random Policy, the decks as shipped; asserted whole): *(Amended by ADR-0094: the counts, the longest Game, the deck-out figure and the Observation Subset figures here are those of v11; ADR-0094 has those of v12.)*
 
 | Count | Over Seeds 0..1000 |
 |---|---|
@@ -113,6 +115,6 @@ The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed
 - ADR-0089: "[Trigger] on an Event card ([77])"
 - ADR-0089: "an Event card is only ever in the deck, the hand, the Life area or the trash"
 
-**Out of scope, by design.** The mulligan and conceding ([78]); effects that react to using an Event card or to a [Trigger] ([80]); "up to" and looking at or revealing cards ([83]); ordering simultaneous effects ([84]); replacement effects ([87]); any change to a frozen ruleset.
+**Out of scope, by design.** The mulligan and conceding ([78]); effects that react to using an Event card or to a [Trigger] ([80]); "up to" and looking at or revealing cards ([83]); ordering simultaneous effects ([84]); replacement effects ([87]); any change to a frozen ruleset. *(Amended by ADR-0094: the mulligan and conceding are done in v12.)*
 
 **Status**: accepted

@@ -1,5 +1,7 @@
 # The Leader Ruleset and the Duel's freeze
 
+Amended by ADR-0094: the mulligan is done in v12 (marked where the clause stands).
+
 Amended by ADR-0091: the Leader Ruleset is v11: every damage asks the owner of the Life card, who may use its [Trigger] (marked where the clauses stand).
 
 Amended by ADR-0089: the Leader Ruleset is v10, whose decks hold Event cards too (marked where the clauses stand).
@@ -76,6 +78,6 @@ Every count of the list but the last is at least 1. No Game is drawn, the longes
 - ADR-0041: "`CLAUDE.md`'s Definition of Done names the Duel Ruleset as the one where rule decisions are mirrored"
 - ADR-0058: "so the budget is **125 s**"
 
-**Out of scope, by design.** *(Amended by ADR-0073: boosting is done in v1.)* *(Amended by ADR-0074: blockers and counters are done in v2.)* Boosting ([64]), blockers and counters ([65]), creature abilities, several Active Zones and the `effects` block ([66]) *(Amended by ADR-0075: done in v3)*, activated abilities ([67]) *(Amended by ADR-0076: done in v4)*; a revealed Life card's effect; *(Amended by ADR-0091: [Trigger] is done in v11.)* events and non-creature cards; a field limit *(Amended by ADR-0084: Stage cards and the limit of Characters and Stages are done in v7; Event cards stay out.)* *(Amended by ADR-0089: Event cards are done in v10.)*; a mulligan; moving the WASM check page off the Duel *(Amended by ADR-0082: done, ticket [71]: it plays the Leader Ruleset)*; any change to the frozen rulesets; Setup Counts in automatic steps; and expressions in setup beyond the Setup Count.
+**Out of scope, by design.** *(Amended by ADR-0073: boosting is done in v1.)* *(Amended by ADR-0074: blockers and counters are done in v2.)* Boosting ([64]), blockers and counters ([65]), creature abilities, several Active Zones and the `effects` block ([66]) *(Amended by ADR-0075: done in v3)*, activated abilities ([67]) *(Amended by ADR-0076: done in v4)*; a revealed Life card's effect; *(Amended by ADR-0091: [Trigger] is done in v11.)* events and non-creature cards; a field limit *(Amended by ADR-0084: Stage cards and the limit of Characters and Stages are done in v7; Event cards stay out.)* *(Amended by ADR-0089: Event cards are done in v10.)*; a mulligan; *(Amended by ADR-0094: the mulligan is done in v12.)* moving the WASM check page off the Duel *(Amended by ADR-0082: done, ticket [71]: it plays the Leader Ruleset)*; any change to the frozen rulesets; Setup Counts in automatic steps; and expressions in setup beyond the Setup Count.
 
 **Status**: accepted
