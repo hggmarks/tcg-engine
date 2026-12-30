@@ -6,20 +6,25 @@
 //! it ends the transition: the GameState holds a [`PendingDecision`], which holds the
 //! [`PausedResolution`], everything the engine needs to go on once the Answer comes. The types here
 //! are plain data, and they are the contract later Choices build on, so they stay minimal.
+//!
+//! A `redraw` Setup Step asks too (ADR-0092): no Resolution is paused then, and the
+//! [`PausedResolution`] holds only its source, [`EffectSource::Setup`], and the index of the step.
 
 use super::event::Event;
 use super::state::CardInstanceId;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{ActionId, NamedEffectId, ParamName};
 
-/// What a Player answers to a pending decision: the index of an option of an Option Choice, or the
-/// card picked in a Card Choice (ADR-0034).
+/// What a Player answers to a pending decision: the index of an option of an Option Choice, the
+/// card picked in a Card Choice (ADR-0034), or whether to redraw during setup (ADR-0092).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     /// The option at this index, counted from 0, in the order the card declares them.
     Option(u32),
     /// The card picked: it must be one of the Candidates of the Choice.
     Card(CardInstanceId),
+    /// Whether to redraw, the question of a `redraw` Setup Step.
+    Redraw(bool),
 }
 
 /// What kind of decision is pending. It stores no option count and no candidates: the first is
@@ -32,6 +37,8 @@ pub enum DecisionKind {
     Option,
     /// Pick one card from the Candidates of a Card Choice.
     Card,
+    /// Say whether to redraw, asked by a `redraw` Setup Step.
+    Redraw,
 }
 
 /// A trigger waiting to fire, or the one that is paused: the carrying card and the index of the
@@ -91,6 +98,10 @@ pub enum EffectSource {
         card: CardInstanceId,
         effect: NamedEffectId,
     },
+    /// No list of effects: the Game's setup, waiting for `player` at a Setup Step that asks them.
+    /// `at.choice` of the Paused Resolution is the index of that step in the ruleset's setup, and
+    /// every other member of it is empty or 0.
+    Setup { player: PlayerId },
 }
 
 /// A list that waits for the one inside it: the list that ran a `use_effect` whose Named Card
@@ -104,7 +115,8 @@ pub struct PausedFrame {
 }
 
 /// A Resolution stopped at a Choice: where, what is still queued, what was not scanned yet, how
-/// many triggers it has taken and the names bound so far.
+/// many triggers it has taken and the names bound so far. A pause of setup has only its source and
+/// the step it is at (ADR-0092).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PausedResolution {
     /// The list that holds the Choice.

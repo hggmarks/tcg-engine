@@ -6,45 +6,60 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
+      "kind": "card_state_changed",
+      "card": 15,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 1,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
       "item": {
-        "controller": 0,
+        "controller": 1,
         "source": {
           "kind": "action",
-          "action": "counter"
+          "action": "attack"
         },
         "bound": [
           {
-            "param": "card",
-            "zone": "trash",
-            "card": 2
+            "param": "attacker",
+            "zone": "character_area",
+            "card": 15
           },
           {
-            "param": "helped",
+            "param": "target",
             "zone": "leader_area",
             "card": 0
           }
         ]
       }
-    },
-    {
-      "kind": "lasting_effect_began",
-      "effect": {
-        "card": 0,
-        "controller": 0,
-        "duration": "battle",
-        "change": {
-          "kind": "modify",
-          "field": "power",
-          "amount": "1000"
-        },
-        "turn": 6
-      }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 1,
+    "action": "attack",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 15
+      },
+      {
+        "kind": "card",
+        "card": 0
+      }
+    ]
   },
   "state": {
     "players": [
@@ -125,7 +140,7 @@
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ]
@@ -144,6 +159,7 @@
             "kind": "seen",
             "zone": "hand",
             "cards": [
+              2,
               3,
               6,
               10,
@@ -161,9 +177,7 @@
           {
             "kind": "seen",
             "zone": "trash",
-            "cards": [
-              2
-            ]
+            "cards": []
           },
           {
             "kind": "unseen",
@@ -919,26 +933,13 @@
         "face": "up"
       }
     ],
-    "concealed": [],
-    "lasting_effects": [
-      {
-        "card": 0,
-        "controller": 0,
-        "duration": "battle",
-        "change": {
-          "kind": "modify",
-          "field": "power",
-          "amount": "1000"
-        },
-        "turn": 6
-      }
-    ]
+    "concealed": []
   },
   "derived_reads": [
     {
       "card": 0,
       "field": "power",
-      "value": "6000"
+      "value": "5000"
     },
     {
       "card": 0,
@@ -1075,6 +1076,51 @@
     {
       "kind": "pass",
       "player": 0
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        },
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
     },
     {
       "kind": "declared",

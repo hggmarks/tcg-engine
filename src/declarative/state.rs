@@ -93,11 +93,30 @@ impl ZoneCards {
     }
 }
 
-/// A Player who lost, and the id of the win condition that made them lose (ADR-0014).
+/// Why a Player lost: a win condition of the ruleset held for them (ADR-0014), or they conceded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LossReason {
+    /// The id of the win condition that made them lose.
+    WinCondition(WinConditionId),
+    /// The Player took the Action Concede. It is no win condition, so no ruleset declares it.
+    Conceded,
+}
+
+impl LossReason {
+    /// The id of the win condition that made the Player lose, or `None` for a concession.
+    pub fn win_condition(&self) -> Option<&WinConditionId> {
+        match self {
+            Self::WinCondition(id) => Some(id),
+            Self::Conceded => None,
+        }
+    }
+}
+
+/// A Player who lost, and why (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loss {
     pub player: PlayerId,
-    pub reason: WinConditionId,
+    pub reason: LossReason,
 }
 
 /// How a Game ended: who lost and why, and who won. It is built only by applying `GameEnded`
@@ -161,7 +180,7 @@ impl TerminalOutcome {
 
 /// The complete state of one declarative Game: Players by seat, the Active Player, the Turn Number
 /// and phase, each Player's zones and Player state, every card instance, the Random State, the
-/// Pending Decision while a Resolution is paused and, once the Game has ended, its Terminal
+/// Pending Decision while a Resolution or setup is paused and, once the Game has ended, its Terminal
 /// Outcome.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameState {
@@ -176,7 +195,7 @@ pub struct GameState {
     cards: Vec<CardInstance>,
     random_state: RandomState,
     outcome: Option<TerminalOutcome>,
-    /// The decision a Resolution is paused at, if any (ADR-0033).
+    /// The decision a Resolution or setup is paused at, if any (ADR-0033, ADR-0092).
     pending: Option<PendingDecision>,
     /// The Stack Items waiting to resolve, bottom first (ADR-0037). A Response Window is open
     /// exactly while it is not empty.
@@ -246,7 +265,7 @@ pub enum ApplyError {
     /// The decision was answered by `player`, but `decider` is the one asked.
     AnswerFromAnotherPlayer { player: PlayerId, decider: PlayerId },
     /// An Event other than `DecisionAnswered` and `GameEnded` was applied while a decision is
-    /// pending: the Resolution is paused and nothing else happens until it is answered.
+    /// pending: the Resolution or setup is paused and nothing else happens until it is answered.
     DecisionPending,
     /// An item resolved or Fizzled, but the Stack is empty (ADR-0037).
     StackEmpty,
@@ -422,7 +441,7 @@ impl GameState {
     }
 
     /// The Turn Number of the Turn in progress; `None` before the first Turn has begun (in the
-    /// Empty GameState, or in a Game whose ruleset has no turn).
+    /// Empty GameState, while setup waits for a Player, or in a Game whose ruleset has no turn).
     pub fn turn_number(&self) -> Option<TurnNumber> {
         self.turn_number
     }
@@ -511,7 +530,7 @@ impl GameState {
         self.outcome.as_ref()
     }
 
-    /// The decision a Resolution is paused at; `None` when nothing is pending.
+    /// The decision a Resolution or setup is paused at; `None` when nothing is pending.
     pub fn pending_decision(&self) -> Option<&PendingDecision> {
         self.pending.as_ref()
     }
@@ -552,8 +571,8 @@ impl GameState {
         if self.outcome.is_some() {
             return Err(ApplyError::GameAlreadyEnded);
         }
-        // While a decision is pending the Resolution is paused: only its Answer, or the end of the
-        // Game, applies.
+        // While a decision is pending the Resolution, or setup, is paused: only its Answer, or the
+        // end of the Game, applies.
         if self.pending.is_some() {
             match event {
                 Event::DecisionAnswered { .. } | Event::GameEnded { .. } => {}

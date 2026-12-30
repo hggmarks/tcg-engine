@@ -21,7 +21,8 @@ pub struct RulesetDraft {
     pub windows: Vec<WindowDraft>,
     /// The turn structure. `None` means the Game has no Turns.
     pub turn: Option<TurnDraft>,
-    /// The win conditions, in order. Empty means none: the Game never ends.
+    /// The win conditions, in order. Empty means none: the Game never ends, except by a
+    /// concession.
     pub win_conditions: Vec<WinConditionDraft>,
     /// The `effects` block. `None` declares no Active Zone: no Card Effect is ever active.
     pub effects: Option<EffectsDraft>,
@@ -127,6 +128,12 @@ pub enum SetupStepDraft {
     Shuffle {
         player: String,
         zone: String,
+    },
+    /// `redraw: { player, from, to }`: each selected Player is asked whether to redraw.
+    Redraw {
+        player: String,
+        from: String,
+        to: String,
     },
     Draw {
         player: String,

@@ -11,7 +11,7 @@
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    ApplyError, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedApplyError,
+    ApplyError, DecisionKind, Loss, LossReason, ObservedAction, ObservedAnswer, ObservedApplyError,
     ObservedBoundCard, ObservedCard, ObservedEvent, ObservedPendingDecision, ObservedStackItem,
     ObservedStackSource, ObservedStep, ObservedZone, TakenArgument, TerminalOutcome, Viewer,
     VisibleCard,
@@ -1158,9 +1158,9 @@ fn an_observed_step_with_an_unknown_kind_is_rejected() {
     );
     // The Observed Action document.
     assert_action_error(
-        &action_document(&[("action", r#"{"kind":"concede","player":0}"#)]),
+        &action_document(&[("action", r#"{"kind":"resign","player":0}"#)]),
         &["action", "kind"],
-        unknown_kind("concede"),
+        unknown_kind("resign"),
     );
     assert_action_error(
         &action_document(&[(
@@ -1452,11 +1452,11 @@ fn an_observed_step_with_an_invalid_terminal_outcome_is_rejected() {
     let losses = vec![
         Loss {
             player: p(0),
-            reason: WinConditionId::new("deck_out"),
+            reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
         },
         Loss {
             player: p(1),
-            reason: WinConditionId::new("deck_out"),
+            reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
         },
     ];
     let order = PlayerOrder::new(vec![p(0), p(1)]).expect("a Player Order");
@@ -1557,6 +1557,89 @@ fn the_reader_checks_shape_and_grammar_only_never_consistency() {
             card: ObservedCard(4_000_000_000),
             ability: 7,
         }
+    );
+}
+
+// ---- ticket [78] (#197): conceding and the redraw
+
+#[test]
+fn a_loss_reason_and_a_redraw_of_the_wrong_shape_are_rejected() {
+    // A reason is the id of a win condition, as a string, or an object for a concession.
+    let outcome = |reason: &str| {
+        with_state(&[(
+            "outcome",
+            &format!(r#"{{"losses":[{{"player":1,"reason":{reason}}}]}}"#),
+        )])
+    };
+    let ended = |reason: &str| {
+        with_events(&[&format!(
+            r#"{{"kind":"game_ended","losses":[{{"player":1,"reason":{reason}}}]}}"#
+        )])
+    };
+    for (reason, below, kind) in [
+        ("5", None, wrong_type(WireType::String)),
+        (
+            r#"{"kind":"surrendered"}"#,
+            Some("kind"),
+            unknown_kind("surrendered"),
+        ),
+        (r#"{"kind":"conceded","by":1}"#, None, unknown_field("by")),
+        ("{}", None, missing("kind")),
+    ] {
+        for (text, mut segments) in [
+            (
+                outcome(reason),
+                vec!["state", "outcome", "losses", "0", "reason"],
+            ),
+            (ended(reason), vec!["events", "0", "losses", "0", "reason"]),
+        ] {
+            segments.extend(below);
+            assert_step_error(&text, &segments, kind.clone());
+        }
+    }
+    // The string `conceded` is the id of a win condition, not a concession.
+    let losses_of = |reason: &str| match only_event(&ended(reason)) {
+        ObservedEvent::GameEnded { losses } => losses,
+        other => panic!("expected the end of the Game, got {other:?}"),
+    };
+    assert_eq!(
+        losses_of(r#""conceded""#),
+        [Loss {
+            player: p(1),
+            reason: LossReason::WinCondition(WinConditionId::new("conceded")),
+        }]
+    );
+    assert_eq!(
+        losses_of(r#"{"kind":"conceded"}"#),
+        [Loss {
+            player: p(1),
+            reason: LossReason::Conceded,
+        }]
+    );
+
+    assert_step_error(
+        &with_events(&[
+            r#"{"kind":"decision_answered","player":0,"answer":{"kind":"redraw","redraw":1}}"#,
+        ]),
+        &["events", "0", "answer", "redraw"],
+        wrong_type(WireType::Boolean),
+    );
+    assert_step_error(
+        &with_events(&[r#"{"kind":"decision_answered","player":0,"answer":{"kind":"redraw"}}"#]),
+        &["events", "0", "answer"],
+        missing("redraw"),
+    );
+    assert_action_error(
+        &action_document(&[("action", r#"{"kind":"concede"}"#)]),
+        &["action"],
+        missing("player"),
+    );
+    assert_eq!(
+        read_action_document(&action_document(&[(
+            "action",
+            r#"{"kind":"concede","player":0}"#,
+        )])),
+        ObservedAction::Concede { player: p(0) }
     );
 }
 

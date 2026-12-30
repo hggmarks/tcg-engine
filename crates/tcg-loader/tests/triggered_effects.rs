@@ -22,7 +22,7 @@ use tcg_engine::card_catalog::{CardCatalog, CardEffect, TriggerMatcher};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameRecord, GameState, Loss,
-    Rejection,
+    LossReason, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -660,7 +660,7 @@ fn a_trigger_drawing_from_an_empty_deck_ends_the_game() {
             Event::GameEnded {
                 losses: vec![Loss {
                     player: p(0),
-                    reason: WinConditionId::new("deck_out"),
+                    reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
                 }],
             },
         ]

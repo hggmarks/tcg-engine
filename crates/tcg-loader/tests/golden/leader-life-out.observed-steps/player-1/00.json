@@ -916,96 +916,9 @@
       ]
     },
     {
-      "kind": "unseen_card_moved",
-      "player": 0,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 0,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 0,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 0,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "deck",
-      "to": "life_area"
-    },
-    {
-      "kind": "turn_began",
-      "player": 0,
-      "turn": 1
-    },
-    {
-      "kind": "phase_began",
-      "phase": "refresh"
-    },
-    {
-      "kind": "phase_began",
-      "phase": "draw"
-    },
-    {
-      "kind": "phase_began",
-      "phase": "don"
-    },
-    {
-      "kind": "card_moved_into_sight",
-      "card": 7,
-      "player": 0,
-      "from": "don_deck",
-      "to": "cost_area",
-      "definition": "don",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
-    },
-    {
-      "kind": "phase_began",
-      "phase": "main"
+      "kind": "decision_pending",
+      "decider": 0,
+      "decision": "redraw"
     }
   ],
   "taken": null,
@@ -1015,10 +928,13 @@
       1
     ],
     "active_player": 0,
-    "turn_number": 1,
-    "phase": "main",
+    "turn_number": null,
+    "phase": null,
     "outcome": null,
-    "pending": null,
+    "pending": {
+      "decider": 0,
+      "decision": "redraw"
+    },
     "stack": [],
     "player_state": [
       {
@@ -1081,7 +997,7 @@
           {
             "kind": "unseen",
             "zone": "deck",
-            "count": 41
+            "count": 45
           },
           {
             "kind": "unseen",
@@ -1101,14 +1017,12 @@
           {
             "kind": "unseen",
             "zone": "don_deck",
-            "count": 9
+            "count": 10
           },
           {
             "kind": "seen",
             "zone": "cost_area",
-            "cards": [
-              7
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -1120,7 +1034,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 4
+            "count": 0
           },
           {
             "kind": "seen",
@@ -1150,7 +1064,7 @@
           {
             "kind": "unseen",
             "zone": "deck",
-            "count": 40
+            "count": 45
           },
           {
             "kind": "seen",
@@ -1193,7 +1107,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 5
+            "count": 0
           },
           {
             "kind": "seen",
@@ -1469,21 +1383,6 @@
           },
           {
             "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 7,
-        "owner": 0,
-        "definition": "don",
-        "state": [
-          {
-            "state": "tapped",
             "value": {
               "kind": "bool",
               "value": false

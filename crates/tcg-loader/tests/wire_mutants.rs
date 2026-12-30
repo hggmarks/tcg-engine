@@ -9,11 +9,12 @@
 #[path = "common/wire_goldens.rs"]
 mod wire_goldens;
 
-use tcg_engine::declarative::{GameRecord, ReplayError};
+use tcg_engine::declarative::{Action, GameRecord, ReplayError};
 use tcg_engine::definition_path::DefinitionPath;
+use tcg_engine::player::PlayerId;
 use tcg_loader::content_hash;
 use tcg_selfplay::{verify_record, FailureKind};
-use tcg_wire::{read_game_record, write_game_record, WireError, WireErrorKind};
+use tcg_wire::{read_game_record, write_game_record, WireError, WireErrorKind, WireType};
 use wire_goldens::{golden_records, GoldenRecord};
 
 fn golden(name: &str) -> GoldenRecord {
@@ -203,4 +204,61 @@ fn a_record_with_two_fields_swapped_reads_back_but_is_not_the_golden_bytes() {
             );
         }
     }
+}
+
+// The reader alone: these texts are rejected, or read, before any Game is created.
+#[test]
+fn a_record_with_a_misshapen_concession_or_redraw_is_rejected_by_the_reader() {
+    let golden = golden("small-leader-kill");
+    let with_first = |action: &str| {
+        changed(
+            &golden.text,
+            "\"actions\": [\n",
+            &format!("\"actions\": [\n{action},\n"),
+        )
+    };
+    let first = DefinitionPath::root().key("actions").index(0);
+    for (action, path, kind) in [
+        (
+            r#"{"kind":"concede"}"#,
+            first.clone(),
+            WireErrorKind::MissingField {
+                field: "player".to_string(),
+            },
+        ),
+        (
+            r#"{"kind":"concede","player":0,"card":1}"#,
+            first.clone(),
+            WireErrorKind::UnknownField {
+                field: "card".to_string(),
+            },
+        ),
+        (
+            r#"{"kind":"answer","player":0,"answer":{"kind":"redraw","redraw":"true"}}"#,
+            first.clone().key("answer").key("redraw"),
+            WireErrorKind::WrongType {
+                expected: WireType::Boolean,
+            },
+        ),
+        (
+            r#"{"kind":"answer","player":0,"answer":{"kind":"redraw"}}"#,
+            first.clone().key("answer"),
+            WireErrorKind::MissingField {
+                field: "redraw".to_string(),
+            },
+        ),
+    ] {
+        assert_eq!(
+            read_game_record(&with_first(action), &golden.ruleset),
+            Err(WireError { path, kind }),
+            "{action}"
+        );
+    }
+    let record = read(&golden, &with_first(r#"{"kind":"concede","player":0}"#));
+    assert_eq!(
+        record.actions().first(),
+        Some(&Action::Concede {
+            player: PlayerId(0)
+        })
+    );
 }

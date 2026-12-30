@@ -1,7 +1,7 @@
-# The Leader Ruleset v11 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# The Leader Ruleset v12 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
 # ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
 # [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084; v8 is ticket
-# [74], ADR-0085; v9 is ticket [75], ADR-0087; v10 is ticket [76], ADR-0088 and ADR-0089; v11 is ticket [77], ADR-0090 and ADR-0091): a Leader
+# [74], ADR-0085; v9 is ticket [75], ADR-0087; v10 is ticket [76], ADR-0088 and ADR-0089; v11 is ticket [77], ADR-0090 and ADR-0091; v12 is ticket [78], ADR-0092, ADR-0093 and ADR-0094): a Leader
 # that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
 # cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
 # abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
@@ -14,10 +14,11 @@
 # Turn by a Lasting Effect (ADR-0086), which is what a counter gives the card it helps. An Event card is used
 # from the Hand by paying its cost, goes to the trash and then has its effect: a [Main] one in the Main Phase, a
 # [Counter] one by the defender in the window of an attack (ADR-0089). Each Life card a hit takes goes to
-# the Damage area first, where its owner takes it to the Hand or uses its [Trigger] (ADR-0091). The terms
+# the Damage area first, where its owner takes it to the Hand or uses its [Trigger] (ADR-0091). Before the Life
+# cards are dealt, each Player may once take a mulligan, Player 0 first (ADR-0092). The terms
 # and the numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 11 }
+meta: { id: leader, version: 12 }
 
 parameters:
   players: 2
@@ -171,11 +172,14 @@ inputs:
   - { id: don_deck,  card_types: [don],       size: 10, zone: don_deck }
 
 # Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
-# shuffled, then every Player draws 5 cards, then every Player has as many cards as their Leader has
-# `life` dealt from the top of the main deck to the Life area (a Setup Count, ADR-0070).
+# shuffled, then every Player draws 5 cards, then every Player is asked whether to redraw them (the
+# mulligan: all 5 go back, the deck is shuffled and 5 are drawn; once each, ADR-0092), then every
+# Player has as many cards as their Leader has `life` dealt from the top of the main deck to the Life
+# area (a Setup Count, ADR-0070). The first Turn begins after that.
 setup:
   - shuffle: { player: each, zone: deck }
   - draw: { player: each, from: deck, to: hand, count: 5 }
+  - redraw: { player: each, from: deck, to: hand }
   - draw: { player: each, from: deck, to: life_area, count: { ref: leader.life } }
 
 turn:

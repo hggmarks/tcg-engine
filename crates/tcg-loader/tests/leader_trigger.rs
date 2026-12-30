@@ -30,7 +30,7 @@ use tcg_engine::card_catalog::{CardCatalog, CardEffect, CardId};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
-    LastingEffect, Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
+    LastingEffect, Loss, LossReason, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
@@ -774,7 +774,7 @@ fn a_hit_on_an_empty_life_area_asks_nothing_and_loses() {
             Event::GameEnded {
                 losses: vec![Loss {
                     player: p(1),
-                    reason: WinConditionId::new("life_out"),
+                    reason: LossReason::WinCondition(WinConditionId::new("life_out")),
                 }],
             },
         ]
@@ -803,7 +803,7 @@ fn a_deck_emptied_by_a_trigger_loses_with_the_second_question_pending() {
         &Event::GameEnded {
             losses: vec![Loss {
                 player: p(1),
-                reason: WinConditionId::new("deck_out"),
+                reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
             }],
         }
     );

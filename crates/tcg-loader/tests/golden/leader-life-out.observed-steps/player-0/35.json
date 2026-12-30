@@ -6,60 +6,32 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 4,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "item_pushed",
+      "kind": "item_resolved",
       "item": {
-        "controller": 0,
+        "controller": 1,
         "source": {
           "kind": "action",
-          "action": "attack"
+          "action": "block"
         },
         "bound": [
           {
-            "param": "attacker",
+            "param": "blocker",
             "zone": "character_area",
-            "card": 4
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
+            "card": 21
           }
         ]
       }
+    },
+    {
+      "kind": "opening_item_rebound",
+      "param": "target",
+      "card": 21,
+      "zone": "character_area"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "attack",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 4
-      },
-      {
-        "kind": "card",
-        "card": 1
-      }
-    ]
+    "kind": "pass",
+    "player": 0
   },
   "state": {
     "players": [
@@ -82,12 +54,12 @@
           {
             "param": "attacker",
             "zone": "character_area",
-            "card": 4
+            "card": 5
           },
           {
             "param": "target",
-            "zone": "leader_area",
-            "card": 1
+            "zone": "character_area",
+            "card": 21
           }
         ]
       }
@@ -114,7 +86,7 @@
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ]
@@ -251,14 +223,15 @@
           {
             "kind": "seen",
             "zone": "character_area",
-            "cards": []
+            "cards": [
+              21
+            ]
           },
           {
             "kind": "seen",
             "zone": "trash",
             "cards": [
-              15,
-              21
+              15
             ]
           },
           {
@@ -474,7 +447,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -896,14 +869,14 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -931,7 +904,7 @@
             "state": "knocked_out",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],

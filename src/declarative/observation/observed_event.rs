@@ -198,7 +198,7 @@ pub enum ObservedEvent {
 
 /// The Action as a Viewer observes it taken (ADR-0029): the acting Player and, for a Declared
 /// Action, the declared action and each card argument as an Observed Card or hidden; for an
-/// Answer, its option index. It is the observed form of the `Action` of a transition, not an
+/// Answer, its [`ObservedAnswer`]. It is the observed form of the `Action` of a transition, not an
 /// Action the Viewer can take.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TakenAction {
@@ -222,11 +222,13 @@ pub enum TakenAction {
         card: ObservedCard,
         ability: u32,
     },
+    /// The Player conceded (ADR-0093).
+    Concede { player: PlayerId },
 }
 
-/// An Answer as a Viewer observes it (ADR-0033, ADR-0034): the index of the option picked, or the
-/// card picked as the Taken Action rule names a card. Every Viewer sees every Answer, and a card
-/// only as far as it sees the card.
+/// An Answer as a Viewer observes it (ADR-0033, ADR-0034, ADR-0092): the index of the option
+/// picked, the card picked as the Taken Action rule names a card, or whether the Player redraws.
+/// Every Viewer sees every Answer, and a card only as far as it sees the card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObservedAnswer {
     /// The option at this index.
@@ -234,6 +236,8 @@ pub enum ObservedAnswer {
     /// The card picked: the Observed Card the Viewer holds after the transition, else the one it
     /// held before, else hidden. The handle may be one issued later in the same trace.
     Card(TakenArgument),
+    /// Whether the Player redraws: every Viewer sees it, and no card (ADR-0092).
+    Redraw(bool),
 }
 
 /// One card argument of a Taken Action.

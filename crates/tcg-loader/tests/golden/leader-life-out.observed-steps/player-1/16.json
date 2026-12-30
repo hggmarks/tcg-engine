@@ -6,45 +6,37 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 14
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
+      "kind": "decision_answered",
+      "player": 1,
+      "answer": {
+        "kind": "card",
+        "card": 1
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 22,
+      "kind": "card_moved",
+      "card": 21,
       "player": 1,
-      "from": "life_area",
-      "to": "damage_area",
-      "definition": "shield_hymn",
-      "state": []
+      "from": "damage_area",
+      "to": "hand"
     },
     {
-      "kind": "decision_pending",
-      "decider": 1,
-      "decision": "card"
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "answer",
+    "player": 1,
+    "answer": {
+      "kind": "card",
+      "card": 1
+    }
   },
   "state": {
     "players": [
@@ -55,10 +47,7 @@
     "turn_number": 5,
     "phase": "main",
     "outcome": null,
-    "pending": {
-      "decider": 1,
-      "decision": "card"
-    },
+    "pending": null,
     "stack": [],
     "player_state": [
       {
@@ -75,7 +64,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -251,7 +240,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 2
+            "count": 3
           },
           {
             "kind": "seen",
@@ -266,9 +255,7 @@
           {
             "kind": "seen",
             "zone": "damage_area",
-            "cards": [
-              22
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -721,7 +708,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -971,13 +958,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 22,
-        "owner": 1,
-        "definition": "shield_hymn",
-        "state": [],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -1147,29 +1127,7 @@
       "card": 21,
       "field": "counter",
       "value": "0"
-    },
-    {
-      "card": 22,
-      "field": "cost",
-      "value": "1"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "answer",
-      "player": 1,
-      "answer": {
-        "kind": "card",
-        "card": 1
-      }
-    },
-    {
-      "kind": "answer",
-      "player": 1,
-      "answer": {
-        "kind": "card",
-        "card": 22
-      }
-    }
-  ]
+  "legal_actions": []
 }

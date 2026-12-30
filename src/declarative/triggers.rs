@@ -32,7 +32,7 @@ use super::stack::StackSource;
 use super::state::{CardInstance, CardInstanceId, GameState};
 use crate::card_catalog::{CardEffect, TriggerMatcher, TriggeredCardEffect};
 use crate::player::PlayerId;
-use crate::ruleset_definition::{ActionId, Effect, Face, ParamName};
+use crate::ruleset_definition::{ActionId, Effect, Face, ParamName, SetupStep};
 
 /// The Trigger Cap: the hard limit of trigger resolutions in one Resolution, which spans the pauses
 /// it makes (ADR-0023, ADR-0033).
@@ -44,6 +44,17 @@ pub(super) struct Pause {
     pub(super) decider: PlayerId,
     pub(super) kind: DecisionKind,
     pub(super) paused: PausedResolution,
+}
+
+impl Pause {
+    /// The Event that makes the decision pending, the last of its transition.
+    pub(super) fn into_event(self) -> Event {
+        Event::DecisionPending {
+            decider: self.decider,
+            kind: self.kind,
+            paused: self.paused,
+        }
+    }
 }
 
 /// Where a Resolution is: the queue, the Events still to scan (the ones a pause carried, then the
@@ -184,6 +195,8 @@ fn list_of<'a, 'b>(
                 names,
             })
         }
+        // Setup is not a list of effects: it goes on in `creation`.
+        EffectSource::Setup { .. } => Err(Rejection::PausedEffectMismatch),
     }
 }
 
@@ -448,22 +461,41 @@ fn triggered_of<'a>(
     }
 }
 
-/// What the Choice a Paused Resolution is paused at asks, read from the catalog through its path.
+/// What the Choice a Paused Resolution is paused at asks, read from the catalog through its path,
+/// or what the Setup Step it is paused at asks.
 pub(super) enum Asked {
     /// An Option Choice with this many options.
     Options(u32),
     /// A Card Choice with these Candidates, in ascending Card Instance Id: recomputed now, on the
     /// GameState the Choice was reached in, with `self` and the names the pause kept (ADR-0034).
     Candidates(Vec<CardInstanceId>),
+    /// Whether to redraw, asked by a `redraw` Setup Step.
+    Redraw,
 }
 
-/// What the Choice `paused` is paused at asks. A path that does not lead to a Choice is a data
-/// mismatch.
+/// What the Choice `paused` is paused at asks. A path that does not lead to a Choice, or to a
+/// Setup Step that asks, is a data mismatch.
 pub(super) fn asked(
     ruleset: &DeclarativeRuleset,
     state: &GameState,
     paused: &PausedResolution,
 ) -> Result<Asked, Rejection> {
+    if let EffectSource::Setup { player } = paused.source {
+        let step = usize::try_from(paused.at.choice)
+            .ok()
+            .and_then(|index| ruleset.definition().setup().get(index));
+        return match step {
+            Some(SetupStep::Redraw { .. })
+                if paused.at.branches.is_empty()
+                    && state
+                        .pending_decision()
+                        .is_some_and(|pending| pending.decider() == player) =>
+            {
+                Ok(Asked::Redraw)
+            }
+            _ => Err(Rejection::PausedEffectMismatch),
+        };
+    }
     let List {
         body,
         mut scope,

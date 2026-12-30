@@ -13,7 +13,8 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, Rejection,
+    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, LossReason,
+    Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -233,7 +234,7 @@ fn moved(card: CardInstanceId, player: u32, from: &str, to: &str) -> Event {
 fn leader_dead(seat: u32) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new("leader_dead"),
+        reason: LossReason::WinCondition(WinConditionId::new("leader_dead")),
     }
 }
 
@@ -1142,9 +1143,9 @@ fn leader_dead_is_the_reason_when_deck_out_also_holds() {
 #[test]
 fn a_leader_that_already_meets_the_condition_loses_at_the_next_action_though_no_event_touches_it() {
     // A hand-built GameState: the Leader of seat 1 is at 0 life and the Game has not ended. The
-    // Win Conditions are evaluated on every card at the end of every accepted transition, not
-    // only on the cards its Events touch (ADR-0014, ADR-0021), so the next Action ends the Game
-    // although it has nothing to do with that Leader.
+    // Win Conditions are evaluated at the end of a transition on every card, not only on the cards
+    // its Events touch (ADR-0014, ADR-0021), so the next Action ends the Game although it has
+    // nothing to do with that Leader.
     let ruleset = small();
     let mut state = opening(&ruleset);
     let leader = leader_of(&state, 1);

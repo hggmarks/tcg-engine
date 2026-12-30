@@ -6,25 +6,7 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 5,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "item_pushed",
+      "kind": "item_resolved",
       "item": {
         "controller": 0,
         "source": {
@@ -34,8 +16,8 @@
         "bound": [
           {
             "param": "attacker",
-            "zone": "character_area",
-            "card": 5
+            "zone": "leader_area",
+            "card": 0
           },
           {
             "param": "target",
@@ -44,22 +26,22 @@
           }
         ]
       }
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 1,
+      "from": "life_area",
+      "to": "damage_area"
+    },
+    {
+      "kind": "decision_pending",
+      "decider": 1,
+      "decision": "card"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "attack",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 5
-      },
-      {
-        "kind": "card",
-        "card": 1
-      }
-    ]
+    "kind": "pass",
+    "player": 1
   },
   "state": {
     "players": [
@@ -70,28 +52,11 @@
     "turn_number": 5,
     "phase": "main",
     "outcome": null,
-    "pending": null,
-    "stack": [
-      {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 5
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
-      }
-    ],
+    "pending": {
+      "decider": 1,
+      "decision": "card"
+    },
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -241,7 +206,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 8
+            "count": 7
           },
           {
             "kind": "seen",
@@ -295,7 +260,7 @@
           {
             "kind": "unseen",
             "zone": "damage_area",
-            "count": 0
+            "count": 1
           },
           {
             "kind": "seen",
@@ -516,7 +481,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {

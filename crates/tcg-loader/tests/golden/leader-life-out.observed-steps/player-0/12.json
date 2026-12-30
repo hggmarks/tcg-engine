@@ -7,7 +7,7 @@
   "events": [
     {
       "kind": "card_state_changed",
-      "card": 0,
+      "card": 7,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -15,49 +15,57 @@
       }
     },
     {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
+      "kind": "card_state_changed",
+      "card": 11,
+      "state": "tapped",
       "value": {
         "kind": "bool",
         "value": true
       }
     },
     {
-      "kind": "item_pushed",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
+      "kind": "card_state_changed",
+      "card": 12,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 17,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_moved",
+      "card": 4,
+      "player": 0,
+      "from": "hand",
+      "to": "character_area"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 4,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
     }
   ],
   "taken": {
     "kind": "declared",
     "player": 0,
-    "action": "attack",
+    "action": "play_character",
     "arguments": [
       {
         "kind": "card",
-        "card": 0
-      },
-      {
-        "kind": "card",
-        "card": 1
+        "card": 4
       }
     ]
   },
@@ -71,27 +79,7 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [
-      {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
-      }
-    ],
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -107,7 +95,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -191,7 +179,8 @@
               7,
               11,
               12,
-              17
+              17,
+              18
             ]
           },
           {
@@ -209,9 +198,7 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": [
-              18
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -315,7 +302,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -530,14 +517,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -843,7 +830,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -974,5 +961,98 @@
       "value": "2000"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 16
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
 }

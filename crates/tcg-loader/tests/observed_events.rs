@@ -18,7 +18,7 @@ use tcg_engine::card_catalog::CardId;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
-    GameCreation, GameRecord, GameState, Loss, ObservationError, ObservedAnswer,
+    GameCreation, GameRecord, GameState, Loss, LossReason, ObservationError, ObservedAnswer,
     ObservedApplyError, ObservedCard, ObservedEvent, ObservedGameState, ObservedLastingEffect,
     ObservedStackItem, ObservedTransition, Observer, TakenAction, TakenArgument, Viewer,
 };
@@ -1110,6 +1110,9 @@ fn binds_every_taken_field_with_its_type(taken: &TakenAction) {
             let _: &ObservedCard = card;
             let _: &u32 = ability;
         }
+        TakenAction::Concede { player } => {
+            let _: &PlayerId = player;
+        }
     }
 }
 
@@ -1120,6 +1123,7 @@ fn taken_arguments(taken: &TakenAction) -> &[TakenArgument] {
         TakenAction::Answer { .. } => panic!("the Taken Action is an Answer"),
         TakenAction::Pass { .. } => panic!("the Taken Action is a Pass"),
         TakenAction::Activate { .. } => panic!("the Taken Action is an Activate"),
+        TakenAction::Concede { .. } => panic!("the Taken Action is a Concede"),
     }
 }
 
@@ -1663,7 +1667,7 @@ fn an_observed_event_that_does_not_fit_leaves_the_observed_gamestate_unchanged()
         ObservedEvent::GameEnded {
             losses: vec![Loss {
                 player: p(9),
-                reason: WinConditionId::new("deck_out"),
+                reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
             }],
         },
     ];

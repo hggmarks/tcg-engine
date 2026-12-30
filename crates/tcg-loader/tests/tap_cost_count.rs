@@ -10,7 +10,10 @@
 
 #[path = "common/liveness.rs"]
 mod liveness;
+#[path = "common/opening.rs"]
+mod opening;
 
+use opening::keep_opening_hands;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
@@ -118,7 +121,7 @@ fn game(ruleset_yaml: &str, don: usize) -> (DeclarativeRuleset, GameState, CardI
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
-    let mut state = creation.opening.state;
+    let mut state = keep_opening_hands(&ruleset, &creation.opening).0;
     while cards_in(&state, "cost_area").len() < don {
         let top = *cards_in(&state, "don_deck")
             .last()

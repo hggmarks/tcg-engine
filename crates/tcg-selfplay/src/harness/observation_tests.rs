@@ -592,7 +592,7 @@ fn relabelled_events_digest(ruleset: &DeclarativeRuleset, game: &SelfPlayGame, s
                 .iter()
                 .chain(relabelled.events.traces.iter().flatten());
             for event in all {
-                digest = digest_of(digest, &former_pause(format!("{event:?}\n")));
+                digest = digest_of(digest, &former_loss(former_pause(format!("{event:?}\n"))));
             }
             digest = digest_of(digest, &format!("{:?}\n", relabelled.action));
         }
@@ -621,6 +621,22 @@ fn former_pause(line: String) -> String {
     format!("{before}trigger: QueuedTrigger {{{trigger}}}{after}")
 }
 
+/// `line`, a `Debug` line, with the reason of a loss written as the bare id it was before ADR-0093,
+/// for the same reason as `former_pause`.
+fn former_loss(line: String) -> String {
+    const NOW: &str = "reason: WinCondition(WinConditionId(";
+    let mut parts = line.split(NOW);
+    let mut former = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let (id, after) = part.split_once("))").expect("the reason closes");
+        former.push_str("reason: WinConditionId(");
+        former.push_str(id);
+        former.push(')');
+        former.push_str(after);
+    }
+    former
+}
+
 /// The digest of the Relabelled Games that the harness hands the leak check: the GameState of each
 /// and the Observed Step that is compared.
 fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], seed: Seed) -> u64 {
@@ -628,11 +644,17 @@ fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], se
     let hidden_cards = |_: &ObservedStep, replayed: &ReplayedStep| {
         let state = digest_of(
             digest.get(),
-            &without_lasting_effects(former_pause(format!("{:?}\n", replayed.state))),
+            &former_loss(without_lasting_effects(former_pause(format!(
+                "{:?}\n",
+                replayed.state
+            )))),
         );
         digest.set(digest_of(
             state,
-            &without_lasting_effects(former_pause(format!("{:?}\n", replayed.step))),
+            &former_loss(without_lasting_effects(former_pause(format!(
+                "{:?}\n",
+                replayed.step
+            )))),
         ));
         Vec::new()
     };

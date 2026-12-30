@@ -6,54 +6,42 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 25,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
+      "kind": "item_resolved",
+      "item": {
+        "controller": 1,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "character_area",
+            "card": 3
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 0
+          }
+        ]
       }
     },
     {
-      "kind": "card_moved",
-      "card": 25,
-      "player": 1,
-      "from": "cost_area",
-      "to": "given_don"
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "life_area",
+      "to": "damage_area"
     },
     {
-      "kind": "card_state_changed",
-      "card": 3,
-      "state": "given_don_count",
-      "value": {
-        "kind": "int",
-        "value": "1"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 3,
-      "state": "given_don_power",
-      "value": {
-        "kind": "int",
-        "value": "1000"
-      }
+      "kind": "decision_pending",
+      "decider": 0,
+      "decision": "card"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 1,
-    "action": "give_don",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 25
-      },
-      {
-        "kind": "card",
-        "card": 3
-      }
-    ]
+    "kind": "pass",
+    "player": 0
   },
   "state": {
     "players": [
@@ -64,7 +52,10 @@
     "turn_number": 6,
     "phase": "main",
     "outcome": null,
-    "pending": null,
+    "pending": {
+      "decider": 0,
+      "decision": "card"
+    },
     "stack": [],
     "player_state": [
       {
@@ -107,14 +98,14 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ]
@@ -132,7 +123,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 5
+            "count": 4
           },
           {
             "kind": "seen",
@@ -191,7 +182,7 @@
           {
             "kind": "unseen",
             "zone": "damage_area",
-            "count": 0
+            "count": 1
           },
           {
             "kind": "seen",
@@ -249,7 +240,8 @@
               10,
               16,
               17,
-              24
+              24,
+              25
             ]
           },
           {
@@ -267,9 +259,7 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": [
-              25
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -414,14 +404,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -1064,7 +1054,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -1121,13 +1111,26 @@
         "face": "up"
       }
     ],
-    "concealed": []
+    "concealed": [],
+    "lasting_effects": [
+      {
+        "card": 0,
+        "controller": 0,
+        "duration": "battle",
+        "change": {
+          "kind": "modify",
+          "field": "power",
+          "amount": "1000"
+        },
+        "turn": 6
+      }
+    ]
   },
   "derived_reads": [
     {
       "card": 0,
       "field": "power",
-      "value": "5000"
+      "value": "6000"
     },
     {
       "card": 0,
@@ -1325,42 +1328,5 @@
       "value": "1000"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "attack",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 1
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "attack",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 1
-        },
-        {
-          "kind": "card",
-          "card": 14
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 1,
-      "action": "pass_turn",
-      "arguments": []
-    }
-  ]
+  "legal_actions": []
 }

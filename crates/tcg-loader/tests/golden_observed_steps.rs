@@ -364,6 +364,7 @@ fn a_read_observed_action_translates_to_the_same_action() {
             ObservedAction::Answer { .. } => "answer",
             ObservedAction::Pass { .. } => "pass",
             ObservedAction::Activate { .. } => "activate",
+            ObservedAction::Concede { .. } => "concede",
         });
     }
     assert_eq!(

@@ -65,8 +65,8 @@ id_type!(
     NamedEffectId
 );
 id_type!(
-    /// The identity of a win condition, unique among the win conditions. It is the reason a Player
-    /// lost.
+    /// The identity of a win condition, unique among the win conditions. It is the reason of a
+    /// Loss by that win condition.
     WinConditionId
 );
 
@@ -168,7 +168,7 @@ impl RulesetDefinition {
     }
 
     /// The win conditions in declared order; empty when the ruleset declares none, and the Game
-    /// then never ends.
+    /// then ends only by a concession.
     pub fn win_conditions(&self) -> &[WinCondition] {
         &self.win_conditions
     }
@@ -506,6 +506,12 @@ pub enum SetupStep {
     Shuffle {
         player: PlayerSelector,
         zone: ZoneId,
+    },
+    /// Asks each selected Player whether to put back `to` on `from`, shuffle and draw as many.
+    Redraw {
+        player: PlayerSelector,
+        from: ZoneId,
+        to: ZoneId,
     },
     /// Moves `count` cards, one at a time from the top of `from` onto the top of `to`.
     Draw {

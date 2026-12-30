@@ -14,6 +14,7 @@ const pretty = (value) => JSON.stringify(value, null, 2);
 
 let game = null;
 let version = null;
+let humanSeat = null;
 
 async function text(url) {
   const response = await fetch(url);
@@ -51,6 +52,7 @@ function advance() {
     button.addEventListener('click', () => choose(action));
     actions.append(button);
   }
+  element('concede').disabled = last.state.outcome !== null;
   if (last.state.outcome !== null) {
     element('record').textContent = game.record();
   }
@@ -70,6 +72,7 @@ async function start() {
   try {
     show(null);
     element('record').textContent = '';
+    element('concede').disabled = true;
     await init();
     const [ruleset, catalog, ...decks] = await Promise.all([
       text(FILES.ruleset),
@@ -77,6 +80,7 @@ async function start() {
       ...FILES.decks.map(text),
     ]);
     game = new LocalGame(ruleset, catalog, decks, element('seed').value, element('seat').value);
+    humanSeat = Number(element('seat').value);
     advance();
   } catch (thrown) {
     show(thrown);
@@ -84,3 +88,5 @@ async function start() {
 }
 
 element('start').addEventListener('click', start);
+// Conceding is never among the Legal Actions (ADR-0093), so it has a button of its own.
+element('concede').addEventListener('click', () => choose({ kind: 'concede', player: humanSeat }));

@@ -296,7 +296,10 @@ fn the_leader_life_out_golden_game_holds_a_leader_attack_a_life_card_to_the_hand
         panic!("the last Action ends the Game: {last_events:?}");
     };
     assert_eq!(losses.len(), 1, "one Loss: {losses:?}");
-    assert_eq!(losses[0].reason.as_str(), "life_out");
+    assert_eq!(
+        losses[0].reason.win_condition().map(|id| id.as_str()),
+        Some("life_out")
+    );
     let outcome = played
         .final_state
         .outcome()

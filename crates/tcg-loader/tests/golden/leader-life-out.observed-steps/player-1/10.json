@@ -7,7 +7,7 @@
   "events": [
     {
       "kind": "card_state_changed",
-      "card": 7,
+      "card": 9,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -16,7 +16,7 @@
     },
     {
       "kind": "card_state_changed",
-      "card": 11,
+      "card": 10,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "card_state_changed",
-      "card": 12,
+      "card": 16,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -34,7 +34,7 @@
     },
     {
       "kind": "card_state_changed",
-      "card": 18,
+      "card": 17,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -42,60 +42,15 @@
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 20,
-      "player": 0,
+      "kind": "card_moved",
+      "card": 3,
+      "player": 1,
       "from": "hand",
-      "to": "character_area",
-      "definition": "pyre_keeper",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
+      "to": "character_area"
     },
     {
       "kind": "card_state_changed",
-      "card": 20,
+      "card": 3,
       "state": "recently_played",
       "value": {
         "kind": "bool",
@@ -105,12 +60,12 @@
   ],
   "taken": {
     "kind": "declared",
-    "player": 0,
+    "player": 1,
     "action": "play_character",
     "arguments": [
       {
         "kind": "card",
-        "card": 20
+        "card": 3
       }
     ]
   },
@@ -119,8 +74,8 @@
       0,
       1
     ],
-    "active_player": 0,
-    "turn_number": 5,
+    "active_player": 1,
+    "turn_number": 4,
     "phase": "main",
     "outcome": null,
     "pending": null,
@@ -186,7 +141,7 @@
           {
             "kind": "unseen",
             "zone": "deck",
-            "count": 39
+            "count": 40
           },
           {
             "kind": "unseen",
@@ -197,8 +152,7 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              14,
-              20
+              14
             ]
           },
           {
@@ -209,7 +163,7 @@
           {
             "kind": "unseen",
             "zone": "don_deck",
-            "count": 5
+            "count": 7
           },
           {
             "kind": "seen",
@@ -217,9 +171,7 @@
             "cards": [
               7,
               11,
-              12,
-              18,
-              19
+              12
             ]
           },
           {
@@ -349,7 +301,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -789,7 +741,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -898,86 +850,6 @@
             "value": {
               "kind": "bool",
               "value": true
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 18,
-        "owner": 0,
-        "definition": "don",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 19,
-        "owner": 0,
-        "definition": "don",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 20,
-        "owner": 0,
-        "definition": "pyre_keeper",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
             }
           }
         ],
@@ -1121,22 +993,29 @@
       "card": 15,
       "field": "counter",
       "value": "1000"
-    },
-    {
-      "card": 20,
-      "field": "cost",
-      "value": "4"
-    },
-    {
-      "card": 20,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 20,
-      "field": "counter",
-      "value": "1000"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 1
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
 }

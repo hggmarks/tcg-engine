@@ -6,88 +6,54 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
+      "kind": "card_state_changed",
+      "card": 19,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 21,
-      "player": 1,
-      "from": "life_area",
-      "to": "damage_area",
-      "definition": "glacier_elk",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
+      "kind": "card_moved",
+      "card": 19,
+      "player": 0,
+      "from": "cost_area",
+      "to": "given_don"
     },
     {
-      "kind": "decision_pending",
-      "decider": 1,
-      "decision": "card"
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "given_don_count",
+      "value": {
+        "kind": "int",
+        "value": "1"
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "given_don_power",
+      "value": {
+        "kind": "int",
+        "value": "1000"
+      }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 0,
+    "action": "give_don",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 19
+      },
+      {
+        "kind": "card",
+        "card": 14
+      }
+    ]
   },
   "state": {
     "players": [
@@ -98,10 +64,7 @@
     "turn_number": 5,
     "phase": "main",
     "outcome": null,
-    "pending": {
-      "decider": 1,
-      "decision": "card"
-    },
+    "pending": null,
     "stack": [],
     "player_state": [
       {
@@ -118,7 +81,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -293,7 +256,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 3
+            "count": 4
           },
           {
             "kind": "seen",
@@ -308,9 +271,7 @@
           {
             "kind": "seen",
             "zone": "damage_area",
-            "cards": [
-              21
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -330,7 +291,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -963,56 +924,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 21,
-        "owner": 1,
-        "definition": "glacier_elk",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -1167,31 +1078,7 @@
       "card": 20,
       "field": "counter",
       "value": "1000"
-    },
-    {
-      "card": 21,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 21,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 21,
-      "field": "counter",
-      "value": "0"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "answer",
-      "player": 1,
-      "answer": {
-        "kind": "card",
-        "card": 1
-      }
-    }
-  ]
+  "legal_actions": []
 }

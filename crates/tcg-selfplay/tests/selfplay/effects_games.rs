@@ -467,6 +467,7 @@ fn choice_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> ChoiceUse {
                                 used.card_choices_by_opponent += 1;
                             }
                         }
+                        Answer::Redraw(_) => panic!("the Effects Ruleset asks no redraw"),
                         Answer::Option(option) => {
                             if option_is_empty(ruleset, game, paused, *option) {
                                 used.option_choices_with_an_empty_option += 1;

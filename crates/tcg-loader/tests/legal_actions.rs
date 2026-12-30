@@ -1,7 +1,8 @@
 //! Acceptance tests for ticket #27: listing the Legal Actions of a GameState of the declarative
 //! Ruleset (ADR-0018), on the whole real Small Ruleset, the real catalog and the real sample decks.
 //!
-//! A Legal Action is exactly an Action `transition` accepts. The oracle of these tests is brute
+//! A Legal Action is exactly an Action `transition` accepts. *(Amended by ADR-0093: but for a
+//! Concede, which `transition` accepts and no listing holds.)* The oracle of these tests is brute
 //! force: `brute_force` tries every Player of the Player Order, every declared action, every arity
 //! up to two (no Small Ruleset action has more params) and every tuple of Card Instance Ids, and
 //! keeps the Actions `transition` accepts. It never calls `legal_actions`.
@@ -101,7 +102,8 @@ fn decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
 
 /// Deck A for seat 0 and deck B for seat 1.
 fn opening(ruleset: &DeclarativeRuleset) -> GameState {
-    // A ruleset without a `turn` has no Action, so none of its Games is live.
+    // A ruleset without a `turn` whose setup asks nothing lists no Action, so none of
+    // its Games is live.
     if ruleset.definition().turn().is_some() {
         liveness::assert_live(ruleset, &decks(ruleset));
     }
@@ -260,6 +262,7 @@ fn declared(action: &Action) -> (&ActionId, &[Argument]) {
         Action::Answer { .. } => panic!("an Answer is listed, but no decision is pending"),
         Action::Pass { .. } => panic!("a Pass is listed, but no window is open"),
         Action::Activate { .. } => panic!("an Activate is listed, but no window is open"),
+        Action::Concede { .. } => panic!("a Concede is never listed"),
     }
 }
 

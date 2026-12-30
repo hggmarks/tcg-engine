@@ -6,54 +6,54 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 14
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
-      }
-    },
-    {
-      "kind": "draw_from_empty_zone",
-      "player": 1,
-      "zone": "life_area"
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
+      "kind": "card_state_changed",
+      "card": 11,
+      "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": false
+        "value": true
       }
     },
     {
-      "kind": "game_ended",
-      "losses": [
-        {
-          "player": 1,
-          "reason": "life_out"
-        }
-      ]
+      "kind": "card_moved",
+      "card": 11,
+      "player": 0,
+      "from": "cost_area",
+      "to": "given_don"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "given_don_count",
+      "value": {
+        "kind": "int",
+        "value": "1"
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "given_don_power",
+      "value": {
+        "kind": "int",
+        "value": "1000"
+      }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 0,
+    "action": "give_don",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 11
+      },
+      {
+        "kind": "card",
+        "card": 14
+      }
+    ]
   },
   "state": {
     "players": [
@@ -63,14 +63,7 @@
     "active_player": 0,
     "turn_number": 9,
     "phase": "main",
-    "outcome": {
-      "losses": [
-        {
-          "player": 1,
-          "reason": "life_out"
-        }
-      ]
-    },
+    "outcome": null,
     "pending": null,
     "stack": [],
     "player_state": [
@@ -748,7 +741,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {

@@ -12,6 +12,8 @@ mod liveness;
 mod observation_checks;
 mod observation_subsets;
 mod observed_step_wire;
+#[path = "../../../tcg-loader/tests/common/opening.rs"]
+mod opening;
 mod option_choice;
 mod record_and_replay;
 mod response_games;

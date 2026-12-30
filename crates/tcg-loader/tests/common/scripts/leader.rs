@@ -1,7 +1,8 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; given DON!! cards
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
 //! numbers of ADR-0081; the card a counter names; the Answers that take each damaged Life card and the
-//! Seed and the ids of v11, ADR-0091), defined once:
+//! Seed and the ids of ticket [77], ADR-0091; and the two Answers that keep the opening hands of v12,
+//! ADR-0092), defined once:
 //! `leader_golden_game.rs` plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
@@ -15,7 +16,8 @@ use tcg_engine::ruleset_definition::ActionId;
 /// Golden Observed Steps.
 pub const NAME: &str = "leader-life-out";
 
-/// The Seed of the Golden Game, with the Leader sample decks of v11 (ADR-0091): seat 0 Marshal Veyra
+/// The Seed of the Golden Game, with the Leader sample decks of v11, which v12 keeps (ADR-0091,
+/// ADR-0094): seat 0 Marshal Veyra
 /// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (31, cost 3, power
 /// 4000) by Turn 3, a `pyre_keeper` (23, cost 4, power 5000) by Turn 5 and a `rune_scribe` (6,
 /// counter 1000) by Turn 6, and seat 1 holds an `ember_ox` (72, cost 4, power 6000) by Turn 4 and a
@@ -55,6 +57,14 @@ fn action(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
         player: PlayerId(player),
         action: ActionId::new(id),
         arguments: cards.iter().copied().map(Argument::Card).collect(),
+    }
+}
+
+/// Keeps the opening hand: the Answer of `player` to the mulligan of setup (ADR-0092).
+fn keep(player: u32) -> Action {
+    Action::Answer {
+        player: PlayerId(player),
+        answer: Answer::Redraw(false),
     }
 }
 
@@ -119,6 +129,9 @@ fn take(player: u32, leader: CardInstanceId) -> Action {
 /// committed: the script is the Game).
 pub fn script() -> Vec<Action> {
     vec![
+        // Before Turn 1: both Players keep their opening hands, seat 0 first.
+        keep(0),
+        keep(1),
         // Turn 1, seat 0 (1 DON!! card): nothing is played and no one attacks on a first Turn.
         pass(0),
         // Turn 2, seat 1: its own first Turn.

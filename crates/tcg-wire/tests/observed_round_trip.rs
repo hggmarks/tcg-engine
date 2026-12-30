@@ -13,7 +13,7 @@ mod vocabulary;
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    ActiveChange, ConcealedCard, DecisionKind, Loss, ObservedAction, ObservedAnswer,
+    ActiveChange, ConcealedCard, DecisionKind, Loss, LossReason, ObservedAction, ObservedAnswer,
     ObservedArgument, ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState,
     ObservedGameStateParts, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
     ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument, TerminalOutcome,
@@ -246,7 +246,7 @@ fn mid_game_state() -> ObservedGameState {
 fn ended_state() -> ObservedGameState {
     let losses = vec![Loss {
         player: p(1),
-        reason: WinConditionId::new("life_points_zero"),
+        reason: LossReason::WinCondition(WinConditionId::new("life_points_zero")),
     }];
     let outcome = TerminalOutcome::of(&order(&[0, 1]), &losses).expect("a Terminal Outcome");
     let mut parts = mid_game_state().to_parts();
@@ -452,11 +452,11 @@ fn every_observed_event() -> Vec<ObservedEvent> {
             losses: vec![
                 Loss {
                     player: p(0),
-                    reason: WinConditionId::new("deck_out"),
+                    reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
                 },
                 Loss {
                     player: p(1),
-                    reason: WinConditionId::new("life_points_zero"),
+                    reason: LossReason::WinCondition(WinConditionId::new("life_points_zero")),
                 },
             ],
         },
@@ -541,6 +541,24 @@ fn more_observed_events() -> Vec<ObservedEvent> {
         },
         ObservedEvent::ItemResolved {
             item: stack_items().remove(2),
+        },
+        ObservedEvent::GameEnded {
+            losses: vec![Loss {
+                player: p(1),
+                reason: LossReason::Conceded,
+            }],
+        },
+        ObservedEvent::DecisionPending {
+            decider: p(0),
+            kind: DecisionKind::Redraw,
+        },
+        ObservedEvent::DecisionAnswered {
+            player: p(0),
+            answer: ObservedAnswer::Redraw(true),
+        },
+        ObservedEvent::DecisionAnswered {
+            player: p(1),
+            answer: ObservedAnswer::Redraw(false),
         },
     ]
 }
@@ -871,6 +889,11 @@ fn the_taken_action_and_the_derived_reads_round_trip_in_every_shape() {
             answer: ObservedAnswer::Card(TakenArgument::HiddenCard),
         }),
         Some(TakenAction::Pass { player: p(1) }),
+        Some(TakenAction::Answer {
+            player: p(0),
+            answer: ObservedAnswer::Redraw(true),
+        }),
+        Some(TakenAction::Concede { player: p(1) }),
         Some(TakenAction::Activate {
             player: p(0),
             card: h(9),
@@ -932,7 +955,58 @@ fn every_observed_action() -> Vec<ObservedAction> {
             card: h(u32::MAX),
             ability: u32::MAX,
         },
+        ObservedAction::Answer {
+            player: p(0),
+            answer: ObservedAnswer::Redraw(false),
+        },
+        ObservedAction::Answer {
+            player: p(1),
+            answer: ObservedAnswer::Redraw(true),
+        },
+        ObservedAction::Concede { player: p(0) },
     ]
+}
+
+#[test]
+fn a_loss_reason_and_the_redraw_have_their_wire_text() {
+    let losses = vec![
+        Loss {
+            player: p(0),
+            reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
+        },
+        Loss {
+            player: p(1),
+            reason: LossReason::Conceded,
+        },
+    ];
+    let mut step = step_of(
+        opening_state(0),
+        vec![
+            ObservedEvent::GameEnded { losses },
+            ObservedEvent::DecisionPending {
+                decider: p(0),
+                kind: DecisionKind::Redraw,
+            },
+            ObservedEvent::DecisionAnswered {
+                player: p(0),
+                answer: ObservedAnswer::Redraw(true),
+            },
+        ],
+    );
+    step.taken = Some(TakenAction::Concede { player: p(1) });
+    let text = write_observed_step(&step);
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    for part in [
+        // A win condition is written as it always was, a concession as an object.
+        r#""reason":"deck_out""#,
+        r#""reason":{"kind":"conceded"}"#,
+        r#""decision":"redraw""#,
+        r#""answer":{"kind":"redraw","redraw":true}"#,
+        r#""taken":{"kind":"concede","player":1}"#,
+    ] {
+        assert!(compact.contains(part), "`{part}` is not in {text}");
+    }
+    assert_round_trips(&step);
 }
 
 #[test]

@@ -118,7 +118,10 @@ pub fn declared(action: &Action) -> Option<(PlayerId, &ActionId, &[Argument])> {
             action,
             arguments,
         } => Some((*player, action, arguments.as_slice())),
-        Action::Answer { .. } | Action::Pass { .. } | Action::Activate { .. } => None,
+        Action::Answer { .. }
+        | Action::Pass { .. }
+        | Action::Activate { .. }
+        | Action::Concede { .. } => None,
     }
 }
 
@@ -178,15 +181,15 @@ pub fn digest_line(seed: u64, game: &SelfPlayGame) -> String {
         hash = fnv1a(hash, b"\n");
     };
     for event in game.creation.opening.trace.events() {
-        line(former_pause(format!("{event:?}")));
+        line(former_loss(former_pause(format!("{event:?}"))));
     }
     for (action, trace) in game.record.actions().iter().zip(&game.traces) {
         line(action_line(action));
         for event in trace.events() {
-            line(former_pause(format!("{event:?}")));
+            line(former_loss(former_pause(format!("{event:?}"))));
         }
     }
-    line(format!("{:?}", game.state.outcome()));
+    line(former_loss(format!("{:?}", game.state.outcome())));
     format!("{seed} {} {hash:016x}\n", game.record.actions().len())
 }
 
@@ -203,7 +206,10 @@ fn action_line(action: &Action) -> String {
         } => {
             format!("Action {{ player: {player:?}, action: {action:?}, arguments: {arguments:?} }}")
         }
-        Action::Answer { .. } | Action::Pass { .. } | Action::Activate { .. } => {
+        Action::Answer { .. }
+        | Action::Pass { .. }
+        | Action::Activate { .. }
+        | Action::Concede { .. } => {
             format!("{action:?}")
         }
     }
@@ -369,6 +375,23 @@ pub fn replay_from_wire_failure(
     }
     (replay.state != game.state)
         .then(|| format!("seed {seed}: the replay from JSON ends in another final GameState"))
+}
+
+/// `line`, a `Debug` line, with the reason of a Loss by a win condition written as the id it was
+/// before a Player could concede, `reason: WinConditionId("..")`, so that the pins and digests of
+/// the frozen rulesets stay byte for byte (ADR-0093). A concession is left as it is.
+pub fn former_loss(line: String) -> String {
+    const NOW: &str = "reason: WinCondition(WinConditionId(";
+    let mut parts = line.split(NOW);
+    let mut former = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let (id, after) = part.split_once("))").expect("the reason closes");
+        former.push_str("reason: WinConditionId(");
+        former.push_str(id);
+        former.push(')');
+        former.push_str(after);
+    }
+    former
 }
 
 /// `line`, a `Debug` line, with a pause of a Triggered Card Effect written as the struct it was

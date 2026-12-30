@@ -6,60 +6,121 @@
   },
   "events": [
     {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "turn_began",
+      "player": 1,
+      "turn": 6
+    },
+    {
+      "kind": "phase_began",
+      "phase": "refresh"
+    },
+    {
       "kind": "card_state_changed",
-      "card": 15,
+      "card": 8,
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "player_state_changed",
-      "player": 1,
-      "state": "attacking",
+      "kind": "card_state_changed",
+      "card": 9,
+      "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "item_pushed",
-      "item": {
-        "controller": 1,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 15
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
+      "kind": "card_state_changed",
+      "card": 13,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
       }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 15,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "phase_began",
+      "phase": "draw"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 1,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "don"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 19,
+      "player": 1,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 20,
+      "player": 1,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 1,
-    "action": "attack",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 15
-      },
-      {
-        "kind": "card",
-        "card": 0
-      }
-    ]
+    "player": 0,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -71,27 +132,7 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [
-      {
-        "controller": 1,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 15
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
-      }
-    ],
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -133,7 +174,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -241,14 +282,13 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 9
+            "count": 10
           },
           {
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              15,
-              21
+              15
             ]
           },
           {
@@ -591,7 +631,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -606,7 +646,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -701,7 +741,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -716,7 +756,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -731,7 +771,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -861,7 +901,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -874,56 +914,6 @@
         "state": [
           {
             "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 21,
-        "owner": 1,
-        "definition": "glacier_elk",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": true
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
             "value": {
               "kind": "bool",
               "value": false
@@ -1055,117 +1045,7 @@
       "card": 16,
       "field": "counter",
       "value": "2000"
-    },
-    {
-      "card": 21,
-      "field": "cost",
-      "value": "5"
-    },
-    {
-      "card": 21,
-      "field": "power",
-      "value": "5000"
-    },
-    {
-      "card": 21,
-      "field": "counter",
-      "value": "0"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "pass",
-      "player": 0
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 2
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 16
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 16
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "counter",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 16
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    }
-  ]
+  "legal_actions": []
 }

@@ -7,16 +7,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameState,
-    LastingEffect, StackSource,
+    Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameRecord, GameState,
+    LastingEffect, LossReason, StackSource,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
-use tcg_selfplay::SelfPlayGame;
+use tcg_selfplay::{SelfPlayGame, TriggerCapRejections};
 
 use crate::common::{declared, leader, leader_decks};
+use crate::opening::keep_opening_hands;
 
 /// What the Leader Games of the pinned Seeds exercised, counted from the Game Records, the creation
 /// traces and the Event Traces only, as ADR-0045 counts the Duel's. Each is a count of occurrences
@@ -197,6 +198,11 @@ pub(crate) struct LeaderUse {
     /// Transitions (creation included) that hold a draw from an empty `life_area` and a Loss for
     /// `deck_out` at once: the only way a Game of this ruleset could be drawn, so asserted 0.
     pub(crate) transitions_with_both_defeats: usize,
+    /// Answers `Redraw(true)`: a Player returns their opening hand and draws as many (ticket
+    /// [78]). With `redraws_declined`, two for each Game.
+    pub(crate) redraws_taken: usize,
+    /// Answers `Redraw(false)`: a Player keeps their opening hand.
+    pub(crate) redraws_declined: usize,
     /// `DecisionPending` Events while a Life card is in a Damage Area: the owner of a damaged card
     /// is asked (ticket [77], ADR-0091).
     pub(crate) trigger_questions: usize,
@@ -298,6 +304,8 @@ impl std::ops::AddAssign for LeaderUse {
         self.end_phases_ending_turn_effects_of_both_players +=
             other.end_phases_ending_turn_effects_of_both_players;
         self.transitions_with_both_defeats += other.transitions_with_both_defeats;
+        self.redraws_taken += other.redraws_taken;
+        self.redraws_declined += other.redraws_declined;
         self.trigger_questions += other.trigger_questions;
         self.trigger_questions_with_one_answer += other.trigger_questions_with_one_answer;
         self.triggers_declined += other.triggers_declined;
@@ -444,7 +452,7 @@ fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
     let over = Event::GameEnded {
         losses: vec![tcg_engine::declarative::Loss {
             player: defender,
-            reason: WinConditionId::new("deck_out"),
+            reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
         }],
     };
 
@@ -610,7 +618,11 @@ fn hits_and_decks_out(events: &[Event]) -> bool {
     });
     let decked_out = events.iter().any(|event| {
         matches!(event, Event::GameEnded { losses }
-            if losses.iter().any(|loss| loss.reason.as_str() == "deck_out"))
+        if losses.iter().any(|loss| {
+            loss.reason
+                .win_condition()
+                .is_some_and(|id| id.as_str() == "deck_out")
+        }))
     });
     hit && decked_out
 }
@@ -641,13 +653,21 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
         .chain(game.traces.iter().map(|trace| trace.events()))
     {
         for event in events {
-            if let Event::PhaseBegan { phase } = event {
-                match phase.as_str() {
+            match event {
+                Event::PhaseBegan { phase } => match phase.as_str() {
                     "refresh" => used.refresh_phases += 1,
                     "draw" => used.draw_phases += 1,
                     "don" => used.don_phases += 1,
                     _ => {}
+                },
+                Event::DecisionAnswered {
+                    answer: Answer::Redraw(yes),
+                    ..
+                } => {
+                    used.redraws_taken += usize::from(*yes);
+                    used.redraws_declined += usize::from(!*yes);
                 }
+                _ => {}
             }
         }
     }
@@ -947,7 +967,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     usize::from(defeated && given_power.get(target).copied().unwrap_or(0) > 0);
             }
         }
-        if matches!(action, Action::Answer { .. }) {
+        // Not the Answers to the mulligan (guardrail #227): the last one runs Turn 1's DON!! Phase.
+        if matches!(
+            action,
+            Action::Answer {
+                answer: Answer::Card(_) | Answer::Option(_),
+                ..
+            }
+        ) {
             used.ko_fired_after_an_effect += usize::from(trace.events().iter().any(|event| {
                 matches!(event, Event::CardMoved { from, to, .. }
                     if from.as_str() == "don_deck" && to.as_str() == "cost_area")
@@ -1322,7 +1349,11 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
     }
     if let Some(outcome) = game.state.outcome() {
         if let [loss] = outcome.losses() {
-            match loss.reason.as_str() {
+            match loss
+                .reason
+                .win_condition()
+                .map_or("conceded", |id| id.as_str())
+            {
                 "life_out" => used.life_out_losses += 1,
                 "deck_out" => used.deck_out_losses += 1,
                 _ => {}
@@ -1689,7 +1720,7 @@ fn area_limit_failure_names_a_state_with_a_sixth_character_or_a_second_stage() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let opening = creation.opening.state;
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let card_types = |card: &tcg_engine::declarative::CardInstanceId| {
         let definition = opening.card(*card).expect("the card exists").definition();
         ruleset
@@ -1839,7 +1870,7 @@ fn battle_failure(
         .filter(|&player| {
             state.outcome().is_some_and(|outcome| {
                 matches!(outcome.losses(), [loss]
-                    if loss.player == player && loss.reason.as_str() == "deck_out")
+                    if loss.player == player && loss.reason.win_condition().is_some_and(|id| id.as_str() == "deck_out"))
             })
         })
         .or_else(|| {
@@ -1848,7 +1879,7 @@ fn battle_failure(
                 .outcome()
                 .is_some_and(|outcome| {
                     matches!(outcome.losses(), [loss]
-                        if loss.player == defender && loss.reason.as_str() == "deck_out")
+                        if loss.player == defender && loss.reason.win_condition().is_some_and(|id| id.as_str() == "deck_out"))
                 })
                 .then(|| {
                     state
@@ -1925,7 +1956,7 @@ fn battle_rest_failure_names_a_battle_left_set_with_an_empty_stack() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let mut opening = creation.opening.state;
+    let mut opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let apply = |state: &mut GameState, event: Event| {
@@ -1995,7 +2026,9 @@ fn battle_rest_failure_names_a_battle_left_set_with_an_empty_stack() {
                 Event::GameEnded {
                     losses: vec![tcg_engine::declarative::Loss {
                         player,
-                        reason: tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                        reason: tcg_engine::declarative::LossReason::WinCondition(
+                            tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                        ),
                     }],
                 },
             );
@@ -2010,7 +2043,7 @@ fn a_state_with_a_question(ruleset: &DeclarativeRuleset) -> GameState {
     let creation = ruleset
         .create_game(&leader_decks(ruleset), Seed(1))
         .expect("the decks create a game");
-    let mut state = creation.opening.state;
+    let mut state = keep_opening_hands(ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let attacker = state
@@ -2090,7 +2123,7 @@ fn set_aside_failure_names_a_card_left_set_aside_with_nothing_pending() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let opening = creation.opening.state;
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let card = *opening
@@ -2115,7 +2148,9 @@ fn set_aside_failure_names_a_card_left_set_aside_with_nothing_pending() {
             .apply(&Event::GameEnded {
                 losses: vec![tcg_engine::declarative::Loss {
                     player,
-                    reason: tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                    reason: tcg_engine::declarative::LossReason::WinCondition(
+                        tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                    ),
                 }],
             })
             .expect("the arranged Event is accepted");
@@ -2129,7 +2164,7 @@ fn event_card_zone_failure_names_an_event_card_in_play() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let opening = creation.opening.state;
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let player = PlayerId(0);
     let deck = tcg_engine::ruleset_definition::ZoneId::new("deck");
     let card = *opening
@@ -2192,7 +2227,7 @@ fn lasting_effect_failure_names_an_effect_that_outlives_its_duration() {
     let creation = ruleset
         .create_game(&leader_decks(&ruleset), Seed(1))
         .expect("the decks create a game");
-    let mut opening = creation.opening.state;
+    let mut opening = keep_opening_hands(&ruleset, &creation.opening).0;
     let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
     let player = PlayerId(0);
     let card = *opening
@@ -2297,4 +2332,70 @@ pub(crate) fn leader_game_checks(
             .map(|failure| format!("seed {seed}: {failure}")),
     );
     (counts, failures)
+}
+
+/// The Game of `seed` cut right after setup, `redraws` being the two Players' Answers in seat
+/// order: the record, the creation and the two Event Traces, and no Action of Turn 1.
+fn cut_after_setup(ruleset: &DeclarativeRuleset, seed: u64, redraws: [bool; 2]) -> SelfPlayGame {
+    let decks = leader_decks(ruleset);
+    let creation = ruleset
+        .create_game(&decks, Seed(seed))
+        .expect("the Game is created");
+    let mut state = creation.opening.state.clone();
+    let mut actions = Vec::new();
+    let mut traces = Vec::new();
+    for (player, redraw) in [PlayerId(0), PlayerId(1)].into_iter().zip(redraws) {
+        let action = Action::Answer {
+            player,
+            answer: Answer::Redraw(redraw),
+        };
+        let transition = ruleset
+            .transition(&state, &action)
+            .expect("the Answer is legal");
+        actions.push(action);
+        traces.push(transition.trace);
+        state = transition.state;
+    }
+    let meta = ruleset.definition().meta();
+    let record = GameRecord::from_parts(
+        meta.id().clone(),
+        meta.version(),
+        meta.content_hash(),
+        ruleset.catalog().meta().clone(),
+        decks,
+        Seed(seed),
+        actions,
+    );
+    SelfPlayGame {
+        record,
+        creation,
+        traces,
+        state,
+        trigger_cap_rejections: TriggerCapRejections::NotMeasured,
+    }
+}
+
+/// Guardrail #227: what setup alone does raises no coverage count. The transition that takes the
+/// last Answer of the mulligan also begins Turn 1 and runs its Refresh, Draw and DON!! Phases, so
+/// right after it the redraws and those three Phases are the only counts.
+#[test]
+fn setup_alone_raises_only_the_redraw_counts_and_the_phases_of_turn_1() {
+    let ruleset = leader();
+    for seed in 0..10 {
+        for redraws in [[false, false], [false, true], [true, false], [true, true]] {
+            let game = cut_after_setup(&ruleset, seed, redraws);
+            let (used, failures) = leader_game_checks(&ruleset, seed, &game);
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+            let taken = redraws.into_iter().filter(|redraw| *redraw).count();
+            let only = LeaderUse {
+                redraws_taken: taken,
+                redraws_declined: redraws.len() - taken,
+                refresh_phases: 1,
+                draw_phases: 1,
+                don_phases: 1,
+                ..LeaderUse::default()
+            };
+            assert_eq!(used, only, "seed {seed}, {redraws:?}");
+        }
+    }
 }

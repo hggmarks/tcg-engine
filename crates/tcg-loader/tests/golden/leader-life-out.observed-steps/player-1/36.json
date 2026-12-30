@@ -17,72 +17,67 @@
           {
             "param": "attacker",
             "zone": "character_area",
-            "card": 20
+            "card": 14
           },
           {
             "param": "target",
-            "zone": "leader_area",
-            "card": 1
+            "zone": "character_area",
+            "card": 21
           }
         ]
       }
     },
     {
-      "kind": "card_moved_into_sight",
-      "card": 29,
-      "player": 1,
-      "from": "life_area",
-      "to": "damage_area",
-      "definition": "hush_moth",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
+      "kind": "card_state_changed",
+      "card": 21,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
     },
     {
-      "kind": "decision_pending",
-      "decider": 1,
-      "decision": "card"
+      "kind": "card_state_changed",
+      "card": 21,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 21,
+      "state": "knocked_out",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_moved",
+      "card": 21,
+      "player": 1,
+      "from": "character_area",
+      "to": "trash"
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "block_step_over",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
     }
   ],
   "taken": {
@@ -98,10 +93,7 @@
     "turn_number": 7,
     "phase": "main",
     "outcome": null,
-    "pending": {
-      "decider": 1,
-      "decision": "card"
-    },
+    "pending": null,
     "stack": [],
     "player_state": [
       {
@@ -118,7 +110,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -302,7 +294,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 1
+            "count": 2
           },
           {
             "kind": "seen",
@@ -317,9 +309,7 @@
           {
             "kind": "seen",
             "zone": "damage_area",
-            "cards": [
-              29
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -932,7 +922,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -1189,56 +1179,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 29,
-        "owner": 1,
-        "definition": "hush_moth",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -1443,31 +1383,7 @@
       "card": 26,
       "field": "counter",
       "value": "1000"
-    },
-    {
-      "card": 29,
-      "field": "cost",
-      "value": "2"
-    },
-    {
-      "card": 29,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 29,
-      "field": "counter",
-      "value": "2000"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "answer",
-      "player": 1,
-      "answer": {
-        "kind": "card",
-        "card": 1
-      }
-    }
-  ]
+  "legal_actions": []
 }

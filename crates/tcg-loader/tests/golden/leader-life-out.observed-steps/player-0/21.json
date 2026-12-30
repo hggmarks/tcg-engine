@@ -6,56 +6,120 @@
   },
   "events": [
     {
-      "kind": "card_moved",
-      "card": 2,
-      "player": 0,
-      "from": "hand",
-      "to": "trash"
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 1,
-      "state": "block_step_over",
+      "kind": "card_state_changed",
+      "card": 8,
+      "state": "tapped",
       "value": {
         "kind": "bool",
         "value": true
       }
     },
     {
-      "kind": "item_pushed",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "counter"
-        },
-        "bound": [
-          {
-            "param": "card",
-            "zone": "trash",
-            "card": 2
-          },
-          {
-            "param": "helped",
-            "zone": "leader_area",
-            "card": 0
+      "kind": "card_state_changed",
+      "card": 9,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 13,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 14,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 19,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 21,
+      "player": 1,
+      "from": "hand",
+      "to": "character_area",
+      "definition": "glacier_elk",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
           }
-        ]
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "ability_used",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "knocked_out",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 21,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 0,
-    "action": "counter",
+    "player": 1,
+    "action": "play_character",
     "arguments": [
       {
         "kind": "card",
-        "card": 2
-      },
-      {
-        "kind": "card",
-        "card": 0
+        "card": 21
       }
     ]
   },
@@ -69,46 +133,7 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [
-      {
-        "controller": 1,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 15
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
-      },
-      {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "counter"
-        },
-        "bound": [
-          {
-            "param": "card",
-            "zone": "trash",
-            "card": 2
-          },
-          {
-            "param": "helped",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
-      }
-    ],
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -150,14 +175,14 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ]
@@ -176,6 +201,7 @@
             "kind": "seen",
             "zone": "hand",
             "cards": [
+              2,
               3,
               6,
               10,
@@ -193,9 +219,7 @@
           {
             "kind": "seen",
             "zone": "trash",
-            "cards": [
-              2
-            ]
+            "cards": []
           },
           {
             "kind": "unseen",
@@ -749,7 +773,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {

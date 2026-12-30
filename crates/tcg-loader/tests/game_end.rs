@@ -13,7 +13,7 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, Rejection,
+    Action, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, LossReason, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -103,7 +103,7 @@ fn p(seat: u32) -> PlayerId {
 fn deck_out_loss(seat: u32) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new("deck_out"),
+        reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
     }
 }
 

@@ -14,7 +14,7 @@ mod liveness;
 
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Loss,
-    Rejection,
+    LossReason, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -807,7 +807,7 @@ fn a_win_condition_may_use_add_sub_gt_and_lt() {
             Event::GameEnded {
                 losses: vec![Loss {
                     player: p(1),
-                    reason: WinConditionId::new("broke"),
+                    reason: LossReason::WinCondition(WinConditionId::new("broke")),
                 }],
             },
         ]

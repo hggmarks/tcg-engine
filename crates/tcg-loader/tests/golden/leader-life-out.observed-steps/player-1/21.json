@@ -6,101 +6,75 @@
   },
   "events": [
     {
-      "kind": "card_moved_into_sight",
-      "card": 26,
-      "player": 0,
-      "from": "hand",
-      "to": "trash",
-      "definition": "rune_scribe",
-      "state": [
-        {
-          "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        }
-      ]
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 1,
-      "state": "block_step_over",
+      "kind": "card_state_changed",
+      "card": 9,
+      "state": "tapped",
       "value": {
         "kind": "bool",
         "value": true
       }
     },
     {
-      "kind": "item_pushed",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "counter"
-        },
-        "bound": [
-          {
-            "param": "card",
-            "zone": "trash",
-            "card": 26
-          },
-          {
-            "param": "helped",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
+      "kind": "card_state_changed",
+      "card": 10,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 16,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 17,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 24,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "card_moved",
+      "card": 21,
+      "player": 1,
+      "from": "hand",
+      "to": "character_area"
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 21,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 0,
-    "action": "counter",
+    "player": 1,
+    "action": "play_character",
     "arguments": [
       {
         "kind": "card",
-        "card": 26
-      },
-      {
-        "kind": "card",
-        "card": 0
+        "card": 21
       }
     ]
   },
@@ -114,46 +88,7 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [
-      {
-        "controller": 1,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "character_area",
-            "card": 3
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
-      },
-      {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "counter"
-        },
-        "bound": [
-          {
-            "param": "card",
-            "zone": "trash",
-            "card": 26
-          },
-          {
-            "param": "helped",
-            "zone": "leader_area",
-            "card": 0
-          }
-        ]
-      }
-    ],
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -195,14 +130,14 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ]
@@ -220,7 +155,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 4
+            "count": 5
           },
           {
             "kind": "seen",
@@ -233,9 +168,7 @@
           {
             "kind": "seen",
             "zone": "trash",
-            "cards": [
-              26
-            ]
+            "cards": []
           },
           {
             "kind": "unseen",
@@ -487,7 +420,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -1156,56 +1089,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 26,
-        "owner": 0,
-        "definition": "rune_scribe",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -1395,27 +1278,152 @@
       "card": 23,
       "field": "counter",
       "value": "2000"
-    },
-    {
-      "card": 26,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 26,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 26,
-      "field": "counter",
-      "value": "1000"
     }
   ],
   "legal_actions": [
     {
-      "kind": "pass",
-      "player": 1
+      "kind": "declared",
+      "player": 1,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 23
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "play_stage",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 25
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 25
+        },
+        {
+          "kind": "card",
+          "card": 21
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 25
+        },
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 1
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 1
+        },
+        {
+          "kind": "card",
+          "card": 14
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 14
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "pass_turn",
+      "arguments": []
     }
   ]
 }

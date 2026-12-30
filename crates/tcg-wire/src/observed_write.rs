@@ -8,7 +8,7 @@
 //! Outcome, and the Observed GameState's viewer inside an Observed Step (the step's `viewer`).
 
 use tcg_engine::declarative::{
-    ActiveChange, DecisionKind, Loss, ObservedAction, ObservedAnswer, ObservedArgument,
+    ActiveChange, DecisionKind, Loss, LossReason, ObservedAction, ObservedAnswer, ObservedArgument,
     ObservedCard, ObservedEvent, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
     ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument, TerminalOutcome,
     Viewer,
@@ -93,6 +93,7 @@ fn decision_out(kind: DecisionKind) -> Out {
     text(match kind {
         DecisionKind::Option => "option",
         DecisionKind::Card => "card",
+        DecisionKind::Redraw => "redraw",
     })
 }
 
@@ -116,11 +117,20 @@ fn card_state_out(state: &[(StateName, FieldValue)]) -> Out {
     list(state, state_entry_out)
 }
 
+/// The id of the win condition as a string, as it was before a Player could concede, or
+/// `{ "kind": "conceded" }` (ADR-0093).
+fn reason_out(reason: &LossReason) -> Out {
+    match reason {
+        LossReason::WinCondition(id) => text(id.as_str()),
+        LossReason::Conceded => tagged("conceded", Vec::new()),
+    }
+}
+
 fn losses_out(losses: &[Loss]) -> Out {
     list(losses, |loss| {
         Out::Object(vec![
             ("player", player_out(loss.player)),
-            ("reason", text(loss.reason.as_str())),
+            ("reason", reason_out(&loss.reason)),
         ])
     })
 }
@@ -139,6 +149,7 @@ fn answer_out(answer: &ObservedAnswer) -> Out {
     match answer {
         ObservedAnswer::Option(index) => tagged("option", vec![("index", Out::Number(*index))]),
         ObservedAnswer::Card(argument) => taken_argument_out(argument),
+        ObservedAnswer::Redraw(redraw) => tagged("redraw", vec![("redraw", Out::Bool(*redraw))]),
     }
 }
 
@@ -183,6 +194,9 @@ fn action_out(action: &ObservedAction) -> Out {
                 ("ability", Out::Number(*ability)),
             ],
         ),
+        ObservedAction::Concede { player } => {
+            tagged("concede", vec![("player", player_out(*player))])
+        }
     }
 }
 
@@ -220,6 +234,7 @@ fn taken_out(taken: &TakenAction) -> Out {
                 ("ability", Out::Number(*ability)),
             ],
         ),
+        TakenAction::Concede { player } => tagged("concede", vec![("player", player_out(*player))]),
     }
 }
 

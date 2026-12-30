@@ -21,7 +21,7 @@ use tcg_engine::ruleset_definition::{ActionId, RulesetId, RulesetVersion};
 
 use crate::error::{WireError, WireErrorKind};
 use crate::fields::{
-    array, content_hash, decimal_64, kind, object, string, take, unknown_kind, unsigned_32,
+    array, boolean, content_hash, decimal_64, kind, object, string, take, unknown_kind, unsigned_32,
 };
 use crate::node::{self, Node};
 use crate::FORMAT_VERSION;
@@ -169,6 +169,9 @@ enum RawAction {
         card: u32,
         ability: u32,
     },
+    Concede {
+        player: u32,
+    },
 }
 
 fn raw_ruleset(node: &Node, at: &DefinitionPath) -> Result<RawRuleset, WireError> {
@@ -265,6 +268,12 @@ fn raw_action(node: &Node, at: &DefinitionPath) -> Result<RawAction, WireError> 
                 ability: unsigned_32(ability, &at.clone().key("ability"))?,
             })
         }
+        "concede" => {
+            let [_, player] = take(members, at, ["kind", "player"])?;
+            Ok(RawAction::Concede {
+                player: unsigned_32(player, &at.clone().key("player"))?,
+            })
+        }
         other => Err(unknown_kind(other, at)),
     }
 }
@@ -297,6 +306,10 @@ fn raw_answer(node: &Node, at: &DefinitionPath) -> Result<Answer, WireError> {
                 card,
                 &at.clone().key("card"),
             )?)))
+        }
+        "redraw" => {
+            let [_, redraw] = take(members, at, ["kind", "redraw"])?;
+            Ok(Answer::Redraw(boolean(redraw, &at.clone().key("redraw"))?))
         }
         other => Err(unknown_kind(other, at)),
     }
@@ -348,6 +361,9 @@ fn action_from(raw: RawAction, at: &DefinitionPath) -> Result<Action, WireError>
             player: PlayerId(player),
             card: CardInstanceId(card),
             ability,
+        },
+        RawAction::Concede { player } => Action::Concede {
+            player: PlayerId(player),
         },
     })
 }

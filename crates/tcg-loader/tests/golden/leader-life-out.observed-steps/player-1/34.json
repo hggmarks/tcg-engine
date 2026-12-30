@@ -6,8 +6,64 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
+      "kind": "card_state_changed",
+      "card": 21,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 0,
+      "state": "block_step_over",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
       "item": {
+        "controller": 1,
+        "source": {
+          "kind": "action",
+          "action": "block"
+        },
+        "bound": [
+          {
+            "param": "blocker",
+            "zone": "character_area",
+            "card": 21
+          }
+        ]
+      }
+    }
+  ],
+  "taken": {
+    "kind": "declared",
+    "player": 1,
+    "action": "block",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 21
+      }
+    ]
+  },
+  "state": {
+    "players": [
+      0,
+      1
+    ],
+    "active_player": 0,
+    "turn_number": 7,
+    "phase": "main",
+    "outcome": null,
+    "pending": null,
+    "stack": [
+      {
         "controller": 0,
         "source": {
           "kind": "action",
@@ -21,80 +77,26 @@
           },
           {
             "param": "target",
+            "zone": "leader_area",
+            "card": 1
+          }
+        ]
+      },
+      {
+        "controller": 1,
+        "source": {
+          "kind": "action",
+          "action": "block"
+        },
+        "bound": [
+          {
+            "param": "blocker",
             "zone": "character_area",
             "card": 21
           }
         ]
       }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 21,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": false
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 21,
-      "state": "recently_played",
-      "value": {
-        "kind": "bool",
-        "value": false
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 21,
-      "state": "knocked_out",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "card_moved",
-      "card": 21,
-      "player": 1,
-      "from": "character_area",
-      "to": "trash"
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "block_step_over",
-      "value": {
-        "kind": "bool",
-        "value": false
-      }
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
-      "value": {
-        "kind": "bool",
-        "value": false
-      }
-    }
-  ],
-  "taken": {
-    "kind": "pass",
-    "player": 1
-  },
-  "state": {
-    "players": [
-      0,
-      1
     ],
-    "active_player": 0,
-    "turn_number": 7,
-    "phase": "main",
-    "outcome": null,
-    "pending": null,
-    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -110,14 +112,14 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ]
@@ -257,14 +259,15 @@
           {
             "kind": "seen",
             "zone": "character_area",
-            "cards": []
+            "cards": [
+              21
+            ]
           },
           {
             "kind": "seen",
             "zone": "trash",
             "cards": [
-              3,
-              21
+              3
             ]
           },
           {
@@ -972,14 +975,14 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -1007,7 +1010,7 @@
             "state": "knocked_out",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],

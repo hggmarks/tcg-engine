@@ -6,65 +6,9 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "character_area",
-            "card": 15
-          }
-        ]
-      }
-    },
-    {
-      "kind": "card_moved",
-      "card": 20,
-      "player": 1,
-      "from": "given_don",
-      "to": "cost_area"
-    },
-    {
       "kind": "card_state_changed",
-      "card": 15,
-      "state": "given_don_count",
-      "value": {
-        "kind": "int",
-        "value": "0"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 15,
-      "state": "given_don_power",
-      "value": {
-        "kind": "int",
-        "value": "0"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 15,
+      "card": 7,
       "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": false
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 15,
-      "state": "knocked_out",
       "value": {
         "kind": "bool",
         "value": true
@@ -72,24 +16,44 @@
     },
     {
       "kind": "card_moved",
-      "card": 15,
-      "player": 1,
-      "from": "character_area",
-      "to": "trash"
+      "card": 7,
+      "player": 0,
+      "from": "cost_area",
+      "to": "given_don"
     },
     {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
+      "kind": "card_state_changed",
+      "card": 0,
+      "state": "given_don_count",
       "value": {
-        "kind": "bool",
-        "value": false
+        "kind": "int",
+        "value": "1"
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 0,
+      "state": "given_don_power",
+      "value": {
+        "kind": "int",
+        "value": "1000"
       }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 0,
+    "action": "give_don",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 7
+      },
+      {
+        "kind": "card",
+        "card": 0
+      }
+    ]
   },
   "state": {
     "players": [
@@ -262,15 +226,14 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
+              15,
               21
             ]
           },
           {
             "kind": "seen",
             "zone": "trash",
-            "cards": [
-              15
-            ]
+            "cards": []
           },
           {
             "kind": "unseen",
@@ -285,8 +248,7 @@
               9,
               13,
               14,
-              19,
-              20
+              19
             ]
           },
           {
@@ -304,7 +266,9 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": []
+            "cards": [
+              20
+            ]
           },
           {
             "kind": "seen",
@@ -334,7 +298,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -747,7 +711,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -761,14 +725,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -782,7 +746,7 @@
             "state": "knocked_out",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -1581,7 +1545,67 @@
       "arguments": [
         {
           "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 15
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
           "card": 4
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        },
+        {
+          "kind": "card",
+          "card": 15
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
         },
         {
           "kind": "card",
@@ -1600,7 +1624,7 @@
         },
         {
           "kind": "card",
-          "card": 1
+          "card": 15
         }
       ]
     },

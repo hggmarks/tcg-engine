@@ -1,5 +1,7 @@
 # The Liveness Check and the rebind placement matrix
 
+Amended by ADR-0092: a ruleset without a `turn` section may list the Answers of its setup (marked where the clause stands).
+
 Amends ADR-0066 (`OWNED_TEST_FILES` also lists `tests/liveness_calls.rs`).
 
 Guardrail #178, from PR #177 (ticket [65]). `rulesets/formats.md` and ADR-0074 said a `rebind` outside a window action is refused, and `check_rebinds` refused only some of those cases: an action that opened a window and was also listed by it loaded, and resolving it left the Game stuck, with the Pass rejected, no Legal Action for the defender and no Terminal Outcome. The tests had one fixture per error kind, not one per documented case, and the 1,000-Seed runs play only shipped rulesets.
@@ -10,7 +12,7 @@ Guardrail #178, from PR #177 (ticket [65]). `rulesets/formats.md` and ADR-0074 s
 
 **Where it runs.** `assert_live` of `crates/tcg-loader/tests/common/liveness.rs` calls it over Seeds 0..2 for 30 steps. Each loader test file that creates or replays a Game calls `assert_live` where it builds its ruleset or creates the Game, or stands in the exempt list of `tests/liveness_calls.rs` with a reason. That test reads the source, against an honest mistake. For it, a file creates or replays a Game when it holds one of eight calls, and no other: `.create_game(` and `.replay(` of the engine; `play_game(`, `render_observed(` and `assert_replaying_the_record_reproduces(` of `crates/tcg-loader/tests/common/`; and `self_play(`, `self_play_observed(` and `verify_record(` of `tcg-selfplay`. A new helper must be added to that list, which stays in review. The two engine methods written as paths, `DeclarativeRuleset::create_game(` and `DeclarativeRuleset::replay(`, are not seen either. And it sees a file, not every ruleset of it.
 
-**A ruleset without a `turn` section** has no Action and so is never live: nothing is ever listed, and only a Game that is over at creation passes. The check is therefore not called on one.
+**A ruleset without a `turn` section** has no Action and so is never live: nothing is ever listed, and only a Game that is over at creation passes. *(Amended by ADR-0092: with a `redraw` Setup Step the Answers to it are listed, and only a Game that is over when setup completes passes.)* The check is therefore not called on one.
 
 **The placement matrix.** `crates/tcg-loader/tests/rebind.rs` generates the eight placements of one action that holds a `rebind`: listed by the Main phase or not, in the window's `opened_by` or not, in the window's `actions` or not. Exactly one loads, listed by the window alone, and passes the Liveness Check; the other seven are `RebindOutsideWindowAction` at the effect.
 

@@ -18,10 +18,14 @@
 
 #[path = "common/liveness.rs"]
 mod liveness;
+#[path = "common/opening.rs"]
+mod opening;
 
+use opening::keep_opening_hands;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, Rejection,
+    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss,
+    LossReason, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -219,7 +223,7 @@ impl<'a> Game<'a> {
             .expect("the decks create a game");
         let mut game = Game {
             ruleset,
-            state: creation.opening.state.clone(),
+            state: keep_opening_hands(ruleset, &creation.opening).0,
         };
         for seat in 0..2 {
             for card in game.zone(seat, "hand") {
@@ -798,7 +802,7 @@ fn a_phase_activate_reports_the_earlier_of_each_adjacent_pair_of_checks() {
     ended.arrange(vec![Event::GameEnded {
         losses: vec![Loss {
             player: p(1),
-            reason: WinConditionId::new("life_out"),
+            reason: LossReason::WinCondition(WinConditionId::new("life_out")),
         }],
     }]);
     ended.assert_rejected(&activate(9, unknown, 7), Rejection::GameOver);
@@ -959,7 +963,7 @@ fn a_phase_activate_draw_of_the_last_deck_card_loses_by_deck_out() {
         Some(&Event::GameEnded {
             losses: vec![Loss {
                 player: p(0),
-                reason: WinConditionId::new("deck_out"),
+                reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
             }],
         })
     );

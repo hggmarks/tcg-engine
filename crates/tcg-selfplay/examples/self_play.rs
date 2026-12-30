@@ -193,7 +193,12 @@ fn print_game_log(loaded: &Loaded) {
                 answer: Answer::Card(card),
                 ..
             } => ("answers card".to_string(), vec![card_name(&game, *card)]),
+            Action::Answer {
+                answer: Answer::Redraw(redraw),
+                ..
+            } => (format!("answers redraw {redraw}"), Vec::new()),
             Action::Pass { .. } => ("passes".to_string(), Vec::new()),
+            Action::Concede { .. } => ("concedes".to_string(), Vec::new()),
             Action::Activate { card, ability, .. } => (
                 format!("activates ability {ability} of"),
                 vec![card_name(&game, *card)],
@@ -232,7 +237,9 @@ fn print_game_log(loaded: &Loaded) {
                 println!(
                     "Player {} lost by `{}`",
                     loss.player.0,
-                    loss.reason.as_str()
+                    loss.reason
+                        .win_condition()
+                        .map_or("conceded", |id| id.as_str())
                 );
             }
             let winners: Vec<String> = outcome

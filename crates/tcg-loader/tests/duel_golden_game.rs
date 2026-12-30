@@ -291,7 +291,10 @@ fn the_duel_direct_kill_golden_game_holds_a_two_tribute_summon_a_tie_damage_from
     };
     assert_eq!(losses.len(), 1, "one Loss: {losses:?}");
     assert_eq!(losses[0].player, PlayerId(1));
-    assert_eq!(losses[0].reason.as_str(), "life_out");
+    assert_eq!(
+        losses[0].reason.win_condition().map(|id| id.as_str()),
+        Some("life_out")
+    );
     let outcome = played
         .final_state
         .outcome()
@@ -691,7 +694,10 @@ fn the_duel_flip_ambush_golden_game_holds_a_face_down_set_a_flip_by_an_attack_th
     };
     assert_eq!(losses.len(), 1, "one Loss: {losses:?}");
     assert_eq!(losses[0].player, PlayerId(1));
-    assert_eq!(losses[0].reason.as_str(), "life_out");
+    assert_eq!(
+        losses[0].reason.win_condition().map(|id| id.as_str()),
+        Some("life_out")
+    );
     let outcome = played
         .final_state
         .outcome()

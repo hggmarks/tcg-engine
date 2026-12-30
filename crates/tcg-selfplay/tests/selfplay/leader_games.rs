@@ -1,4 +1,4 @@
-//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [77], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085, ADR-0087, ADR-0089, ADR-0091): its sample decks are legal
+//! The correctness net over the Leader Ruleset (tickets [63] to [67], [70] and [72] to [78], ADR-0069, ADR-0073, ADR-0074, ADR-0075, ADR-0076, ADR-0081, ADR-0083, ADR-0084, ADR-0085, ADR-0087, ADR-0089, ADR-0091, ADR-0094): its sample decks are legal
 //! through the engine's Deck List validation; the 1,000 pinned Seeds end with the nine engine
 //! Invariants checked (`Checks::EngineOnly`, ADR-0053), counting what the Games exercised and pinning
 //! their records and Event Traces (the Leader Self-Play Pin); every Character that leaves the
@@ -14,14 +14,17 @@
 //! `observation_subsets.rs`.
 
 use tcg_engine::deck_list::DeckList;
+use tcg_engine::declarative::{Action, Event, Loss, LossReason};
+use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset_definition::{FieldName, FieldValue};
+use tcg_engine::ruleset::Ruleset;
+use tcg_engine::ruleset_definition::{FieldName, FieldValue, PlayerStateId};
 use tcg_selfplay::{self_play, Checks, TriggerCapRejections};
 
 use crate::common::{
     digest_line, edit, fnv1a, leader, leader_decks, pin_difference, record_round_trip_failure,
-    ruleset_from, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START, LEADER_CATALOG,
-    LEADER_DECK_A, LEADER_DECK_B, LEADER_RULESET, MAX_STEPS,
+    ruleset_from, steps, DUEL_CATALOG, DUEL_DECK_A, DUEL_DECK_B, DUEL_RULESET, FNV_START,
+    LEADER_CATALOG, LEADER_DECK_A, LEADER_DECK_B, LEADER_RULESET, MAX_STEPS,
 };
 use crate::leader_checks::{leader_game_checks, LeaderUse};
 use crate::seed_range::{
@@ -143,7 +146,11 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                     Some(outcome) => {
                         play.used.drawn += usize::from(outcome.is_drawn_game());
                         for loss in outcome.losses() {
-                            match loss.reason.as_str() {
+                            match loss
+                                .reason
+                                .win_condition()
+                                .map_or("conceded", |id| id.as_str())
+                            {
                                 "life_out" => play.used.losses.0 += 1,
                                 "deck_out" => play.used.losses.1 += 1,
                                 other => play
@@ -399,10 +406,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ("counters_for_another_card", used.counters_for_another_card),
         ("kos_prevented", used.kos_prevented),
         ("untaps_prevented", used.untaps_prevented),
-        (
-            "end_phases_ending_turn_effects_of_both_players",
-            used.end_phases_ending_turn_effects_of_both_players,
-        ),
+        // `end_phases_ending_turn_effects_of_both_players` is not in this list since v12: it is 0
+        // over these Seeds, and at least 1 in the Game of
+        // `leader_self_play_ends_turn_effects_of_both_players_in_one_end_phase`.
         // Ticket [76] (ADR-0089): Event cards, and the battles they end with no comparison.
         ("main_event_cards_used", used.main_event_cards_used),
         ("counter_event_cards_used", used.counter_event_cards_used),
@@ -447,6 +453,9 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             "effects_that_waited_for_the_damage",
             used.effects_that_waited_for_the_damage,
         ),
+        // Ticket [78]: the mulligan.
+        ("redraws_taken", used.redraws_taken),
+        ("redraws_declined", used.redraws_declined),
     ] {
         assert!(
             count >= 1,
@@ -461,59 +470,64 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         usize::try_from(PINNED_SEEDS).expect("a small count")
     );
     assert_eq!(drawn, 0, "no Game of this ruleset is drawn");
+    // Every Game asks each of its two Players once whether to redraw.
+    assert_eq!(
+        used.redraws_taken + used.redraws_declined,
+        usize::try_from(2 * PINNED_SEEDS).expect("a small count")
+    );
 
-    // The summed counts are exactly the ones ADR-0091 measured, so a broken sum over the Seed Ranges
+    // The summed counts are exactly the ones ADR-0094 measured, so a broken sum over the Seed Ranges
     // fails here and not only a count of 0. If the decks or the policy change on purpose, update the
     // values with the pin.
     assert_eq!(
         used,
         LeaderUse {
-            character_plays: 10009,
-            character_attacks_character: 2716,
-            character_attacks_leader: 7642,
-            leader_attacks_character: 2354,
-            leader_attacks_leader: 6393,
-            ties: 3296,
-            failed_attacks: 6992,
-            life_cards_moved: 7354,
-            don_given_to_leader: 26441,
-            don_given_to_character: 34654,
-            given_don_decided_attacks: 2978,
-            hosts_with_given_don_defeated: 3099,
-            given_don_returned_at_refresh: 43629,
-            blocks: 362,
+            character_plays: 9878,
+            character_attacks_character: 2613,
+            character_attacks_leader: 7476,
+            leader_attacks_character: 2273,
+            leader_attacks_leader: 6176,
+            ties: 3213,
+            failed_attacks: 6702,
+            life_cards_moved: 7190,
+            don_given_to_leader: 25714,
+            don_given_to_character: 33770,
+            given_don_decided_attacks: 2965,
+            hosts_with_given_don_defeated: 2993,
+            given_don_returned_at_refresh: 42357,
+            blocks: 348,
             // Ticket [72] (ADR-0083): the two counts of the Block Step. Every count of this list is
-            // re-measured over v11 (ADR-0091).
-            blocks_followed_by_counters: 109,
-            counters_that_ended_the_block_step: 799,
-            counters: 20535,
-            counter_decided_battles: 2778,
+            // re-measured over v12 (ADR-0094).
+            blocks_followed_by_counters: 103,
+            counters_that_ended_the_block_step: 729,
+            counters: 19973,
+            counter_decided_battles: 2689,
             // Ticket [66]: the counts of abilities (ADR-0075); ticket [72] adds those of a Character
             // that leaves the Character area (ADR-0083).
-            on_play_fired: 1713,
-            when_attacking_fired_by_leader: 2043,
-            when_attacking_fired_by_character: 663,
-            ko_fired_after_a_battle: 81,
-            ko_fired_after_an_effect: 18,
-            characters_returned_to_the_hand: 999,
+            on_play_fired: 1616,
+            when_attacking_fired_by_leader: 1919,
+            when_attacking_fired_by_character: 646,
+            ko_fired_after_a_battle: 74,
+            ko_fired_after_an_effect: 23,
+            characters_returned_to_the_hand: 988,
             returned_characters_played_again: 175,
-            characters_trashed_without_a_ko: 289,
-            on_ko_not_woken: 31,
-            own_turn_attacks: 323,
-            rush_attacks_on_the_turn_of_play: 296,
+            characters_trashed_without_a_ko: 248,
+            on_ko_not_woken: 21,
+            own_turn_attacks: 258,
+            rush_attacks_on_the_turn_of_play: 305,
             // Ticket [67]: the counts of Main-phase abilities (ADR-0076).
-            phase_activates_by_leader: 2182,
-            phase_activates_by_character: 705,
-            once_per_turn_reused_on_a_later_turn: 1340,
+            phase_activates_by_leader: 2073,
+            phase_activates_by_character: 749,
+            once_per_turn_reused_on_a_later_turn: 1256,
             // Ticket [76] (ADR-0088, ADR-0089): the attacks that Fizzle and the counts of Event
             // cards.
-            fizzled_attacks: 158,
-            main_event_cards_used: 1078,
-            counter_event_cards_used: 1994,
-            battles_with_event_card_and_character_counters: 1244,
-            event_card_kos: 320,
-            battles_ended_by_a_leaving_attacker: 115,
-            battles_ended_by_a_leaving_target: 43,
+            fizzled_attacks: 154,
+            main_event_cards_used: 1045,
+            counter_event_cards_used: 1936,
+            battles_with_event_card_and_character_counters: 1252,
+            event_card_kos: 319,
+            battles_ended_by_a_leaving_attacker: 104,
+            battles_ended_by_a_leaving_target: 50,
             life_out_losses: 1000,
             // The shipped decks of 50 cards give no deck-out. The Loss is covered over Seeds by
             // `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100`
@@ -521,51 +535,54 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             deck_out_losses: 0,
             // Ticket [70] (ADR-0081): the Start phase is three phases, each begun once for each Turn
             // of each Game.
-            refresh_phases: 17612,
-            draw_phases: 17612,
-            don_phases: 17612,
+            refresh_phases: 17314,
+            draw_phases: 17314,
+            don_phases: 17314,
             // Ticket [73] (ADR-0084): the counts of the Character limit and of Stage cards.
-            characters_trashed_for_the_limit: 137,
-            stage_plays: 2405,
-            stages_replaced: 919,
-            phase_activates_by_stage: 1295,
-            stage_modifier_attacks: 2579,
+            characters_trashed_for_the_limit: 126,
+            stage_plays: 2408,
+            stages_replaced: 908,
+            phase_activates_by_stage: 1310,
+            stage_modifier_attacks: 2443,
             // Ticket [74] (ADR-0085): the counts of the attack keywords.
-            double_attack_hits_on_two_or_more_life_cards: 292,
-            double_attack_hits_on_exactly_one_life_card: 118,
-            life_cards_banished: 249,
-            banish_double_attack_hits: 65,
-            unblockable_attacks_with_an_active_blocker: 12,
-            counters_against_unblockable_attacks: 280,
-            rush_character_attacks_on_the_turn_of_play: 30,
+            double_attack_hits_on_two_or_more_life_cards: 286,
+            double_attack_hits_on_exactly_one_life_card: 106,
+            life_cards_banished: 286,
+            banish_double_attack_hits: 85,
+            unblockable_attacks_with_an_active_blocker: 31,
+            counters_against_unblockable_attacks: 278,
+            rush_character_attacks_on_the_turn_of_play: 49,
             // Ticket [75] (ADR-0087): the counts of Lasting Effects, measured with the pin.
-            battle_effects_begun: 21944,
-            turn_effects_begun: 467,
-            opponents_next_turn_effects_begun: 286,
-            own_next_turn_effects_begun: 114,
-            power_raised: 21944,
-            power_lowered: 133,
-            power_set_to_0: 135,
-            attack_prohibitions_begun: 95,
-            block_prohibitions_begun: 199,
-            become_active_prohibitions_begun: 191,
-            be_koed_prohibitions_begun: 114,
-            counters_for_another_card: 10777,
-            kos_prevented: 19,
-            untaps_prevented: 46,
-            end_phases_ending_turn_effects_of_both_players: 1,
+            battle_effects_begun: 21325,
+            turn_effects_begun: 466,
+            opponents_next_turn_effects_begun: 227,
+            own_next_turn_effects_begun: 100,
+            power_raised: 21325,
+            power_lowered: 110,
+            power_set_to_0: 140,
+            attack_prohibitions_begun: 66,
+            block_prohibitions_begun: 216,
+            become_active_prohibitions_begun: 161,
+            be_koed_prohibitions_begun: 100,
+            counters_for_another_card: 10513,
+            kos_prevented: 10,
+            untaps_prevented: 33,
+            end_phases_ending_turn_effects_of_both_players: 0,
             transitions_with_both_defeats: 0,
             // Ticket [77] (ADR-0091): the counts of [Trigger], measured with the pin.
-            trigger_questions: 7105,
-            trigger_questions_with_one_answer: 6146,
-            triggers_declined: 502,
-            triggers_used_by_characters: 244,
-            triggers_used_by_event_cards: 213,
-            triggers_used_on_the_first_damage_of_two: 14,
-            characters_played_by_a_trigger: 128,
-            effects_that_waited_for_the_damage: 132,
+            trigger_questions: 6904,
+            trigger_questions_with_one_answer: 5922,
+            triggers_declined: 487,
+            triggers_used_by_characters: 270,
+            triggers_used_by_event_cards: 225,
+            triggers_used_on_the_first_damage_of_two: 16,
+            characters_played_by_a_trigger: 143,
+            effects_that_waited_for_the_damage: 150,
+            // Ticket [78] (ADR-0094): the counts of the mulligan, measured with the pin.
+            redraws_taken: 997,
+            redraws_declined: 1003,
         },
-        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0091's table"
+        "the coverage counts over Seeds 0..1000 are not the ones of ADR-0094's table"
     );
 
     // The same Games, played once: their Game Records and Event Traces are the pinned ones.
@@ -591,6 +608,25 @@ fn regenerate_leader_self_play_digests() {
         text.push_str(&digest_line(seed, &game));
     }
     std::fs::write(DIGESTS_PATH, text).expect("the Leader self-play pin is written");
+}
+
+/// A Seed whose Game ends a Turn with turn effects of both Players. No Seed of the pinned 1,000 has
+/// one since v12, as the Answers to the mulligan shifted the policy's stream (ADR-0094).
+const BOTH_PLAYERS_TURN_EFFECTS_SEED: u64 = 6163;
+
+#[test]
+fn leader_self_play_ends_turn_effects_of_both_players_in_one_end_phase() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    let seed = BOTH_PLAYERS_TURN_EFFECTS_SEED;
+    let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::On)
+        .unwrap_or_else(|failure| panic!("{failure}"));
+    let (used, failures) = leader_game_checks(&ruleset, seed, &game);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        used.end_phases_ending_turn_effects_of_both_players >= 1,
+        "Seed {seed} ends no Turn with turn effects of both Players: {used:?}"
+    );
 }
 
 /// The main deck of both Players in the deck-out Games: 25 shipped cards, most of which draw.
@@ -654,7 +690,11 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
             Some(outcome) => {
                 drawn += usize::from(outcome.is_drawn_game());
                 for loss in outcome.losses() {
-                    match loss.reason.as_str() {
+                    match loss
+                        .reason
+                        .win_condition()
+                        .map_or("conceded", |id| id.as_str())
+                    {
                         "deck_out" => deck_out += 1,
                         "life_out" => life_out += 1,
                         other => failures.push(format!("seed {seed}: unknown reason `{other}`")),
@@ -676,7 +716,7 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
         used.transitions_with_both_defeats, 0,
         "no transition hits an empty Life area and empties a deck"
     );
-    assert_eq!(deck_out, 56, "the deck-outs over Seeds 0..100 are pinned");
+    assert_eq!(deck_out, 60, "the deck-outs over Seeds 0..100 are pinned");
 }
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A
@@ -751,6 +791,60 @@ fn replay_reproduces_a_leader_game() {
             "Seed {seed}: the Terminal Outcome is reproduced"
         );
         assert_eq!(replay.state.outcome(), game.state.outcome());
+    }
+}
+
+// ---- conceding (ticket [78])
+
+/// In every state of a Game in which it is still on, setup included, both Players may concede: the
+/// Game ends with their Loss alone.
+#[test]
+fn a_concession_is_accepted_in_every_state_of_a_leader_game() {
+    let ruleset = leader();
+    let decks = leader_decks(&ruleset);
+    // By a Player who is not the Deciding Player, with a decision pending, in a Battle, and before
+    // the first Turn.
+    let (mut not_deciding, mut pending, mut in_battle, mut before_turn_1) = (0, 0, 0, 0);
+    for seed in 0..5 {
+        let game = self_play(&ruleset, &decks, Seed(seed), MAX_STEPS, Checks::Off).expect("played");
+        let states = std::iter::once(game.creation.opening.state.clone())
+            .chain(steps(&ruleset, &game).into_iter().map(|step| step.next));
+        for state in states.filter(|state| state.outcome().is_none()) {
+            let attacking = state
+                .player_state_value(state.active_player(), &PlayerStateId::new("attacking"))
+                == Some(&FieldValue::Bool(true));
+            for player in [PlayerId(0), PlayerId(1)] {
+                let transition = ruleset
+                    .transition(&state, &Action::Concede { player })
+                    .unwrap_or_else(|rejection| panic!("Seed {seed}: {rejection:?}\n{state:?}"));
+                assert_eq!(
+                    transition.trace.events(),
+                    [Event::GameEnded {
+                        losses: vec![Loss {
+                            player,
+                            reason: LossReason::Conceded,
+                        }]
+                    }],
+                    "Seed {seed}"
+                );
+                let outcome = transition.state.outcome().expect("the Game has ended");
+                assert_eq!(outcome.winners(), [PlayerId(1 - player.0)], "Seed {seed}");
+                assert!(transition.state.pending_decision().is_none(), "Seed {seed}");
+                assert!(transition.state.stack().is_empty(), "Seed {seed}");
+                not_deciding += usize::from(player != state.deciding_player());
+                pending += usize::from(state.pending_decision().is_some());
+                in_battle += usize::from(attacking);
+                before_turn_1 += usize::from(state.turn_number().is_none());
+            }
+        }
+    }
+    for (name, count) in [
+        ("by a Player who is not deciding", not_deciding),
+        ("with a decision pending", pending),
+        ("in a Battle", in_battle),
+        ("before the first Turn", before_turn_1),
+    ] {
+        assert!(count >= 1, "no concession {name}");
     }
 }
 

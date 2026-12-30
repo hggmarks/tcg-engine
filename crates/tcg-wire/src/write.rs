@@ -125,6 +125,10 @@ fn action_out(action: &Action) -> Out {
                     Answer::Card(card) => {
                         Out::Object(vec![("kind", text("card")), ("card", Out::Number(card.0))])
                     }
+                    Answer::Redraw(redraw) => Out::Object(vec![
+                        ("kind", text("redraw")),
+                        ("redraw", Out::Bool(*redraw)),
+                    ]),
                 },
             ),
         ]),
@@ -141,6 +145,10 @@ fn action_out(action: &Action) -> Out {
             ("player", Out::Number(player.0)),
             ("card", Out::Number(card.0)),
             ("ability", Out::Number(*ability)),
+        ]),
+        Action::Concede { player } => Out::Object(vec![
+            ("kind", text("concede")),
+            ("player", Out::Number(player.0)),
         ]),
     }
 }

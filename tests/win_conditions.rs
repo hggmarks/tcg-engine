@@ -9,7 +9,8 @@ mod common;
 use common::{creature_id, path, small_catalog, small_definition, small_draft};
 use tcg_engine::deck_list::{DeckEntryDraft, DeckInputCardsDraft, DeckList, DeckListDraft};
 use tcg_engine::declarative::{
-    Action, ApplyError, DeclarativeRuleset, Event, GameCreation, GameState, Loss, Rejection,
+    Action, ApplyError, DeclarativeRuleset, Event, GameCreation, GameState, Loss, LossReason,
+    Rejection,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -38,7 +39,7 @@ fn reason(id: &str) -> WinConditionId {
 fn loss(seat: u32, id: &str) -> Loss {
     Loss {
         player: p(seat),
-        reason: reason(id),
+        reason: LossReason::WinCondition(reason(id)),
     }
 }
 

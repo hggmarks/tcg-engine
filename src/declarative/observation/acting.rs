@@ -15,7 +15,8 @@ use crate::ruleset::LegalActions;
 use crate::ruleset_definition::ActionId;
 
 /// An Action as a Viewer expresses it (ADR-0030): the engine Action with an Observed Card for each
-/// card argument of a Declared Action, and the option index of an Answer (ADR-0033).
+/// card argument of a Declared Action, and the option index of an Answer (ADR-0033). A Concede is
+/// one too, though it is never in the Observed Legal Actions (ADR-0093).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ObservedAction {
     Declared {
@@ -38,6 +39,8 @@ pub enum ObservedAction {
         card: ObservedCard,
         ability: u32,
     },
+    /// The Player gives up, at any time (ADR-0093).
+    Concede { player: PlayerId },
 }
 
 /// The value an Observed Action supplies for one param.
@@ -148,6 +151,25 @@ impl DeclarativeRuleset {
                     listed.push((Run::Fixed, Vec::new(), ObservedAction::Pass { player }));
                     continue;
                 }
+                // Never listed (ADR-0093): kept in its place should it ever be.
+                Action::Concede { player } => {
+                    listed.push((Run::Fixed, Vec::new(), ObservedAction::Concede { player }));
+                    continue;
+                }
+                Action::Answer {
+                    player,
+                    answer: Answer::Redraw(redraw),
+                } => {
+                    listed.push((
+                        Run::Answers,
+                        Vec::new(),
+                        ObservedAction::Answer {
+                            player,
+                            answer: ObservedAnswer::Redraw(redraw),
+                        },
+                    ));
+                    continue;
+                }
                 // The card is in an Active Zone, which the Viewer must see to hold a handle for
                 // it; a missing one is an inconsistency, not a leak.
                 Action::Activate {
@@ -250,6 +272,12 @@ impl DeclarativeRuleset {
     ) -> Result<Action, ObservationError> {
         let Viewer::Player(me) = observer.viewer();
         match action {
+            ObservedAction::Concede { player } => {
+                if *player != me {
+                    return Err(ObservationError::ActionOfAnotherPlayer { player: *player });
+                }
+                Ok(Action::Concede { player: *player })
+            }
             ObservedAction::Pass { player } => {
                 if *player != me {
                     return Err(ObservationError::ActionOfAnotherPlayer { player: *player });
@@ -288,6 +316,7 @@ impl DeclarativeRuleset {
                     ObservedAnswer::Card(TakenArgument::HiddenCard) => {
                         return Err(ObservationError::AnswerNamesHiddenCard)
                     }
+                    ObservedAnswer::Redraw(redraw) => Answer::Redraw(*redraw),
                 };
                 Ok(Action::Answer {
                     player: *player,
