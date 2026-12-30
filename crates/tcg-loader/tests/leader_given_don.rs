@@ -18,7 +18,8 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection, Viewer,
+    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection,
+    Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -582,7 +583,12 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
     given.act(give_don(0, don, c));
     assert_eq!(
         given.attack_through(0, c, leader_1),
-        vec![tapped(c), moved(top_life, 1, "life_area", "damage_area"), took(leader_1), moved(top_life, 1, "damage_area", "hand")]
+        vec![
+            tapped(c),
+            moved(top_life, 1, "life_area", "damage_area"),
+            took(leader_1),
+            moved(top_life, 1, "damage_area", "hand")
+        ]
     );
 
     // Turn 5, against the Character of seat 1, which attacked on Turn 4 (and so is rested, a target).
@@ -652,7 +658,12 @@ fn a_given_don_card_does_not_count_during_the_opponents_turn() {
     let mut leader_hit = game.clone();
     assert_eq!(
         leader_hit.attack_through(0, leader_0, leader_1),
-        vec![tapped(leader_0), moved(top_life, 1, "life_area", "damage_area"), took(leader_1), moved(top_life, 1, "damage_area", "hand")],
+        vec![
+            tapped(leader_0),
+            moved(top_life, 1, "life_area", "damage_area"),
+            took(leader_1),
+            moved(top_life, 1, "damage_area", "hand")
+        ],
         "power 3000 beats the base 2000 of the Leader with DON!! cards"
     );
 }
