@@ -77,7 +77,7 @@ impl<'a> Game<'a> {
                         .any(|state| state.name().as_str() == "knocked_out")
                 });
         let exceptions: Vec<(&str, FieldValue)> = has_knocked_out
-            .then(|| ("knocked_out", FieldValue::Bool(ko)))
+            .then_some(("knocked_out", FieldValue::Bool(ko)))
             .into_iter()
             .collect();
         let failures = state_failures(

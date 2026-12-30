@@ -292,7 +292,12 @@ fn a_state_that_is_never_reset_fails_the_new_card_check() {
     assert!(failures[0].contains("first_turn_over"), "{failures:?}");
     let over = ("first_turn_over", FieldValue::Bool(true));
     assert_eq!(
-        state_failures(definition, Stateful::Player, player, &[over.clone()]),
+        state_failures(
+            definition,
+            Stateful::Player,
+            player,
+            std::slice::from_ref(&over)
+        ),
         Vec::<String>::new()
     );
 

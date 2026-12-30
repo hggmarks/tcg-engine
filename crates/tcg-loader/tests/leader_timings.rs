@@ -465,7 +465,7 @@ impl NextTurn {
     }
 
     /// From the Draw Phase on.
-    fn from_draw(&self) -> Vec<Event> {
+    fn draw_onwards(&self) -> Vec<Event> {
         vec![
             began_phase("draw"),
             moved(self.drawn, 1, "deck", "hand"),
@@ -508,7 +508,7 @@ fn a_start_of_turn_effect_resolves_after_your_next_turn_effects_end_and_before_t
         set(given[0], "tapped", false),
         set(leader, "tapped", false),
     ];
-    expected.extend(next.from_draw());
+    expected.extend(next.draw_onwards());
     assert_eq!(game.act(pass_turn(0)), expected);
 }
 
@@ -533,7 +533,7 @@ fn a_start_of_main_effect_resolves_after_the_don_phase() {
             began_phase("refresh"),
             reached(1, "turn_start"),
         ];
-        expected.extend(next.from_draw());
+        expected.extend(next.draw_onwards());
         if draws {
             expected.push(moved(second, 1, "deck", "hand"));
         }
@@ -604,7 +604,7 @@ fn end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent()
         reached(1, "turn_start"),
         set(scene.their_keeper, "tapped", false),
     ];
-    expected.extend(next.from_draw());
+    expected.extend(next.draw_onwards());
     assert_eq!(game.act(answer(1, scene.keeper)), expected);
 
     // Under `become_active` the Hearth Keeper stays rested.
@@ -628,7 +628,7 @@ fn end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent()
         began_phase("refresh"),
         reached(1, "turn_start"),
     ];
-    expected.extend(next.from_draw());
+    expected.extend(next.draw_onwards());
     assert_eq!(game.act(pass_turn(0)), expected);
 }
 
@@ -1090,7 +1090,7 @@ fn a_first_target_that_leaves_in_the_block_step_does_not_end_the_battle() {
         ]
     );
     let attacking = attack_item(0, ox, guard, "character_area");
-    assert_eq!(game.state.stack(), [attacking.clone()]);
+    assert_eq!(game.state.stack(), std::slice::from_ref(&attacking));
     let mut expected = vec![resolved(attacking)];
     expected.extend(ko_of_rested(guard, 1));
     expected.extend([
@@ -1122,7 +1122,7 @@ fn an_attacker_that_leaves_in_the_counter_step_still_waits_for_the_pass() {
         ]
     );
     assert_eq!(game.act(pass(0)), [resolved(event_item(1, undertow))]);
-    assert_eq!(game.state.stack(), [attacking.clone()]);
+    assert_eq!(game.state.stack(), std::slice::from_ref(&attacking));
     assert!(game
         .legal()
         .contains(&declared(1, "counter", &[imp, leader])));
@@ -1259,7 +1259,7 @@ fn a_once_per_turn_effect_used_in_the_opponents_turn_is_available_in_the_next_tu
         began_phase("refresh"),
         reached(1, "turn_start"),
     ];
-    expected.extend(next.from_draw());
+    expected.extend(next.draw_onwards());
     assert_eq!(game.act(pass_turn(0)), expected);
 
     // Seat 1's Turn.
