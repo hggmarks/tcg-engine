@@ -633,6 +633,42 @@ fn a_choice_in_on_fizzle_or_in_an_activated_ability_is_still_refused() {
     );
 }
 
+/// `end_turn` and `advance_phase` are only the last top-level effect of an action (ADR-0027,
+/// ADR-0042): an option of an Option Choice is no top level (ADR-0090), inside an `if` either.
+#[test]
+fn an_end_turn_or_an_advance_phase_in_an_option_of_an_action_is_refused() {
+    let effects = path().key("actions").id("pass_turn").key("effects");
+    for (leaving, kind) in [
+        ("end_turn", DefinitionErrorKind::EndTurnInIfEffect),
+        ("advance_phase", DefinitionErrorKind::AdvancePhaseInIfEffect),
+    ] {
+        let choice = format!(
+            "{{ choose_one: {{ decider: controller, options: [ [], [ {{ {leaving}: {{}} }} ] ] }} }}"
+        );
+        for (written, at) in [
+            (choice.clone(), effects.clone().index(0)),
+            (
+                format!("{{ if: true, then: [ {choice} ] }}"),
+                effects.clone().index(0).key("then").index(0),
+            ),
+        ] {
+            let yaml = edit(
+                RULESET,
+                "effects: [ { end_turn: {} } ]",
+                &format!("effects: [ {written} ]"),
+            );
+            assert_eq!(
+                definition_error(&yaml),
+                DefinitionError {
+                    path: at.key("choose_one").key("options").index(1).index(0),
+                    kind: kind.clone(),
+                },
+                "{written}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_choice_in_an_action_may_not_reuse_a_param_name() {
     let yaml = edit(RULESET, "name: given_up,", "name: attacker,");

@@ -24,7 +24,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{
-    ActionId, DefinitionError, DefinitionErrorKind, FieldValue, ParamName, StateName, ZoneId,
+    ActionId, DefinitionError, DefinitionErrorKind, FieldValue, ParamName, ReferenceTarget,
+    StateName, ZoneId,
 };
 use tcg_loader::{
     load_card_catalog, load_deck_list, load_ruleset_definition, CatalogLoadError, LoadError,
@@ -606,34 +607,111 @@ fn a_rebind_without_a_stack_item_a_bound_param_or_the_card_in_the_zone_is_an_err
     assert_eq!(moved_away, before);
 }
 
+/// A Card Choice that binds the name `chosen` (ADR-0090), and a `rebind` to that name.
+const CHOOSE: &str = "{ choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character } }";
+const REBIND_CHOSEN: &str = "{ rebind: { param: target, card: { ref: chosen } } }";
+
+/// `actions[block].effects`.
+fn block_effects() -> DefinitionPath {
+    path().key("actions").id("block").key("effects")
+}
+
+/// `card` of a `rebind` that names what is no param of its action.
+fn no_such_param(rebind: DefinitionPath) -> DefinitionError {
+    DefinitionError {
+        path: rebind.key("rebind").key("card"),
+        kind: DefinitionErrorKind::DanglingReference {
+            target: ReferenceTarget::Param,
+            id: "chosen".to_string(),
+        },
+    }
+}
+
 #[test]
-fn a_rebind_to_a_chosen_card_is_checked_against_the_openers_param() {
-    // `block` asks for a Character in its effects (ADR-0090) and rebinds `target` to it, while
-    // `lunge` binds a `target` that is a Leader only.
-    let yaml = with_second_opener(
-        "      - { name: target, zone: leader_area, card_type: leader, owner: opponent }\n",
-    );
+fn a_rebind_to_a_name_a_card_choice_binds_is_a_dangling_reference() {
+    // A `rebind`'s card is a param of the action, never a name a Card Choice binds (ADR-0090):
+    // at the top level, inside an `if` and inside an option.
+    for (effects, rebind) in [
+        (
+            format!("{CHOOSE}, {REBIND_CHOSEN}"),
+            block_effects().index(1),
+        ),
+        (
+            format!("{{ if: true, then: [ {CHOOSE}, {REBIND_CHOSEN} ] }}"),
+            block_effects().index(0).key("then").index(1),
+        ),
+        (
+            format!("{{ choose_one: {{ decider: controller, options: [ [], [ {CHOOSE}, {REBIND_CHOSEN} ] ] }} }}"),
+            block_effects()
+                .index(0)
+                .key("choose_one")
+                .key("options")
+                .index(1)
+                .index(1),
+        ),
+    ] {
+        let yaml = edit(LEADER_RULESET, BLOCK_REBIND, &effects);
+        assert_eq!(definition_error(&yaml), no_such_param(rebind), "{effects}");
+    }
+}
+
+#[test]
+fn a_rebind_outside_a_window_action_is_reported_before_its_chosen_name() {
     let yaml = edit(
-        &yaml,
-        BLOCK_REBIND,
-        "{ choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character } }, { rebind: { param: target, card: { ref: chosen } } }",
+        LEADER_RULESET,
+        PLAY_EFFECTS,
+        &format!("{PLAY_EFFECTS}      - {CHOOSE}\n      - {REBIND_CHOSEN}\n"),
     );
-    let error = definition_error(&yaml);
     assert_eq!(
-        error,
+        definition_error(&yaml),
         DefinitionError {
             path: path()
                 .key("actions")
-                .id("block")
+                .id("play_character")
                 .key("effects")
+                .index(3)
+                .key("rebind"),
+            kind: DefinitionErrorKind::RebindOutsideWindowAction,
+        }
+    );
+}
+
+#[test]
+fn a_rebind_to_a_chosen_name_is_reported_before_the_opener_checks() {
+    // `lunge` opens the window `battle` too and binds no `target`, and `block` rebinds to a name
+    // its Card Choice binds.
+    let yaml = edit(
+        &with_second_opener(""),
+        BLOCK_REBIND,
+        &format!("{CHOOSE}, {REBIND_CHOSEN}"),
+    );
+    assert_eq!(
+        definition_error(&yaml),
+        no_such_param(block_effects().index(1))
+    );
+}
+
+#[test]
+fn a_rebind_in_an_option_of_an_action_no_window_lists_is_rejected_at_the_effect() {
+    let yaml = edit(
+        LEADER_RULESET,
+        PLAY_EFFECTS,
+        &format!("{PLAY_EFFECTS}      - choose_one: {{ decider: controller, options: [ [], [ {{ rebind: {{ param: target, card: {{ ref: card }} }} }} ] ] }}\n"),
+    );
+    assert_eq!(
+        definition_error(&yaml),
+        DefinitionError {
+            path: path()
+                .key("actions")
+                .id("play_character")
+                .key("effects")
+                .index(2)
+                .key("choose_one")
+                .key("options")
                 .index(1)
-                .key("rebind")
-                .key("card"),
-            kind: DefinitionErrorKind::RebindCardTypeMismatch {
-                card_type: "character".to_string(),
-                param: "target".to_string(),
-                action: "lunge".to_string(),
-            },
+                .index(0)
+                .key("rebind"),
+            kind: DefinitionErrorKind::RebindOutsideWindowAction,
         }
     );
 }

@@ -1297,32 +1297,13 @@ fn collect_rebinds<'a>(
     }
 }
 
-/// The params of every Card Choice in `effects`, at any depth.
-fn collect_choices<'a>(effects: &'a [Effect], found: &mut Vec<&'a Param>) {
-    for effect in effects {
-        match effect {
-            Effect::ChooseCard { param, .. } => found.push(param),
-            Effect::If {
-                then, otherwise, ..
-            } => {
-                collect_choices(then, found);
-                collect_choices(otherwise, found);
-            }
-            Effect::ChooseOne { options, .. } => {
-                for option in options {
-                    collect_choices(option, found);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
 /// The `rebind` effects of the actions (ADR-0074), in declaration order. A `rebind` replaces a
 /// Bound Card of the Opening Item, which the action that opened the window pushed: so the action
 /// that has it must be one a window lists in its `actions` and no window has in `opened_by`, and no
 /// phase lists (`RebindOutsideWindowAction` otherwise; the phase is checked after the turn, by
-/// `check_rebinds_outside_phases`), every
+/// `check_rebinds_outside_phases`), the
+/// rebinding card must be a param of the action and never a name one of its Card Choices binds
+/// (`DanglingReference` at `rebind.card`, ADR-0090), every
 /// opener of such a window must bind the param (`RebindParamNotInOpener`), and each card type the
 /// rebinding card may be of must be one the opener's param takes (`RebindCardTypeMismatch`). A
 /// Card Effect's `rebind` is refused where the effect is checked.
@@ -1348,20 +1329,23 @@ fn check_rebinds(actions: &[ActionDefinition], windows: &[Window]) -> Result<(),
             if listing.is_empty() || opens {
                 return fail(at, DefinitionErrorKind::RebindOutsideWindowAction);
             }
-            // The card is a param of the action or a name one of its Card Choices binds (ADR-0090).
-            let mut chosen = Vec::new();
-            collect_choices(&action.effects, &mut chosen);
-            let card_types: Vec<&CardTypeId> = action
+            let Some(rebinding) = action
                 .params
                 .iter()
-                .chain(chosen)
-                .filter(|candidate| candidate.name == card.param)
-                .flat_map(|candidate| {
-                    candidate
-                        .alternatives
-                        .iter()
-                        .map(|alternative| &alternative.card_type)
-                })
+                .find(|candidate| candidate.name == card.param)
+            else {
+                return fail(
+                    at.key("card"),
+                    DefinitionErrorKind::DanglingReference {
+                        target: ReferenceTarget::Param,
+                        id: card.param.as_str().to_string(),
+                    },
+                );
+            };
+            let card_types: Vec<&CardTypeId> = rebinding
+                .alternatives
+                .iter()
+                .map(|alternative| &alternative.card_type)
                 .collect();
             for window in listing {
                 for opener_id in &window.opened_by {

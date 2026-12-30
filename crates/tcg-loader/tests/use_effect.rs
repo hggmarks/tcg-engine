@@ -343,8 +343,12 @@ struct Scene {
 
 impl Scene {
     fn new() -> Self {
+        Self::with_catalog(CATALOG)
+    }
+
+    fn with_catalog(catalog: &str) -> Self {
         let definition = load_ruleset_definition(RULESET).expect("the ruleset loads");
-        let catalog = load_card_catalog(&definition, CATALOG).expect("the catalog loads");
+        let catalog = load_card_catalog(&definition, catalog).expect("the catalog loads");
         let ruleset = DeclarativeRuleset::new(definition, catalog);
         let decks: Vec<_> = (0..2)
             .map(|_| {
@@ -437,6 +441,27 @@ fn use_effect_on_a_card_without_the_effect_does_nothing() {
     assert_eq!(
         scene.act(declared(0, "invoke", &[plain])),
         [drew(first, 0), drew(second, 0)]
+    );
+}
+
+#[test]
+fn use_effect_runs_the_effect_of_the_name_it_says_among_those_of_the_card() {
+    // `giver` has a `bane`, which puts it in the discard pile, before its `boon`.
+    let catalog = edit(
+        CATALOG,
+        "    fields: { name: \"Giver\", rank: 0 }\n    effects:\n",
+        "    fields: { name: \"Giver\", rank: 0 }\n    effects:\n      - named: { name: bane, do: [ { move: { card: { ref: self }, to: discard } } ] }\n",
+    );
+    let mut scene = Scene::with_catalog(&catalog);
+    let giver = scene.bring("giver", 0, "field");
+    let (first, second, third) = (
+        scene.deck_card(0, 0),
+        scene.deck_card(0, 1),
+        scene.deck_card(0, 2),
+    );
+    assert_eq!(
+        scene.act(declared(0, "invoke", &[giver])),
+        [drew(first, 0), drew(second, 0), drew(third, 0)]
     );
 }
 
