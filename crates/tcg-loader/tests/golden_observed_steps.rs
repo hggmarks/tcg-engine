@@ -578,7 +578,7 @@ fn the_leader_golden_observed_steps_show_unseen_life_cards_and_a_life_card_comin
             .collect()
     };
     let life = ZoneId::new("life_area");
-    let hand = ZoneId::new("hand");
+    let damage = ZoneId::new("damage_area");
     for seat in 0..2 {
         // Both Players see the Life cards dealt as unseen moves, and no Life area as a list of cards.
         assert!(events(seat).iter().any(|event| matches!(
@@ -596,14 +596,14 @@ fn the_leader_golden_observed_steps_show_unseen_life_cards_and_a_life_card_comin
             }
         }
     }
-    // The owner of a Life card that was hit sees it enter its hand; its opponent sees an unseen move
-    // from the Life area to the hand.
+    // The owner of a Life card that was hit sees it enter their damage area, where they are asked
+    // about it (ADR-0091); their opponent sees an unseen move from the Life area.
     let into_sight = |seat: usize, owner: u32| {
         events(seat).into_iter().any(|event| {
             matches!(
                 event,
                 ObservedEvent::CardMovedIntoSight { from, to, player, .. }
-                    if from == &life && to == &hand && *player == PlayerId(owner)
+                    if from == &life && to == &damage && *player == PlayerId(owner)
             )
         })
     };
@@ -612,7 +612,7 @@ fn the_leader_golden_observed_steps_show_unseen_life_cards_and_a_life_card_comin
             matches!(
                 event,
                 ObservedEvent::UnseenCardMoved { from, to, player }
-                    if from == &life && to == &hand && *player == PlayerId(owner)
+                    if from == &life && to == &damage && *player == PlayerId(owner)
             )
         })
     };

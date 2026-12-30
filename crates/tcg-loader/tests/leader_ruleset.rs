@@ -19,7 +19,7 @@ mod liveness;
 use tcg_engine::card_catalog::CardEffect;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
+    Action, Answer, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
     GameState, Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
@@ -157,11 +157,12 @@ fn take(
         .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"))
 }
 
-/// An attack taken through its window (ADR-0074): the `attack` Action pushes its item and the
-/// defender's `Pass` resolves it. `events` are those of the attack's own rules, as they were when the
+/// An attack taken through its window (ADR-0074): the `attack` Action pushes its item, the
+/// defender's `Pass` resolves it and the defender takes each Life card it moved (ADR-0091). `events` are those of the attack's own rules, as they were when the
 /// attack resolved in the Action itself: the cost's tap, then what the resolution does, without the
 /// window's bookkeeping (`ItemPushed`, `ItemResolved` and the Battle's Player state), which
-/// `leader_battle.rs` asserts. `state` is the state after the Pass.
+/// `leader_battle.rs` asserts, and without the pause at the question. `state` is the state after
+/// the last Action.
 struct Attacked {
     events: Vec<Event>,
     state: GameState,
@@ -179,18 +180,31 @@ fn take_attack(ruleset: &DeclarativeRuleset, state: &GameState, action: &Action)
     let mut events = Vec::new();
     let mut steps = Vec::new();
     let mut current = state.clone();
-    for step in [action.clone(), defender] {
-        let transition = take(ruleset, &current, &step);
+    let mut run = |step: Action, current: &mut GameState| {
+        let transition = take(ruleset, current, &step);
         events.extend(transition.trace.events().iter().cloned());
         let next = transition.state.clone();
-        steps.push((step, current, transition));
-        current = next;
+        steps.push((step, std::mem::replace(current, next), transition));
+    };
+    run(action.clone(), &mut current);
+    run(defender, &mut current);
+    // Each Life card the hit moved is taken: the Leader of its owner (ADR-0091).
+    while let Some(decider) = current.pending_decision().map(|pending| pending.decider()) {
+        if cards_in(&current, decider.0, "damage_area").is_empty() {
+            break;
+        }
+        let take_it = Action::Answer {
+            player: decider,
+            answer: Answer::Card(leader_of(&current, decider.0)),
+        };
+        run(take_it, &mut current);
     }
     events.retain(|event| {
         !matches!(
             event,
             Event::PlayerStateChanged { state, .. } if state.as_str() != "first_turn_over"
         ) && !matches!(event, Event::ItemPushed { .. } | Event::ItemResolved { .. })
+            && !matches!(event, Event::DecisionPending { .. })
     });
     Attacked {
         events,
@@ -214,6 +228,14 @@ fn cards_in(state: &GameState, seat: u32, zone_id: &str) -> Vec<CardInstanceId> 
         .zone(p(seat), &zone(zone_id))
         .expect("the zone exists")
         .to_vec()
+}
+
+/// The Answer by which seat 1 takes a damaged Life card: its Leader (ADR-0091).
+fn took(leader: CardInstanceId) -> Event {
+    Event::DecisionAnswered {
+        player: p(1),
+        answer: Answer::Card(leader),
+    }
 }
 
 fn leader_of(state: &GameState, seat: u32) -> CardInstanceId {
@@ -311,7 +333,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 10);
+    assert_eq!(ruleset.definition().meta().version().get(), 11);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -330,6 +352,8 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
             "life_area",
             "given_don",
             "stage_area",
+            "damage_area",
+            "trigger_area",
         ]
     );
     let card_types: Vec<(&str, Vec<&str>)> = definition
@@ -562,7 +586,12 @@ fn the_leader_attacks_a_leader_and_a_rested_character() {
     let hit = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
         hit.events.clone(),
-        vec![tapped(leader_0), moved(top_life, 1, "life_area", "hand")]
+        vec![
+            tapped(leader_0),
+            moved(top_life, 1, "life_area", "damage_area"),
+            took(leader_1),
+            moved(top_life, 1, "damage_area", "hand"),
+        ]
     );
 
     // It is rested now: it is no attacker and the Action is the Rejection of an attacker that fits no
@@ -841,7 +870,7 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
                 .expect("the pass is followed");
             state = step.state;
         }
-        // The attack, then the defender's Pass that resolves it: the card moves in the second.
+        // The attack, the defender's Pass that resolves it and its Answer to the question.
         assert_eq!(
             hit.steps[0].1, state,
             "the attack is taken in the same state"
@@ -862,16 +891,16 @@ fn a_life_card_that_is_hit_comes_into_sight_of_its_owner_only() {
         owner.iter().any(|event| matches!(
             event,
             ObservedEvent::CardMovedIntoSight { from, to, player, .. }
-                if from == &ZoneId::new("life_area") && to == &ZoneId::new("hand") && *player == p(1)
+                if from == &ZoneId::new("life_area") && to == &ZoneId::new("damage_area") && *player == p(1)
         )),
-        "the owner sees the card enter its hand: {owner:?}"
+        "the owner sees the card it is asked about: {owner:?}"
     );
     let opponent = followed(0);
     assert!(
         opponent.iter().any(|event| matches!(
             event,
             ObservedEvent::UnseenCardMoved { from, to, player }
-                if from == &ZoneId::new("life_area") && to == &ZoneId::new("hand") && *player == p(1)
+                if from == &ZoneId::new("damage_area") && to == &ZoneId::new("hand") && *player == p(1)
         )),
         "the opponent sees an unseen move: {opponent:?}"
     );
@@ -911,7 +940,12 @@ fn a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand() {
     let hit = take_attack(&ruleset, &lost.state, &attack(0, leader_0, leader_1));
     assert_eq!(
         hit.events.clone(),
-        vec![tapped(leader_0), moved(top, 1, "life_area", "hand")]
+        vec![
+            tapped(leader_0),
+            moved(top, 1, "life_area", "damage_area"),
+            took(leader_1),
+            moved(top, 1, "damage_area", "hand"),
+        ]
     );
     assert_eq!(
         cards_in(&hit.state, 1, "life_area"),
@@ -984,7 +1018,12 @@ fn the_last_life_card_moves_to_the_hand_and_the_next_winning_hit_loses() {
     let first = take_attack(&ruleset, &turn_3, &attack(0, leader_0, leader_1));
     assert_eq!(
         first.events.clone(),
-        vec![tapped(leader_0), moved(only[0], 1, "life_area", "hand")]
+        vec![
+            tapped(leader_0),
+            moved(only[0], 1, "life_area", "damage_area"),
+            took(leader_1),
+            moved(only[0], 1, "damage_area", "hand"),
+        ]
     );
     assert!(cards_in(&first.state, 1, "life_area").is_empty());
     assert!(
@@ -1261,6 +1300,8 @@ fn power_and_counter_take_the_games_scale() {
             ("frost_binder", Character(3, 3000, 1000)),
             ("stone_ward", Character(3, 3000, 1000)),
             ("cairn_wisp", Character(2, 2000, 2000)),
+            ("tide_herald", Character(3, 4000, 1000)),
+            ("reef_lancer", Character(4, 5000, 1000)),
             ("ember_volley", EventCard(3)),
             ("scouts_ledger", EventCard(1)),
             ("shield_hymn", EventCard(1)),

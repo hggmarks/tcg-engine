@@ -18,7 +18,7 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection, Viewer,
+    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Rejection, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -58,6 +58,14 @@ fn declared(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
         player: p(player),
         action: ActionId::new(id),
         arguments: cards.iter().copied().map(Argument::Card).collect(),
+    }
+}
+
+/// The Answer by which seat 1 takes a damaged Life card: its Leader (ADR-0091).
+fn took(leader: CardInstanceId) -> Event {
+    Event::DecisionAnswered {
+        player: p(1),
+        answer: Answer::Card(leader),
     }
 }
 
@@ -146,7 +154,7 @@ fn leader_with_test_cards(
             "  - {{ id: test_leader_{seat}, type: leader, fields: {{ name: \"Test Leader {seat}\", power: {leader_power}, life: {life}, double_attack: false, banish: false, rush: false }} }}\n"
         ));
         catalog.push_str(&format!(
-            "  - {{ id: test_character_{seat}, type: character, fields: {{ name: \"Test Character {seat}\", cost: 1, power: {}, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false }} }}\n",
+            "  - {{ id: test_character_{seat}, type: character, fields: {{ name: \"Test Character {seat}\", cost: 1, power: {}, counter: 0, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false }} }}\n",
             powers[seat]
         ));
     }
@@ -220,6 +228,28 @@ impl<'a> Game<'a> {
     /// defender's Pass resolves it. Returns the Events of the attack's own rules: the cost's tap, then
     /// what the resolution does, without the window's bookkeeping (`ItemPushed`, `ItemResolved` and the
     /// Battle's Player state), which `leader_battle.rs` asserts.
+    /// [`Game::act`], then the Answers that take each Life card a hit moved (ADR-0091; `leader_trigger`
+    /// tests the question): the Events of it all, the pauses left out.
+    fn act_and_take(&mut self, action: Action) -> Vec<Event> {
+        let mut events = self.act(action);
+        while let Some(decider) = self
+            .state
+            .pending_decision()
+            .map(|pending| pending.decider())
+        {
+            if self.zone(decider.0, "damage_area").is_empty() {
+                break;
+            }
+            let leader = self.zone(decider.0, "leader_area")[0];
+            events.extend(self.act(Action::Answer {
+                player: decider,
+                answer: Answer::Card(leader),
+            }));
+        }
+        events.retain(|event| !matches!(event, Event::DecisionPending { .. }));
+        events
+    }
+
     fn attack_through(
         &mut self,
         player: u32,
@@ -227,7 +257,7 @@ impl<'a> Game<'a> {
         target: CardInstanceId,
     ) -> Vec<Event> {
         let mut events = self.act(attack(player, attacker, target));
-        events.extend(self.act(Action::Pass {
+        events.extend(self.act_and_take(Action::Pass {
             player: p(1 - player),
         }));
         events.retain(|event| {
@@ -552,7 +582,7 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
     given.act(give_don(0, don, c));
     assert_eq!(
         given.attack_through(0, c, leader_1),
-        vec![tapped(c), moved(top_life, 1, "life_area", "hand")]
+        vec![tapped(c), moved(top_life, 1, "life_area", "damage_area"), took(leader_1), moved(top_life, 1, "damage_area", "hand")]
     );
 
     // Turn 5, against the Character of seat 1, which attacked on Turn 4 (and so is rested, a target).
@@ -622,7 +652,7 @@ fn a_given_don_card_does_not_count_during_the_opponents_turn() {
     let mut leader_hit = game.clone();
     assert_eq!(
         leader_hit.attack_through(0, leader_0, leader_1),
-        vec![tapped(leader_0), moved(top_life, 1, "life_area", "hand")],
+        vec![tapped(leader_0), moved(top_life, 1, "life_area", "damage_area"), took(leader_1), moved(top_life, 1, "damage_area", "hand")],
         "power 3000 beats the base 2000 of the Leader with DON!! cards"
     );
 }

@@ -16,7 +16,7 @@
 # `dune_jackal` and `twin_boar` for two each of the Event cards `scouts_ledger`, `shield_hymn` and
 # `vanishing_act`, listed together right after `cinder_shrike`. The deck is shuffled, so only for a given
 # Seed does the order of a list decide which cards are dealt to the Life area.
-# Version 11 (ADR-0091) takes one copy each of `rune_scribe`, `banner_squire`, `frost_binder` and `cairn_wisp` out
+# Version 11 (ADR-0091) takes one copy each of `rune_scribe`, `ash_viper`, `banner_squire` and `cairn_wisp` out
 # for two each of the Characters with [Trigger], `tide_herald` and `reef_lancer`, listed after `cairn_wisp`.
 
 inputs:
@@ -38,7 +38,7 @@ inputs:
       - { card: spark_hound,   count: 2 }
       - { card: herald_finch,  count: 1 }
       - { card: grave_beetle,  count: 2 }
-      - { card: ash_viper,     count: 2 }
+      - { card: ash_viper,     count: 1 }
       - { card: raider_wolf,   count: 1 }
       - { card: banner_squire, count: 1 }
       - { card: harbor_crane,  count: 2 }
@@ -54,7 +54,7 @@ inputs:
       - { card: twin_boar,     count: 1 }
       - { card: null_sage,     count: 2 }
       - { card: hush_moth,     count: 2 }
-      - { card: frost_binder,  count: 1 }
+      - { card: frost_binder,  count: 2 }
       - { card: cairn_wisp,    count: 1 }
       - { card: tide_herald,   count: 2 }
       - { card: reef_lancer,   count: 2 }
