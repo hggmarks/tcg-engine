@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState,
+    Action, Answer, Argument, CardInstanceId, DeclarativeRuleset, EffectSource, Event, GameState,
     ObservationError, ObservedEvent, ObservedGameState, ObservedGameStateParts, ObservedStep,
     Observer, StackSource, Viewer,
 };
@@ -495,10 +495,19 @@ fn reshuffle_unseen_order(
     }
 }
 
+/// Maps the card a paused list of effects names through `map`; an action's names none.
+fn relabel_source(source: &mut EffectSource, map: &impl Fn(CardInstanceId) -> CardInstanceId) {
+    match source {
+        EffectSource::Trigger(trigger) => trigger.card = map(trigger.card),
+        EffectSource::Named { card, .. } => *card = map(*card),
+        EffectSource::Action { .. } => {}
+    }
+}
+
 /// Maps every card id an Event names through `map`. The match is exhaustive, so a new Event must
 /// say whether it names cards. A `CardCreated` is relabelled by position, where it is created, not
 /// here. The Paused Resolution of a `DecisionPending` names cards too, its trigger, its queue, the
-/// Events it carries (ADR-0033) and the cards of its bound names, and so does the card of a Card
+/// Events it carries (ADR-0033), the cards of its bound names and those of the lists that wait for it, and so does the card of a Card
 /// Answer (ADR-0034): they go through the same permutation.
 fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceId) {
     match event {
@@ -518,7 +527,7 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
             }
         }
         Event::DecisionPending { paused, .. } => {
-            paused.trigger.card = map(paused.trigger.card);
+            relabel_source(&mut paused.source, map);
             for queued in &mut paused.queue {
                 queued.card = map(queued.card);
             }
@@ -527,6 +536,13 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
             }
             for bound in &mut paused.bound {
                 bound.card = map(bound.card);
+            }
+            // The lists that wait for the paused one (ADR-0090).
+            for frame in &mut paused.outer {
+                relabel_source(&mut frame.source, map);
+                for bound in &mut frame.bound {
+                    bound.card = map(bound.card);
+                }
             }
         }
         Event::DecisionAnswered {

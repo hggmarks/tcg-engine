@@ -592,7 +592,7 @@ fn relabelled_events_digest(ruleset: &DeclarativeRuleset, game: &SelfPlayGame, s
                 .iter()
                 .chain(relabelled.events.traces.iter().flatten());
             for event in all {
-                digest = digest_of(digest, &format!("{event:?}\n"));
+                digest = digest_of(digest, &former_pause(format!("{event:?}\n")));
             }
             digest = digest_of(digest, &format!("{:?}\n", relabelled.action));
         }
@@ -606,6 +606,21 @@ fn without_lasting_effects(debug: String) -> String {
     debug.replace(", lasting_effects: [] }", " }")
 }
 
+/// `line`, a `Debug` line, with a pause of a Triggered Card Effect written as the struct it was
+/// before ADR-0090, `trigger: QueuedTrigger { .. }` and no `outer`, so that the Golden Snapshots,
+/// pins and digests of the frozen rulesets stay byte for byte (the `Debug`-line convention of
+/// ADR-0017 and ADR-0033). A pause of an action or of a Named Card Effect is left as it is.
+fn former_pause(line: String) -> String {
+    const NOW: &str = "source: Trigger(QueuedTrigger {";
+    let Some((before, from)) = line.split_once(NOW) else {
+        return line;
+    };
+    let (trigger, after) = from.split_once("})").expect("the trigger closes");
+    // A state holds one Pending Decision, and no pause is carried inside another.
+    let after = after.replacen(", outer: [] }", " }", 1);
+    format!("{before}trigger: QueuedTrigger {{{trigger}}}{after}")
+}
+
 /// The digest of the Relabelled Games that the harness hands the leak check: the GameState of each
 /// and the Observed Step that is compared.
 fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], seed: Seed) -> u64 {
@@ -613,11 +628,11 @@ fn relabelled_states_digest(ruleset: &DeclarativeRuleset, decks: &[DeckList], se
     let hidden_cards = |_: &ObservedStep, replayed: &ReplayedStep| {
         let state = digest_of(
             digest.get(),
-            &without_lasting_effects(format!("{:?}\n", replayed.state)),
+            &without_lasting_effects(former_pause(format!("{:?}\n", replayed.state))),
         );
         digest.set(digest_of(
             state,
-            &without_lasting_effects(format!("{:?}\n", replayed.step)),
+            &without_lasting_effects(former_pause(format!("{:?}\n", replayed.step))),
         ));
         Vec::new()
     };

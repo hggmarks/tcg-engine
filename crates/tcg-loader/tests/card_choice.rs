@@ -17,8 +17,8 @@ use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, Argument, BoundName, Branch, BranchKind, CardInstanceId, DecisionKind,
-    DeclarativeRuleset, EffectPath, Event, GameRecord, GameState, PausedResolution, QueuedTrigger,
-    Rejection,
+    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, PausedResolution,
+    QueuedTrigger, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -450,15 +450,16 @@ fn paused(
     bound: Vec<BoundName>,
 ) -> PausedResolution {
     PausedResolution {
-        trigger: QueuedTrigger {
+        source: EffectSource::Trigger(QueuedTrigger {
             card: trigger.0,
             effect: trigger.1,
-        },
+        }),
         at,
         queue,
         unscanned,
         resolutions,
         bound,
+        outer: Vec::new(),
     }
 }
 

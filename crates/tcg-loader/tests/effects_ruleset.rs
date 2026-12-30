@@ -14,7 +14,9 @@ mod liveness;
 use tcg_engine::card_catalog::{
     CardEffectDraft, CatalogError, CatalogErrorKind, ModifyDraft, ScopeDraft, TriggerMatcherDraft,
 };
-use tcg_engine::declarative::{DecisionKind, DeclarativeRuleset, Event};
+use tcg_engine::declarative::{
+    DecisionKind, DeclarativeRuleset, EffectSource, Event, PausedResolution, QueuedTrigger,
+};
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -160,6 +162,17 @@ fn sage_syntax_path() -> DefinitionPath {
 }
 
 // ---- the Effects Ruleset
+
+/// The trigger a pause is in: the Effects Ruleset pauses in Triggered Card Effects only.
+fn trigger_of(paused: &PausedResolution) -> QueuedTrigger {
+    let EffectSource::Trigger(trigger) = paused.source else {
+        panic!(
+            "a pause of a Triggered Card Effect, got {:?}",
+            paused.source
+        );
+    };
+    trigger
+}
 
 #[test]
 fn effects_ruleset_loads_and_creates_a_game() {
@@ -490,6 +503,7 @@ fn card_effect_envelope_loads_into_the_draft() {
                 modify: None,
                 scope: None,
                 activated: None,
+                named: None,
             },
             CardEffectDraft {
                 on: Some(TriggerMatcherDraft::TurnStart),
@@ -503,6 +517,7 @@ fn card_effect_envelope_loads_into_the_draft() {
                 modify: None,
                 scope: None,
                 activated: None,
+                named: None,
             },
             CardEffectDraft {
                 on: None,
@@ -515,6 +530,7 @@ fn card_effect_envelope_loads_into_the_draft() {
                 }),
                 scope: None,
                 activated: None,
+                named: None,
             },
         ]
     );
@@ -796,7 +812,7 @@ fn the_pausing_golden_game_matches_its_snapshot() {
             } => {
                 let controller = played
                     .final_state
-                    .card(paused.trigger.card)
+                    .card(trigger_of(paused).card)
                     .expect("the carrying card exists")
                     .owner();
                 Some((*decider, *kind, controller))

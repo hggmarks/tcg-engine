@@ -30,10 +30,12 @@ pub struct CardDraft {
 }
 
 /// An unvalidated Card Effect: one element of a card's `effects` list. The keys of both shapes are
-/// optional here; validation decides which shape the element is and rejects a mix (ADR-0022).
+/// optional here; validation decides which shape the element is and rejects a mix (ADR-0022,
+/// ADR-0090).
 ///
 /// A triggered Card Effect uses `on`, `condition` (`if`) and `body` (`do`); a continuous one uses
-/// `while_condition` (`while`) and `modify`; an activated one uses `activated` (ADR-0038).
+/// `while_condition` (`while`) and `modify`; an activated one uses `activated` (ADR-0038); a named
+/// one uses `named` (ADR-0090).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CardEffectDraft {
     pub on: Option<TriggerMatcherDraft>,
@@ -43,6 +45,15 @@ pub struct CardEffectDraft {
     pub modify: Option<ModifyDraft>,
     pub scope: Option<ScopeDraft>,
     pub activated: Option<ActivatedDraft>,
+    pub named: Option<NamedDraft>,
+}
+
+/// An unvalidated `named: { name, do }` (ADR-0090). `body` is `None` when the `do` key is missing,
+/// as for an activated effect.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NamedDraft {
+    pub name: String,
+    pub body: Option<Vec<EffectDraft>>,
 }
 
 /// An unvalidated `activated: { if?, params?, cost, do }`. `cost` and `params` default to none;

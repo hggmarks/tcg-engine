@@ -13,19 +13,19 @@ use super::draft::{
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
     check_amount, check_condition, check_draw_count, check_duration, check_literal_amount,
-    check_prohibition, check_setup_count, check_tap_count, check_two_players, fail,
-    find_player_state, params_read, reads_player_state, validate_card_ref, validate_target, Refs,
-    Scope, ScopedParam, PLAYER,
+    check_named_effect, check_prohibition, check_setup_count, check_tap_count, check_two_players,
+    fail, find_player_state, params_read, reads_player_state, validate_card_ref, validate_target,
+    Refs, Scope, ScopedParam, PLAYER,
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost,
     Decider, DeckInput, DeckInputId, DurationId, Effect, EffectPlayer, EndLasting, Expression,
     Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema,
-    LastingChange, Loser, Meta, Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase,
-    PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector, PlayerStateId,
-    PlayerStateSchema, Position, ProhibitionId, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupCount, SetupStep, StateName, TurnStructure, Visibility, WinCondition, WinConditionId,
-    WinConditionWhen, Window, WindowId, Zone, ZoneId,
+    LastingChange, Loser, Meta, NamedEffectId, Param, ParamAlternative, ParamName, ParamOwner,
+    Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector,
+    PlayerStateId, PlayerStateSchema, Position, ProhibitionId, RulesetDefinition, RulesetId,
+    RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure, Visibility, WinCondition,
+    WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -82,6 +82,7 @@ struct Universe<'a> {
     player_state: &'a [PlayerStateSchema],
     durations: &'a [DurationId],
     prohibitions: &'a [ProhibitionId],
+    named_effects: &'a [NamedEffectId],
     players: u32,
     scope: Scope,
 }
@@ -100,6 +101,7 @@ impl<'a> Universe<'a> {
             player_state: self.player_state,
             durations: self.durations,
             prohibitions: self.prohibitions,
+            named_effects: self.named_effects,
             players: self.players,
             scope: self.scope,
             params,
@@ -193,6 +195,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         effects,
         durations,
         prohibitions,
+        named_effects,
     } = draft;
 
     if !is_valid_id(&meta.id) {
@@ -254,6 +257,10 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         .into_iter()
         .map(ProhibitionId::new)
         .collect::<Vec<_>>();
+    let valid_named_effects = validate_id_list(&named_effects, "named_effects")?
+        .into_iter()
+        .map(NamedEffectId::new)
+        .collect::<Vec<_>>();
 
     let inputs_path = DefinitionPath::root().key("inputs");
     let mut seen = Seen::new(inputs_path.clone());
@@ -288,6 +295,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             card_types: &valid_card_types,
             durations: &valid_durations,
             prohibitions: &valid_prohibitions,
+            named_effects: &valid_named_effects,
             player_state: &valid_player_state,
             players: players.get(),
             scope: Scope::Action,
@@ -355,6 +363,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
                 card_types: &valid_card_types,
                 durations: &valid_durations,
                 prohibitions: &valid_prohibitions,
+                named_effects: &valid_named_effects,
                 player_state: &valid_player_state,
                 players: players.get(),
                 scope: Scope::WinCondition,
@@ -437,6 +446,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         effects_active_zones,
         durations: valid_durations,
         prohibitions: valid_prohibitions,
+        named_effects: valid_named_effects,
     })
 }
 
@@ -581,7 +591,7 @@ fn validate_action(
         params.push(param);
     }
 
-    let refs = universe.refs(scope, ReferenceTarget::Param, false, false);
+    let mut refs = universe.refs(scope, ReferenceTarget::Param, false, false);
 
     let cost_path = at.clone().key("cost");
     let mut costs = Vec::with_capacity(action.cost.len());
@@ -589,8 +599,11 @@ fn validate_action(
         costs.push(validate_cost(cost, &refs, cost_path.clone().index(index))?);
     }
 
+    // The `effects` of an action may pause for a Choice, unlike its cost (ADR-0090).
+    refs.choices = true;
     let effects_path = at.clone().key("effects");
     let effects = validate_effects(&action.effects, &refs, effects_path.clone())?;
+    check_opponent_deciders(&effects, &effects_path, universe.players)?;
     // After all the effects were checked, as for a Card Effect (ADR-0022).
     check_phase_leaving_placement(&effects, &effects_path)?;
 
@@ -632,14 +645,27 @@ fn check_phase_leaving_placement(
                 forbid_phase_leaving_in_if(then, &at.clone().key("then"))?;
                 forbid_phase_leaving_in_if(otherwise, &at.key("else"))?;
             }
+            Effect::ChooseOne { options, .. } => forbid_phase_leaving_in_options(options, &at)?,
             _ => {}
         }
     }
     Ok(())
 }
 
-/// Rejects an `end_turn` or an `advance_phase` anywhere in the effects of a branch of an `if`, at
-/// any depth.
+/// The same for the options of an Option Choice of an action (ADR-0090). `at` is the effect.
+fn forbid_phase_leaving_in_options(
+    options: &[Vec<Effect>],
+    at: &DefinitionPath,
+) -> Result<(), DefinitionError> {
+    let lists = at.clone().key("choose_one").key("options");
+    for (position, option) in options.iter().enumerate() {
+        forbid_phase_leaving_in_if(option, &lists.clone().index(position))?;
+    }
+    Ok(())
+}
+
+/// Rejects an `end_turn` or an `advance_phase` anywhere in the effects of a branch of an `if` or of
+/// an option, at any depth.
 fn forbid_phase_leaving_in_if(
     effects: &[Effect],
     list: &DefinitionPath,
@@ -655,6 +681,7 @@ fn forbid_phase_leaving_in_if(
                 forbid_phase_leaving_in_if(then, &at.clone().key("then"))?;
                 forbid_phase_leaving_in_if(otherwise, &at.key("else"))?;
             }
+            Effect::ChooseOne { options, .. } => forbid_phase_leaving_in_options(options, &at)?,
             _ => {}
         }
     }
@@ -701,6 +728,7 @@ impl<'a> SelfScope<'a> {
                 card_types: definition.card_types(),
                 durations: definition.durations(),
                 prohibitions: definition.prohibitions(),
+                named_effects: definition.named_effects(),
                 player_state: definition.player_state(),
                 players: definition.parameters().player_count().get(),
                 scope: Scope::CardEffect,
@@ -833,17 +861,28 @@ impl<'a> SelfScope<'a> {
         at: DefinitionPath,
     ) -> Result<Vec<Effect>, DefinitionError> {
         let checked = validate_effects(effects, &self.refs, at.clone())?;
-        if self.players != 2 {
-            if let Some(decider) = first_opponent_decider(&checked, &at) {
-                return fail(
-                    decider,
-                    DefinitionErrorKind::OpponentDeciderNeedsTwoPlayers {
-                        players: u64::from(self.players),
-                    },
-                );
-            }
-        }
+        check_opponent_deciders(&checked, &at, self.players)?;
         Ok(checked)
+    }
+}
+
+/// `decider: opponent` is defined for exactly 2 Players. `list` is the path of `effects`.
+fn check_opponent_deciders(
+    effects: &[Effect],
+    list: &DefinitionPath,
+    players: u32,
+) -> Result<(), DefinitionError> {
+    if players == 2 {
+        return Ok(());
+    }
+    match first_opponent_decider(effects, list) {
+        Some(decider) => fail(
+            decider,
+            DefinitionErrorKind::OpponentDeciderNeedsTwoPlayers {
+                players: u64::from(players),
+            },
+        ),
+        None => Ok(()),
     }
 }
 
@@ -893,7 +932,8 @@ fn first_opponent_decider(effects: &[Effect], list: &DefinitionPath) -> Option<D
             | Effect::AddPlayerState { .. }
             | Effect::Draw { .. }
             | Effect::Lasting { .. }
-            | Effect::EndLasting(_) => {}
+            | Effect::EndLasting(_)
+            | Effect::UseEffect { .. } => {}
         }
     }
     None
@@ -1230,7 +1270,7 @@ fn check_rebinds_outside_phases(
 }
 
 /// The `rebind` effects of the list at `list`, with the path of each effect, looking into the
-/// branches of an `if` (an action has no other nesting).
+/// branches of an `if` and the options of a Choice.
 fn collect_rebinds<'a>(
     effects: &'a [Effect],
     list: &DefinitionPath,
@@ -1245,6 +1285,33 @@ fn collect_rebinds<'a>(
             } => {
                 collect_rebinds(then, &at.clone().key("then"), found);
                 collect_rebinds(otherwise, &at.key("else"), found);
+            }
+            Effect::ChooseOne { options, .. } => {
+                let lists = at.key("choose_one").key("options");
+                for (position, option) in options.iter().enumerate() {
+                    collect_rebinds(option, &lists.clone().index(position), found);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The params of every Card Choice in `effects`, at any depth.
+fn collect_choices<'a>(effects: &'a [Effect], found: &mut Vec<&'a Param>) {
+    for effect in effects {
+        match effect {
+            Effect::ChooseCard { param, .. } => found.push(param),
+            Effect::If {
+                then, otherwise, ..
+            } => {
+                collect_choices(then, found);
+                collect_choices(otherwise, found);
+            }
+            Effect::ChooseOne { options, .. } => {
+                for option in options {
+                    collect_choices(option, found);
+                }
             }
             _ => {}
         }
@@ -1281,18 +1348,21 @@ fn check_rebinds(actions: &[ActionDefinition], windows: &[Window]) -> Result<(),
             if listing.is_empty() || opens {
                 return fail(at, DefinitionErrorKind::RebindOutsideWindowAction);
             }
+            // The card is a param of the action or a name one of its Card Choices binds (ADR-0090).
+            let mut chosen = Vec::new();
+            collect_choices(&action.effects, &mut chosen);
             let card_types: Vec<&CardTypeId> = action
                 .params
                 .iter()
-                .find(|candidate| candidate.name == card.param)
-                .map(|candidate| {
+                .chain(chosen)
+                .filter(|candidate| candidate.name == card.param)
+                .flat_map(|candidate| {
                     candidate
                         .alternatives
                         .iter()
                         .map(|alternative| &alternative.card_type)
-                        .collect()
                 })
-                .unwrap_or_default();
+                .collect();
             for window in listing {
                 for opener_id in &window.opened_by {
                     let Some(opener) = actions.iter().find(|candidate| &candidate.id == opener_id)
@@ -1745,6 +1815,7 @@ fn validate_effect(
                 card_types: refs.card_types,
                 durations: refs.durations,
                 prohibitions: refs.prohibitions,
+                named_effects: refs.named_effects,
                 player_state: refs.player_state,
                 players: refs.players,
                 scope: refs.scope,
@@ -1838,6 +1909,16 @@ fn validate_effect(
                 controller,
                 from_earlier_turns: *from_earlier_turns,
             }))
+        }
+        EffectDraft::UseEffect { card, effect } => {
+            let at = at.key("use_effect");
+            // Only an action uses a Named Card Effect, so no effect uses another (ADR-0090).
+            if refs.scope != Scope::Action || refs.in_on_fizzle {
+                return fail(at, DefinitionErrorKind::UseEffectOutsideAction);
+            }
+            let card = validate_card_ref(card, refs, at.clone().key("card"))?;
+            let effect = check_named_effect(effect, refs.named_effects, at.key("effect"))?;
+            Ok(Effect::UseEffect { card, effect })
         }
     }
 }

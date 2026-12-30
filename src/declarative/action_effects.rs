@@ -3,6 +3,9 @@
 //! Everything here runs on the Execution's clone of the GameState, so an Action that fails half
 //! way changes nothing (ADR-0002). Refs were resolved to a field or an instance state when the
 //! definition was validated; here they only read that value.
+//!
+//! The same code runs the `do` of a Card Effect. A list may stop at a Choice, and a `use_effect`
+//! runs the list of a Named Card Effect in place (ADR-0090).
 
 use super::action::Rejection;
 use super::arguments::{self, BoundCards};
@@ -12,12 +15,13 @@ use super::event::Event;
 use super::execution::Execution;
 use super::expression;
 use super::lasting::{self, ActiveChange, LastingEffect};
-use super::state::{ApplyError, CardInstanceId};
+use super::state::{ApplyError, CardInstanceId, GameState};
 use super::turn_cycle;
+use crate::card_catalog::CardEffect;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
     Amount, Cost, Decider, DurationId, Effect, EffectPlayer, EndLasting, Face, FieldValue,
-    LastingChange, ParamName, PlayerStateId, PlayerTarget, StateName, ZoneId,
+    LastingChange, NamedEffectId, ParamName, PlayerStateId, PlayerTarget, StateName, ZoneId,
 };
 
 /// Pays one cost on behalf of `player`, the acting Player.
@@ -219,13 +223,25 @@ pub(super) enum Flow {
     Skipped,
 }
 
-/// A Choice reached: who is asked, what for, where in the `do` it is, and the names in scope there.
+/// A Choice reached: who is asked, what for, where in the list it is, and the names in scope there.
 #[derive(Debug)]
 pub(super) struct Pause {
     pub(super) decider: PlayerId,
     pub(super) kind: DecisionKind,
+    /// The Choice, or, when `used` is there, the `use_effect` that ran the list holding it.
     pub(super) at: EffectPath,
-    /// The names in scope at the Choice, in binding order, `self` left out.
+    /// The names in scope there, in binding order, `self` left out.
+    pub(super) bound: Vec<BoundName>,
+    /// The Choice inside the Named Card Effect that the `use_effect` at `at` runs.
+    pub(super) used: Option<Box<UsedPause>>,
+}
+
+/// Where the Named Card Effect of a `use_effect` is paused (ADR-0090).
+#[derive(Debug)]
+pub(super) struct UsedPause {
+    pub(super) card: CardInstanceId,
+    pub(super) effect: NamedEffectId,
+    pub(super) at: EffectPath,
     pub(super) bound: Vec<BoundName>,
 }
 
@@ -242,8 +258,8 @@ fn number(index: usize) -> u32 {
     u32::try_from(index).unwrap_or(u32::MAX)
 }
 
-/// Runs one effect of an action. A Choice is never expected there (validation refuses it), so a
-/// pause is an internal inconsistency.
+/// Runs one effect of an activated ability or of an `on_fizzle`. A Choice is never expected there
+/// (validation refuses it), so a pause is an internal inconsistency.
 pub(super) fn run(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
@@ -286,8 +302,7 @@ fn branch_of<'a>(effect: &'a Effect, into: &BranchKind) -> Option<&'a [Effect]> 
     }
 }
 
-/// The Choice at `at` in `body`, the `do` of a Triggered Card Effect; `None` when `at` does not
-/// lead to a Choice.
+/// The Choice at `at` in `body`, a list of effects; `None` when `at` does not lead to a Choice.
 pub(super) fn choice_at<'a>(body: &'a [Effect], at: &EffectPath) -> Option<&'a Effect> {
     let mut list = body;
     for branch in &at.branches {
@@ -312,8 +327,7 @@ fn level_scope(
     for effect in list.iter().take(upto) {
         if let Effect::ChooseCard { param, .. } = effect {
             let Some(bound) = names.iter().find(|bound| &bound.name == param.name()) else {
-                let card = outer.card(&ParamName::new("self"))?;
-                return Err(Rejection::CardDataMismatch { card });
+                return Err(mismatch(outer));
             };
             scope = scope.with(bound.name.clone(), bound.card);
         }
@@ -321,27 +335,45 @@ fn level_scope(
     Ok(scope)
 }
 
-/// Resumes a paused `do` after its Choice at `at` was answered with `answer`: an option runs and a
-/// card is bound, then the rest of each enclosing list goes on, innermost first. No `if` on the
-/// path is read again: the path says which branch the pause was in. It may pause again, at a path
-/// of its own, or end the `do` early at a Card Choice with no Candidate.
+/// An inconsistency of a pause: named by the card of `self` when the list has one, as an action's
+/// `effects` have none (ADR-0090).
+pub(super) fn mismatch(bound: &BoundCards) -> Rejection {
+    match bound.card(&ParamName::new("self")) {
+        Ok(card) => Rejection::CardDataMismatch { card },
+        Err(_) => Rejection::PausedEffectMismatch,
+    }
+}
+
+/// What a paused list goes on from.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum From {
+    /// The Choice it is paused at was answered with this.
+    Answered(Answer),
+    /// The Named Card Effect of the `use_effect` it waits at ended.
+    Returned,
+}
+
+/// Goes on with a paused list from the effect at `at`: after an Answer, an option runs and a card
+/// is bound; after a `use_effect`, nothing more. Then the rest of each enclosing list goes on,
+/// innermost first. No `if` on the path is read again: the path says which branch the pause was in.
+/// It may pause again, at a path of its own, or end early at a Card Choice with no Candidate.
 ///
-/// `bound` holds `self`; `names` are those the Paused Resolution kept. The scope of each list is
-/// rebuilt from the Card Choices before the path in it, so the names bound inside a branch never
-/// reach the list that follows it (ADR-0034).
+/// `bound` holds `self` or the params of the action; `names` are those the pause kept. The scope of
+/// each list is rebuilt from the Card Choices before the path in it, so the names bound inside a
+/// branch never reach the list that follows it (ADR-0034).
 pub(super) fn resume(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
     bound: &BoundCards,
     body: &[Effect],
     at: &EffectPath,
-    answer: Answer,
+    from: From,
     names: &[BoundName],
 ) -> Result<Flow, Rejection> {
     let resumption = Resumption {
         ruleset,
         names,
-        answer,
+        from,
         choice: at.choice,
     };
     resumption.resume_in(execution, bound, body, &at.branches)
@@ -351,7 +383,7 @@ pub(super) fn resume(
 struct Resumption<'a> {
     ruleset: &'a DeclarativeRuleset,
     names: &'a [BoundName],
-    answer: Answer,
+    from: From,
     choice: u32,
 }
 
@@ -363,18 +395,19 @@ impl Resumption<'_> {
         list: &[Effect],
         branches: &[Branch],
     ) -> Result<Flow, Rejection> {
-        let card = outer.card(&ParamName::new("self"))?;
-        let mismatch = || Rejection::CardDataMismatch { card };
-        let position = |index: u32| usize::try_from(index).map_err(|_| mismatch());
+        let position = |index: u32| usize::try_from(index).map_err(|_| mismatch(outer));
         match branches.split_first() {
             None => {
                 let choice = position(self.choice)?;
                 let scope = level_scope(outer, list, choice, self.names)?;
                 let after = choice.saturating_add(1);
-                match (list.get(choice), self.answer) {
-                    (Some(effect @ Effect::ChooseOne { .. }), Answer::Option(option)) => {
+                match (list.get(choice), self.from) {
+                    (
+                        Some(effect @ Effect::ChooseOne { .. }),
+                        From::Answered(Answer::Option(option)),
+                    ) => {
                         let Some(chosen) = branch_of(effect, &BranchKind::Option(option)) else {
-                            return Err(mismatch());
+                            return Err(mismatch(outer));
                         };
                         match run_from(self.ruleset, execution, &scope, chosen, 0)? {
                             Flow::Done => {}
@@ -389,11 +422,17 @@ impl Resumption<'_> {
                         }
                         run_from(self.ruleset, execution, &scope, list, after)
                     }
-                    (Some(Effect::ChooseCard { param, .. }), Answer::Card(picked)) => {
+                    (
+                        Some(Effect::ChooseCard { param, .. }),
+                        From::Answered(Answer::Card(picked)),
+                    ) => {
                         let scope = scope.with(param.name().clone(), picked);
                         run_from(self.ruleset, execution, &scope, list, after)
                     }
-                    _ => Err(mismatch()),
+                    (Some(Effect::UseEffect { .. }), From::Returned) => {
+                        run_from(self.ruleset, execution, &scope, list, after)
+                    }
+                    _ => Err(mismatch(outer)),
                 }
             }
             Some((branch, rest)) => {
@@ -403,7 +442,7 @@ impl Resumption<'_> {
                     .get(at)
                     .and_then(|effect| branch_of(effect, &branch.into))
                 else {
-                    return Err(mismatch());
+                    return Err(mismatch(outer));
                 };
                 match self.resume_in(execution, &level, inner, rest)? {
                     Flow::Done => {}
@@ -415,6 +454,59 @@ impl Resumption<'_> {
                 run_from(self.ruleset, execution, &level, list, at.saturating_add(1))
             }
         }
+    }
+}
+
+/// The `do` of the Named Card Effect `effect` of `card`; `None` when the card has none.
+pub(super) fn named_body<'a>(
+    ruleset: &'a DeclarativeRuleset,
+    state: &GameState,
+    card: CardInstanceId,
+    effect: &NamedEffectId,
+) -> Result<Option<&'a [Effect]>, Rejection> {
+    let definition = state
+        .card(card)
+        .and_then(|instance| ruleset.catalog().card(instance.definition()))
+        .ok_or(Rejection::CardDataMismatch { card })?;
+    Ok(definition.effects().iter().find_map(|held| match held {
+        CardEffect::Named(named) if named.name() == effect => Some(named.body()),
+        _ => None,
+    }))
+}
+
+/// Use Effect (ADR-0090): the `do` of the Named Card Effect `effect` of `card` runs here, with
+/// `self` bound to the card and no acting Player, so no name of the list around it is in its scope
+/// and it adds none. A card without it does nothing. A Card Choice with no Candidate ends that `do`
+/// alone.
+fn use_effect(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    card: CardInstanceId,
+    effect: &NamedEffectId,
+    index: usize,
+    bound: &BoundCards,
+) -> Result<Flow, Rejection> {
+    let Some(body) = named_body(ruleset, &execution.state, card, effect)? else {
+        return Ok(Flow::Done);
+    };
+    let own = BoundCards::of(ParamName::new("self"), card);
+    match run_from(ruleset, execution, &own, body, 0)? {
+        Flow::Done | Flow::Skipped => Ok(Flow::Done),
+        Flow::Paused(inner) => Ok(Flow::Paused(Pause {
+            decider: inner.decider,
+            kind: inner.kind,
+            at: EffectPath {
+                branches: Vec::new(),
+                choice: number(index),
+            },
+            bound: bound.names(),
+            used: Some(Box::new(UsedPause {
+                card,
+                effect: effect.clone(),
+                at: inner.at,
+                bound: inner.bound,
+            })),
+        })),
     }
 }
 
@@ -559,11 +651,12 @@ fn run_at(
                 choice: number(index),
             },
             bound: bound.names(),
+            used: None,
         })),
         Effect::ChooseCard { decider, param } => {
             // The Candidates are those of an action param for the controller, on the GameState of
-            // this moment, with `self` and the earlier names readable (ADR-0034).
-            let controller = owner_of_self(execution, bound)?;
+            // this moment, with the params or `self` and the earlier names readable (ADR-0034).
+            let controller = controller_of(&execution.state, bound)?;
             let candidates =
                 arguments::candidates(ruleset, &execution.state, controller, bound, param);
             if candidates.is_empty() {
@@ -577,7 +670,12 @@ fn run_at(
                     choice: number(index),
                 },
                 bound: bound.names(),
+                used: None,
             }))
+        }
+        Effect::UseEffect { card, effect } => {
+            let card = bound.card(card.param())?;
+            use_effect(ruleset, execution, card, effect, index, bound)
         }
     }
 }
@@ -600,8 +698,7 @@ fn effect_player(
 }
 
 /// Begins a Lasting Effect on `card` (ADR-0086). The amount of a `modify` is evaluated now and
-/// stored; an amount of 0 begins nothing. The controller is the acting Player of an action, or the
-/// owner of `self` in a Card Effect.
+/// stored; an amount of 0 begins nothing. The controller is that of the list (`controller_of`).
 fn begin_lasting(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
@@ -625,10 +722,7 @@ fn begin_lasting(
             prohibition: prohibition.clone(),
         },
     };
-    let controller = match bound.acting() {
-        Some(player) => player,
-        None => owner_of_self(execution, bound)?,
-    };
+    let controller = controller_of(&execution.state, bound)?;
     let turn = execution
         .state
         .turn_number()
@@ -661,31 +755,24 @@ fn end_lasting(
     .map_err(Rejection::EventRejected)
 }
 
-/// The Player a Choice asks: the owner of `self` for `controller`, the other Player for `opponent`.
+/// The Player a Choice asks: the controller of the list for `controller`, the other Player for
+/// `opponent`.
 fn decider_player(
     execution: &Execution,
     bound: &BoundCards,
     decider: Decider,
 ) -> Result<PlayerId, Rejection> {
-    let owner = owner_of_self(execution, bound)?;
+    let controller = controller_of(&execution.state, bound)?;
     match decider {
-        Decider::Controller => Ok(owner),
-        Decider::Opponent => {
-            let other = execution
-                .state
-                .player_order()
-                .players()
-                .iter()
-                .copied()
-                .find(|&other| other != owner);
-            match other {
-                Some(other) => Ok(other),
-                None => {
-                    let card = bound.card(&ParamName::new("self"))?;
-                    Err(Rejection::CardDataMismatch { card })
-                }
-            }
-        }
+        Decider::Controller => Ok(controller),
+        Decider::Opponent => execution
+            .state
+            .player_order()
+            .players()
+            .iter()
+            .copied()
+            .find(|&other| other != controller)
+            .ok_or_else(|| mismatch(bound)),
     }
 }
 
@@ -694,10 +781,14 @@ fn done(_: ()) -> Flow {
     Flow::Done
 }
 
-/// The owner of `self`, the carrying card: the controller.
-fn owner_of_self(execution: &Execution, bound: &BoundCards) -> Result<PlayerId, Rejection> {
+/// The controller of a list of effects: the acting Player of an action, the owner of `self` in a
+/// Card Effect.
+pub(super) fn controller_of(state: &GameState, bound: &BoundCards) -> Result<PlayerId, Rejection> {
+    if let Some(player) = bound.acting() {
+        return Ok(player);
+    }
     let card = bound.card(&ParamName::new("self"))?;
-    let Some(instance) = execution.state.card(card) else {
+    let Some(instance) = state.card(card) else {
         return Err(Rejection::CardDataMismatch { card });
     };
     Ok(instance.owner())

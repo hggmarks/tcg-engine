@@ -76,6 +76,7 @@ pub fn small_draft() -> RulesetDraft {
     RulesetDraft {
         durations: Vec::new(),
         prohibitions: Vec::new(),
+        named_effects: Vec::new(),
         meta: MetaDraft {
             id: "small".to_string(),
             version: 1,

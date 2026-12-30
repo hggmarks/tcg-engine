@@ -82,6 +82,7 @@ impl fmt::Display for DeckErrorKind {
                     ReferenceTarget::PlayerState => "player state",
                     ReferenceTarget::Duration => "duration",
                     ReferenceTarget::Prohibition => "prohibition",
+                    ReferenceTarget::NamedEffect => "named effect",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }

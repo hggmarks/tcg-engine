@@ -429,6 +429,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
                 CardEffect::Triggered(_) => "triggered",
                 CardEffect::Continuous(_) => "continuous",
                 CardEffect::Activated(_) => "activated",
+                CardEffect::Named(_) => "named",
             });
             (card.id().as_str(), shapes.collect())
         })

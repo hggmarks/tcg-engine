@@ -7,7 +7,7 @@ use serde::de::{self, Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde::Deserialize;
 use tcg_engine::card_catalog::{
     ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, CatalogMetaDraft, ModifyDraft,
-    ScopeDraft, TriggerMatcherDraft,
+    NamedDraft, ScopeDraft, TriggerMatcherDraft,
 };
 use tcg_engine::content_hash::ContentHash;
 use tcg_engine::ruleset_definition::FieldValue;
@@ -70,8 +70,8 @@ impl<'de> Deserialize<'de> for FieldsDto {
 }
 
 /// A Card Effect, one element of `effects`: the keys of the triggered shape (`on`, `if`, `do`), of
-/// the continuous shape (`while`, `modify`, `scope`) and of the activated shape (`activated`), all
-/// optional. Which shape it is, and
+/// the continuous shape (`while`, `modify`, `scope`), of the activated shape (`activated`) and of
+/// the named shape (`named`), all optional. Which shape it is, and
 /// whether the keys mix, is the engine's to decide; only an unknown key is a syntax error. A key
 /// that is present must have a value, so `on:` with nothing after it is an error, not an absent
 /// key.
@@ -92,6 +92,18 @@ struct CardEffectDto {
     scope: Option<ScopeDto>,
     #[serde(default, deserialize_with = "some")]
     activated: Option<ActivatedDto>,
+    #[serde(default, deserialize_with = "some")]
+    named: Option<NamedDto>,
+}
+
+/// `named: { name, do }` (ADR-0090): a missing `do` is the engine's error, as for a triggered
+/// effect.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamedDto {
+    name: String,
+    #[serde(default, rename = "do", deserialize_with = "some")]
+    body: Option<Vec<EffectDto>>,
 }
 
 /// `activated: { if?, params?, cost?, do }`: a condition, params that bind from the item below, the
@@ -241,6 +253,10 @@ impl CardEffectDto {
                 params: activated.params.into_iter().map(|param| param.0).collect(),
                 cost: CostDto::into_drafts(activated.cost),
                 body: activated.body.map(EffectDto::into_drafts),
+            }),
+            named: self.named.map(|named| NamedDraft {
+                name: named.name,
+                body: named.body.map(EffectDto::into_drafts),
             }),
         }
     }

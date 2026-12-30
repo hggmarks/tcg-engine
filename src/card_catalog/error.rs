@@ -4,8 +4,8 @@ use std::fmt;
 
 use crate::definition_path::DefinitionPath;
 use crate::ruleset_definition::{
-    DefinitionErrorKind, FieldName, FieldType, ParamName, ReferenceTarget, RulesetId,
-    RulesetVersion,
+    DefinitionErrorKind, FieldName, FieldType, NamedEffectId, ParamName, ReferenceTarget,
+    RulesetId, RulesetVersion,
 };
 
 /// The first error found in a draft, and where.
@@ -48,15 +48,18 @@ pub enum CatalogErrorKind {
     /// `cards[goblin].effects`: the card type is declared with `effects: false`.
     EffectsNotAllowed,
     /// `cards[goblin].effects[0]`: the element has keys of two shapes (`on` or `if` or `do`; `while`
-    /// or `modify` or `scope`; `activated`).
+    /// or `modify` or `scope`; `activated`; `named`).
     MixedCardEffectShapes,
-    /// `cards[goblin].effects[0]`: the element has none of `on`, `while` and `activated`.
+    /// `cards[goblin].effects[0]`: the element has none of `on`, `while`, `activated` and `named`.
     MissingCardEffectShape,
     /// `cards[goblin].effects[0].do`: a triggered Card Effect without `do`; or
-    /// `cards[goblin].effects[0].activated.do`, an activated one.
+    /// `cards[goblin].effects[0].activated.do`, an activated one, or `.named.do`, a named one.
     MissingDo,
-    /// `cards[goblin].effects[0].do` (or `.activated.do`): the list is empty.
+    /// `cards[goblin].effects[0].do` (or `.activated.do`, `.named.do`): the list is empty.
     EmptyDo,
+    /// `cards[goblin].effects[1].named.name`: an earlier effect of the card has the same name
+    /// (ADR-0090).
+    DuplicateNamedEffect { name: NamedEffectId },
     /// `cards[goblin].effects[0].modify`: a continuous Card Effect without `modify`.
     MissingModify,
     /// `cards[goblin].effects[0].on.pushed.param` (ADR-0075): the action the matcher names has no
@@ -121,6 +124,7 @@ impl fmt::Display for CatalogErrorKind {
                     ReferenceTarget::PlayerState => "player state",
                     ReferenceTarget::Duration => "duration",
                     ReferenceTarget::Prohibition => "prohibition",
+                    ReferenceTarget::NamedEffect => "named effect",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -141,12 +145,17 @@ impl fmt::Display for CatalogErrorKind {
             }
             Self::MixedCardEffectShapes => write!(
                 f,
-                "a Card Effect is triggered (`on`, `if`, `do`), continuous (`while`, `modify`) or activated (`activated`), not a mix"
+                "a Card Effect is triggered (`on`, `if`, `do`), continuous (`while`, `modify`), activated (`activated`) or named (`named`), not a mix"
             ),
             Self::MissingCardEffectShape => {
-                write!(f, "a Card Effect needs an `on`, a `while` or an `activated`")
+                write!(f, "a Card Effect needs an `on`, a `while`, an `activated` or a `named`")
             }
-            Self::MissingDo => write!(f, "a triggered or activated Card Effect needs a `do`"),
+            Self::MissingDo => write!(f, "a triggered, activated or named Card Effect needs a `do`"),
+            Self::DuplicateNamedEffect { name } => write!(
+                f,
+                "the card has two named effects `{}`",
+                name.as_str()
+            ),
             Self::EmptyDo => write!(f, "`do` must list at least one effect"),
             Self::MissingModify => write!(f, "a continuous Card Effect needs a `modify`"),
             Self::UnknownTriggerMatcher { matcher } => write!(

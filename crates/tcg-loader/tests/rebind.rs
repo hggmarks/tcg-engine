@@ -605,3 +605,35 @@ fn a_rebind_without_a_stack_item_a_bound_param_or_the_card_in_the_zone_is_an_err
     );
     assert_eq!(moved_away, before);
 }
+
+#[test]
+fn a_rebind_to_a_chosen_card_is_checked_against_the_openers_param() {
+    // `block` asks for a Character in its effects (ADR-0090) and rebinds `target` to it, while
+    // `lunge` binds a `target` that is a Leader only.
+    let yaml = with_second_opener(
+        "      - { name: target, zone: leader_area, card_type: leader, owner: opponent }\n",
+    );
+    let yaml = edit(
+        &yaml,
+        BLOCK_REBIND,
+        "{ choose_card: { name: chosen, decider: controller, zone: character_area, card_type: character } }, { rebind: { param: target, card: { ref: chosen } } }",
+    );
+    let error = definition_error(&yaml);
+    assert_eq!(
+        error,
+        DefinitionError {
+            path: path()
+                .key("actions")
+                .id("block")
+                .key("effects")
+                .index(1)
+                .key("rebind")
+                .key("card"),
+            kind: DefinitionErrorKind::RebindCardTypeMismatch {
+                card_type: "character".to_string(),
+                param: "target".to_string(),
+                action: "lunge".to_string(),
+            },
+        }
+    );
+}
