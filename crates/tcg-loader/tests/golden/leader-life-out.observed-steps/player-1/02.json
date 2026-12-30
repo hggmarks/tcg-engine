@@ -77,6 +77,11 @@
       "phase": "refresh"
     },
     {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "turn_start"
+    },
+    {
       "kind": "phase_began",
       "phase": "draw"
     },
@@ -104,6 +109,11 @@
     {
       "kind": "phase_began",
       "phase": "main"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "main_start"
     }
   ],
   "taken": {

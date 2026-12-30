@@ -23,10 +23,13 @@
 
 #[path = "common/leader_scene.rs"]
 mod leader_scene;
+#[path = "common/leader_uses.rs"]
+mod leader_uses;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, counted, declared, initial_states, moved, p, play, set, zone, Game};
+use leader_scene::{counted, declared, moved, p, set, zone, Game};
+use leader_uses::{activate, play};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -37,16 +40,16 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DurationId, Effect, FieldName, FieldValue, ParamName, PlayerStateId,
-    ProhibitionId, ZoneId,
+    ActionId, CardTypeId, DurationId, Effect, FieldName, FieldValue, MomentId, ParamName,
+    PlayerStateId, ProhibitionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 // ---- helpers
 
@@ -94,6 +97,22 @@ fn counter_event(seat: u32, card: CardInstanceId) -> Action {
 /// `seat` counters with the Character `card`, which helps the Leader or Character `helped`.
 fn counter(seat: u32, card: CardInstanceId, helped: CardInstanceId) -> Action {
     declared(seat, "counter", &[card, helped])
+}
+
+/// The Event of the use of an Event card by `seat`'s Player (ADR-0096).
+fn event_card_used(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("event_card_used"),
+    }
+}
+
+/// The Event of the `battle_end` Moment of an attack of `seat`'s Player (ADR-0096).
+fn battle_end_reached(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("battle_end"),
+    }
 }
 
 fn attack(seat: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -388,6 +407,7 @@ fn a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves() {
         [
             set(don[0], "tapped", true),
             moved(ledger, 0, "hand", "trash"),
+            event_card_used(0),
             moved(first, 0, "deck", "hand"),
             moved(second, 0, "deck", "hand"),
         ]
@@ -453,6 +473,7 @@ fn ember_volley_kos_the_chosen_character() {
             set(don[1], "tapped", true),
             set(don[2], "tapped", true),
             moved(volley, 0, "hand", "trash"),
+            event_card_used(0),
         ],
     );
     assert_eq!(game.zone(0, "trash"), [volley]);
@@ -508,6 +529,7 @@ fn ember_volley_does_not_ko_a_character_that_cannot_be_koed() {
             set(don[1], "tapped", true),
             set(don[2], "tapped", true),
             moved(volley, 0, "hand", "trash"),
+            event_card_used(0),
         ],
     );
     assert_eq!(game.legal(), answers(0, &[newt]));
@@ -539,6 +561,7 @@ fn an_event_card_with_no_candidate_is_paid_for_and_does_nothing() {
             set(don[1], "tapped", true),
             set(don[2], "tapped", true),
             moved(volley, 0, "hand", "trash"),
+            event_card_used(0),
         ]
     );
     assert!(game.state.pending_decision().is_none());
@@ -575,6 +598,7 @@ fn a_counter_event_card_raises_the_power_for_that_battle_only() {
         &[
             set(don[0], "tapped", true),
             moved(hymn, 1, "hand", "trash"),
+            event_card_used(1),
             battle(0, "block_step_over", true),
             pushed(event_item(1, hymn)),
         ],
@@ -595,6 +619,7 @@ fn a_counter_event_card_raises_the_power_for_that_battle_only() {
         game.act(pass(1)),
         [
             resolved(attack_item(0, crane, leader, "leader_area")),
+            battle_end_reached(0),
             ended(&effect),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
@@ -613,6 +638,7 @@ fn a_counter_event_card_raises_the_power_for_that_battle_only() {
             moved(life[life.len() - 1], 1, "life_area", "damage_area"),
             answered(1, leader),
             moved(life[life.len() - 1], 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle(0, "attacking", false),
         ]
     );
@@ -683,6 +709,7 @@ fn counter_event_cards_and_character_counters_mix_in_any_order() {
     ] {
         let (game, events, effects) = play(&steps);
         let mut expected = vec![resolved(attack_item(0, maw, target, "character_area"))];
+        expected.push(battle_end_reached(0));
         expected.extend(effects.iter().map(ended));
         expected.extend([
             battle(0, "block_step_over", false),
@@ -729,6 +756,7 @@ fn a_counter_event_card_follows_a_block_and_ends_the_block_step() {
         &[
             set(don[0], "tapped", true),
             moved(hymn, 1, "hand", "trash"),
+            event_card_used(1),
             pushed(event_item(1, hymn)),
         ],
     );
@@ -743,6 +771,7 @@ fn a_counter_event_card_follows_a_block_and_ends_the_block_step() {
         game.act(pass(1)),
         [
             resolved(attack_item(0, crane, golem, "character_area")),
+            battle_end_reached(0),
             ended(&effect),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
@@ -1012,6 +1041,7 @@ fn the_battle_ends_with_no_comparison_when_the_attacker_leaves() {
             set(don[0], "tapped", true),
             set(don[1], "tapped", true),
             moved(wave, 1, "hand", "trash"),
+            event_card_used(1),
             pushed(event_item(1, wave)),
         ],
     );
@@ -1041,6 +1071,7 @@ fn the_battle_ends_with_no_comparison_when_the_attacker_leaves() {
         game.act(pass(1)),
         [
             fizzled(attacked),
+            battle_end_reached(0),
             ended(&attackers),
             ended(&counters),
             battle(0, "block_step_over", false),
@@ -1078,6 +1109,7 @@ fn an_attack_goes_on_when_undertow_returns_a_character_outside_the_battle() {
             set(don[0], "tapped", true),
             set(don[1], "tapped", true),
             moved(wave, 1, "hand", "trash"),
+            event_card_used(1),
             battle(0, "block_step_over", true),
             pushed(event_item(1, wave)),
         ],
@@ -1100,6 +1132,7 @@ fn an_attack_goes_on_when_undertow_returns_a_character_outside_the_battle() {
             moved(life[life.len() - 1], 1, "life_area", "damage_area"),
             answered(1, leader),
             moved(life[life.len() - 1], 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
         ]
@@ -1128,6 +1161,7 @@ fn the_battle_ends_with_no_comparison_when_the_target_leaves() {
         &[
             set(don[0], "tapped", true),
             moved(act, 1, "hand", "trash"),
+            event_card_used(1),
             battle(0, "block_step_over", true),
             pushed(event_item(1, act)),
         ],
@@ -1155,6 +1189,7 @@ fn the_battle_ends_with_no_comparison_when_the_target_leaves() {
                 attack_item(0, crane, moth, "character_area"),
                 "target"
             )),
+            battle_end_reached(0),
             ended(&late),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
@@ -1199,6 +1234,7 @@ fn a_blocker_that_leaves_ends_the_battle_and_the_first_target_that_leaves_does_n
                 attack_item(0, crane, golem, "character_area"),
                 "target"
             )),
+            battle_end_reached(0),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
         ]
@@ -1214,6 +1250,7 @@ fn a_blocker_that_leaves_ends_the_battle_and_the_first_target_that_leaves_does_n
             set(golem, "tapped", false),
             set(golem, "knocked_out", true),
             moved(golem, 1, "character_area", "trash"),
+            battle_end_reached(0),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
         ]
@@ -1298,6 +1335,7 @@ fn a_banished_event_card_does_not_wake_its_effect() {
         [
             resolved(attack_item(0, shrike, leader, "leader_area")),
             moved(ledger, 1, "life_area", "trash"),
+            battle_end_reached(0),
             battle(0, "attacking", false),
         ]
     );
@@ -1311,8 +1349,11 @@ fn a_banished_event_card_does_not_wake_its_effect() {
 fn the_catalog_has_two_event_cards_of_each_kind_and_both_decks_play_them() {
     let (ruleset, decks) = real();
     assert_eq!(
-        initial_states(&ruleset, &CardTypeId::new("event_card")),
-        [],
+        ruleset
+            .definition()
+            .card_type(&CardTypeId::new("event_card"))
+            .map(|card_type| card_type.instance_state().len()),
+        Some(0),
         "an Event card has no instance state"
     );
     let flag = |card: &tcg_engine::card_catalog::CardId, name: &str| {

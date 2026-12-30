@@ -40,11 +40,11 @@ use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition, Loa
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
 
-/// The text of the Main phase of the real ruleset, and the same without `abilities: true`.
+/// The line of the Main phase of the real ruleset that allows abilities, with the comment and the
+/// Moment that follow it.
 const MAIN_WITH_ABILITIES: &str =
-    "      abilities: true\n      actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]\n";
-const MAIN_WITHOUT_ABILITIES: &str =
-    "      actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]\n";
+    "      abilities: true\n      # The effects of the start of the Main Phase";
+const MAIN_WITHOUT_ABILITIES: &str = "      # The effects of the start of the Main Phase";
 
 /// The cards only these tests need, appended to the real catalog.
 ///
@@ -713,7 +713,7 @@ fn abilities_on_an_automatic_phase_is_a_load_error() {
 fn phase_abilities_without_an_active_zone_is_a_load_error() {
     let text = edit(
         RULESET,
-        "effects:\n  active_zones: [leader_area, character_area, stage_area]\n",
+        "effects:\n  active_zones: [leader_area, character_area, stage_area]\n  lost_when_moved: true\n",
         "",
     );
     assert_eq!(
@@ -749,8 +749,8 @@ fn a_window_is_checked_before_a_phase_for_its_abilities() {
     // Both declare abilities: the window's path comes first.
     let text = edit(
         RULESET,
-        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }\n",
-        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], abilities: true }\n",
+        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], fizzles_after: [attack, block] }\n",
+        "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], fizzles_after: [attack, block], abilities: true }\n",
     );
     let text = edit(
         &text,

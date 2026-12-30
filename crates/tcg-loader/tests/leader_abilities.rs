@@ -29,7 +29,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, StateName, ZoneId,
+    ActionId, DurationId, FieldName, FieldValue, MomentId, ParamName, PlayerStateId, StateName,
+    ZoneId,
 };
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
@@ -110,6 +111,14 @@ fn declared(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
 
 fn play(seat: u32, card: CardInstanceId) -> Action {
     declared(seat, "play_character", &[card])
+}
+
+/// The Event of the `battle_end` Moment of an attack of `seat`'s Player (ADR-0096).
+fn battle_end_reached(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("battle_end"),
+    }
 }
 
 fn attack(seat: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -266,8 +275,8 @@ fn ruleset_text(abilities: bool) -> String {
     if abilities {
         edit(
             &text,
-            "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }\n",
-            "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], abilities: true }\n",
+            "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], fizzles_after: [attack, block] }\n",
+            "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], fizzles_after: [attack, block], abilities: true }\n",
         )
     } else {
         text
@@ -576,6 +585,7 @@ fn a_when_attacking_ability_resolves_before_the_defender_has_priority() {
             moved(life_top, 1, "life_area", "damage_area"),
             took(brisel),
             moved(life_top, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -680,6 +690,7 @@ fn a_pushed_trigger_binds_its_card_to_the_named_param_and_a_block_never_fires_it
                 sentinel,
                 "character_area"
             )),
+            battle_end_reached(0),
             battle_became(0, "block_step_over", FieldValue::Bool(false)),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
@@ -726,10 +737,10 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o() {
 
     game.act(attack(0, ox, beetle));
     let item = attack_item(0, ox, "character_area", beetle, "character_area");
-    // The order of the Pass: the item resolves, the effects of the attack run to their end (the
-    // given DON!! card returns, the beetle is K.O.'d, the Battle clears), and only then the trigger
-    // the move woke resolves, from the Trash: the beetle's controller moves a DON!! card from the
-    // DON!! deck to the cost area.
+    // The order of the Pass: the item resolves, the effects of the attack K.O. the beetle and reach
+    // the `battle_end` Moment, where the trigger the move woke resolves, from the Trash: the
+    // beetle's controller moves a DON!! card from the DON!! deck to the cost area. Then the Battle
+    // clears (ADR-0098).
     assert_eq!(
         game.act(pass(1)),
         vec![
@@ -740,8 +751,9 @@ fn a_when_ko_d_ability_resolves_from_the_trash_after_a_battle_k_o() {
             state_became(beetle, "tapped", FieldValue::Bool(false)),
             state_became(beetle, "knocked_out", FieldValue::Bool(true)),
             moved(beetle, 1, "character_area", "trash"),
-            battle_became(0, "attacking", FieldValue::Bool(false)),
+            battle_end_reached(0),
             moved(drawn, 1, "don_deck", "cost_area"),
+            battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
     assert_eq!(
@@ -941,6 +953,7 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
             moved(life_top, 1, "life_area", "damage_area"),
             took(brisel),
             moved(life_top, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -960,6 +973,7 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
             state_became(ox, "tapped", FieldValue::Bool(false)),
             state_became(ox, "knocked_out", FieldValue::Bool(true)),
             moved(ox, 0, "character_area", "trash"),
+            battle_end_reached(1),
             battle_became(1, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -982,6 +996,7 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
             state_became(ox, "tapped", FieldValue::Bool(false)),
             state_became(ox, "knocked_out", FieldValue::Bool(true)),
             moved(ox, 1, "character_area", "trash"),
+            battle_end_reached(0),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ]
     );
@@ -990,6 +1005,7 @@ fn a_during_your_turn_effect_counts_in_the_battle_comparison_of_its_owners_turn_
         without.act(pass(1)),
         vec![
             resolved(attack_item(0, veyra, "leader_area", ox, "character_area")),
+            battle_end_reached(0),
             battle_became(0, "attacking", FieldValue::Bool(false)),
         ],
         "5000 against 6000 changes nothing"

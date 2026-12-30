@@ -10,6 +10,16 @@
       "phase": "end"
     },
     {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "own_turn_end"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "opponents_turn_end"
+    },
+    {
       "kind": "turn_began",
       "player": 1,
       "turn": 4
@@ -17,6 +27,11 @@
     {
       "kind": "phase_began",
       "phase": "refresh"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 1,
+      "moment": "turn_start"
     },
     {
       "kind": "phase_began",
@@ -69,6 +84,11 @@
     {
       "kind": "phase_began",
       "phase": "main"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 1,
+      "moment": "main_start"
     }
   ],
   "taken": {

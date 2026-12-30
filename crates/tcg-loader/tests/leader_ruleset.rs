@@ -30,16 +30,16 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{EventTrace, LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DeckInputId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId,
-    StateName, WinConditionId, ZoneId,
+    ActionId, CardTypeId, DeckInputId, FieldName, FieldValue, MomentId, ParamName, PhaseId,
+    PlayerStateId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 /// Two Leaders that exist for these tests only: `bare_leader` has no life at all and
 /// `single_leader` one life card; both have power 1000, so a Leader of the sample decks (power 5000)
@@ -52,6 +52,14 @@ const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { nam
 
 fn p(seat: u32) -> PlayerId {
     PlayerId(seat)
+}
+
+/// The Event of the Moment `moment`, reached for `seat`'s Player (ADR-0096).
+fn reached(seat: u32, moment: &str) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new(moment),
+    }
 }
 
 fn zone(id: &str) -> ZoneId {
@@ -347,7 +355,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 12);
+    assert_eq!(ruleset.definition().meta().version().get(), 13);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -605,6 +613,7 @@ fn the_leader_attacks_a_leader_and_a_rested_character() {
             moved(top_life, 1, "life_area", "damage_area"),
             took(leader_1),
             moved(top_life, 1, "damage_area", "hand"),
+            reached(0, "battle_end"),
         ]
     );
 
@@ -632,7 +641,8 @@ fn the_leader_attacks_a_leader_and_a_rested_character() {
             tapped(leader_0),
             untapped(character),
             state_changed(character, "knocked_out", FieldValue::Bool(true)),
-            moved(character, 1, "character_area", "trash")
+            moved(character, 1, "character_area", "trash"),
+            reached(0, "battle_end"),
         ]
     );
 }
@@ -944,7 +954,10 @@ fn a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand() {
     let life_before = cards_in(&turn_3, 1, "life_area");
     let hand_before = cards_in(&turn_3, 1, "hand");
     let lost = take_attack(&ruleset, &turn_3, &attack(0, character, leader_1));
-    assert_eq!(lost.events.clone(), vec![tapped(character)]);
+    assert_eq!(
+        lost.events.clone(),
+        vec![tapped(character), reached(0, "battle_end"),]
+    );
     assert_eq!(cards_in(&lost.state, 1, "life_area"), life_before);
     assert_eq!(cards_in(&lost.state, 1, "hand"), hand_before);
 
@@ -959,6 +972,7 @@ fn a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand() {
             moved(top, 1, "life_area", "damage_area"),
             took(leader_1),
             moved(top, 1, "damage_area", "hand"),
+            reached(0, "battle_end"),
         ]
     );
     assert_eq!(
@@ -1001,6 +1015,7 @@ fn a_winning_hit_on_a_leader_with_an_empty_life_area_loses() {
                 player: p(1),
                 zone: zone("life_area"),
             },
+            reached(0, "battle_end"),
             Event::GameEnded {
                 losses: vec![loss(1, "life_out")],
             },
@@ -1037,6 +1052,7 @@ fn the_last_life_card_moves_to_the_hand_and_the_next_winning_hit_loses() {
             moved(only[0], 1, "life_area", "damage_area"),
             took(leader_1),
             moved(only[0], 1, "damage_area", "hand"),
+            reached(0, "battle_end"),
         ]
     );
     assert!(cards_in(&first.state, 1, "life_area").is_empty());
@@ -1144,15 +1160,19 @@ fn a_player_whose_last_deck_card_is_drawn_loses_by_deck_out() {
         turn_2.trace.events(),
         [
             phase_began("end"),
+            reached(0, "own_turn_end"),
+            reached(0, "opponents_turn_end"),
             state_changed_of_player(0, "first_turn_over", true),
             turn_began(1, 2),
             phase_began("refresh"),
+            reached(1, "turn_start"),
             phase_began("draw"),
             moved(last, 1, "deck", "hand"),
             phase_began("don"),
             moved(next, 1, "don_deck", "cost_area"),
             moved(next_but_one, 1, "don_deck", "cost_area"),
             phase_began("main"),
+            reached(1, "main_start"),
             Event::GameEnded {
                 losses: vec![loss(1, "deck_out")],
             },
@@ -1321,6 +1341,16 @@ fn power_and_counter_take_the_games_scale() {
             ("shield_hymn", EventCard(1)),
             ("undertow", EventCard(2)),
             ("vanishing_act", EventCard(1)),
+            ("bramble_guard", Character(4, 4000, 1000)),
+            ("squall_kite", Character(4, 4000, 1000)),
+            ("vigil_owl", Character(3, 3000, 1000)),
+            ("hearth_keeper", Character(3, 3000, 1000)),
+            ("dusk_reaper", Character(4, 5000, 1000)),
+            ("dawn_cantor", Character(2, 2000, 2000)),
+            ("forge_adept", Character(3, 4000, 1000)),
+            ("bulwark_tortoise", Character(3, 3000, 1000)),
+            ("spark_tender", Character(2, 2000, 2000)),
+            ("ink_scholar", Character(2, 3000, 2000)),
             ("don", Don),
         ]
     );
@@ -1435,10 +1465,12 @@ fn the_refresh_draw_and_don_phases_run_in_order_what_start_ran() {
         [
             turn_began(0, 1),
             phase_began("refresh"),
+            reached(0, "turn_start"),
             phase_began("draw"),
             phase_began("don"),
             moved(first_don[0], 0, "don_deck", "cost_area"),
             phase_began("main"),
+            reached(0, "main_start"),
         ]
     );
 
@@ -1478,8 +1510,11 @@ fn the_refresh_draw_and_don_phases_run_in_order_what_start_ran() {
         turn_5.trace.events(),
         [
             phase_began("end"),
+            reached(1, "own_turn_end"),
+            reached(1, "opponents_turn_end"),
             turn_began(0, 5),
             phase_began("refresh"),
+            reached(0, "turn_start"),
             // The given DON!! cards go back, the top one first.
             moved(don[1], 0, "given_don", "cost_area"),
             moved(don[0], 0, "given_don", "cost_area"),
@@ -1501,6 +1536,7 @@ fn the_refresh_draw_and_don_phases_run_in_order_what_start_ran() {
             moved(next, 0, "don_deck", "cost_area"),
             moved(next_but_one, 0, "don_deck", "cost_area"),
             phase_began("main"),
+            reached(0, "main_start"),
         ]
     );
 }

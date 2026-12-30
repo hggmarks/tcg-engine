@@ -10,6 +10,16 @@
       "phase": "end"
     },
     {
+      "kind": "moment_reached",
+      "player": 1,
+      "moment": "own_turn_end"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 1,
+      "moment": "opponents_turn_end"
+    },
+    {
       "kind": "card_state_changed",
       "card": 1,
       "state": "ability_used",
@@ -26,6 +36,11 @@
     {
       "kind": "phase_began",
       "phase": "refresh"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "turn_start"
     },
     {
       "kind": "card_moved",
@@ -173,6 +188,11 @@
     {
       "kind": "phase_began",
       "phase": "main"
+    },
+    {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "main_start"
     }
   ],
   "taken": {

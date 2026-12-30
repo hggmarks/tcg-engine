@@ -50,8 +50,8 @@ const DUEL_DECK_B: &str = include_str!("../../../rulesets/duel-ruleset/decks/dec
 
 const LEADER_RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const LEADER_DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const LEADER_DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 const GOLDEN_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden");
 const REGENERATE_COMMAND: &str =

@@ -426,6 +426,11 @@ impl Game<'_> {
                 "`{name}` of seat {attacker}"
             );
         }
+        assert_eq!(
+            self.empty.apply_trace(&self.events),
+            Ok(self.state.clone()),
+            "the Events give the GameState"
+        );
         assert_eq!(self.state.deciding_player(), p(attacker));
         assert_eq!(self.state.phase(), Some(&PhaseId::new("main")));
         let legal = self.legal();

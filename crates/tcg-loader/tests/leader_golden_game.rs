@@ -25,8 +25,8 @@ use tcg_loader::{load_card_catalog, load_ruleset_definition};
 
 const LEADER_RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const LEADER_DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const LEADER_DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 const SNAPSHOT: &str = include_str!("golden/leader-life-out.trace");
 const SNAPSHOT_PATH: &str = concat!(
