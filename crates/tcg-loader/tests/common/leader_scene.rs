@@ -3,6 +3,10 @@
 //! the GameState, as an arrangement is not a transition and wakes no trigger. Each file creates the
 //! Game itself, so that its Liveness Check stays in the file that creates it.
 
+#[path = "opening.rs"]
+mod opening;
+
+use opening::keep_opening_hands;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState,
 };
@@ -103,14 +107,15 @@ pub struct Game<'a> {
 }
 
 impl<'a> Game<'a> {
-    /// The scene over a Game just created: the hands are put back in the deck and both Players'
+    /// The scene over a Game just created: both Players keep their opening hands, then the hands are put back in the deck and both Players'
     /// first Turns are over. Turn 1, seat 0 acts, in the Main Phase, with one active DON!! card.
     pub fn arranged(ruleset: &'a DeclarativeRuleset, creation: GameCreation) -> Self {
+        let (state, events) = keep_opening_hands(ruleset, &creation.opening);
         let mut game = Game {
             ruleset,
             empty: creation.empty,
-            state: creation.opening.state,
-            events: creation.opening.trace.events().to_vec(),
+            state,
+            events,
             brought: Vec::new(),
         };
         for seat in 0..2 {

@@ -17,7 +17,7 @@ use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, ApplyError, Argument, Branch, BranchKind, CardInstanceId, DecisionKind,
-    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, Loss,
+    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, Loss, LossReason,
     PausedResolution, QueuedTrigger, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
@@ -987,7 +987,7 @@ fn a_pausing_transition_that_meets_a_win_condition_ends_the_game() {
             Event::GameEnded {
                 losses: vec![Loss {
                     player: p(0),
-                    reason: WinConditionId::new("deck_out")
+                    reason: LossReason::WinCondition(WinConditionId::new("deck_out"))
                 }]
             },
         ]
@@ -1088,7 +1088,7 @@ fn the_engine_fold_rejects_a_misplaced_decision_event() {
         .apply(&Event::GameEnded {
             losses: vec![Loss {
                 player: p(1),
-                reason: WinConditionId::new("deck_out"),
+                reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
             }],
         })
         .expect("the Game can end while a decision is pending");

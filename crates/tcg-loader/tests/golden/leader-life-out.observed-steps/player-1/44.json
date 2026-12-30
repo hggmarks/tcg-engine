@@ -6,54 +6,88 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 11,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
+      "kind": "item_resolved",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_area",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 1
+          }
+        ]
       }
     },
     {
-      "kind": "card_moved",
-      "card": 11,
-      "player": 0,
-      "from": "cost_area",
-      "to": "given_don"
+      "kind": "card_moved_into_sight",
+      "card": 36,
+      "player": 1,
+      "from": "life_area",
+      "to": "damage_area",
+      "definition": "cinder_wyrm",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "ability_used",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "knocked_out",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "kind": "card_state_changed",
-      "card": 14,
-      "state": "given_don_count",
-      "value": {
-        "kind": "int",
-        "value": "1"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 14,
-      "state": "given_don_power",
-      "value": {
-        "kind": "int",
-        "value": "1000"
-      }
+      "kind": "decision_pending",
+      "decider": 1,
+      "decision": "card"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "give_don",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 11
-      },
-      {
-        "kind": "card",
-        "card": 14
-      }
-    ]
+    "kind": "pass",
+    "player": 1
   },
   "state": {
     "players": [
@@ -64,7 +98,10 @@
     "turn_number": 9,
     "phase": "main",
     "outcome": null,
-    "pending": null,
+    "pending": {
+      "decider": 1,
+      "decision": "card"
+    },
     "stack": [],
     "player_state": [
       {
@@ -81,7 +118,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -163,6 +200,7 @@
               19,
               27,
               28,
+              11,
               7,
               34,
               35
@@ -183,9 +221,7 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": [
-              11
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -227,8 +263,7 @@
               23,
               29,
               30,
-              33,
-              36
+              33
             ]
           },
           {
@@ -288,7 +323,9 @@
           {
             "kind": "seen",
             "zone": "damage_area",
-            "cards": []
+            "cards": [
+              36
+            ]
           },
           {
             "kind": "seen",
@@ -661,7 +698,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -755,14 +792,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -1684,5 +1721,14 @@
       "value": "0"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "answer",
+      "player": 1,
+      "answer": {
+        "kind": "card",
+        "card": 1
+      }
+    }
+  ]
 }

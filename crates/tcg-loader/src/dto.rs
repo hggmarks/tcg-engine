@@ -455,6 +455,7 @@ impl ExpressionDto {
 #[serde(rename_all = "snake_case")]
 enum SetupStepDto {
     Shuffle(ShuffleDto),
+    Redraw(RedrawDto),
     Draw(SetupDrawDto),
     SetState(SetPlayerStateDto),
     AddState(AddPlayerStateDto),
@@ -494,6 +495,16 @@ pub(crate) struct DrawDto {
     to: String,
     #[serde(deserialize_with = "scalar::strict_u32")]
     count: u32,
+}
+
+/// `redraw: { player, from, to }`, a setup step that asks each selected Player (ADR-0092). It has
+/// no `count`: as many cards are drawn as go back.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RedrawDto {
+    player: String,
+    from: String,
+    to: String,
 }
 
 /// `draw: { player, from, to, count }` of a setup step: its `count` is a Setup Count (ADR-0070).
@@ -1772,6 +1783,11 @@ impl SetupStepDto {
             Self::Shuffle(step) => SetupStepDraft::Shuffle {
                 player: step.player,
                 zone: step.zone,
+            },
+            Self::Redraw(step) => SetupStepDraft::Redraw {
+                player: step.player,
+                from: step.from,
+                to: step.to,
             },
             Self::Draw(step) => SetupStepDraft::Draw {
                 player: step.player,

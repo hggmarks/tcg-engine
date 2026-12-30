@@ -32,7 +32,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const STEP_CAP: usize = 2_000;
 
 /// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
-/// tests name with the v11 decks (ADR-0091).
+/// tests name with the v12 decks (ADR-0094).
 const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.
@@ -817,7 +817,9 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
                 answer: ObservedAnswer::Card(argument),
                 ..
             } => named.push(named_card(*argument)),
-            ObservedAction::Answer { .. } | ObservedAction::Pass { .. } => {}
+            ObservedAction::Answer { .. }
+            | ObservedAction::Pass { .. }
+            | ObservedAction::Concede { .. } => {}
         }
     }
     match &step.taken {
@@ -837,7 +839,10 @@ fn assert_only_visible_cards_are_named(step: &ObservedStep) {
                 named.push(chosen);
             }
         }
-        Some(TakenAction::Answer { .. } | TakenAction::Pass { .. }) | None => {}
+        Some(
+            TakenAction::Answer { .. } | TakenAction::Pass { .. } | TakenAction::Concede { .. },
+        )
+        | None => {}
     }
     named.extend(step.derived_reads.iter().map(|(card, _, _)| *card));
     named.extend(lasting_effects.iter().map(|effect| effect.card));

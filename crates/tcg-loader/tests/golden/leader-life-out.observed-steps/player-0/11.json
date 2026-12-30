@@ -6,54 +6,167 @@
   },
   "events": [
     {
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "turn_began",
+      "player": 0,
+      "turn": 5
+    },
+    {
+      "kind": "phase_began",
+      "phase": "refresh"
+    },
+    {
       "kind": "card_state_changed",
-      "card": 18,
+      "card": 7,
       "state": "tapped",
       "value": {
         "kind": "bool",
-        "value": true
+        "value": false
       }
     },
     {
-      "kind": "card_moved",
+      "kind": "card_state_changed",
+      "card": 11,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 12,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 0,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 5,
+      "state": "recently_played",
+      "value": {
+        "kind": "bool",
+        "value": false
+      }
+    },
+    {
+      "kind": "phase_began",
+      "phase": "draw"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 16,
+      "player": 0,
+      "from": "deck",
+      "to": "hand",
+      "definition": "spark_hound",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "recently_played",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "given_don_count",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "given_don_power",
+          "value": {
+            "kind": "int",
+            "value": "0"
+          }
+        },
+        {
+          "state": "ability_used",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        },
+        {
+          "state": "knocked_out",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "don"
+    },
+    {
+      "kind": "card_moved_into_sight",
+      "card": 17,
+      "player": 0,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "card_moved_into_sight",
       "card": 18,
       "player": 0,
-      "from": "cost_area",
-      "to": "given_don"
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
     },
     {
-      "kind": "card_state_changed",
-      "card": 5,
-      "state": "given_don_count",
-      "value": {
-        "kind": "int",
-        "value": "1"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 5,
-      "state": "given_don_power",
-      "value": {
-        "kind": "int",
-        "value": "1000"
-      }
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
     "kind": "declared",
-    "player": 0,
-    "action": "give_don",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 18
-      },
-      {
-        "kind": "card",
-        "card": 5
-      }
-    ]
+    "player": 1,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -135,6 +248,7 @@
             "cards": [
               2,
               3,
+              4,
               6,
               10,
               16
@@ -144,8 +258,7 @@
             "kind": "seen",
             "zone": "character_area",
             "cards": [
-              5,
-              4
+              5
             ]
           },
           {
@@ -165,7 +278,8 @@
               7,
               11,
               12,
-              17
+              17,
+              18
             ]
           },
           {
@@ -183,9 +297,7 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": [
-              18
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -447,7 +559,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -504,14 +616,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -547,7 +659,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -642,7 +754,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -657,7 +769,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -802,7 +914,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -817,7 +929,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -949,6 +1061,200 @@
     }
   ],
   "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 2
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 16
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_character",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "play_stage",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 18
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 17
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 12
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 12
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 11
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 11
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 7
+        },
+        {
+          "kind": "card",
+          "card": 0
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "give_don",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 7
+        },
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    },
     {
       "kind": "declared",
       "player": 0,

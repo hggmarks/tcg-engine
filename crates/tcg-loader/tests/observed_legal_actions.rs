@@ -116,6 +116,7 @@ fn declared(action: &Action) -> (&ActionId, &[Argument]) {
         Action::Answer { .. } => panic!("an Answer is listed, but no decision is pending"),
         Action::Pass { .. } => panic!("a Pass is listed, but no window is open"),
         Action::Activate { .. } => panic!("an Activate is listed, but no window is open"),
+        Action::Concede { .. } => panic!("a Concede is never listed"),
     }
 }
 
@@ -128,6 +129,7 @@ fn observed_declared(action: &ObservedAction) -> (&ActionId, &[ObservedArgument]
         ObservedAction::Answer { .. } => panic!("an Observed Answer is listed"),
         ObservedAction::Pass { .. } => panic!("an Observed Pass is listed"),
         ObservedAction::Activate { .. } => panic!("an Observed Activate is listed"),
+        ObservedAction::Concede { .. } => panic!("an Observed Concede is listed"),
     }
 }
 

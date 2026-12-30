@@ -6,42 +6,54 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
+      "kind": "card_state_changed",
+      "card": 18,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
     },
     {
-      "kind": "unseen_card_moved",
-      "player": 1,
-      "from": "life_area",
-      "to": "damage_area"
+      "kind": "card_moved",
+      "card": 18,
+      "player": 0,
+      "from": "cost_area",
+      "to": "given_don"
     },
     {
-      "kind": "decision_pending",
-      "decider": 1,
-      "decision": "card"
+      "kind": "card_state_changed",
+      "card": 5,
+      "state": "given_don_count",
+      "value": {
+        "kind": "int",
+        "value": "1"
+      }
+    },
+    {
+      "kind": "card_state_changed",
+      "card": 5,
+      "state": "given_don_power",
+      "value": {
+        "kind": "int",
+        "value": "1000"
+      }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 0,
+    "action": "give_don",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 18
+      },
+      {
+        "kind": "card",
+        "card": 5
+      }
+    ]
   },
   "state": {
     "players": [
@@ -52,10 +64,7 @@
     "turn_number": 5,
     "phase": "main",
     "outcome": null,
-    "pending": {
-      "decider": 1,
-      "decision": "card"
-    },
+    "pending": null,
     "stack": [],
     "player_state": [
       {
@@ -72,7 +81,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -245,7 +254,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 3
+            "count": 4
           },
           {
             "kind": "seen",
@@ -260,7 +269,7 @@
           {
             "kind": "unseen",
             "zone": "damage_area",
-            "count": 1
+            "count": 0
           },
           {
             "kind": "seen",
@@ -280,7 +289,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -939,5 +948,42 @@
       "value": "2000"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 0
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "attack",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 0,
+      "action": "pass_turn",
+      "arguments": []
+    }
+  ]
 }

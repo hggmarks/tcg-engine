@@ -21,7 +21,7 @@ mod liveness;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, ApplyError, Argument, BoundCard, CardInstanceId, DecisionKind,
-    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, Loss,
+    DeclarativeRuleset, EffectPath, EffectSource, Event, GameRecord, GameState, Loss, LossReason,
     PausedResolution, QueuedTrigger, Rejection, StackItem, StackSource,
 };
 use tcg_engine::player::PlayerId;
@@ -981,7 +981,7 @@ fn a_push_that_meets_a_win_condition_ends_the_game() {
             Event::GameEnded {
                 losses: vec![Loss {
                     player: p(1),
-                    reason: WinConditionId::new("mana_tapped")
+                    reason: LossReason::WinCondition(WinConditionId::new("mana_tapped"))
                 }]
             }
         ]
@@ -1028,7 +1028,7 @@ fn a_resolution_that_meets_a_win_condition_ends_the_game() {
             Event::GameEnded {
                 losses: vec![Loss {
                     player: p(1),
-                    reason: WinConditionId::new("leader_dead")
+                    reason: LossReason::WinCondition(WinConditionId::new("leader_dead"))
                 }]
             }
         ]

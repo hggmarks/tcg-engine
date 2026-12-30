@@ -28,7 +28,10 @@
 
 #[path = "common/liveness.rs"]
 mod liveness;
+#[path = "common/opening.rs"]
+mod opening;
 
+use opening::keep_opening_hands;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event,
@@ -301,11 +304,12 @@ impl<'a> Game<'a> {
         let creation = ruleset
             .create_game(decks, Seed(1))
             .expect("the decks create a game");
+        let (state, events) = keep_opening_hands(ruleset, &creation.opening);
         let mut game = Game {
             ruleset,
             empty: creation.empty.clone(),
-            state: creation.opening.state.clone(),
-            events: creation.opening.trace.events().to_vec(),
+            state,
+            events,
         };
         for seat in 0..2 {
             for card in game.zone(seat, "hand") {

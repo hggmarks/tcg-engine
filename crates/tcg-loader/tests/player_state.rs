@@ -14,7 +14,7 @@ mod liveness;
 use tcg_engine::card_catalog::{CatalogError, CatalogErrorKind};
 use tcg_engine::declarative::{
     Action, ApplyError, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
-    GameCreationError, GameState, Loss, Rejection,
+    GameCreationError, GameState, Loss, LossReason, Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -935,7 +935,7 @@ fn life_out_game(init: i64) -> (DeclarativeRuleset, GameCreation) {
 fn loss(player: u32, reason: &str) -> Loss {
     Loss {
         player: p(player),
-        reason: WinConditionId::new(reason),
+        reason: LossReason::WinCondition(WinConditionId::new(reason)),
     }
 }
 

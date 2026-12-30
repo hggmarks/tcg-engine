@@ -17,7 +17,7 @@ use super::execution::Execution;
 use super::expression;
 use super::game_end;
 use super::stack::{BoundCard, StackItem, StackSource};
-use super::state::{ApplyError, CardInstanceId, GameState};
+use super::state::{ApplyError, CardInstanceId, GameState, Loss, LossReason};
 use super::triggers;
 use crate::card_catalog::{ActivatedCardEffect, CardEffect};
 use crate::player::PlayerId;
@@ -27,9 +27,10 @@ use crate::ruleset_definition::{
     Window, WindowId, ZoneId,
 };
 
-/// An Action of the declarative Ruleset: a Declared Action, an Answer to the decision a Resolution
-/// is paused at (ADR-0033), a Pass, which resolves the top item of the Stack (ADR-0037), or an
-/// Activate, which uses an activated ability (ADR-0038). While a decision is pending only Answers
+/// An Action of the declarative Ruleset: a Declared Action, an Answer to the decision the Game is
+/// paused at (ADR-0033, ADR-0092), a Pass, which resolves the top item of the Stack (ADR-0037), an
+/// Activate, which uses an activated ability (ADR-0038), or a Concede, which either Player may take
+/// at any time and which is never listed (ADR-0093). While a decision is pending only Answers
 /// are Legal. While none is and a Response Window is open, a Pass, the window's Declared Actions
 /// and the Activates of cards in any Active Zone are, if the window allows abilities; with no
 /// window open the phase's Declared Actions are, then, if the action phase allows abilities
@@ -59,6 +60,9 @@ pub enum Action {
         card: CardInstanceId,
         ability: u32,
     },
+    /// `player` gives up: the Game ends with their Loss. Any Player may, deciding or not, during a
+    /// Battle and while a decision is pending. It is accepted and never a Legal Action (ADR-0093).
+    Concede { player: PlayerId },
 }
 
 impl Action {
@@ -68,7 +72,8 @@ impl Action {
             Self::Declared { player, .. }
             | Self::Answer { player, .. }
             | Self::Pass { player }
-            | Self::Activate { player, .. } => *player,
+            | Self::Activate { player, .. }
+            | Self::Concede { player } => *player,
         }
     }
 }
@@ -88,7 +93,8 @@ pub enum Rejection {
     /// The Player is not in the Game.
     UnknownPlayer { player: PlayerId },
     /// The Player is in the Game but is not the Deciding Player: the Active Player, or the one a
-    /// pending decision asks.
+    /// pending decision asks. A Concede is accepted from any Player, so this check is not run on
+    /// it, and nothing below is either: it is accepted here (ADR-0093).
     NotDecidingPlayer {
         player: PlayerId,
         deciding: PlayerId,
@@ -240,6 +246,10 @@ pub enum Rejection {
     /// An inconsistency of a Paused Resolution that has no card to name: its action, or the path in
     /// the `effects` of the action, is not what the ruleset holds (ADR-0090).
     PausedEffectMismatch,
+    /// The rest of setup, run after an Answer, fails at the Setup Step `step`. Game creation tries
+    /// setup with every hand kept before it asks, so this needs a ruleset in which a redraw changes
+    /// what the rest of setup reads (ADR-0092).
+    SetupNotCompleted { step: u32 },
     /// An expression has a value of another type than its operator or slot needs. Validation
     /// guarantees the types, so this is an internal inconsistency that is never expected.
     ExpressionTypeMismatch,
@@ -311,6 +321,7 @@ impl fmt::Display for Rejection {
                 let asked = match kind {
                     DecisionKind::Option => "an option",
                     DecisionKind::Card => "a card",
+                    DecisionKind::Redraw => "whether to redraw",
                 };
                 write!(
                     f,
@@ -452,6 +463,10 @@ impl fmt::Display for Rejection {
             Self::PausedEffectMismatch => {
                 write!(f, "the paused effects do not fit the ruleset")
             }
+            Self::SetupNotCompleted { step } => write!(
+                f,
+                "setup step {step}: setup cannot be completed after this Answer"
+            ),
             Self::ExpressionTypeMismatch => write!(
                 f,
                 "an expression has a value of another type than its operator needs"
@@ -519,7 +534,9 @@ impl Ruleset for DeclarativeRuleset {
         if !state.player_order().contains(player) {
             return Err(Rejection::UnknownPlayer { player });
         }
-        if state.deciding_player() != player {
+        // Conceding is open to every Player at any time; every other Action is the Deciding
+        // Player's (ADR-0093).
+        if !matches!(action, Action::Concede { .. }) && state.deciding_player() != player {
             return Err(Rejection::NotDecidingPlayer {
                 player,
                 deciding: state.deciding_player(),
@@ -553,8 +570,27 @@ impl Ruleset for DeclarativeRuleset {
                 }
                 self.activate(state, *player, *card, *ability)
             }
+            Action::Concede { player } => concede(state, *player),
         }
     }
+}
+
+/// The end of the Game by the concession of `player`: one `GameEnded` with their Loss. No win
+/// condition is evaluated; applying it clears a Pending Decision and the Stack (ADR-0093).
+fn concede(state: &GameState, player: PlayerId) -> Result<Transition<GameState, Event>, Rejection> {
+    let mut execution = Execution::new(state.clone());
+    execution
+        .apply(Event::GameEnded {
+            losses: vec![Loss {
+                player,
+                reason: LossReason::Conceded,
+            }],
+        })
+        .map_err(Rejection::EventRejected)?;
+    Ok(Transition {
+        state: execution.state,
+        trace: EventTrace::new(execution.events),
+    })
 }
 
 impl DeclarativeRuleset {
@@ -872,7 +908,7 @@ impl DeclarativeRuleset {
     }
 
     /// An Answer: checks it against what the Choice asks (its kind, then its option or its card),
-    /// applies `DecisionAnswered` and goes on with the paused Resolution.
+    /// applies `DecisionAnswered` and goes on with the paused Resolution, or with setup.
     fn answer(
         &self,
         state: &GameState,
@@ -889,12 +925,15 @@ impl DeclarativeRuleset {
             (&asked, pending.kind()),
             (triggers::Asked::Options(_), DecisionKind::Option)
                 | (triggers::Asked::Candidates(_), DecisionKind::Card)
+                | (triggers::Asked::Redraw, DecisionKind::Redraw)
         );
         if !consistent {
             return Err(match &paused.source {
                 EffectSource::Trigger(QueuedTrigger { card, .. })
                 | EffectSource::Named { card, .. } => Rejection::CardDataMismatch { card: *card },
-                EffectSource::Action { .. } => Rejection::PausedEffectMismatch,
+                EffectSource::Action { .. } | EffectSource::Setup { .. } => {
+                    Rejection::PausedEffectMismatch
+                }
             });
         }
         match (asked, answer) {
@@ -908,6 +947,7 @@ impl DeclarativeRuleset {
                     return Err(Rejection::CardNotCandidate { card });
                 }
             }
+            (triggers::Asked::Redraw, Answer::Redraw(_)) => {}
             _ => {
                 return Err(Rejection::WrongAnswerKind {
                     kind: pending.kind(),
@@ -918,6 +958,12 @@ impl DeclarativeRuleset {
         execution
             .apply(Event::DecisionAnswered { player, answer })
             .map_err(Rejection::EventRejected)?;
+        // A pause of setup has no list to resume, and its win conditions are evaluated by the
+        // transition that completes setup alone.
+        if let (&EffectSource::Setup { player }, Answer::Redraw(redraw)) = (&paused.source, answer)
+        {
+            return self.answer_setup(execution, paused.at.choice, player, redraw);
+        }
         let again = triggers::resume(self, &mut execution, paused, answer)?;
         self.finish(execution, again)
     }
@@ -930,11 +976,7 @@ impl DeclarativeRuleset {
     ) -> Result<Transition<GameState, Event>, Rejection> {
         if let Some(pause) = pause {
             execution
-                .apply(Event::DecisionPending {
-                    decider: pause.decider,
-                    kind: pause.kind,
-                    paused: pause.paused,
-                })
+                .apply(pause.into_event())
                 .map_err(Rejection::EventRejected)?;
         }
         game_end::end_game_if_lost(self, &mut execution)?;

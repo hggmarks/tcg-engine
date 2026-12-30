@@ -13,7 +13,8 @@ mod liveness;
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, Rejection,
+    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameState, Loss, LossReason,
+    Rejection,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::player::PlayerId;
@@ -233,7 +234,7 @@ fn moved(card: CardInstanceId, player: u32, from: &str, to: &str) -> Event {
 fn leader_dead(seat: u32) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new("leader_dead"),
+        reason: LossReason::WinCondition(WinConditionId::new("leader_dead")),
     }
 }
 

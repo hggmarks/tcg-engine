@@ -4,7 +4,7 @@
 //! its record (ADR-0019). `effects_ruleset.rs` (the Small and Effects Golden Games), `response_ruleset.rs`
 //! (the Response Golden Game) and `duel_golden_game.rs` (the Duel Golden Game) use it.
 
-use super::played::{play_game, GoldenGame};
+use super::played::{former_loss, play_game, GoldenGame};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{DeclarativeRuleset, Event, GameRecord, TakenAction, Viewer};
 use tcg_engine::player::PlayerId;
@@ -52,9 +52,10 @@ fn taken_line(taken: &TakenAction) -> String {
         } => format!(
             "TakenAction {{ player: {player:?}, action: {action:?}, arguments: {arguments:?} }}"
         ),
-        TakenAction::Answer { .. } | TakenAction::Pass { .. } | TakenAction::Activate { .. } => {
-            format!("{taken:?}")
-        }
+        TakenAction::Answer { .. }
+        | TakenAction::Pass { .. }
+        | TakenAction::Activate { .. }
+        | TakenAction::Concede { .. } => format!("{taken:?}"),
     }
 }
 
@@ -89,7 +90,7 @@ pub fn render_observed(
         game.name, game.seed
     );
     for event in &creation {
-        text.push_str(&format!("{event:?}\n"));
+        text.push_str(&former_loss(format!("{event:?}\n")));
     }
     let mut state = created.opening.state;
     let mut last = ruleset
@@ -108,7 +109,7 @@ pub fn render_observed(
             taken_line(&observed.action)
         ));
         for event in &observed.events {
-            text.push_str(&format!("{event:?}\n"));
+            text.push_str(&former_loss(format!("{event:?}\n")));
         }
         state = transition.state;
         last = observed.state;
@@ -116,7 +117,7 @@ pub fn render_observed(
     let outcome = last
         .outcome()
         .expect("a Golden Game ends the Game for every Viewer");
-    text.push_str(&format!("== outcome\n{outcome:?}\n"));
+    text.push_str(&former_loss(format!("== outcome\n{outcome:?}\n")));
     text
 }
 

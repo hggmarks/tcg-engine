@@ -260,6 +260,7 @@ fn declared(action: &Action) -> (&ActionId, &[Argument]) {
         Action::Answer { .. } => panic!("an Answer is listed, but no decision is pending"),
         Action::Pass { .. } => panic!("a Pass is listed, but no window is open"),
         Action::Activate { .. } => panic!("an Activate is listed, but no window is open"),
+        Action::Concede { .. } => panic!("a Concede is never listed"),
     }
 }
 

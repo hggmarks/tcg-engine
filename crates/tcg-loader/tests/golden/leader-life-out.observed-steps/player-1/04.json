@@ -6,72 +6,51 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
+      "kind": "phase_began",
+      "phase": "end"
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 1,
+      "state": "first_turn_over",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
     },
     {
+      "kind": "turn_began",
+      "player": 0,
+      "turn": 3
+    },
+    {
+      "kind": "phase_began",
+      "phase": "refresh"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "draw"
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 0,
+      "from": "deck",
+      "to": "hand"
+    },
+    {
+      "kind": "phase_began",
+      "phase": "don"
+    },
+    {
       "kind": "card_moved_into_sight",
-      "card": 13,
-      "player": 1,
-      "from": "life_area",
-      "to": "damage_area",
-      "definition": "dune_jackal",
+      "card": 11,
+      "player": 0,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
       "state": [
         {
           "state": "tapped",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "recently_played",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "given_don_count",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "given_don_power",
-          "value": {
-            "kind": "int",
-            "value": "0"
-          }
-        },
-        {
-          "state": "ability_used",
-          "value": {
-            "kind": "bool",
-            "value": false
-          }
-        },
-        {
-          "state": "knocked_out",
           "value": {
             "kind": "bool",
             "value": false
@@ -80,14 +59,32 @@
       ]
     },
     {
-      "kind": "decision_pending",
-      "decider": 1,
-      "decision": "card"
+      "kind": "card_moved_into_sight",
+      "card": 12,
+      "player": 0,
+      "from": "don_deck",
+      "to": "cost_area",
+      "definition": "don",
+      "state": [
+        {
+          "state": "tapped",
+          "value": {
+            "kind": "bool",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "phase_began",
+      "phase": "main"
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 1,
+    "action": "pass_turn",
+    "arguments": []
   },
   "state": {
     "players": [
@@ -98,10 +95,7 @@
     "turn_number": 3,
     "phase": "main",
     "outcome": null,
-    "pending": {
-      "decider": 1,
-      "decision": "card"
-    },
+    "pending": null,
     "stack": [],
     "player_state": [
       {
@@ -118,7 +112,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -282,7 +276,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 4
+            "count": 5
           },
           {
             "kind": "seen",
@@ -297,9 +291,7 @@
           {
             "kind": "seen",
             "zone": "damage_area",
-            "cards": [
-              13
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -319,7 +311,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -692,56 +684,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 13,
-        "owner": 1,
-        "definition": "dune_jackal",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -836,31 +778,7 @@
       "card": 8,
       "field": "counter",
       "value": "1000"
-    },
-    {
-      "card": 13,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 13,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 13,
-      "field": "counter",
-      "value": "1000"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "answer",
-      "player": 1,
-      "answer": {
-        "kind": "card",
-        "card": 1
-      }
-    }
-  ]
+  "legal_actions": []
 }

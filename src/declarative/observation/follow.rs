@@ -107,8 +107,10 @@ impl DeclarativeRuleset {
                     Answer::Card(card) => {
                         ObservedAnswer::Card(taken_argument(&folded, observer, *card))
                     }
+                    Answer::Redraw(redraw) => ObservedAnswer::Redraw(*redraw),
                 },
             },
+            Action::Concede { player } => TakenAction::Concede { player: *player },
         };
         let state = observed_state::observe(self, &folded, &transition.state)?;
         *observer = folded;
@@ -458,6 +460,7 @@ impl DeclarativeRuleset {
                                 .observed_card(*card)
                                 .map_or(TakenArgument::HiddenCard, TakenArgument::Card),
                         ),
+                        Answer::Redraw(redraw) => ObservedAnswer::Redraw(*redraw),
                     },
                 }
             }

@@ -6,19 +6,13 @@
   },
   "events": [
     {
-      "kind": "decision_answered",
-      "player": 1,
-      "answer": {
-        "kind": "card",
-        "card": 1
+      "kind": "card_state_changed",
+      "card": 0,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
-    },
-    {
-      "kind": "card_moved",
-      "card": 13,
-      "player": 1,
-      "from": "damage_area",
-      "to": "hand"
     },
     {
       "kind": "player_state_changed",
@@ -26,17 +20,46 @@
       "state": "attacking",
       "value": {
         "kind": "bool",
-        "value": false
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_area",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 1
+          }
+        ]
       }
     }
   ],
   "taken": {
-    "kind": "answer",
-    "player": 1,
-    "answer": {
-      "kind": "card",
-      "card": 1
-    }
+    "kind": "declared",
+    "player": 0,
+    "action": "attack",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 0
+      },
+      {
+        "kind": "card",
+        "card": 1
+      }
+    ]
   },
   "state": {
     "players": [
@@ -48,7 +71,27 @@
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [],
+    "stack": [
+      {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_area",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 1
+          }
+        ]
+      }
+    ],
     "player_state": [
       {
         "player": 0,
@@ -64,7 +107,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -192,8 +235,7 @@
               4,
               5,
               6,
-              8,
-              13
+              8
             ]
           },
           {
@@ -229,7 +271,7 @@
           {
             "kind": "unseen",
             "zone": "life_area",
-            "count": 4
+            "count": 5
           },
           {
             "kind": "seen",
@@ -637,56 +679,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 13,
-        "owner": 1,
-        "definition": "dune_jackal",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -781,22 +773,83 @@
       "card": 8,
       "field": "counter",
       "value": "1000"
-    },
-    {
-      "card": 13,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 13,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 13,
-      "field": "counter",
-      "value": "1000"
     }
   ],
-  "legal_actions": []
+  "legal_actions": [
+    {
+      "kind": "pass",
+      "player": 1
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 3
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 4
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        },
+        {
+          "kind": "card",
+          "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter_with_event_card",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 5
+        }
+      ]
+    }
+  ]
 }

@@ -128,6 +128,12 @@ pub enum SetupStepDraft {
         player: String,
         zone: String,
     },
+    /// `redraw: { player, from, to }`: each selected Player is asked whether to redraw.
+    Redraw {
+        player: String,
+        from: String,
+        to: String,
+    },
     Draw {
         player: String,
         from: String,

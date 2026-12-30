@@ -6,15 +6,19 @@
 //! one `Debug` line per Event, compared byte for byte (ADR-0017). A snapshot changes only by the
 //! ignored test `regenerate_golden_snapshots`, never by a normal run.
 
+#[path = "common/former_loss.rs"]
+mod former_loss;
 #[path = "common/scripts/small_deck_out.rs"]
 mod small_deck_out_script;
 #[path = "common/scripts/small_leader_kill.rs"]
 mod small_leader_kill_script;
 
+use former_loss::former_loss;
 use small_leader_kill_script::{MOSS_0, OTTER_0};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameRecord, GameState, Loss,
+    LossReason,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -126,14 +130,14 @@ fn moved(card: CardInstanceId, player: u32, from: &str, to: &str) -> Event {
 fn deck_out_loss(seat: u32) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new("deck_out"),
+        reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
     }
 }
 
 fn leader_dead_loss(seat: u32) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new("leader_dead"),
+        reason: LossReason::WinCondition(WinConditionId::new("leader_dead")),
     }
 }
 
@@ -209,7 +213,7 @@ fn render(played: &Played) -> String {
         played.name, played.seed
     );
     for event in &played.creation {
-        text.push_str(&format!("{event:?}\n"));
+        text.push_str(&former_loss(format!("{event:?}\n")));
     }
     for (index, (action, events)) in played.steps.iter().enumerate() {
         let Action::Declared {
@@ -234,14 +238,14 @@ fn render(played: &Played) -> String {
             cards.join(", ")
         ));
         for event in events {
-            text.push_str(&format!("{event:?}\n"));
+            text.push_str(&former_loss(format!("{event:?}\n")));
         }
     }
     let outcome = played
         .final_state
         .outcome()
         .expect("a Golden Game ends the Game");
-    text.push_str(&format!("== outcome\n{outcome:?}\n"));
+    text.push_str(&former_loss(format!("== outcome\n{outcome:?}\n")));
     text
 }
 
@@ -571,7 +575,7 @@ fn the_golden_snapshots_end_with_the_game_end() {
         ("leader-kill", LEADER_KILL_SNAPSHOT, leader_dead_loss(1)),
     ] {
         let lines: Vec<&str> = snapshot.lines().collect();
-        let ended = format!("{:?}", Event::GameEnded { losses: vec![loss] });
+        let ended = former_loss(format!("{:?}", Event::GameEnded { losses: vec![loss] }));
         let [.., last_event, outcome_header, _outcome] = lines.as_slice() else {
             panic!("{name} has an outcome");
         };

@@ -93,11 +93,30 @@ impl ZoneCards {
     }
 }
 
-/// A Player who lost, and the id of the win condition that made them lose (ADR-0014).
+/// Why a Player lost: a win condition of the ruleset held for them (ADR-0014), or they conceded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LossReason {
+    /// The id of the win condition that made them lose.
+    WinCondition(WinConditionId),
+    /// The Player took the Action Concede. It is no win condition, so no ruleset declares it.
+    Conceded,
+}
+
+impl LossReason {
+    /// The id of the win condition that made the Player lose, or `None` for a concession.
+    pub fn win_condition(&self) -> Option<&WinConditionId> {
+        match self {
+            Self::WinCondition(id) => Some(id),
+            Self::Conceded => None,
+        }
+    }
+}
+
+/// A Player who lost, and why (ADR-0014).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loss {
     pub player: PlayerId,
-    pub reason: WinConditionId,
+    pub reason: LossReason,
 }
 
 /// How a Game ended: who lost and why, and who won. It is built only by applying `GameEnded`

@@ -15,7 +15,7 @@ mod liveness;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Loss,
-    Rejection,
+    LossReason, Rejection,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -255,7 +255,7 @@ fn attacked(card: CardInstanceId, value: bool) -> Event {
 fn loss(seat: u32, reason: &str) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new(reason),
+        reason: LossReason::WinCondition(WinConditionId::new(reason)),
     }
 }
 

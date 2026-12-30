@@ -7,7 +7,7 @@
   "events": [
     {
       "kind": "card_state_changed",
-      "card": 0,
+      "card": 8,
       "state": "tapped",
       "value": {
         "kind": "bool",
@@ -15,83 +15,47 @@
       }
     },
     {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
+      "kind": "card_state_changed",
+      "card": 9,
+      "state": "tapped",
       "value": {
         "kind": "bool",
         "value": true
       }
     },
     {
-      "kind": "item_pushed",
-      "item": {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
+      "kind": "card_state_changed",
+      "card": 1,
+      "state": "ability_used",
+      "value": {
+        "kind": "bool",
+        "value": true
       }
+    },
+    {
+      "kind": "unseen_card_moved",
+      "player": 1,
+      "from": "deck",
+      "to": "hand"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "attack",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 0
-      },
-      {
-        "kind": "card",
-        "card": 1
-      }
-    ]
+    "kind": "activate",
+    "player": 1,
+    "card": 1,
+    "ability": 0
   },
   "state": {
     "players": [
       0,
       1
     ],
-    "active_player": 0,
-    "turn_number": 9,
+    "active_player": 1,
+    "turn_number": 8,
     "phase": "main",
     "outcome": null,
     "pending": null,
-    "stack": [
-      {
-        "controller": 0,
-        "source": {
-          "kind": "action",
-          "action": "attack"
-        },
-        "bound": [
-          {
-            "param": "attacker",
-            "zone": "leader_area",
-            "card": 0
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
-          }
-        ]
-      }
-    ],
+    "stack": [],
     "player_state": [
       {
         "player": 0,
@@ -107,7 +71,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -153,7 +117,7 @@
           {
             "kind": "unseen",
             "zone": "deck",
-            "count": 37
+            "count": 38
           },
           {
             "kind": "seen",
@@ -164,8 +128,7 @@
               10,
               16,
               22,
-              23,
-              28
+              23
             ]
           },
           {
@@ -186,7 +149,7 @@
           {
             "kind": "unseen",
             "zone": "don_deck",
-            "count": 1
+            "count": 3
           },
           {
             "kind": "seen",
@@ -196,11 +159,7 @@
               17,
               18,
               24,
-              25,
-              11,
-              7,
-              29,
-              30
+              25
             ]
           },
           {
@@ -218,7 +177,10 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": []
+            "cards": [
+              7,
+              11
+            ]
           },
           {
             "kind": "seen",
@@ -341,14 +303,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -398,7 +360,7 @@
             "state": "ability_used",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -478,7 +440,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -528,7 +490,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -542,14 +504,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "0"
+              "value": "1000"
             }
           },
           {
@@ -585,7 +547,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -680,7 +642,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ],
@@ -1100,86 +1062,6 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 28,
-        "owner": 0,
-        "definition": "cinder_shrike",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 29,
-        "owner": 0,
-        "definition": "don",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
-      },
-      {
-        "card": 30,
-        "owner": 0,
-        "definition": "don",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
     "concealed": []
@@ -1347,21 +1229,6 @@
     },
     {
       "card": 23,
-      "field": "counter",
-      "value": "1000"
-    },
-    {
-      "card": 28,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 28,
-      "field": "power",
-      "value": "4000"
-    },
-    {
-      "card": 28,
       "field": "counter",
       "value": "1000"
     }

@@ -390,7 +390,11 @@ fn duel_use(game: &SelfPlayGame) -> DuelUse {
     }
     if let Some(outcome) = game.state.outcome() {
         if let [loss] = outcome.losses() {
-            match loss.reason.as_str() {
+            match loss
+                .reason
+                .win_condition()
+                .map_or("conceded", |id| id.as_str())
+            {
                 "life_out" => used.life_point_wins += 1,
                 "deck_out" => used.deck_out_wins += 1,
                 _ => {}
@@ -439,7 +443,11 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<DuelRangeUse> {
                     Some(outcome) => {
                         play.used.drawn += usize::from(outcome.is_drawn_game());
                         for loss in outcome.losses() {
-                            match loss.reason.as_str() {
+                            match loss
+                                .reason
+                                .win_condition()
+                                .map_or("conceded", |id| id.as_str())
+                            {
                                 "life_out" => play.used.losses.0 += 1,
                                 "deck_out" => play.used.losses.1 += 1,
                                 other => play

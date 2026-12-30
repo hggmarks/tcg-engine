@@ -146,7 +146,11 @@ fn play_seed_range(seeds: std::ops::Range<u64>) -> SeedRangePlay<LeaderRangeUse>
                     Some(outcome) => {
                         play.used.drawn += usize::from(outcome.is_drawn_game());
                         for loss in outcome.losses() {
-                            match loss.reason.as_str() {
+                            match loss
+                                .reason
+                                .win_condition()
+                                .map_or("conceded", |id| id.as_str())
+                            {
                                 "life_out" => play.used.losses.0 += 1,
                                 "deck_out" => play.used.losses.1 += 1,
                                 other => play
@@ -669,7 +673,11 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
             Some(outcome) => {
                 drawn += usize::from(outcome.is_drawn_game());
                 for loss in outcome.losses() {
-                    match loss.reason.as_str() {
+                    match loss
+                        .reason
+                        .win_condition()
+                        .map_or("conceded", |id| id.as_str())
+                    {
                         "deck_out" => deck_out += 1,
                         "life_out" => life_out += 1,
                         other => failures.push(format!("seed {seed}: unknown reason `{other}`")),

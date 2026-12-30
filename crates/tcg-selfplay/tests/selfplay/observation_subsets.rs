@@ -361,6 +361,7 @@ fn effects_coverage(
             match answer {
                 Answer::Option(_) => used.option_choices_decided += 1,
                 Answer::Card(_) => used.card_choices_decided += 1,
+                Answer::Redraw(_) => panic!("the Effects Ruleset asks no redraw"),
             }
         }
     }

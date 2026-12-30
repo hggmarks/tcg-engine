@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameState,
-    LastingEffect, StackSource,
+    LastingEffect, LossReason, StackSource,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -451,7 +451,7 @@ fn hit_failure_names_a_trace_that_does_not_deal_the_damage() {
     let over = Event::GameEnded {
         losses: vec![tcg_engine::declarative::Loss {
             player: defender,
-            reason: WinConditionId::new("deck_out"),
+            reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
         }],
     };
 
@@ -617,7 +617,11 @@ fn hits_and_decks_out(events: &[Event]) -> bool {
     });
     let decked_out = events.iter().any(|event| {
         matches!(event, Event::GameEnded { losses }
-            if losses.iter().any(|loss| loss.reason.as_str() == "deck_out"))
+        if losses.iter().any(|loss| {
+            loss.reason
+                .win_condition()
+                .is_some_and(|id| id.as_str() == "deck_out")
+        }))
     });
     hit && decked_out
 }
@@ -1337,7 +1341,11 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
     }
     if let Some(outcome) = game.state.outcome() {
         if let [loss] = outcome.losses() {
-            match loss.reason.as_str() {
+            match loss
+                .reason
+                .win_condition()
+                .map_or("conceded", |id| id.as_str())
+            {
                 "life_out" => used.life_out_losses += 1,
                 "deck_out" => used.deck_out_losses += 1,
                 _ => {}
@@ -1854,7 +1862,7 @@ fn battle_failure(
         .filter(|&player| {
             state.outcome().is_some_and(|outcome| {
                 matches!(outcome.losses(), [loss]
-                    if loss.player == player && loss.reason.as_str() == "deck_out")
+                    if loss.player == player && loss.reason.win_condition().is_some_and(|id| id.as_str() == "deck_out"))
             })
         })
         .or_else(|| {
@@ -1863,7 +1871,7 @@ fn battle_failure(
                 .outcome()
                 .is_some_and(|outcome| {
                     matches!(outcome.losses(), [loss]
-                        if loss.player == defender && loss.reason.as_str() == "deck_out")
+                        if loss.player == defender && loss.reason.win_condition().is_some_and(|id| id.as_str() == "deck_out"))
                 })
                 .then(|| {
                     state
@@ -2010,7 +2018,9 @@ fn battle_rest_failure_names_a_battle_left_set_with_an_empty_stack() {
                 Event::GameEnded {
                     losses: vec![tcg_engine::declarative::Loss {
                         player,
-                        reason: tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                        reason: tcg_engine::declarative::LossReason::WinCondition(
+                            tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                        ),
                     }],
                 },
             );
@@ -2130,7 +2140,9 @@ fn set_aside_failure_names_a_card_left_set_aside_with_nothing_pending() {
             .apply(&Event::GameEnded {
                 losses: vec![tcg_engine::declarative::Loss {
                     player,
-                    reason: tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                    reason: tcg_engine::declarative::LossReason::WinCondition(
+                        tcg_engine::ruleset_definition::WinConditionId::new("deck_out"),
+                    ),
                 }],
             })
             .expect("the arranged Event is accepted");

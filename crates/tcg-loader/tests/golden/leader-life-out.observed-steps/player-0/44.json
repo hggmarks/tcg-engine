@@ -6,54 +6,42 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 11,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
+      "kind": "item_resolved",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_area",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 1
+          }
+        ]
       }
     },
     {
-      "kind": "card_moved",
-      "card": 11,
-      "player": 0,
-      "from": "cost_area",
-      "to": "given_don"
+      "kind": "unseen_card_moved",
+      "player": 1,
+      "from": "life_area",
+      "to": "damage_area"
     },
     {
-      "kind": "card_state_changed",
-      "card": 5,
-      "state": "given_don_count",
-      "value": {
-        "kind": "int",
-        "value": "1"
-      }
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 5,
-      "state": "given_don_power",
-      "value": {
-        "kind": "int",
-        "value": "1000"
-      }
+      "kind": "decision_pending",
+      "decider": 1,
+      "decision": "card"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "give_don",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 11
-      },
-      {
-        "kind": "card",
-        "card": 5
-      }
-    ]
+    "kind": "pass",
+    "player": 1
   },
   "state": {
     "players": [
@@ -64,7 +52,10 @@
     "turn_number": 9,
     "phase": "main",
     "outcome": null,
-    "pending": null,
+    "pending": {
+      "decider": 1,
+      "decision": "card"
+    },
     "stack": [],
     "player_state": [
       {
@@ -81,7 +72,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -171,6 +162,7 @@
               18,
               24,
               25,
+              11,
               7,
               29,
               30
@@ -191,9 +183,7 @@
           {
             "kind": "seen",
             "zone": "given_don",
-            "cards": [
-              11
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -223,7 +213,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 13
+            "count": 12
           },
           {
             "kind": "seen",
@@ -282,7 +272,7 @@
           {
             "kind": "unseen",
             "zone": "damage_area",
-            "count": 0
+            "count": 1
           },
           {
             "kind": "seen",
@@ -517,14 +507,14 @@
             "state": "given_don_count",
             "value": {
               "kind": "int",
-              "value": "1"
+              "value": "0"
             }
           },
           {
             "state": "given_don_power",
             "value": {
               "kind": "int",
-              "value": "1000"
+              "value": "0"
             }
           },
           {
@@ -655,7 +645,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -1341,468 +1331,5 @@
       "value": "1000"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 16
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 23
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 28
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 22
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_character",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 10
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "play_stage",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 3
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 30
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 30
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 30
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 29
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 29
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 29
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 25
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 25
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 25
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 24
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 24
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 24
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 18
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 18
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 18
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 17
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 17
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 17
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 12
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 12
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 12
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 7
-        },
-        {
-          "kind": "card",
-          "card": 0
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 7
-        },
-        {
-          "kind": "card",
-          "card": 4
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "give_don",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 7
-        },
-        {
-          "kind": "card",
-          "card": 5
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "attack",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 4
-        },
-        {
-          "kind": "card",
-          "card": 1
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "attack",
-      "arguments": [
-        {
-          "kind": "card",
-          "card": 5
-        },
-        {
-          "kind": "card",
-          "card": 1
-        }
-      ]
-    },
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "pass_turn",
-      "arguments": []
-    }
-  ]
+  "legal_actions": []
 }

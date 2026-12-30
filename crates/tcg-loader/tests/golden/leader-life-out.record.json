@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 11,
-    "content_hash": "1b1e295ba59180e836317d7b5a4497877ecb8cc380cacf12f1e797e94c97dd87"
+    "version": 12,
+    "content_hash": "56ee26ef3d1415ce4c86bdfbabfd4579ed1f19d171b7600ab24a05a976d22893"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 11,
-    "content_hash": "666b004f3bf7da34831f8794d007b1c81ad2ca9631fb516259608dc856814d71"
+    "ruleset_version": 12,
+    "content_hash": "e033b0c206b1667196d3077c07f8d7557d30d9ef22f2c2739b958a53bc7fd4a6"
   },
   "decks": [
     {
@@ -328,6 +328,22 @@
   ],
   "seed": "729",
   "actions": [
+    {
+      "kind": "answer",
+      "player": 0,
+      "answer": {
+        "kind": "redraw",
+        "redraw": false
+      }
+    },
+    {
+      "kind": "answer",
+      "player": 1,
+      "answer": {
+        "kind": "redraw",
+        "redraw": false
+      }
+    },
     {
       "kind": "declared",
       "player": 0,

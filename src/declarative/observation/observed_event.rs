@@ -222,6 +222,8 @@ pub enum TakenAction {
         card: ObservedCard,
         ability: u32,
     },
+    /// The Player conceded (ADR-0093).
+    Concede { player: PlayerId },
 }
 
 /// An Answer as a Viewer observes it (ADR-0033, ADR-0034): the index of the option picked, or the
@@ -234,6 +236,8 @@ pub enum ObservedAnswer {
     /// The card picked: the Observed Card the Viewer holds after the transition, else the one it
     /// held before, else hidden. The handle may be one issued later in the same trace.
     Card(TakenArgument),
+    /// Whether the Player redraws: every Viewer sees it, and no card (ADR-0092).
+    Redraw(bool),
 }
 
 /// One card argument of a Taken Action.

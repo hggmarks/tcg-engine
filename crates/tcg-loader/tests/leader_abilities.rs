@@ -16,7 +16,10 @@
 
 #[path = "common/liveness.rs"]
 mod liveness;
+#[path = "common/opening.rs"]
+mod opening;
 
+use opening::keep_opening_hands;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, Argument, BoundCard, CardInstanceId, DecisionKind,
@@ -327,11 +330,12 @@ impl<'a> Game<'a> {
         let creation = ruleset
             .create_game(decks, Seed(1))
             .expect("the decks create a game");
+        let (state, events) = keep_opening_hands(ruleset, &creation.opening);
         let mut game = Game {
             ruleset,
             empty: creation.empty.clone(),
-            state: creation.opening.state.clone(),
-            events: creation.opening.trace.events().to_vec(),
+            state,
+            events,
         };
         for seat in 0..2 {
             for card in game.zone(seat, "hand") {
@@ -998,7 +1002,8 @@ fn own_turn_is_false_while_there_is_no_active_player() {
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
-    let events = creation.opening.trace.events();
+    let (opened, events) = keep_opening_hands(&ruleset, &creation.opening);
+    let events = events.as_slice();
     let first_turn = events
         .iter()
         .position(|event| matches!(event, Event::TurnBegan { .. }))
@@ -1029,14 +1034,7 @@ fn own_turn_is_false_while_there_is_no_active_player() {
         5000
     );
     assert_eq!(
-        derived_power(
-            &ruleset,
-            &creation.empty,
-            events,
-            &creation.opening.state,
-            0,
-            proud
-        ),
+        derived_power(&ruleset, &creation.empty, events, &opened, 0, proud),
         6000
     );
 }

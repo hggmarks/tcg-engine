@@ -1,5 +1,10 @@
 //! Game creation: the opening position of a declarative Game.
 //!
+//! A `redraw` Setup Step asks each selected Player a question, so creation may stop in the middle
+//! of setup (ADR-0092): the Opening Position then has a Pending Decision, and no Turn has begun.
+//! Each Answer goes on with setup, and the last one runs the rest of it, the first Turn and the win
+//! conditions in its own transition.
+//!
 //! Creation starts from the Empty GameState and applies Events, one at a time, each generated from
 //! the state the previous one produced (ADR-0010). First every card of every Deck List is created
 //! (seat 0 first; within a seat, the ruleset's Deck Inputs in order, then the Deck List entries in
@@ -10,11 +15,13 @@
 use std::fmt;
 
 use super::action::Rejection;
+use super::decision::{DecisionKind, EffectPath, EffectSource, PausedResolution};
 use super::event::Event;
 use super::execution::{Execution, StepError};
 use super::expression;
 use super::game_end;
 use super::state::{ApplyError, CardInstanceId, GameState};
+use super::triggers;
 use super::turn_cycle;
 use crate::card_catalog::{CardCatalog, CardId};
 use crate::deck_list::DeckList;
@@ -40,8 +47,10 @@ pub struct GameCreation {
     /// The Empty GameState: Players by seat, the Active Player, the Random State of the Seed and
     /// every zone empty.
     pub empty: GameState,
-    /// The Opening Position and the Event Trace that, applied to `empty`, produces it. If the
-    /// ruleset has a turn, the first Turn has begun and the Game waits in its action phase.
+    /// The Opening Position and the Event Trace that, applied to `empty`, produces it. If setup
+    /// asks a Player, it is the position at the first question, with a Pending Decision and no
+    /// Turn (ADR-0092); else, if the ruleset has a turn, the first Turn has begun and the Game
+    /// waits in its action phase.
     pub opening: Transition<GameState, Event>,
 }
 
@@ -172,6 +181,52 @@ impl From<StepError> for GameCreationError {
     }
 }
 
+/// Where setup goes on: the step `step` of the ruleset's setup, and, at a step that asks, the
+/// Player who was asked last.
+#[derive(Debug, Clone, Copy)]
+struct SetupPosition {
+    step: usize,
+    after: Option<PlayerId>,
+}
+
+impl SetupPosition {
+    const START: Self = Self {
+        step: 0,
+        after: None,
+    };
+
+    /// Right after the question of `pause` was answered.
+    fn after(pause: &triggers::Pause) -> Self {
+        Self {
+            step: usize::try_from(pause.paused.at.choice).unwrap_or(usize::MAX),
+            after: Some(pause.decider),
+        }
+    }
+}
+
+/// The Rejection of an Answer after which setup fails with `error`. `asked` is the index of the
+/// step that asked.
+fn setup_rejection(error: GameCreationError, asked: u32) -> Rejection {
+    let step_of = |step: usize| u32::try_from(step).unwrap_or(u32::MAX);
+    match error {
+        GameCreationError::EventRejected(error) => Rejection::EventRejected(error),
+        GameCreationError::PlayerStateOverflow { player, state } => {
+            Rejection::PlayerStateOverflow { player, state }
+        }
+        GameCreationError::SetupCountRejected { rejection, .. }
+        | GameCreationError::WinConditionRejected(rejection) => rejection,
+        GameCreationError::SetupDrawFromEmptyZone { step, .. }
+        | GameCreationError::SetupCountNegative { step, .. } => Rejection::SetupNotCompleted {
+            step: step_of(step),
+        },
+        GameCreationError::CatalogForAnotherRuleset { .. }
+        | GameCreationError::WrongDeckCount { .. }
+        | GameCreationError::DeckListMismatch { .. }
+        | GameCreationError::CardDoesNotFitDefinition { .. }
+        | GameCreationError::TooManyCards => Rejection::SetupNotCompleted { step: asked },
+    }
+}
+
 impl DeclarativeRuleset {
     /// Builds the Ruleset from a validated definition and a catalog. A catalog for another ruleset
     /// is reported by [`DeclarativeRuleset::create_game`].
@@ -245,15 +300,12 @@ impl DeclarativeRuleset {
         for (&player, deck) in order.players().iter().zip(decks) {
             self.create_cards(&mut execution, player, deck)?;
         }
-        self.run_setup(&mut execution)?;
-        if definition.turn().is_some() {
-            turn_cycle::begin_turn(definition, &mut execution, active_player, TurnNumber::FIRST)
-                .map_err(GameCreationError::from)?;
+        if let Some(pause) = self.complete_setup(&mut execution, SetupPosition::START)? {
+            self.try_setup(&execution, &pause)?;
+            execution
+                .apply(pause.into_event())
+                .map_err(GameCreationError::EventRejected)?;
         }
-        game_end::end_game_if_lost(self, &mut execution).map_err(|rejection| match rejection {
-            Rejection::EventRejected(error) => GameCreationError::EventRejected(error),
-            other => GameCreationError::WinConditionRejected(other),
-        })?;
 
         Ok(GameCreation {
             empty,
@@ -385,24 +437,202 @@ impl DeclarativeRuleset {
         }
     }
 
-    /// Runs the Setup Steps in order; each step runs fully for one Player before the next.
-    fn run_setup(&self, execution: &mut Execution) -> Result<(), GameCreationError> {
+    /// Rest of setup, then the first Turn, then the win conditions; or the next pause.
+    fn complete_setup(
+        &self,
+        execution: &mut Execution,
+        from: SetupPosition,
+    ) -> Result<Option<triggers::Pause>, GameCreationError> {
+        if let Some(pause) = self.run_setup(execution, from)? {
+            return Ok(Some(pause));
+        }
+        if self.definition.turn().is_some() {
+            let starting = execution.state.active_player();
+            turn_cycle::begin_turn(&self.definition, execution, starting, TurnNumber::FIRST)
+                .map_err(GameCreationError::from)?;
+        }
+        game_end::end_game_if_lost(self, execution).map_err(|rejection| match rejection {
+            Rejection::EventRejected(error) => GameCreationError::EventRejected(error),
+            other => GameCreationError::WinConditionRejected(other),
+        })?;
+        Ok(None)
+    }
+
+    /// Runs the rest of setup after `pause` on a copy of `execution`, every remaining question
+    /// answered "keep", so that what fails then fails Game creation and not an Answer. The copy is
+    /// thrown away.
+    fn try_setup(
+        &self,
+        execution: &Execution,
+        pause: &triggers::Pause,
+    ) -> Result<(), GameCreationError> {
+        let mut trial = Execution::new(execution.state.clone());
+        let mut position = SetupPosition::after(pause);
+        while let Some(next) = self.complete_setup(&mut trial, position)? {
+            position = SetupPosition::after(&next);
+        }
+        Ok(())
+    }
+
+    /// Goes on with setup after `player` answered the question of the step `step`: the redraw, if
+    /// they take it, then the rest of setup up to the next question or to its end. `execution`
+    /// holds the `DecisionAnswered` of the transition.
+    pub(super) fn answer_setup(
+        &self,
+        mut execution: Execution,
+        step: u32,
+        player: PlayerId,
+        redraw: bool,
+    ) -> Result<Transition<GameState, Event>, Rejection> {
+        let index = usize::try_from(step).map_err(|_| Rejection::PausedEffectMismatch)?;
+        if redraw {
+            let Some(SetupStep::Redraw { from, to, .. }) = self.definition.setup().get(index)
+            else {
+                return Err(Rejection::PausedEffectMismatch);
+            };
+            Self::redraw(&mut execution, index, player, from, to)
+                .map_err(|error| setup_rejection(error, step))?;
+        }
+        let from = SetupPosition {
+            step: index,
+            after: Some(player),
+        };
+        let pause = self
+            .complete_setup(&mut execution, from)
+            .map_err(|error| setup_rejection(error, step))?;
+        if let Some(pause) = pause {
+            execution
+                .apply(pause.into_event())
+                .map_err(Rejection::EventRejected)?;
+        }
+        Ok(Transition {
+            state: execution.state,
+            trace: EventTrace::new(execution.events),
+        })
+    }
+
+    /// The redraw of `player` at the step `step`: every card of `to` goes back onto `from`, bottom
+    /// first, `from` is shuffled, and as many cards as went back are drawn from its top.
+    fn redraw(
+        execution: &mut Execution,
+        step: usize,
+        player: PlayerId,
+        from: &ZoneId,
+        to: &ZoneId,
+    ) -> Result<(), GameCreationError> {
         let rejected = GameCreationError::EventRejected;
-        for (step_index, step) in self.definition.setup().iter().enumerate() {
+        let returned = execution.cards_of(player, to).map_err(rejected)?;
+        for &card in &returned {
+            execution
+                .apply(Event::CardMoved {
+                    card,
+                    player,
+                    from: to.clone(),
+                    to: from.clone(),
+                })
+                .map_err(rejected)?;
+        }
+        Self::shuffle(execution, player, from)?;
+        for _ in &returned {
+            Self::draw_one(execution, step, player, from, to)?;
+        }
+        Ok(())
+    }
+
+    /// Shuffles `zone` of `player` with the GameState's Random State.
+    fn shuffle(
+        execution: &mut Execution,
+        player: PlayerId,
+        zone: &ZoneId,
+    ) -> Result<(), GameCreationError> {
+        let mut order = execution
+            .cards_of(player, zone)
+            .map_err(GameCreationError::EventRejected)?;
+        let mut random_state = execution.state.random_state().clone();
+        random_state.shuffle(&mut order);
+        execution
+            .apply(Event::ZoneShuffled {
+                player,
+                zone: zone.clone(),
+                order,
+                random_state,
+            })
+            .map_err(GameCreationError::EventRejected)
+    }
+
+    /// Moves the top card of `from` of `player` onto the top of `to`, in the setup step `step`.
+    fn draw_one(
+        execution: &mut Execution,
+        step: usize,
+        player: PlayerId,
+        from: &ZoneId,
+        to: &ZoneId,
+    ) -> Result<(), GameCreationError> {
+        let top = execution
+            .cards_of(player, from)
+            .map_err(GameCreationError::EventRejected)?
+            .last()
+            .copied();
+        let Some(top) = top else {
+            return Err(GameCreationError::SetupDrawFromEmptyZone {
+                step,
+                player,
+                zone: from.clone(),
+            });
+        };
+        execution
+            .apply(Event::CardMoved {
+                card: top,
+                player,
+                from: from.clone(),
+                to: to.clone(),
+            })
+            .map_err(GameCreationError::EventRejected)
+    }
+
+    /// Runs the Setup Steps from `from` on, in order; each step runs fully for one Player before
+    /// the next. Returns the pause of the first question, or `None` when setup is over.
+    fn run_setup(
+        &self,
+        execution: &mut Execution,
+        from: SetupPosition,
+    ) -> Result<Option<triggers::Pause>, GameCreationError> {
+        let rejected = GameCreationError::EventRejected;
+        for (step_index, step) in self.definition.setup().iter().enumerate().skip(from.step) {
             match step {
                 SetupStep::Shuffle { player, zone } => {
                     for player in execution.select(*player) {
-                        let mut order = execution.cards_of(player, zone).map_err(rejected)?;
-                        let mut random_state = execution.state.random_state().clone();
-                        random_state.shuffle(&mut order);
-                        execution
-                            .apply(Event::ZoneShuffled {
-                                player,
-                                zone: zone.clone(),
-                                order,
-                                random_state,
-                            })
-                            .map_err(rejected)?;
+                        Self::shuffle(execution, player, zone)?;
+                    }
+                }
+                SetupStep::Redraw { player, .. } => {
+                    let selected = execution.select(*player);
+                    // The Players up to the one asked last have had this question.
+                    let answered = match from.after.filter(|_| step_index == from.step) {
+                        Some(asked) => selected
+                            .iter()
+                            .position(|&player| player == asked)
+                            .map_or(selected.len(), |at| at.saturating_add(1)),
+                        None => 0,
+                    };
+                    if let Some(&next) = selected.get(answered) {
+                        let choice = u32::try_from(step_index).unwrap_or(u32::MAX);
+                        return Ok(Some(triggers::Pause {
+                            decider: next,
+                            kind: DecisionKind::Redraw,
+                            paused: PausedResolution {
+                                source: EffectSource::Setup { player: next },
+                                at: EffectPath {
+                                    branches: Vec::new(),
+                                    choice,
+                                },
+                                queue: Vec::new(),
+                                unscanned: Vec::new(),
+                                resolutions: 0,
+                                bound: Vec::new(),
+                                outer: Vec::new(),
+                            },
+                        }));
                     }
                 }
                 SetupStep::SetPlayerState {
@@ -437,31 +667,12 @@ impl DeclarativeRuleset {
                         let count =
                             self.setup_count(&execution.state, step_index, player, count)?;
                         for _ in 0..count {
-                            let top = execution
-                                .cards_of(player, from)
-                                .map_err(rejected)?
-                                .last()
-                                .copied();
-                            let Some(top) = top else {
-                                return Err(GameCreationError::SetupDrawFromEmptyZone {
-                                    step: step_index,
-                                    player,
-                                    zone: from.clone(),
-                                });
-                            };
-                            execution
-                                .apply(Event::CardMoved {
-                                    card: top,
-                                    player,
-                                    from: from.clone(),
-                                    to: to.clone(),
-                                })
-                                .map_err(rejected)?;
+                            Self::draw_one(execution, step_index, player, from, to)?;
                         }
                     }
                 }
             }
         }
-        Ok(())
+        Ok(None)
     }
 }

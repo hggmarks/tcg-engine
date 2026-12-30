@@ -26,7 +26,7 @@ use leader_scene::{activate, declared, moved, p, play, set, zone, Game};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, ActiveChange, Answer, BoundCard, CardInstanceId, DeclarativeRuleset, Event,
-    LastingEffect, Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
+    LastingEffect, Loss, LossReason, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
@@ -173,7 +173,7 @@ fn empty_life_draw() -> Event {
 fn life_out() -> Loss {
     Loss {
         player: p(1),
-        reason: WinConditionId::new("life_out"),
+        reason: LossReason::WinCondition(WinConditionId::new("life_out")),
     }
 }
 

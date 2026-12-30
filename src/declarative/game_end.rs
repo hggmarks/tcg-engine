@@ -1,7 +1,8 @@
 //! Ending the Game: evaluating the win conditions (ADR-0014, ADR-0016, ADR-0041).
 //!
 //! The win conditions are evaluated once at the end of every accepted transition and of Game
-//! creation, never one Event at a time: so a loss that happens together with another is not turned
+//! creation, except while setup waits for an Answer (then once, in the transition that completes
+//! setup) and after a concession (which ends the Game by itself), never one Event at a time: so a loss that happens together with another is not turned
 //! into a win for whoever lost second. `draw_from_empty` reads the Events of that transition;
 //! `zone_empty` (ADR-0083) and an expression, of a card type or of Player state, read the GameState
 //! the transition produced.
@@ -12,7 +13,7 @@ use super::creation::DeclarativeRuleset;
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
-use super::state::{ApplyError, Loss};
+use super::state::{ApplyError, Loss, LossReason};
 use crate::card_catalog::CardId;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{Loser, ParamName, WinCondition, WinConditionWhen};
@@ -33,7 +34,7 @@ pub(super) fn end_game_if_lost(
             if loses(ruleset, execution, condition, player)? {
                 losses.push(Loss {
                     player,
-                    reason: condition.id().clone(),
+                    reason: LossReason::WinCondition(condition.id().clone()),
                 });
                 break;
             }

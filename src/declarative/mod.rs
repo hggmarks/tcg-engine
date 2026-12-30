@@ -43,5 +43,6 @@ pub use observation::{
 pub use record::{GameRecord, Replay, ReplayError};
 pub use stack::{BoundCard, StackItem, StackSource};
 pub use state::{
-    ApplyError, CardInstance, CardInstanceId, GameState, Loss, TerminalOutcome, ZoneCards,
+    ApplyError, CardInstance, CardInstanceId, GameState, Loss, LossReason, TerminalOutcome,
+    ZoneCards,
 };

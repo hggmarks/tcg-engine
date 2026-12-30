@@ -69,6 +69,15 @@ fn module_header(source: &str) -> String {
         .join("\n")
 }
 
+/// The comment lines of a source file: those that begin with `//`, `///` and `//!` among them.
+fn comment_lines(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Each version other than `current` that a named text names; a text that is not found is a failure
 /// too, so the check cannot pass for reading nothing.
 fn other_versions(current: u32, texts: &[(&str, String)]) -> Vec<String> {

@@ -83,7 +83,7 @@ pub fn render(played: &Played) -> String {
 pub fn render_with_header(played: &Played, header: &str) -> String {
     let mut text = header.to_string();
     for event in &played.creation {
-        text.push_str(&former_pause(format!("{event:?}\n")));
+        text.push_str(&former_loss(former_pause(format!("{event:?}\n"))));
     }
     for (index, (action, events)) in played.steps.iter().enumerate() {
         match action {
@@ -112,6 +112,7 @@ pub fn render_with_header(played: &Played, header: &str) -> String {
                 let answer = match answer {
                     Answer::Option(option) => format!("option {option}"),
                     Answer::Card(card) => format!("card {}", card.0),
+                    Answer::Redraw(redraw) => format!("redraw {redraw}"),
                 };
                 text.push_str(&format!(
                     "== action {}: player {} answer {answer}\n",
@@ -124,6 +125,13 @@ pub fn render_with_header(played: &Played, header: &str) -> String {
             Action::Pass { player } => {
                 text.push_str(&format!(
                     "== action {}: player {} pass\n",
+                    index + 1,
+                    player.0
+                ));
+            }
+            Action::Concede { player } => {
+                text.push_str(&format!(
+                    "== action {}: player {} concede\n",
                     index + 1,
                     player.0
                 ));
@@ -142,14 +150,14 @@ pub fn render_with_header(played: &Played, header: &str) -> String {
             }
         }
         for event in events {
-            text.push_str(&former_pause(format!("{event:?}\n")));
+            text.push_str(&former_loss(former_pause(format!("{event:?}\n"))));
         }
     }
     let outcome = played
         .final_state
         .outcome()
         .expect("a Golden Game ends the Game");
-    text.push_str(&format!("== outcome\n{outcome:?}\n"));
+    text.push_str(&former_loss(format!("== outcome\n{outcome:?}\n")));
     text
 }
 
@@ -167,3 +175,5 @@ pub fn former_pause(line: String) -> String {
     let after = after.replacen(", outer: [] }", " }", 1);
     format!("{before}trigger: QueuedTrigger {{{trigger}}}{after}")
 }
+
+include!("former_loss.rs");

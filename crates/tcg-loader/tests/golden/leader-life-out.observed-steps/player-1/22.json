@@ -6,45 +6,60 @@
   },
   "events": [
     {
-      "kind": "item_resolved",
+      "kind": "card_state_changed",
+      "card": 3,
+      "state": "tapped",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "player_state_changed",
+      "player": 1,
+      "state": "attacking",
+      "value": {
+        "kind": "bool",
+        "value": true
+      }
+    },
+    {
+      "kind": "item_pushed",
       "item": {
-        "controller": 0,
+        "controller": 1,
         "source": {
           "kind": "action",
-          "action": "counter"
+          "action": "attack"
         },
         "bound": [
           {
-            "param": "card",
-            "zone": "trash",
-            "card": 26
+            "param": "attacker",
+            "zone": "character_area",
+            "card": 3
           },
           {
-            "param": "helped",
+            "param": "target",
             "zone": "leader_area",
             "card": 0
           }
         ]
       }
-    },
-    {
-      "kind": "lasting_effect_began",
-      "effect": {
-        "card": 0,
-        "controller": 0,
-        "duration": "battle",
-        "change": {
-          "kind": "modify",
-          "field": "power",
-          "amount": "1000"
-        },
-        "turn": 6
-      }
     }
   ],
   "taken": {
-    "kind": "pass",
-    "player": 1
+    "kind": "declared",
+    "player": 1,
+    "action": "attack",
+    "arguments": [
+      {
+        "kind": "card",
+        "card": 3
+      },
+      {
+        "kind": "card",
+        "card": 0
+      }
+    ]
   },
   "state": {
     "players": [
@@ -125,7 +140,7 @@
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ]
@@ -143,7 +158,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 4
+            "count": 5
           },
           {
             "kind": "seen",
@@ -156,9 +171,7 @@
           {
             "kind": "seen",
             "zone": "trash",
-            "cards": [
-              26
-            ]
+            "cards": []
           },
           {
             "kind": "unseen",
@@ -1079,78 +1092,15 @@
           }
         ],
         "face": "up"
-      },
-      {
-        "card": 26,
-        "owner": 0,
-        "definition": "rune_scribe",
-        "state": [
-          {
-            "state": "tapped",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "recently_played",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "given_don_count",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "given_don_power",
-            "value": {
-              "kind": "int",
-              "value": "0"
-            }
-          },
-          {
-            "state": "ability_used",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          },
-          {
-            "state": "knocked_out",
-            "value": {
-              "kind": "bool",
-              "value": false
-            }
-          }
-        ],
-        "face": "up"
       }
     ],
-    "concealed": [],
-    "lasting_effects": [
-      {
-        "card": 0,
-        "controller": 0,
-        "duration": "battle",
-        "change": {
-          "kind": "modify",
-          "field": "power",
-          "amount": "1000"
-        },
-        "turn": 6
-      }
-    ]
+    "concealed": []
   },
   "derived_reads": [
     {
       "card": 0,
       "field": "power",
-      "value": "6000"
+      "value": "5000"
     },
     {
       "card": 0,
@@ -1331,21 +1281,6 @@
       "card": 23,
       "field": "counter",
       "value": "2000"
-    },
-    {
-      "card": 26,
-      "field": "cost",
-      "value": "3"
-    },
-    {
-      "card": 26,
-      "field": "power",
-      "value": "3000"
-    },
-    {
-      "card": 26,
-      "field": "counter",
-      "value": "1000"
     }
   ],
   "legal_actions": []

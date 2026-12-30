@@ -29,11 +29,14 @@
 
 #[path = "common/scripts/aura_combat.rs"]
 mod aura_combat_script;
+#[path = "common/former_loss.rs"]
+mod former_loss;
 
 #[path = "common/liveness.rs"]
 mod liveness;
 
 use aura_combat_script::{attack, deck_yaml, find, find_two, pass, play, TEST_CARDS};
+use former_loss::former_loss;
 use tcg_engine::card_catalog::{CardEffect, ScopeOwner};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -579,7 +582,7 @@ fn play_aura(ruleset: &DeclarativeRuleset) -> Aura {
 fn render(played: &Played) -> String {
     let mut text = aura_combat_script::header();
     for event in played.creation.opening.trace.events() {
-        text.push_str(&format!("{event:?}\n"));
+        text.push_str(&former_loss(format!("{event:?}\n")));
     }
     for (index, (action, step)) in played.steps.iter().enumerate() {
         let Action::Declared {
@@ -604,14 +607,14 @@ fn render(played: &Played) -> String {
             cards.join(", ")
         ));
         for event in step.trace.events() {
-            text.push_str(&format!("{event:?}\n"));
+            text.push_str(&former_loss(format!("{event:?}\n")));
         }
     }
     let outcome = played
         .final_state()
         .outcome()
         .expect("a Golden Game ends the Game");
-    text.push_str(&format!("== outcome\n{outcome:?}\n"));
+    text.push_str(&former_loss(format!("== outcome\n{outcome:?}\n")));
     text
 }
 

@@ -13,9 +13,9 @@ mod liveness;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, Argument, CardInstanceId, DecisionKind, DeclarativeRuleset, Event, GameRecord,
-    GameState, Loss, ObservationError, ObservedAction, ObservedAnswer, ObservedApplyError,
-    ObservedEvent, ObservedGameState, ObservedPendingDecision, ObservedTransition, Observer,
-    TakenAction, Viewer,
+    GameState, Loss, LossReason, ObservationError, ObservedAction, ObservedAnswer,
+    ObservedApplyError, ObservedEvent, ObservedGameState, ObservedPendingDecision,
+    ObservedTransition, Observer, TakenAction, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
@@ -565,7 +565,7 @@ fn the_observed_fold_rejects_a_misplaced_decision_event() {
         .apply(&ObservedEvent::GameEnded {
             losses: vec![Loss {
                 player: p(1),
-                reason: WinConditionId::new("deck_out"),
+                reason: LossReason::WinCondition(WinConditionId::new("deck_out")),
             }],
         })
         .expect("the Game can end while a decision is pending");

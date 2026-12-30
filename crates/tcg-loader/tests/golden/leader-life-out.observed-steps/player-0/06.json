@@ -6,59 +6,42 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 7,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
+      "kind": "item_resolved",
+      "item": {
+        "controller": 0,
+        "source": {
+          "kind": "action",
+          "action": "attack"
+        },
+        "bound": [
+          {
+            "param": "attacker",
+            "zone": "leader_area",
+            "card": 0
+          },
+          {
+            "param": "target",
+            "zone": "leader_area",
+            "card": 1
+          }
+        ]
       }
     },
     {
-      "kind": "card_state_changed",
-      "card": 11,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "kind": "unseen_card_moved",
+      "player": 1,
+      "from": "life_area",
+      "to": "damage_area"
     },
     {
-      "kind": "card_state_changed",
-      "card": 12,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "card_moved",
-      "card": 5,
-      "player": 0,
-      "from": "hand",
-      "to": "character_area"
-    },
-    {
-      "kind": "card_state_changed",
-      "card": 5,
-      "state": "recently_played",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
+      "kind": "decision_pending",
+      "decider": 1,
+      "decision": "card"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "play_character",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 5
-      }
-    ]
+    "kind": "pass",
+    "player": 1
   },
   "state": {
     "players": [
@@ -69,7 +52,10 @@
     "turn_number": 3,
     "phase": "main",
     "outcome": null,
-    "pending": null,
+    "pending": {
+      "decider": 1,
+      "decision": "card"
+    },
     "stack": [],
     "player_state": [
       {
@@ -86,7 +72,7 @@
             "state": "attacking",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -141,6 +127,7 @@
               2,
               3,
               4,
+              5,
               6,
               10
             ]
@@ -148,9 +135,7 @@
           {
             "kind": "seen",
             "zone": "character_area",
-            "cards": [
-              5
-            ]
+            "cards": []
           },
           {
             "kind": "seen",
@@ -216,7 +201,7 @@
           {
             "kind": "unseen",
             "zone": "hand",
-            "count": 7
+            "count": 6
           },
           {
             "kind": "seen",
@@ -266,7 +251,7 @@
           {
             "kind": "unseen",
             "zone": "damage_area",
-            "count": 0
+            "count": 1
           },
           {
             "kind": "seen",
@@ -494,7 +479,7 @@
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -544,7 +529,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -639,7 +624,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -654,7 +639,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -755,12 +740,5 @@
       "value": "0"
     }
   ],
-  "legal_actions": [
-    {
-      "kind": "declared",
-      "player": 0,
-      "action": "pass_turn",
-      "arguments": []
-    }
-  ]
+  "legal_actions": []
 }

@@ -742,7 +742,7 @@ fn a_setup_that_would_fail_after_a_redraw_fails_game_creation() {
 fn no_win_condition_is_judged_until_setup_is_complete() {
     // At both questions both reserves are empty: the step that fills them comes after.
     let (ruleset, creation) = created();
-    let opening = creation.opening.state;
+    let opening = creation.opening.state.clone();
     assert!(cards(&opening, 0, "reserve").is_empty());
     assert!(opening.outcome().is_none());
     let (state, events) = keep_opening_hands(&ruleset, &creation.opening);

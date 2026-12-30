@@ -2518,6 +2518,13 @@ fn validate_step(
             let zone = validate_ordered_zone(zone, zones, at.key("zone"))?;
             Ok(SetupStep::Shuffle { player, zone })
         }
+        SetupStepDraft::Redraw { player, from, to } => {
+            let at = at.key("redraw");
+            let player = validate_selector(player, at.clone().key("player"))?;
+            let from = validate_ordered_zone(from, zones, at.clone().key("from"))?;
+            let to = validate_zone_reference(to, zones, at.key("to"))?;
+            Ok(SetupStep::Redraw { player, from, to })
+        }
         SetupStepDraft::Draw {
             player,
             from,

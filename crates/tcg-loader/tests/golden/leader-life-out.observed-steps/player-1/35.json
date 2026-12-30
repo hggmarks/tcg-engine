@@ -6,60 +6,32 @@
   },
   "events": [
     {
-      "kind": "card_state_changed",
-      "card": 20,
-      "state": "tapped",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "player_state_changed",
-      "player": 0,
-      "state": "attacking",
-      "value": {
-        "kind": "bool",
-        "value": true
-      }
-    },
-    {
-      "kind": "item_pushed",
+      "kind": "item_resolved",
       "item": {
-        "controller": 0,
+        "controller": 1,
         "source": {
           "kind": "action",
-          "action": "attack"
+          "action": "block"
         },
         "bound": [
           {
-            "param": "attacker",
+            "param": "blocker",
             "zone": "character_area",
-            "card": 20
-          },
-          {
-            "param": "target",
-            "zone": "leader_area",
-            "card": 1
+            "card": 21
           }
         ]
       }
+    },
+    {
+      "kind": "opening_item_rebound",
+      "param": "target",
+      "card": 21,
+      "zone": "character_area"
     }
   ],
   "taken": {
-    "kind": "declared",
-    "player": 0,
-    "action": "attack",
-    "arguments": [
-      {
-        "kind": "card",
-        "card": 20
-      },
-      {
-        "kind": "card",
-        "card": 1
-      }
-    ]
+    "kind": "pass",
+    "player": 0
   },
   "state": {
     "players": [
@@ -82,12 +54,12 @@
           {
             "param": "attacker",
             "zone": "character_area",
-            "card": 20
+            "card": 14
           },
           {
             "param": "target",
-            "zone": "leader_area",
-            "card": 1
+            "zone": "character_area",
+            "card": 21
           }
         ]
       }
@@ -114,7 +86,7 @@
             "state": "block_step_over",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           }
         ]
@@ -254,14 +226,15 @@
           {
             "kind": "seen",
             "zone": "character_area",
-            "cards": []
+            "cards": [
+              21
+            ]
           },
           {
             "kind": "seen",
             "zone": "trash",
             "cards": [
-              3,
-              21
+              3
             ]
           },
           {
@@ -919,7 +892,7 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           },
           {
@@ -969,14 +942,14 @@
             "state": "tapped",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
             "state": "recently_played",
             "value": {
               "kind": "bool",
-              "value": false
+              "value": true
             }
           },
           {
@@ -1004,7 +977,7 @@
             "state": "knocked_out",
             "value": {
               "kind": "bool",
-              "value": true
+              "value": false
             }
           }
         ],
@@ -1409,11 +1382,41 @@
       "arguments": [
         {
           "kind": "card",
+          "card": 23
+        },
+        {
+          "kind": "card",
+          "card": 21
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
           "card": 6
         },
         {
           "kind": "card",
           "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 6
+        },
+        {
+          "kind": "card",
+          "card": 21
         }
       ]
     },
@@ -1439,11 +1442,41 @@
       "arguments": [
         {
           "kind": "card",
+          "card": 4
+        },
+        {
+          "kind": "card",
+          "card": 21
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
           "card": 15
         },
         {
           "kind": "card",
           "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 15
+        },
+        {
+          "kind": "card",
+          "card": 21
         }
       ]
     },
@@ -1469,11 +1502,41 @@
       "arguments": [
         {
           "kind": "card",
+          "card": 13
+        },
+        {
+          "kind": "card",
+          "card": 21
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
           "card": 8
         },
         {
           "kind": "card",
           "card": 1
+        }
+      ]
+    },
+    {
+      "kind": "declared",
+      "player": 1,
+      "action": "counter",
+      "arguments": [
+        {
+          "kind": "card",
+          "card": 8
+        },
+        {
+          "kind": "card",
+          "card": 21
         }
       ]
     }

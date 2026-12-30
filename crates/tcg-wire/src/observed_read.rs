@@ -13,7 +13,7 @@
 
 use tcg_engine::card_catalog::CardId;
 use tcg_engine::declarative::{
-    ActiveChange, ConcealedCard, DecisionKind, Loss, ObservedAction, ObservedAnswer,
+    ActiveChange, ConcealedCard, DecisionKind, Loss, LossReason, ObservedAction, ObservedAnswer,
     ObservedArgument, ObservedBoundCard, ObservedCard, ObservedEvent, ObservedGameState,
     ObservedGameStateParts, ObservedLastingEffect, ObservedPendingDecision, ObservedStackItem,
     ObservedStackSource, ObservedStep, ObservedZone, TakenAction, TakenArgument, TerminalOutcome,
@@ -173,10 +173,22 @@ impl Reader {
         self.ident(node, at, ParamName::parse, |text| ParamName::new(text))
     }
 
-    fn reason(&mut self, node: &Node, at: &DefinitionPath) -> Result<WinConditionId, WireError> {
+    /// Why a Player lost: the id of a win condition, as a string, or an object, today only
+    /// `{ "kind": "conceded" }` (ADR-0093).
+    fn reason(&mut self, node: &Node, at: &DefinitionPath) -> Result<LossReason, WireError> {
+        if let Node::Object(members) = node {
+            return match kind(members, at)? {
+                "conceded" => {
+                    take(members, at, ["kind"])?;
+                    Ok(LossReason::Conceded)
+                }
+                other => Err(unknown_kind(other, at)),
+            };
+        }
         self.ident(node, at, WinConditionId::parse, |text| {
             WinConditionId::new(text)
         })
+        .map(LossReason::WinCondition)
     }
 
     fn field(&mut self, node: &Node, at: &DefinitionPath) -> Result<FieldName, WireError> {
@@ -223,6 +235,7 @@ impl Reader {
         match string(node, at)? {
             "option" => Ok(DecisionKind::Option),
             "card" => Ok(DecisionKind::Card),
+            "redraw" => Ok(DecisionKind::Redraw),
             other => Err(WireError::new(
                 at.clone(),
                 WireErrorKind::UnknownKind {
@@ -322,6 +335,10 @@ impl Reader {
                 unsigned_32(index, &at.clone().key("index")).map(ObservedAnswer::Option)
             }
             "card" | "hidden_card" => self.taken_argument(node, at).map(ObservedAnswer::Card),
+            "redraw" => {
+                let [_, redraw] = take(members, at, ["kind", "redraw"])?;
+                boolean(redraw, &at.clone().key("redraw")).map(ObservedAnswer::Redraw)
+            }
             other => Err(unknown_kind(other, at)),
         }
     }
@@ -377,6 +394,12 @@ impl Reader {
                     ability: unsigned_32(ability, &at.clone().key("ability"))?,
                 })
             }
+            "concede" => {
+                let [_, player] = take(members, at, ["kind", "player"])?;
+                Ok(ObservedAction::Concede {
+                    player: Self::player(player, &at.clone().key("player"))?,
+                })
+            }
             other => Err(unknown_kind(other, at)),
         }
     }
@@ -419,6 +442,12 @@ impl Reader {
                     player: Self::player(player, &at.clone().key("player"))?,
                     card: Self::card(card, &at.clone().key("card"))?,
                     ability: unsigned_32(ability, &at.clone().key("ability"))?,
+                })
+            }
+            "concede" => {
+                let [_, player] = take(members, at, ["kind", "player"])?;
+                Ok(TakenAction::Concede {
+                    player: Self::player(player, &at.clone().key("player"))?,
                 })
             }
             other => Err(unknown_kind(other, at)),

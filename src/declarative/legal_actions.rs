@@ -21,6 +21,8 @@ impl LegalActions for DeclarativeRuleset {
 }
 
 impl DeclarativeRuleset {
+    /// A Concede is never a candidate (ADR-0093).
+    ///
     /// Every candidate Action of `state` in Listing Order, each with the Rejection that refused
     /// it, or `None` when `transition` accepts it. Filtering to the `None`s and dropping the
     /// rejections gives exactly `legal_actions(state)`, in the same order: both walk the same
@@ -54,6 +56,10 @@ impl DeclarativeRuleset {
                 Ok(triggers::Asked::Options(options)) => (0..options).map(Answer::Option).collect(),
                 Ok(triggers::Asked::Candidates(cards)) => {
                     cards.into_iter().map(Answer::Card).collect()
+                }
+                // Keep first, then redraw (ADR-0092).
+                Ok(triggers::Asked::Redraw) => {
+                    vec![Answer::Redraw(false), Answer::Redraw(true)]
                 }
                 Err(_) => Vec::new(),
             };

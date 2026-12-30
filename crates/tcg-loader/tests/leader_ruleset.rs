@@ -16,16 +16,19 @@
 
 #[path = "common/liveness.rs"]
 mod liveness;
+#[path = "common/opening.rs"]
+mod opening;
 
+use opening::keep_opening_hands;
 use tcg_engine::card_catalog::CardEffect;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
     Action, Answer, Argument, BoundCard, CardInstanceId, DeclarativeRuleset, Event, GameCreation,
-    GameState, Loss, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
+    GameState, Loss, LossReason, ObservedEvent, Rejection, StackItem, StackSource, Viewer,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
-use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
+use tcg_engine::ruleset::{EventTrace, LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
     ActionId, CardTypeId, DeckInputId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId,
     StateName, WinConditionId, ZoneId,
@@ -130,10 +133,20 @@ fn with_leaders(leaders: [&str; 2]) -> (DeclarativeRuleset, Vec<DeckList>) {
     load_with(&catalog, [&deck_a, &deck_b])
 }
 
+/// A new Game in which both Players kept their opening hands: its opening is the position at the
+/// first Turn, with every Event since the Empty GameState.
 fn create(ruleset: &DeclarativeRuleset, decks: &[DeckList], seed: u64) -> GameCreation {
-    ruleset
+    let creation = ruleset
         .create_game(decks, Seed(seed))
-        .expect("the decks create a game")
+        .expect("the decks create a game");
+    let (state, events) = keep_opening_hands(ruleset, &creation.opening);
+    GameCreation {
+        empty: creation.empty,
+        opening: Transition {
+            state,
+            trace: EventTrace::new(events),
+        },
+    }
 }
 
 /// The first Game, over Seeds 0.., whose Opening Position satisfies `wanted`.
@@ -301,7 +314,7 @@ fn moved(card: CardInstanceId, seat: u32, from: &str, to: &str) -> Event {
 fn loss(seat: u32, reason: &str) -> Loss {
     Loss {
         player: p(seat),
-        reason: WinConditionId::new(reason),
+        reason: LossReason::WinCondition(WinConditionId::new(reason)),
     }
 }
 
@@ -334,7 +347,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = real();
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 11);
+    assert_eq!(ruleset.definition().meta().version().get(), 12);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.

@@ -20,6 +20,8 @@ pub enum Answer {
     Option(u32),
     /// The card picked: it must be one of the Candidates of the Choice.
     Card(CardInstanceId),
+    /// Whether to redraw, the question of a `redraw` Setup Step.
+    Redraw(bool),
 }
 
 /// What kind of decision is pending. It stores no option count and no candidates: the first is
@@ -32,6 +34,8 @@ pub enum DecisionKind {
     Option,
     /// Pick one card from the Candidates of a Card Choice.
     Card,
+    /// Say whether to redraw, asked by a `redraw` Setup Step.
+    Redraw,
 }
 
 /// A trigger waiting to fire, or the one that is paused: the carrying card and the index of the
@@ -91,6 +95,10 @@ pub enum EffectSource {
         card: CardInstanceId,
         effect: NamedEffectId,
     },
+    /// No list of effects: the Game's setup, waiting for `player` at a Setup Step that asks them.
+    /// `at.choice` of the Paused Resolution is the index of that step in the ruleset's setup, and
+    /// every other member of it is empty or 0.
+    Setup { player: PlayerId },
 }
 
 /// A list that waits for the one inside it: the list that ran a `use_effect` whose Named Card

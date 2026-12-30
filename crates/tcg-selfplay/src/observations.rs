@@ -418,8 +418,8 @@ pub(crate) fn relabel(
                 .map(|&Argument::Card(card)| Argument::Card(map(card)))
                 .collect(),
         },
-        // A Pass names no card.
-        Action::Pass { .. } => action.clone(),
+        // A Pass and a Concede name no card.
+        Action::Pass { .. } | Action::Concede { .. } => action.clone(),
         // An Activate names the card that carries the ability, through the same permutation.
         Action::Activate {
             player,
@@ -430,7 +430,8 @@ pub(crate) fn relabel(
             card: map(*card),
             ability: *ability,
         },
-        // An option Answer names no card; a card Answer names one, through the same permutation.
+        // An option Answer and a redraw Answer name no card; a card Answer names one, through the
+        // same permutation.
         Action::Answer {
             player,
             answer: Answer::Card(card),
@@ -439,7 +440,7 @@ pub(crate) fn relabel(
             answer: Answer::Card(map(*card)),
         },
         Action::Answer {
-            answer: Answer::Option(_),
+            answer: Answer::Option(_) | Answer::Redraw(_),
             ..
         } => action.clone(),
     });
@@ -495,12 +496,12 @@ fn reshuffle_unseen_order(
     }
 }
 
-/// Maps the card a paused list of effects names through `map`; an action's names none.
+/// Maps the card a paused list of effects names through `map`; an action's and setup's name none.
 fn relabel_source(source: &mut EffectSource, map: &impl Fn(CardInstanceId) -> CardInstanceId) {
     match source {
         EffectSource::Trigger(trigger) => trigger.card = map(trigger.card),
         EffectSource::Named { card, .. } => *card = map(*card),
-        EffectSource::Action { .. } => {}
+        EffectSource::Action { .. } | EffectSource::Setup { .. } => {}
     }
 }
 
@@ -569,7 +570,7 @@ fn relabel_ids(event: &mut Event, map: &impl Fn(CardInstanceId) -> CardInstanceI
         | Event::DrawFromEmptyZone { .. }
         | Event::GameEnded { .. }
         | Event::DecisionAnswered {
-            answer: Answer::Option(_),
+            answer: Answer::Option(_) | Answer::Redraw(_),
             ..
         } => {}
     }
@@ -1004,7 +1005,7 @@ pub(crate) fn in_observed_listing_order<'a>(
         match action {
             Action::Declared { action, .. } => Some((false, Some(action))),
             Action::Answer { .. } => Some((true, None)),
-            Action::Pass { .. } | Action::Activate { .. } => None,
+            Action::Pass { .. } | Action::Activate { .. } | Action::Concede { .. } => None,
         }
     }
     let key = |action: &Action| -> Vec<(u8, u32)> {

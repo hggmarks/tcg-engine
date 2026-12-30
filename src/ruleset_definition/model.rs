@@ -507,6 +507,12 @@ pub enum SetupStep {
         player: PlayerSelector,
         zone: ZoneId,
     },
+    /// Asks each selected Player whether to put back `to` on `from`, shuffle and draw as many.
+    Redraw {
+        player: PlayerSelector,
+        from: ZoneId,
+        to: ZoneId,
+    },
     /// Moves `count` cards, one at a time from the top of `from` onto the top of `to`.
     Draw {
         player: PlayerSelector,
