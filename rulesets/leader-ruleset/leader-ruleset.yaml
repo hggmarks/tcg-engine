@@ -77,9 +77,11 @@ card_types:
       # Always false: a Leader is never played. It is read as `rush` is (ADR-0085).
       - { name: recently_played, type: bool, init: false }
       # How many DON!! cards are given to it, which every way out of the Character area (the attack,
-      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`) reads to return them and its owner's Refresh
-      # Phase resets; and the power they add, 1,000 each, to the attack comparison only. The two change together, so
-      # `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
+      # `replace_character`, `ash_viper`, `harbor_crane`, `pyre_keeper`, `ember_volley`, `undertow`, `vanishing_act`,
+      # the [Trigger] of `reef_lancer` and the limit of `tide_herald`'s [Trigger]) reads to return them and its
+      # owner's Refresh Phase resets; and the power they add, 1,000 each, to the attack comparison and to a power
+      # threshold that can resolve on its owner's Turn (the [Trigger] of `reef_lancer`, ADR-0091). The two change
+      # together, so `given_don_power` is 1000 times `given_don_count` (ADR-0081: there is no multiplication).
       - { name: given_don_count, type: int, init: 0 }
       - { name: given_don_power, type: int, init: 0 }
       # Whether the Leader's [Once Per Turn] ability was used this Turn: the ability's own `if` reads
@@ -305,8 +307,8 @@ actions:
 
   # Giving a DON!! card (ADR-0073): the Active Player moves one active DON!! card to their given DON!!
   # cards and counts it on a host, their Leader or one of their Characters. Each given card adds 1,000
-  # to the host's power in the attack comparison, during its owner's Turn only (the attacker is the
-  # Active Player's, the target never is).
+  # to the host's power in the attack comparison and in a power threshold (the [Trigger] of `reef_lancer`,
+  # ADR-0091), during its owner's Turn only (the attacker is the Active Player's, the target never is).
   - id: give_don
     params:
       - { name: card, zone: cost_area, card_type: don }

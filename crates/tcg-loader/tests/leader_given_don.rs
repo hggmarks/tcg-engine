@@ -2,10 +2,11 @@
 //! (ADR-0081): giving DON!! cards in the Leader Ruleset (`rulesets/leader-ruleset/`). The Active
 //! Player moves one active DON!! card of their cost area to their given DON!! cards and counts it on
 //! a Host, their Leader or one of their Characters in the Character area (the Action `give_don`, in
-//! the Main Phase only). Each given card adds 1,000 to its Host's power in the attack comparison only,
-//! so it counts during its owner's Turn alone; the given cards go back to their owner's cost area
-//! active in their owner's Refresh Phase, and rested when their Host is K.O.'d (the `draw` effect's
-//! `count` is an int Expression, `{ ref: target.given_don_count }`).
+//! the Main Phase only). Each given card adds 1,000 to its Host's power in the attack comparison and
+//! in a power threshold that can resolve on its owner's Turn (ADR-0091), so it counts during its
+//! owner's Turn alone; the given cards go back to their owner's cost area active in their owner's
+//! Refresh Phase, and rested when their Host is K.O.'d (the `draw` effect's `count` is an int
+//! Expression, `{ ref: target.given_don_count }`).
 //!
 //! The tests that need an attacker and a target of chosen powers load the real ruleset with the real
 //! catalog plus test-only cards appended to its text (`leader_with_test_cards`): per seat one Leader of a given power
