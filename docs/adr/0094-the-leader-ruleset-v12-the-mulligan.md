@@ -1,6 +1,6 @@
 # The Leader Ruleset v12: the mulligan
 
-Amends ADR-0069 (its out-of-scope clause naming the mulligan), ADR-0083 (that nothing puts a card back into a Deck, which holds after setup only), ADR-0087 (that the End Phases that end `turn` effects of both Players are at least 1 over the pinned Seeds) and ADR-0091 (the version, the coverage table, the longest Game, the deck-out figure, the Observation Subset figures and its out-of-scope clause naming [78]). Builds on ADR-0092 (the redraw), ADR-0093 (conceding), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [78] (#197) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
+Amends ADR-0069 (its out-of-scope clause naming the mulligan, the order of setup, and that a card is drawn from a deck in a Turn only), ADR-0083 (that nothing puts a card back into a Deck, which holds after setup only), ADR-0087 (that the End Phases that end `turn` effects of both Players are at least 1 over the pinned Seeds) and ADR-0091 (the version, the coverage table, the longest Game, the deck-out figure, the Observation Subset figures and its out-of-scope clause naming [78]). Builds on ADR-0092 (the redraw), ADR-0093 (conceding), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [78] (#197) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
 **Decision.** The Leader Ruleset is v12 (`meta.version: 12`, the catalog's `ruleset_version: 12`). Its setup has `redraw: { player: each, from: deck, to: hand }` between the opening draw and the Life cards: each Player, Player 0 first, may once take a mulligan, returning the five cards to the Deck, which is shuffled, and drawing five. Player 1 decides after Player 0's choice is public, and before any Life card is dealt. Player 0 always starts. The cards and the decks do not change. A Player may concede at any moment (ADR-0093). The Conformance Table's 1-2-3, 1-2-4 and 5-2-1-6 are `done`.
 
@@ -107,6 +107,8 @@ The Leader Self-Play Pin, the Golden Snapshot, the two observed snapshots, the G
 
 **Amended phrases.**
 - ADR-0069: "a mulligan;"
+- ADR-0069: "every Player draws 5"
+- ADR-0069: "for its new Active Player alone"
 - ADR-0091: "The mulligan and conceding ([78])"
 
 **Out of scope, by design.** Choosing who starts; effects at the start of the Game; abilities that react to using an Event card ([80]); discarding ([83]); any change to a frozen ruleset.
