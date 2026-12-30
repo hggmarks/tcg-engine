@@ -222,6 +222,36 @@ pub(crate) struct LeaderUse {
     /// resolved after it (8-6-2): the Events after the attacker's `attacking` became false, the end
     /// of the Game apart.
     pub(crate) effects_that_waited_for_the_damage: usize,
+    /// Ticket [80] (ADR-0096, ADR-0097, ADR-0098): the counts of the Moments and the timings. Lasting
+    /// Effects a `dawn_cantor` begins at the start of its owner's Turn.
+    pub(crate) turn_start_effects: usize,
+    /// Cards a `forge_adept` draws at the start of its owner's Main Phase.
+    pub(crate) main_start_effects: usize,
+    /// `hearth_keeper`s set active by their [End of Your Turn].
+    pub(crate) own_turn_end_effects: usize,
+    /// Characters rested by the [End of Your Opponent's Turn] of a `dusk_reaper`.
+    pub(crate) opponents_turn_end_effects: usize,
+    /// Uses of a `spark_tender` at the end of a battle.
+    pub(crate) battle_end_effects: usize,
+    /// Lasting Effects an `ink_scholar` begins at the use of an Event card.
+    pub(crate) event_card_used_effects: usize,
+    /// [On Block] Card Choices of a `bramble_guard`.
+    pub(crate) on_block_effects: usize,
+    /// Uses of the [On Your Opponent's Attack] of a `vigil_owl`.
+    pub(crate) on_opponents_attack_effects: usize,
+    /// Attacks that Fizzle where a card left in the Attack Step: before any block or counter, and
+    /// with no Pass.
+    pub(crate) battles_ended_in_the_attack_step: usize,
+    /// Attacks that Fizzle where a card left in the Block Step, with no Pass after the block.
+    pub(crate) battles_ended_in_the_block_step: usize,
+    /// Attacks on a `bulwark_tortoise` that its [Opponent's Turn] power decides: the attacker
+    /// reaches its 3000 and not its 5000.
+    pub(crate) opponents_turn_decided_attacks: usize,
+    /// [Once Per Turn] effects used by a card of the Player who is not active.
+    pub(crate) once_per_turn_used_in_the_opponents_turn: usize,
+    /// Actions whose transition is another without `lost_when_moved`: a queued effect was lost with
+    /// its card.
+    pub(crate) effects_lost: usize,
 }
 
 impl std::ops::AddAssign for LeaderUse {
@@ -315,6 +345,20 @@ impl std::ops::AddAssign for LeaderUse {
             other.triggers_used_on_the_first_damage_of_two;
         self.characters_played_by_a_trigger += other.characters_played_by_a_trigger;
         self.effects_that_waited_for_the_damage += other.effects_that_waited_for_the_damage;
+        self.turn_start_effects += other.turn_start_effects;
+        self.main_start_effects += other.main_start_effects;
+        self.own_turn_end_effects += other.own_turn_end_effects;
+        self.opponents_turn_end_effects += other.opponents_turn_end_effects;
+        self.battle_end_effects += other.battle_end_effects;
+        self.event_card_used_effects += other.event_card_used_effects;
+        self.on_block_effects += other.on_block_effects;
+        self.on_opponents_attack_effects += other.on_opponents_attack_effects;
+        self.battles_ended_in_the_attack_step += other.battles_ended_in_the_attack_step;
+        self.battles_ended_in_the_block_step += other.battles_ended_in_the_block_step;
+        self.opponents_turn_decided_attacks += other.opponents_turn_decided_attacks;
+        self.once_per_turn_used_in_the_opponents_turn +=
+            other.once_per_turn_used_in_the_opponents_turn;
+        self.effects_lost += other.effects_lost;
     }
 }
 

@@ -13,13 +13,15 @@
 //! `0..100` are replayed from the wire in `wire_replay.rs`, the observation Invariants over them in
 //! `observation_subsets.rs`.
 
+use std::sync::LazyLock;
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, Event, Loss, LossReason};
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{FieldName, FieldValue, PlayerStateId};
-use tcg_selfplay::{self_play, Checks, TriggerCapRejections};
+
+use tcg_selfplay::{never_together, self_play, Checks, TriggerCapRejections};
 
 use crate::common::{
     digest_line, edit, fnv1a, leader, leader_decks, pin_difference, record_round_trip_failure,
@@ -456,6 +458,38 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         // Ticket [78]: the mulligan.
         ("redraws_taken", used.redraws_taken),
         ("redraws_declined", used.redraws_declined),
+        // Ticket [80]: the Moments and the timings.
+        ("turn_start_effects", used.turn_start_effects),
+        ("main_start_effects", used.main_start_effects),
+        ("own_turn_end_effects", used.own_turn_end_effects),
+        (
+            "opponents_turn_end_effects",
+            used.opponents_turn_end_effects,
+        ),
+        ("battle_end_effects", used.battle_end_effects),
+        ("event_card_used_effects", used.event_card_used_effects),
+        ("on_block_effects", used.on_block_effects),
+        (
+            "on_opponents_attack_effects",
+            used.on_opponents_attack_effects,
+        ),
+        (
+            "battles_ended_in_the_attack_step",
+            used.battles_ended_in_the_attack_step,
+        ),
+        (
+            "battles_ended_in_the_block_step",
+            used.battles_ended_in_the_block_step,
+        ),
+        (
+            "opponents_turn_decided_attacks",
+            used.opponents_turn_decided_attacks,
+        ),
+        (
+            "once_per_turn_used_in_the_opponents_turn",
+            used.once_per_turn_used_in_the_opponents_turn,
+        ),
+        ("effects_lost", used.effects_lost),
     ] {
         assert!(
             count >= 1,
@@ -581,6 +615,20 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             // Ticket [78] (ADR-0094): the counts of the mulligan, measured with the pin.
             redraws_taken: 997,
             redraws_declined: 1003,
+            // Ticket [80] (ADR-0098): measured with the pin.
+            turn_start_effects: 0,
+            main_start_effects: 0,
+            own_turn_end_effects: 0,
+            opponents_turn_end_effects: 0,
+            battle_end_effects: 0,
+            event_card_used_effects: 0,
+            on_block_effects: 0,
+            on_opponents_attack_effects: 0,
+            battles_ended_in_the_attack_step: 0,
+            battles_ended_in_the_block_step: 0,
+            opponents_turn_decided_attacks: 0,
+            once_per_turn_used_in_the_opponents_turn: 0,
+            effects_lost: 0,
         },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0094's table"
     );
@@ -646,6 +694,39 @@ const SHORT_MAIN_DECK: [(&str, u32); 7] = [
 /// (`leader_game_checks`). Every Game ends, none is drawn, and the count of deck-outs is pinned.
 #[test]
 fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100() {
+    let ShortDeckGames {
+        failures,
+        deck_out,
+        life_out,
+        drawn,
+        used,
+    } = &*SHORT_DECK_GAMES;
+    let (deck_out, life_out, drawn) = (*deck_out, *life_out, *drawn);
+    println!("main deck of 25, Seeds 0..100: {deck_out} deck_out losses, {life_out} life_out");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(drawn, 0, "no Game is drawn");
+    assert_eq!(deck_out + life_out, 100, "every Game ends in one Loss");
+    assert_eq!(
+        never_together(deck_out, life_out, used.transitions_with_both_defeats),
+        Vec::<String>::new(),
+        "a hit on an empty Life area and an emptied deck, over these Games"
+    );
+    assert_eq!(deck_out, 60, "the deck-outs over Seeds 0..100 are pinned");
+}
+
+/// What the Games of the main deck of 25 showed.
+struct ShortDeckGames {
+    failures: Vec<String>,
+    deck_out: usize,
+    life_out: usize,
+    drawn: usize,
+    used: LeaderUse,
+}
+
+static SHORT_DECK_GAMES: LazyLock<ShortDeckGames> = LazyLock::new(play_short_deck_games);
+
+/// Plays the Seeds `0..100` with a main deck of 25 cards.
+fn play_short_deck_games() -> ShortDeckGames {
     let text = edit(
         LEADER_RULESET,
         "size: 50, max_copies: 4",
@@ -703,20 +784,13 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
             }
         }
     }
-    println!("main deck of 25, Seeds 0..100: {deck_out} deck_out losses, {life_out} life_out");
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert_eq!(drawn, 0, "no Game is drawn");
-    assert_eq!(deck_out + life_out, 100, "every Game ends in one Loss");
-    assert!(deck_out >= 1, "no Game ended by a deck-out");
-    assert!(
-        life_out >= 1,
-        "no Game ended by a hit on an empty Life area"
-    );
-    assert_eq!(
-        used.transitions_with_both_defeats, 0,
-        "no transition hits an empty Life area and empties a deck"
-    );
-    assert_eq!(deck_out, 60, "the deck-outs over Seeds 0..100 are pinned");
+    ShortDeckGames {
+        failures,
+        deck_out,
+        life_out,
+        drawn,
+        used,
+    }
 }
 
 /// No Game of this ruleset is drawn: a drawn Game needs two Players to lose in one transition. A
@@ -726,9 +800,8 @@ fn leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_t
 /// `attack`, which draws from no deck. So no transition holds both, and each holds one Player's loss
 /// at most. This test shows it over the 1,000 Seeds of the shipped decks, where a hit on an empty
 /// Life area happens and no Game ends by a deck-out. The absence of both at once means something
-/// only where both happen:
-/// `leader_self_play_with_a_main_deck_of_25_ends_games_by_deck_out_over_seeds_0_to_100` asserts it
-/// too.
+/// only where both happen, so `never_together` also reads the Games of the main deck of 25, where
+/// both Losses happen.
 #[test]
 fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
     let plays: Vec<&SeedRangePlay<LeaderRangeUse>> = every_range(seed_range);
@@ -739,8 +812,11 @@ fn a_hit_and_a_deck_out_never_fall_in_one_transition() {
     let drawn: usize = plays.iter().map(|play| play.used.drawn).sum();
     let life_out: usize = plays.iter().map(|play| play.used.losses.0).sum();
     assert!(life_out >= 1, "a hit on an empty Life area happens");
+    let short = &*SHORT_DECK_GAMES;
+    let short_both = short.used.transitions_with_both_defeats;
     assert_eq!(
-        both, 0,
+        never_together(short.deck_out, short.life_out + life_out, both + short_both),
+        Vec::<String>::new(),
         "no transition hits an empty Life area and empties a deck"
     );
     assert_eq!(drawn, 0, "no Game is drawn");

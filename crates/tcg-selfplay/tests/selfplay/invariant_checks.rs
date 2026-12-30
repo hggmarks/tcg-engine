@@ -10,7 +10,8 @@ use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{EventTrace, Transition};
 use tcg_engine::ruleset_definition::ZoneId;
 use tcg_selfplay::{
-    check_opening, check_transition, self_play, Checks, Invariant, InvariantViolation,
+    check_opening, check_transition, never_together, self_play, Checks, Invariant,
+    InvariantViolation,
 };
 
 use crate::common::{decks, small, small_with_ruleset, steps, swapped_decks, Step, MAX_STEPS};
@@ -25,6 +26,17 @@ fn invariants(violations: &[InvariantViolation]) -> Vec<Invariant> {
 
 fn empty_trace() -> EventTrace<Event> {
     EventTrace::new(Vec::new())
+}
+
+/// Guardrail #215: a test that two things never happen together fails where one of them never
+/// happens at all, as its assertion would then say nothing.
+#[test]
+fn a_never_together_check_fails_when_one_side_never_happens() {
+    assert_eq!(never_together(2, 3, 0), Vec::<String>::new());
+    for (x, y, both, causes) in [(0, 3, 0, 1), (2, 0, 0, 1), (2, 3, 1, 1), (0, 0, 1, 3)] {
+        let failures = never_together(x, y, both);
+        assert_eq!(failures.len(), causes, "({x}, {y}, {both}): {failures:?}");
+    }
 }
 
 #[test]
