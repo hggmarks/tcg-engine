@@ -65,8 +65,8 @@ id_type!(
     NamedEffectId
 );
 id_type!(
-    /// The identity of a win condition, unique among the win conditions. It is the reason a Player
-    /// lost.
+    /// The identity of a win condition, unique among the win conditions. It is the reason of a
+    /// Loss by that win condition.
     WinConditionId
 );
 

@@ -99,7 +99,7 @@ pub enum Rejection {
         player: PlayerId,
         deciding: PlayerId,
     },
-    /// A Declared Action while a decision is pending: only its Answers are accepted.
+    /// A Declared Action while a decision is pending: only its Answers and a Concede are accepted.
     DeclaredWhileDecisionPending,
     /// An Answer, but no decision is pending.
     NoDecisionPending,
@@ -112,13 +112,13 @@ pub enum Rejection {
     CardNotCandidate { card: CardInstanceId },
     /// The ruleset declares no action with this id.
     UnknownAction { action: ActionId },
-    /// A Pass while a decision is pending: only an Answer is accepted.
+    /// A Pass while a decision is pending: only an Answer or a Concede is accepted.
     PassWhileDecisionPending,
     /// A Pass, but no Response Window is open: the Stack is empty (ADR-0037).
     PassWithoutWindow,
     /// A Declared Action while a Response Window is open, but the window does not list it.
     ActionNotInWindow { action: ActionId },
-    /// An Activate while a decision is pending: only an Answer is accepted (ADR-0038).
+    /// An Activate while a decision is pending: only an Answer or a Concede is accepted (ADR-0038).
     ActivateWhileDecisionPending,
     /// An Activate, but no Response Window is open and the current phase is not an action phase
     /// that allows abilities (ADR-0038, ADR-0076): there is no place for the ability to be used.

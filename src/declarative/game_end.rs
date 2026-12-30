@@ -1,11 +1,12 @@
 //! Ending the Game: evaluating the win conditions (ADR-0014, ADR-0016, ADR-0041).
 //!
-//! The win conditions are evaluated once at the end of every accepted transition and of Game
-//! creation, except while setup waits for an Answer (then once, in the transition that completes
-//! setup) and after a concession (which ends the Game by itself), never one Event at a time: so a loss that happens together with another is not turned
-//! into a win for whoever lost second. `draw_from_empty` reads the Events of that transition;
-//! `zone_empty` (ADR-0083) and an expression, of a card type or of Player state, read the GameState
-//! the transition produced.
+//! The win conditions are evaluated once, at the end of an accepted transition or of Game creation,
+//! never one Event at a time: so a loss that happens together with another is not turned into a win
+//! for whoever lost second. They are not evaluated while setup waits for an Answer, but in the
+//! transition that completes setup (ADR-0092), nor after a concession, which ends the Game by
+//! itself (ADR-0093). `draw_from_empty` reads the Events of that transition; `zone_empty`
+//! (ADR-0083) and an expression, of a card type or of Player state, read the GameState the
+//! transition produced.
 
 use super::action::Rejection;
 use super::arguments::BoundCards;

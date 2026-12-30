@@ -1,7 +1,7 @@
 //! Acceptance tests for ticket [72] (#191, ADR-0083): the win condition `zone_empty: <zone>`, which
 //! holds for a Player who has no card in that zone in the GameState a transition produced, whatever
-//! emptied it. It is judged once, at the end of every accepted transition and of Game creation
-//! (ADR-0014), so no `DrawFromEmptyZone` is needed.
+//! emptied it. It is judged whenever the win conditions are, once at the end of a transition or of
+//! Game creation (ADR-0014), so no `DrawFromEmptyZone` is needed.
 //!
 //! The tests use a small ruleset written here (`ruleset_text`). The deck has 6 cards and setup draws
 //! as many as the `life` of the Player's chief (a Setup Count, ADR-0070), so the chief chooses how

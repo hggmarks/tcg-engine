@@ -15,8 +15,8 @@ use super::state::CardInstanceId;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{ActionId, NamedEffectId, ParamName};
 
-/// What a Player answers to a pending decision: the index of an option of an Option Choice, or the
-/// card picked in a Card Choice (ADR-0034).
+/// What a Player answers to a pending decision: the index of an option of an Option Choice, the
+/// card picked in a Card Choice (ADR-0034), or whether to redraw during setup (ADR-0092).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     /// The option at this index, counted from 0, in the order the card declares them.

@@ -571,8 +571,8 @@ impl GameState {
         if self.outcome.is_some() {
             return Err(ApplyError::GameAlreadyEnded);
         }
-        // While a decision is pending the Resolution is paused: only its Answer, or the end of the
-        // Game, applies.
+        // While a decision is pending the Resolution, or setup, is paused: only its Answer, or the
+        // end of the Game, applies.
         if self.pending.is_some() {
             match event {
                 Event::DecisionAnswered { .. } | Event::GameEnded { .. } => {}

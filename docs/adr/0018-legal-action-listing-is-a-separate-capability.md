@@ -2,7 +2,7 @@
 
 Amended by ADR-0093: a Concede is accepted from any Player and is not a Legal Action (marked where the clauses stand).
 
-Amended by ADR-0092: a pending redraw lists `Redraw(false)` and then `Redraw(true)` (marked where the clause stands).
+Amended by ADR-0092: a pending redraw lists `Redraw(false)` and then `Redraw(true)` (marked where the clauses stand).
 
 Amended by ADR-0090: the option count of a pending decision may be read from the ruleset (marked where the clauses stand).
 
@@ -22,7 +22,7 @@ Amended by ADR-0037: while a Response Window is open the listing is `Pass` and t
 
 **Listing Order.** Actions come in the order the current Action Phase lists its `actions` *(Amended by ADR-0042: the current one of the Turn's action phases, each of which lists its own)*. *(Amended by ADR-0037: while a window is open, `Pass` first and then the actions in the order the window lists them; amended by ADR-0038: then, with `abilities: true`, the `Activate`s in ascending Card Instance Id, then ability index)* *(Amended by ADR-0076: the same order for the Phase Activates of an action phase with `abilities: true`, after the Declared Actions of the phase)* For one action the argument lists are in lexicographic order, param by param in param order, each by ascending Card Instance Id, whatever zone the card is in. A card that fits several alternatives of a param is one candidate. The order is a property of the ruleset and the GameState alone, so two calls, or two loads of the same ruleset, give the same list. *(Amended by ADR-0033: while a decision is pending the list is `Answer::Option(0..N)` of the Deciding Player, in index order.)* *(Amended by ADR-0092: while a redraw is pending the list is `Answer::Redraw(false)`, then `Answer::Redraw(true)`.)*
 
-**Amended by ADR-0033:** while a decision is pending the candidates are not built from the Action Definitions: they are `Answer::Option(0..N)` of the Deciding Player, in index order, with `N` read from the catalog through the path of the Paused Resolution, each through `transition` like any candidate (a capped Answer drops out). *(Amended by ADR-0090: for a Choice in the effects of an action `N` is read from the ruleset.)* `listing_with_rejections` walks the same candidates. *(Amended by ADR-0034: for a pending Card Choice the candidates are `Answer::Card(c)` for each card the Choice can be answered with, in ascending Card Instance Id, recomputed from the GameState and the names the Paused Resolution keeps.)*
+**Amended by ADR-0033:** while a decision is pending the candidates are not built from the Action Definitions: they are `Answer::Option(0..N)` of the Deciding Player, in index order, with `N` read from the catalog through the path of the Paused Resolution, each through `transition` like any candidate (a capped Answer drops out). *(Amended by ADR-0092: for a pending redraw they are `Answer::Redraw(false)` and `Answer::Redraw(true)`, and no `N` is read.)* *(Amended by ADR-0090: for a Choice in the effects of an action `N` is read from the ruleset.)* `listing_with_rejections` walks the same candidates. *(Amended by ADR-0034: for a pending Card Choice the candidates are `Answer::Card(c)` for each card the Choice can be answered with, in ascending Card Instance Id, recomputed from the GameState and the names the Paused Resolution keeps.)*
 
 **Amended by ADR-0034:** a pending Card Choice lists `Answer::Card(c)`, one per candidate, marked above.
 

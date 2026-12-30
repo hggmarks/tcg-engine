@@ -2,7 +2,7 @@
 
 Amended by ADR-0093: a concession ends a Game with no Win Condition, and the reason of a Loss is a Loss Reason (marked where the clauses stand).
 
-Amended by ADR-0092: the Win Conditions are not judged while setup waits for a Player (marked where the clause stands).
+Amended by ADR-0092: the Win Conditions are not judged while setup waits for a Player (marked where the clauses stand).
 
 Amended by ADR-0083: a Win Condition's `when` may also be `zone_empty`, which holds on the GameState and loses with no draw (marked where the clauses stand).
 
@@ -26,4 +26,4 @@ Amends ADR-0010 (a new Event, the outcome in the GameState, nothing applies afte
 
 Amended by ADR-0041: a `when` may also be an expression whose refs are Player Refs without a `player:` key, a Player-state condition. It holds for a Player when it is true on that Player's own state in the GameState the transition produced, `loser: owner` being the Player whose state is read; it is judged for each Player at the same moments and in the same order as the other forms, so a Player still has one Loss, the first condition in declaration order is its reason, and every Player losing together is a drawn Game.
 
-Amended by ADR-0016: a `when` written as an expression is supported (it is about one card type, the Subject, and holds on the GameState the transition produced), so `UnsupportedWinCondition` is gone. The evaluation order is unchanged: once per transition, Players in seat order, first condition in declaration order.
+Amended by ADR-0016: a `when` written as an expression is supported (it is about one card type, the Subject, and holds on the GameState the transition produced), so `UnsupportedWinCondition` is gone. The evaluation order is unchanged: once per transition, Players in seat order, first condition in declaration order. *(Amended by ADR-0092: not in a transition that leaves setup waiting. Amended by ADR-0093: and not in the transition of a Concede.)*

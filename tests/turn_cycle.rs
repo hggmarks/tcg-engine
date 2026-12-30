@@ -351,8 +351,9 @@ fn game_creation_begins_the_first_turn_and_waits_in_the_action_phase() {
 
 #[test]
 fn a_ruleset_without_a_turn_creates_a_game_without_turns() {
-    // `turn` absent: creation stops after setup, and no Action is legal. Every action needs a phase
-    // that lists it (ADR-0027), so such a ruleset declares none and each Action is unknown.
+    // `turn` absent: creation stops after setup, which asks nothing here, and no Action is legal.
+    // Every action needs a phase that lists it (ADR-0027), so such a ruleset declares none and each
+    // Declared Action is unknown.
     let mut draft = small_turn_draft();
     draft.turn = None;
     draft.actions = vec![];

@@ -102,7 +102,8 @@ fn decks(ruleset: &DeclarativeRuleset) -> Vec<DeckList> {
 
 /// Deck A for seat 0 and deck B for seat 1.
 fn opening(ruleset: &DeclarativeRuleset) -> GameState {
-    // A ruleset without a `turn` has no Action, so none of its Games is live.
+    // A ruleset without a `turn` whose setup asks nothing lists no Action, so none of
+    // its Games is live.
     if ruleset.definition().turn().is_some() {
         liveness::assert_live(ruleset, &decks(ruleset));
     }
