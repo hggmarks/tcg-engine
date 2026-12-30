@@ -675,43 +675,6 @@ fn the_second_damage_comes_even_if_the_first_trigger_kos_the_attacker() {
 }
 
 #[test]
-fn the_second_damage_is_dealt_when_the_first_trigger_kos_the_attacker() {
-    let (ruleset, decks) = real();
-    let mut game = new_game(&ruleset, &decks);
-    let cards = life(&mut game, &["reef_lancer", "quartz_golem"]);
-    let lancer = cards[0];
-    let boar = game.bring("twin_boar", 0, "character_area");
-    let own = leader(&game, 1);
-    // A `twin_boar` the [Trigger] may K.O. (4000 of power) that still hits the Leader of 5000, with a
-    // given DON!! card, which the [Trigger] does not read.
-    game.give(0, boar, 1);
-    game.arrange(vec![Event::LastingEffectBegan {
-        effect: LastingEffect {
-            card: boar,
-            controller: p(1),
-            duration: DurationId::new("turn"),
-            change: ActiveChange::Modify {
-                field: FieldName::new("power"),
-                amount: -2000,
-            },
-            turn: game.state.turn_number().expect("a Turn is in progress"),
-        },
-    }]);
-
-    hit(&mut game, boar);
-    game.act(answer(1, lancer));
-    let events = game.act(answer(1, boar));
-    assert_eq!(game.zone(0, "trash"), [boar]);
-    assert!(
-        matches!(events[events.len() - 2..], [ref card, Event::DecisionPending { .. }] if *card == damaged(cards[1])),
-        "the second card is set aside and asked about: {events:?}"
-    );
-    game.act(answer(1, own));
-    assert_eq!(game.zone(1, "hand").last(), Some(&cards[1]));
-    assert_nothing_set_aside(&game);
-}
-
-#[test]
 fn with_banish_nothing_is_asked() {
     let (ruleset, decks) = real();
     let mut game = new_game(&ruleset, &decks);

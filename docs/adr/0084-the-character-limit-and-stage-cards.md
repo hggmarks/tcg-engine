@@ -1,5 +1,7 @@
 # The Character limit and Stage cards
 
+Amended by ADR-0091: [Trigger], out of scope here, is done in v11 (marked where the clauses stand).
+
 Amended by ADR-0089: the Leader Ruleset is v10, with Event cards (marked where the clauses stand).
 
 Amended by ADR-0088: the open item of a Fizzling attack is decided (marked where the clause stands).
@@ -92,6 +94,6 @@ One test of `tcg-wasm` held a claim that was too narrow since `harbor_crane` (AD
 - ADR-0083: "found again at Seed 161"
 - ADR-0083: "go from 739 to 731"
 
-**Out of scope, by design.** Event cards ([76]); attack keywords ([74]) *(Amended by ADR-0085: done in v8.)* *(Amended by ADR-0089: Event cards are done in v10.)*; durations ([75]) *(Amended by ADR-0087: done in v9)*; [Trigger] ([77]); a Stage with [Once Per Turn] or [On Play]; an effect that K.O.s or moves a Stage; replacement effects ([87]); a zone capacity in the engine.
+**Out of scope, by design.** Event cards ([76]); attack keywords ([74]) *(Amended by ADR-0085: done in v8.)* *(Amended by ADR-0089: Event cards are done in v10.)*; durations ([75]) *(Amended by ADR-0087: done in v9)*; [Trigger] ([77]) *(Amended by ADR-0091: done in v11.)*; a Stage with [Once Per Turn] or [On Play]; an effect that K.O.s or moves a Stage; replacement effects ([87]); a zone capacity in the engine.
 
 **Status**: accepted

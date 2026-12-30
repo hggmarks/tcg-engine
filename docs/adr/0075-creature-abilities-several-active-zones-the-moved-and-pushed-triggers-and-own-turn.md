@@ -1,5 +1,7 @@
 # Creature abilities: several Active Zones, the moved and pushed triggers and own_turn
 
+Amended by ADR-0091: [Trigger], out of scope here, is done in v11 (marked where the clauses stand).
+
 Amended by ADR-0089: the Leader Ruleset is v10, in which an attack can Fizzle (marked where the clause stands).
 
 Amended by ADR-0088: the open item of a Fizzling attack is decided (marked where the clauses stand).
@@ -92,6 +94,6 @@ Every count but the last two is at least 1, and `fizzled_attacks` is asserted 0.
 - ADR-0022: "A matcher is a single-key map"
 - ADR-0022: "an unknown matcher; an `enter` zone must exist, `DanglingReference` at `on.enter`"
 
-**Out of scope, by design.** Main-phase activated abilities and once per Turn ([67]) *(Amended by ADR-0076: done in v4)*; double hit; a hit that trashes the Life card *(Amended by ADR-0085: both done in v8.)*; a revealed Life card's effect; abilities of non-creature cards *(Amended by ADR-0084: done for Stage cards in v7.)*; a new Event for "attack declared" or "defeated"; what clears the Battle when an attack Fizzles (still open, `docs/adr/open-items.md`) *(Amended by ADR-0088: decided: `on_fizzle`.)*; an Active Zone per card type.
+**Out of scope, by design.** Main-phase activated abilities and once per Turn ([67]) *(Amended by ADR-0076: done in v4)*; double hit; a hit that trashes the Life card *(Amended by ADR-0085: both done in v8.)*; a revealed Life card's effect; *(Amended by ADR-0091: done in v11.)* abilities of non-creature cards *(Amended by ADR-0084: done for Stage cards in v7.)*; a new Event for "attack declared" or "defeated"; what clears the Battle when an attack Fizzles (still open, `docs/adr/open-items.md`) *(Amended by ADR-0088: decided: `on_fizzle`.)*; an Active Zone per card type.
 
 **Status**: accepted

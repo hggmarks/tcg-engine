@@ -23,8 +23,9 @@ pub enum Answer {
 }
 
 /// What kind of decision is pending. It stores no option count and no candidates: the first is
-/// read from the catalog through the path of the Paused Resolution, the second is recomputed when
-/// the Answer arrives (ADR-0034).
+/// read through the source and path of the Paused Resolution, from the catalog for a Card Effect and
+/// from the ruleset for an action (ADR-0090), and the second is recomputed when the Answer arrives
+/// (ADR-0034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecisionKind {
     /// Pick one of the options of an Option Choice.

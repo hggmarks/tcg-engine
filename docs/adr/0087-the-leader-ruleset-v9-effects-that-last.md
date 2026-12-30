@@ -1,5 +1,7 @@
 # The Leader Ruleset v9: effects that last, prohibitions and a counter that names its card
 
+Amended by ADR-0091: the Golden Game is found again (marked where the clauses stand).
+
 Amended by ADR-0089: the Leader Ruleset is v10, with Event cards; the figures of the net and the Seeds are re-measured (marked where the clauses stand).
 
 Amended by ADR-0088: an attack that Fizzles ends the `battle` effects too, and the open item of a Fizzling attack is decided (marked where the clauses stand).
@@ -90,7 +92,7 @@ Amends ADR-0069 (who may attack), ADR-0073 (the attack comparison and the first 
 
 No Game is drawn; the longest has 391 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`: 782 is below 1,000). The test with a main deck of 25 ends 67 of 100 Games by `deck_out` (81 over v8). Over the Observation Subset (Seeds `0..100`) `life_cards_moved_to_a_hand_unseen` and `life_cards_moved_into_sight` go from 639 to 721, `life_cards_banished_into_sight` from 132 to 56, the 1,800 Life cards dealt unseen stay, and the new `lasting_effects_seen_beginning` is 4,936 and `lasting_effects_seen_ending` 4,640 (an effect ends without an Event when its card moves). The relabelling digests of the harness leave the new, empty list out of the hashed text, so their pinned values stand.
 
-The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed snapshots, the Golden Record and the Golden Observed Steps are re-taken, because the decks, the states and the version changed. The Golden Game keeps the shape of its script, found again at Seed 1209 (40 Actions; it was Seed 624). *(Amended by ADR-0089: Seed 2611 over v10, and the test of the Local Game plays Seeds `0..10`.)* Its counter names the Leader that is attacked. The test of the Local Game in `tcg-wasm` plays Seeds `30..40` (it was `0..10`), which reach each situation it looks for under these decks.
+The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed snapshots, the Golden Record and the Golden Observed Steps are re-taken, because the decks, the states and the version changed. The Golden Game keeps the shape of its script, found again at Seed 1209 (40 Actions; it was Seed 624). *(Amended by ADR-0089: Seed 2611 over v10, and the test of the Local Game plays Seeds `0..10`.)* *(Amended by ADR-0091: Seed 729 over v11.)* Its counter names the Leader that is attacked. The test of the Local Game in `tcg-wasm` plays Seeds `30..40` (it was `0..10`), which reach each situation it looks for under these decks.
 
 **The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads, with other sessions running), `selfplay-time-budget.sh` over the v9 `selfplay` binary measured 130.3 s of wall time at a reference of 28.6 s, **48.8 s normalised** (another run on the same machine, more heavily loaded, gave 61.5 s; v8 had measured 50.9 s). The new counts are read from the records and traces already walked, and the new check shares the one walk over the states of the area limits, so no Game is replayed once more. The CI job `selfplay-time-budget` judges the pull request.
 
