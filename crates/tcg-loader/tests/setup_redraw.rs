@@ -202,11 +202,16 @@ fn moved(card: CardInstanceId, seat: u32, from: &str, to: &str) -> Event {
 
 /// The pause of the `redraw` step of `seat`: nothing but its source and the step it is at.
 fn setup_pause(seat: u32) -> PausedResolution {
+    setup_pause_at(seat, REDRAW_STEP)
+}
+
+/// The pause of `seat` at the `redraw` step of index `step` in `setup`.
+fn setup_pause_at(seat: u32, step: u32) -> PausedResolution {
     PausedResolution {
         source: EffectSource::Setup { player: p(seat) },
         at: EffectPath {
             branches: vec![],
-            choice: REDRAW_STEP,
+            choice: step,
         },
         queue: vec![],
         unscanned: vec![],
@@ -395,6 +400,47 @@ fn each_player_is_asked_to_redraw_once() {
             );
         }
     }
+
+    // `active` asks the starting Player alone, and setup goes on to its end.
+    const STEP: &str = "  - redraw: { player: each, from: deck, to: hand }\n";
+    let starting_player = edit(
+        RULESET,
+        STEP,
+        "  - redraw: { player: active, from: deck, to: hand }\n",
+    );
+    let (ruleset, creation) = create_with(&starting_player, ["elder", "elder"], 1);
+    let opening = creation.expect("the decks create a game").opening.state;
+    assert_eq!(
+        opening.pending_decision().expect("a question").paused(),
+        &setup_pause(0)
+    );
+    let only = take(&ruleset, &opening, &redraw(0, false));
+    let mut expected = vec![answered(0, false)];
+    expected.extend(rest_of_setup(&opening));
+    assert_eq!(only.trace.events(), expected);
+    assert!(only.state.pending_decision().is_none());
+
+    // Two `redraw` steps ask both Players, then both again, each pause at its own step.
+    let twice = edit(RULESET, STEP, &format!("{STEP}{STEP}"));
+    let (ruleset, creation) = create_with(&twice, ["elder", "elder"], 1);
+    let mut state = creation.expect("the decks create a game").opening.state;
+    for (seat, step) in [
+        (0, REDRAW_STEP),
+        (1, REDRAW_STEP),
+        (0, REDRAW_STEP + 1),
+        (1, REDRAW_STEP + 1),
+    ] {
+        let pending = state.pending_decision().expect("a question");
+        assert_eq!(pending.paused(), &setup_pause_at(seat, step));
+        assert_eq!(state.turn_number(), None);
+        state = take(&ruleset, &state, &redraw(seat, true)).state;
+    }
+    assert!(state.pending_decision().is_none());
+    assert_eq!(state.turn_number(), Some(TurnNumber::FIRST));
+    for seat in 0..2 {
+        assert_eq!(cards(&state, seat, "hand").len(), 5);
+        assert_eq!(cards(&state, seat, "reserve").len(), 2);
+    }
 }
 
 #[test]
@@ -477,6 +523,30 @@ fn a_setup_pause_that_is_not_at_a_redraw_is_a_paused_effect_mismatch() {
             "{kind:?}"
         );
     }
+}
+
+#[test]
+fn a_setup_that_cannot_be_completed_after_an_answer_is_a_typed_rejection() {
+    // Game creation excludes this, so the GameState is arranged by hand: seat 0 has answered, the
+    // deck of seat 1 is gone, and seat 1 is asked.
+    let (ruleset, creation) = created();
+    let mut state = creation.opening.state;
+    state
+        .apply(&answered(0, false))
+        .expect("the question is answered");
+    for card in cards(&state, 1, "deck") {
+        state
+            .apply(&moved(card, 1, "deck", "hand"))
+            .expect("the arranged Event is accepted");
+    }
+    state.apply(&pending_for(1)).expect("a question");
+    let before = state.clone();
+    // The step after the `redraw` draws from that deck.
+    assert_eq!(
+        ruleset.transition(&state, &redraw(1, false)).err(),
+        Some(Rejection::SetupNotCompleted { step: 2 })
+    );
+    assert_eq!(state, before);
 }
 
 #[test]

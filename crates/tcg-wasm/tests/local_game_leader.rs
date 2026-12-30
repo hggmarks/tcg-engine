@@ -407,7 +407,19 @@ fn the_human_seat_answers_the_mulligan_and_may_concede() {
 
         let (mut local, asked) = at_the_question();
         let old: BTreeSet<ObservedCard> = cards_in(&asked, human, "hand").iter().copied().collect();
-        let steps = act(&mut local, &answers[1]);
+        local
+            .act(&write_observed_action(&answers[1]))
+            .expect("a listed Action is accepted");
+        // While a step waits to be handed over, the Human Seat cannot concede either: the session
+        // takes an Action of the Human Seat only at its decision.
+        let error = local
+            .act(&write_observed_action(&ObservedAction::Concede {
+                player: human,
+            }))
+            .expect_err("a step is pending");
+        assert_eq!(error.kind, SessionErrorKind::NotYourDecision);
+        // The Game goes on.
+        let steps: Vec<ObservedStep> = drain(&mut local).iter().map(|step| read(step)).collect();
         let first = steps.first().expect("the step of the Answer");
         assert_eq!(
             first.taken,

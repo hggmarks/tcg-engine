@@ -372,26 +372,81 @@ fn conceding_is_accepted_but_never_listed() {
             state = transition.state;
         }
 
-        // Every Viewer observes a concession: who took it and who lost, and why.
-        if state.outcome().is_none() {
-            let action = concede(p(1));
-            let transition = table
+        assert_every_viewer_observes_a_concession(&table);
+    }
+}
+
+/// The listed Actions taken before a concession is observed: no Game of a shipped ruleset ends
+/// within them.
+const FEW_STEPS: usize = 5;
+
+/// Every Viewer observes a concession of either Player: who took it, who lost and why.
+fn assert_every_viewer_observes_a_concession(table: &Table) {
+    let creation = table
+        .ruleset
+        .create_game(&table.decks, Seed(1))
+        .expect("the decks create a game");
+    let mut observers: Vec<Observer> = (0..2)
+        .map(|seat| {
+            let mut observer = table
                 .ruleset
-                .transition(&state, &action)
-                .expect("the concession is accepted");
-            for observer in &mut observers {
-                let observed = table
-                    .ruleset
-                    .follow_transition(observer, &state, &action, &transition)
-                    .expect("the concession is followed");
-                assert_eq!(observed.action, TakenAction::Concede { player: p(1) });
-                assert_eq!(
-                    observed.events,
-                    [ObservedEvent::GameEnded {
-                        losses: vec![conceded(p(1))]
-                    }]
-                );
-            }
+                .observer(Viewer::Player(p(seat)), &creation.empty, &[])
+                .expect("an Observer");
+            table
+                .ruleset
+                .follow_events(
+                    &mut observer,
+                    &creation.empty,
+                    creation.opening.trace.events(),
+                )
+                .expect("the creation is followed");
+            observer
+        })
+        .collect();
+    let mut state = creation.opening.state;
+    let mut policy = UniformRandomPolicy::for_seed(Seed(1));
+    for _ in 0..FEW_STEPS {
+        let listed = table.ruleset.legal_actions(&state);
+        let action = policy.choose(&listed).expect("a Legal Action").clone();
+        let transition = table
+            .ruleset
+            .transition(&state, &action)
+            .expect("a listed Action is accepted");
+        for observer in &mut observers {
+            table
+                .ruleset
+                .follow_transition(observer, &state, &action, &transition)
+                .expect("the transition is followed");
+        }
+        state = transition.state;
+    }
+    assert!(state.outcome().is_none(), "{}: the Game is on", table.name);
+
+    for conceder in [p(0), p(1)] {
+        let action = concede(conceder);
+        let transition = table
+            .ruleset
+            .transition(&state, &action)
+            .expect("the concession is accepted");
+        for (seat, observer) in (0..2).zip(&observers) {
+            let what = format!("{}: Viewer {seat}, {conceder:?}", table.name);
+            let mut observer = observer.clone();
+            let observed = table
+                .ruleset
+                .follow_transition(&mut observer, &state, &action, &transition)
+                .expect("the concession is followed");
+            assert_eq!(
+                observed.action,
+                TakenAction::Concede { player: conceder },
+                "{what}"
+            );
+            assert_eq!(
+                observed.events,
+                [ObservedEvent::GameEnded {
+                    losses: vec![conceded(conceder)]
+                }],
+                "{what}"
+            );
         }
     }
 }
