@@ -11,7 +11,8 @@
 //! `scouts_ledger` ([Trigger] use this card's [Main]) and `shield_hymn` ([Trigger] use this card's
 //! [Counter]).
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger.
 //! Turn 1, seat 0 acts and attacks with a Character of deck A; seat 1 plays deck B and its Life area
 //! holds exactly the cards a test names, top first. Both hands are empty.

@@ -13,7 +13,8 @@
 //! a Character of yours returns to your Hand). Deck A plays `ember_volley`, `shield_hymn` and
 //! `undertow`; deck B plays `scouts_ledger`, `shield_hymn` and `vanishing_act`.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098), but the test of the catalog and the decks, which loads the shipped decks. A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger.
 //! Turn 1, seat 0 acts, with one active DON!! card. Seat 0 plays deck A and seat 1 deck B, unless a
 //! test says the decks are swapped: then seat 0 plays deck B.
@@ -50,6 +51,8 @@ const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-rule
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
 const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
 const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
+const SHIPPED_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const SHIPPED_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 // ---- helpers
 
@@ -1347,7 +1350,7 @@ fn a_banished_event_card_does_not_wake_its_effect() {
 
 #[test]
 fn the_catalog_has_two_event_cards_of_each_kind_and_both_decks_play_them() {
-    let (ruleset, decks) = real();
+    let (ruleset, decks) = loaded([SHIPPED_DECK_A, SHIPPED_DECK_B]);
     assert_eq!(
         ruleset
             .definition()

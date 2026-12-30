@@ -6,7 +6,8 @@
 //! ends the Block Step in the attack's own transition. [Rush: Character] (`dune_jackal`) lets a
 //! Character attack Characters, and not the Leader, on the Turn it was played.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger: the
 //! hands are put back in the deck, both Players' first Turns are over, and each test brings the cards
 //! it needs into the zones it needs. Turn 1, seat 0 acts, in the Main Phase, with one active DON!!

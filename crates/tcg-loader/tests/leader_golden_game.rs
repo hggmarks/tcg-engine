@@ -1,5 +1,6 @@
 //! Acceptance tests for ticket [63] (ADR-0069): the Leader Golden Game `leader-life-out`, a scripted
-//! Game on the real Leader Ruleset, its real catalog and its real sample decks that holds a Leader
+//! Game on the real Leader Ruleset, its real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098), that holds a Leader
 //! attack, a Life card moved to the hand, a tie and ends by a winning hit on a Leader whose Life area
 //! is empty. Its Event Trace snapshot (ADR-0017) and the snapshot as each Player observed it
 //! (ADR-0031) change only by the ignored test `regenerate_leader_golden_snapshots`, never by a normal

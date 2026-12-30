@@ -129,6 +129,11 @@ const DECK_COUNTS: [(&str, u32); 25] = [
 
 /// The Leader Ruleset of `text` with the catalog and the test cards, and a legal Deck List per seat.
 fn loaded(text: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
+    loaded_with(text, CATALOG)
+}
+
+/// As `loaded`, with `catalog` in place of the real catalog.
+fn loaded_with(text: &str, catalog: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
     assert_eq!(
         text.matches("size: 50, max_copies: 4").count(),
         1,
@@ -136,7 +141,7 @@ fn loaded(text: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
     );
     let text = text.replacen("size: 50, max_copies: 4", "size: 50, max_copies: 50", 1);
     let definition = load_ruleset_definition(&text).expect("the Leader Ruleset loads");
-    let catalog = load_card_catalog(&definition, &format!("{CATALOG}{TEST_CARDS}"))
+    let catalog = load_card_catalog(&definition, &format!("{catalog}{TEST_CARDS}"))
         .expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
     let main_deck: String = DECK_COUNTS
@@ -789,6 +794,27 @@ fn an_on_block_effect_resolves_after_the_block_took_effect() {
 }
 
 #[test]
+fn a_rebind_of_another_param_does_not_wake_a_rebound_matcher() {
+    // A block rebinds the target; here the Bramble Guard reacts to a rebind of the attacker.
+    let matcher = "on: { rebound: { param: target } }";
+    assert_eq!(CATALOG.matches(matcher).count(), 1);
+    let catalog = CATALOG.replacen(matcher, "on: { rebound: { param: attacker } }", 1);
+    let (ruleset, decks) = loaded_with(RULESET, &catalog);
+    let mut game = new_game(&ruleset, &decks);
+    let ox = game.character("ember_ox", 0);
+    game.character("pebble_imp", 0);
+    let guard = game.character("bramble_guard", 1);
+    let leader = game.leader(1);
+    game.act(attack(0, ox, leader));
+    game.act(block(1, guard));
+    assert_eq!(
+        game.act(pass(0)),
+        [resolved(block_item(1, guard)), rebound(guard)]
+    );
+    assert!(game.state.pending_decision().is_none());
+}
+
+#[test]
 fn an_on_your_opponents_attack_effect_resolves_after_when_attacking() {
     let (ruleset, decks) = fixture();
     let mut game = new_game(&ruleset, &decks);
@@ -1271,6 +1297,44 @@ fn a_once_per_turn_effect_used_in_the_opponents_turn_is_available_in_the_next_tu
     // Seat 0's Turn again.
     let don = game.top(1, "don_deck");
     fight(&mut game, 0, first, their_leader, Some(don));
+}
+
+#[test]
+fn a_once_per_turn_effect_with_nothing_to_choose_has_used_its_turn() {
+    let (ruleset, decks) = fixture();
+    let mut game = new_game(&ruleset, &decks);
+    let owl = game.character("vigil_owl", 1);
+    let targets = [
+        game.character("pebble_imp", 1),
+        game.character("pebble_imp", 1),
+    ];
+    targets.map(|card| game.rest(card));
+    // Seat 0 has no Character, so its Leader attacks and the Vigil Owl has nothing to choose.
+    let leader = game.leader(0);
+    let attacking = |target| {
+        item(
+            0,
+            "attack",
+            vec![
+                bound("attacker", leader, "leader_area"),
+                bound("target", target, "character_area"),
+            ],
+        )
+    };
+
+    let mut expected = declaration(0, leader, attacking(targets[0])).to_vec();
+    expected.push(set(owl, "ability_used", true));
+    assert_eq!(game.act(attack(0, leader, targets[0])), expected);
+    assert!(game.state.pending_decision().is_none());
+    game.act(pass(1));
+
+    // A second attack of the Turn does not wake it.
+    game.arrange(vec![set(leader, "tapped", false)]);
+    assert_eq!(
+        game.act(attack(0, leader, targets[1])),
+        declaration(0, leader, attacking(targets[1]))
+    );
+    assert_eq!(game.value(owl, "ability_used"), FieldValue::Bool(true));
 }
 
 // ---- a lost effect

@@ -2,7 +2,8 @@
 //! mulligan. After the opening draw and before the Life cards are dealt, each Player may once
 //! return their whole hand, shuffle and draw 5 again, the starting Player first.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks: seat 0 plays deck A,
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098): seat 0 plays deck A,
 //! whose Leader has 4 life, and seat 1 deck B, whose Leader has 5.
 
 #[path = "common/liveness.rs"]

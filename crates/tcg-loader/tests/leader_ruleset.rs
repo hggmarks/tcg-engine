@@ -1,5 +1,6 @@
 //! Acceptance tests for ticket [63] (ADR-0069, ADR-0070, ADR-0071): the Leader Ruleset
-//! (`rulesets/leader-ruleset/`), loaded from its real files with its real catalog and sample decks,
+//! (`rulesets/leader-ruleset/`), loaded from its real files with its real catalog and the v12 sample
+//! decks, kept as fixtures (ADR-0098; the test of the files loads the shipped decks),
 //! in the terms and numbers of ADR-0081. One test for each rule of v0 that is not the Small
 //! Ruleset's: the Leader attacks, no Player attacks on their own first Turn, the starting Player
 //! places 1 DON!! card on Turn 1 and 2 after, Life cards are dealt at setup and seen by nobody, a
@@ -40,6 +41,8 @@ const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-rule
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
 const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
 const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
+const SHIPPED_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
+const SHIPPED_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
 
 /// Two Leaders that exist for these tests only: `bare_leader` has no life at all and
 /// `single_leader` one life card; both have power 1000, so a Leader of the sample decks (power 5000)
@@ -353,7 +356,7 @@ fn viewer(seat: u32) -> Viewer {
 
 #[test]
 fn the_leader_ruleset_and_its_sample_decks_load() {
-    let (ruleset, decks) = real();
+    let (ruleset, decks) = load_with(CATALOG, [SHIPPED_DECK_A, SHIPPED_DECK_B]);
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
     assert_eq!(ruleset.definition().meta().version().get(), 13);
     assert_eq!(decks.len(), 2);

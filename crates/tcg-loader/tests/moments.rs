@@ -936,6 +936,45 @@ fn a_pause_with_an_opening_item_to_check_checks_it_after_the_answer() {
 }
 
 #[test]
+fn an_opener_not_listed_in_fizzles_after_waits_for_the_pass() {
+    let ruleset = edit(
+        RULESET,
+        "fizzles_after: [strike]",
+        "fizzles_after: [respond]",
+    );
+    let mut scene = Scene::with(&ruleset, CATALOG, DECK);
+    let asker = scene.bring("asker_pushed", 0);
+    assert_eq!(
+        scene.act(declared(0, "strike", &[asker])),
+        [
+            tapped(asker),
+            Event::ItemPushed {
+                item: item(0, "strike", asker, false)
+            },
+            asked(0, asker, 1, vec![]),
+        ]
+    );
+    // The struck card leaves, and the item stays on the Stack until the Pass.
+    assert_eq!(
+        scene.act(option(0, 0)),
+        [answered(0, 0), moved(asker, 0, "field", "discard")]
+    );
+    assert_eq!(scene.state.stack(), [item(0, "strike", asker, true)]);
+    let top = scene.deck_card(0, 0);
+    assert_eq!(
+        scene.act(pass(1)),
+        [
+            Event::ItemFizzled {
+                item: item(0, "strike", asker, true)
+            },
+            reached(0, "fled"),
+            drew(top, 0),
+        ]
+    );
+    assert!(scene.state.stack().is_empty());
+}
+
+#[test]
 fn an_on_fizzle_reached_by_the_check_of_the_opening_item_pauses_and_goes_on() {
     let mut scene = Scene::new();
     let asker = scene.bring("asker_pushed", 0);
@@ -1019,6 +1058,58 @@ fn the_opening_item_is_checked_after_a_response_listed_in_fizzles_after() {
             moved(plain, 0, "field", "discard"),
             Event::ItemFizzled {
                 item: item(0, "strike", plain, true)
+            },
+            reached(0, "fled"),
+            drew(top, 0),
+        ]
+    );
+    assert!(scene.state.stack().is_empty());
+}
+
+#[test]
+fn a_response_listed_in_fizzles_after_that_fizzles_has_the_opening_item_checked_too() {
+    let listed = edit(
+        RULESET,
+        "fizzles_after: [strike]",
+        "fizzles_after: [strike, respond]",
+    );
+    let mut scene = Scene::with(&listed, CATALOG, DECK);
+    let struck = scene.bring("plain", 0);
+    let other = scene.bring("plain", 1);
+    scene.act(declared(0, "strike", &[struck]));
+    scene.act(declared(1, "respond", &[struck]));
+    scene.act(declared(0, "respond", &[other]));
+    scene.act(declared(1, "respond", &[struck]));
+    let response = |seat, card, left| item(seat, "respond", card, left);
+    // The top `respond` takes the struck card, and the one below it its own: two items are left.
+    assert_eq!(
+        scene.act(pass(0)),
+        [
+            Event::ItemResolved {
+                item: response(1, struck, false)
+            },
+            moved(struck, 0, "field", "discard"),
+        ]
+    );
+    assert_eq!(
+        scene.act(pass(1)),
+        [
+            Event::ItemResolved {
+                item: response(0, other, false)
+            },
+            moved(other, 1, "field", "discard"),
+        ]
+    );
+    // The response whose card left Fizzles, and the `strike` under it is then checked.
+    let top = scene.deck_card(0, 0);
+    assert_eq!(
+        scene.act(pass(0)),
+        [
+            Event::ItemFizzled {
+                item: response(1, struck, true)
+            },
+            Event::ItemFizzled {
+                item: item(0, "strike", struck, true)
             },
             reached(0, "fled"),
             drew(top, 0),

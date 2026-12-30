@@ -11,7 +11,8 @@
 //! K.O.'d until the start of its controller's next Turn) and `cairn_wisp` ([On K.O.] an opponent's
 //! Character -1000 power during this turn). A `counter` names the Leader or Character it helps.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger.
 //! Turn 1, seat 0 acts, with one active DON!! card. Seat 0 plays deck A and seat 1 deck B, unless a
 //! test says the decks are swapped: then seat 0 plays deck B.

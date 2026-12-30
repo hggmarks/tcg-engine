@@ -5,7 +5,8 @@
 //! (`NegativeCount`) with the GameState unchanged and no Events. `{ ref: card.cost }`, the only
 //! count there was, still loads and behaves as it did.
 //!
-//! The ruleset is the real Leader Ruleset with its real catalog and sample decks; each case edits
+//! The ruleset is the real Leader Ruleset with its real catalog and the v12 sample decks, kept as
+//! fixtures (ADR-0098); each case edits
 //! the one line of `play_character` that pays its cost.
 
 #[path = "common/liveness.rs"]
