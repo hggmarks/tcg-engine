@@ -29,8 +29,8 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardValue, DurationId, Expression, FieldName, FieldValue, ParamName, PlayerStateId,
-    StateName,
+    ActionId, CardValue, DurationId, Effect, Expression, FieldName, FieldValue, ParamName,
+    PlayerStateId, StateName,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -45,6 +45,8 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 /// - `lapsing_scout`: two [DON!! x1] [When Attacking] effects. The first returns one of the DON!!
 ///   cards given to the scout to the DON!! deck, and the second draws a card.
 /// - `upturned_tower`: `archive_tower` with the two parts of its cost written the other way round.
+/// - `levy_regent`: a Leader with DON!! -2 [Once Per Turn] draw a card, as no shipped Leader has a
+///   DON!! -X.
 const TEST_CARDS: &str = "
   - id: lapsing_scout
     type: character
@@ -66,6 +68,15 @@ const TEST_CARDS: &str = "
       - activated:
           cost: [ { tap: { zone: cost_area, count: 1 } }, { tap: { card: { ref: self } } } ]
           do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
+  - id: levy_regent
+    type: leader
+    fields: { name: \"Levy Regent\", power: 5000, life: 5, double_attack: false, banish: false, rush: false, don_minus: 2 }
+    effects:
+      - named:
+          name: don_minus
+          do:
+            - set_state: { card: { ref: self }, state: ability_used, value: true }
+            - draw: { player: controller, from: deck, to: hand, count: 1 }
 ";
 
 /// How many of each card a main deck holds: 50 cards in all.
@@ -97,6 +108,11 @@ const NEW_CARDS: [&str; 6] = [
 
 /// The Leader Ruleset with the catalog and the test cards, and a legal Deck List per seat.
 fn fixture() -> (DeclarativeRuleset, Vec<DeckList>) {
+    fixture_led_by("oracle_brisel")
+}
+
+/// The fixture with `first_leader` as the Leader of seat 0, and `oracle_brisel` as that of seat 1.
+fn fixture_led_by(first_leader: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
     assert_eq!(
         RULESET.matches("size: 50, max_copies: 4").count(),
         1,
@@ -111,13 +127,14 @@ fn fixture() -> (DeclarativeRuleset, Vec<DeckList>) {
         .iter()
         .map(|(id, count)| format!("      - {{ card: {id}, count: {count} }}\n"))
         .collect();
-    let decks: Vec<DeckList> = (0..2)
-        .map(|_| {
+    let decks: Vec<DeckList> = [first_leader, "oracle_brisel"]
+        .iter()
+        .map(|leader| {
             let yaml = format!(
                 "inputs:
   - input: leader
     cards:
-      - {{ card: oracle_brisel, count: 1 }}
+      - {{ card: {leader}, count: 1 }}
   - input: main_deck
     cards:
 {main_deck}  - input: don_deck
@@ -338,6 +355,21 @@ impl Game<'_> {
         );
         assert_eq!(self.state, before, "{action:?} changes nothing");
     }
+}
+
+/// Whether an effect of `effects`, one nested in an `if` or in an option included, sets
+/// `ability_used` to true.
+fn spends_the_use(effects: &[Effect]) -> bool {
+    effects.iter().any(|effect| match effect {
+        Effect::SetState { state, value, .. } => {
+            state.as_str() == "ability_used" && value == &FieldValue::Bool(true)
+        }
+        Effect::If {
+            then, otherwise, ..
+        } => spends_the_use(then) || spends_the_use(otherwise),
+        Effect::ChooseOne { options, .. } => options.iter().any(|option| spends_the_use(option)),
+        _ => false,
+    })
 }
 
 // ---- [DON!! xX]
@@ -759,6 +791,49 @@ fn don_minus_is_refused_for_every_other_wrong_use() {
     );
 }
 
+#[test]
+fn don_minus_of_a_leader_returns_a_card_of_its_own_and_one_of_another_host_once_per_turn() {
+    // `levy_regent`: DON!! -2 [Once Per Turn] draw a card. No shipped Leader has a DON!! -X.
+    let (ruleset, decks) = fixture_led_by("levy_regent");
+    let mut game = new_game(&ruleset, &decks);
+    let regent = game.leader(0);
+    let imp = game.character("pebble_imp", 0);
+    game.empty_cost_area();
+    // Too few: 1 DON!! card.
+    let of_the_regent = game.give(0, regent, 1);
+    game.assert_refused(&use_don_minus(0, regent), no_alternative(regent));
+    assert_eq!(game.listed("use_don_minus"), []);
+
+    // X = 2 over two hosts, one of them the card of the ability.
+    let of_the_imp = game.give(0, imp, 1);
+    assert_eq!(game.listed("use_don_minus"), [use_don_minus(0, regent)]);
+    let top = game.top(0, "deck");
+    assert_asks(&game.act(use_don_minus(0, regent)), &[]);
+    assert_eq!(game.legal(), answers(&[regent, imp]));
+    // The cards are alike: the last card given leaves `given_don`, whichever host is named.
+    let mut before = vec![answered(0, regent)];
+    before.extend(returned(of_the_imp[0]));
+    before.extend(counts(regent, 0));
+    assert_asks(&game.act(answer(0, regent)), &before);
+    assert_eq!(game.legal(), answers(&[imp]));
+    let mut expected = vec![answered(0, imp)];
+    expected.extend(returned(of_the_regent[0]));
+    expected.extend(counts(imp, 0));
+    expected.extend([
+        set(regent, "ability_used", true),
+        moved(top, 0, "deck", "hand"),
+    ]);
+    assert_eq!(game.act(answer(0, imp)), expected);
+
+    // Not twice in one Turn, with 2 DON!! cards in the cost area, and again in its next Turn.
+    game.add_don(0, 2);
+    game.assert_refused(&use_don_minus(0, regent), no_alternative(regent));
+    assert_eq!(game.listed("use_don_minus"), []);
+    game.act(pass_turn(0));
+    game.act(pass_turn(1));
+    assert_eq!(game.listed("use_don_minus"), [use_don_minus(0, regent)]);
+}
+
 // ---- effects that place or give DON!! cards
 
 #[test]
@@ -1019,6 +1094,45 @@ fn a_card_has_don_minus_exactly_when_it_has_the_named_effect() {
     printed.sort_unstable();
     printed.dedup();
     assert_eq!(printed, [1, 2]);
+}
+
+#[test]
+fn a_card_prints_at_most_one_once_per_turn_ability_and_its_don_minus_is_it() {
+    // `ability_used` is one state for each card, and `use_don_minus` reads it: two abilities that
+    // set it would spend each other's use.
+    let ruleset = real();
+    let mut once_per_turn = 0;
+    for card in ruleset.catalog().cards() {
+        let id = card.id().as_str();
+        let setting: Vec<bool> = card
+            .effects()
+            .iter()
+            .filter_map(|effect| {
+                let (body, is_don_minus) = match effect {
+                    CardEffect::Triggered(effect) => (effect.body(), false),
+                    CardEffect::Activated(effect) => (effect.body(), false),
+                    CardEffect::Named(effect) => {
+                        (effect.body(), effect.name().as_str() == "don_minus")
+                    }
+                    CardEffect::Continuous(_) => return None,
+                };
+                spends_the_use(body).then_some(is_don_minus)
+            })
+            .collect();
+        assert!(setting.len() <= 1, "{id}: two [Once Per Turn] abilities");
+        if don_minus(card).unwrap_or(0) > 0 && !setting.is_empty() {
+            assert_eq!(
+                setting,
+                [true],
+                "{id}: a [Once Per Turn] ability beside a DON!! -X"
+            );
+        }
+        once_per_turn += setting.len();
+    }
+    assert!(
+        once_per_turn >= 1,
+        "the catalog has [Once Per Turn] abilities"
+    );
 }
 
 // ---- observation

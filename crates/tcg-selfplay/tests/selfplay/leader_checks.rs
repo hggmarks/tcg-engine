@@ -2083,8 +2083,8 @@ fn battle_rest_failure(state: &GameState) -> Option<String> {
     None
 }
 
-/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure`, `set_aside_failure` and
-/// `event_card_zone_failure` over the GameStates of one Game, in one walk: the Empty GameState with
+/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure`, `set_aside_failure`,
+/// `event_card_zone_failure` and `don_cards_are_conserved` over the GameStates of one Game, in one walk: the Empty GameState with
 /// the Events applied one by one. The area limits are judged after each `CardMoved` into a limited
 /// area, the only way a count grows, and at the end; the Event card zones after each `CardMoved` into
 /// another zone than theirs, the only way one gets there, and at the end; the Lasting Effects and the

@@ -136,14 +136,17 @@ fn definition_error(ruleset_yaml: &str) -> DefinitionError {
     }
 }
 
-fn at_draw_set() -> DefinitionPath {
+fn at_draw() -> DefinitionPath {
     DefinitionPath::root()
         .key("actions")
         .id("draw_for_opponent")
         .key("effects")
         .index(0)
         .key("draw")
-        .key("set")
+}
+
+fn at_draw_set() -> DefinitionPath {
+    at_draw().key("set")
 }
 
 // ---- run time
@@ -182,6 +185,17 @@ fn a_draw_sets_a_state_on_each_card_it_moves() {
 }
 
 // ---- load time
+
+#[test]
+fn the_draw_count_is_checked_before_the_set_key() {
+    assert_eq!(
+        definition_error(&with_set(0, "{ state: asleep, value: true }")),
+        DefinitionError {
+            path: at_draw().key("count"),
+            kind: DefinitionErrorKind::InvalidCount,
+        }
+    );
+}
 
 #[test]
 fn a_draw_with_an_undeclared_state_is_a_load_error() {

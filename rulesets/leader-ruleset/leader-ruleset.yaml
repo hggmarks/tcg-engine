@@ -43,8 +43,8 @@ zones:
   # counts it.
   - { id: life_area,      visibility: hidden, ordered: true }
   # The given DON!! cards: the DON!! cards a Player gave to their Leader and Characters by `give_don`
-  # (ADR-0073), public; the top is the last card. Its count is the sum of the `given_don_count` of the
-  # Player's hosts.
+  # (ADR-0073) or by `quartermaster`'s [On Play] (ADR-0100), public; the top is the last card. Its count is the
+  # sum of the `given_don_count` of the Player's hosts.
   - { id: given_don,      visibility: public, ordered: true }
   # The Stage area: at most 1 Stage card (`play_stage`, `replace_stage`, ADR-0084).
   - { id: stage_area,     visibility: public, ordered: false }
@@ -102,7 +102,8 @@ card_types:
       - { name: given_don_count, type: int, init: 0 }
       - { name: given_don_power, type: int, init: 0 }
       # Whether the Leader's [Once Per Turn] ability was used this Turn: the ability's own `if` reads
-      # it, its `do` sets it, and the End Phase clears it (ADR-0076).
+      # it, or, for a DON!! -X, the `where` of `use_don_minus`, its `do` sets it, and the End Phase clears it
+      # (ADR-0076, ADR-0100). One state for each card: no card prints two abilities that set it.
       - { name: ability_used, type: bool, init: false }
     effects: true
   - id: character
@@ -356,13 +357,14 @@ actions:
       - add_state: { card: { ref: host }, state: given_don_power, amount: 1000 }
 
   # DON!! -X (ADR-0100): the Active Player, in the Main Phase, uses the Named Card Effect `don_minus` of their
-  # Leader or of one of their Characters, once per Turn. Its cost is X DON!! cards returned to the DON!! deck, which
+  # Leader or of one of their Characters whose `ability_used` is false: once per Turn where the effect is
+  # [Once Per Turn] and sets it, and freely where it does not. Its cost is X DON!! cards returned to the DON!! deck, which
   # the Player names one by one: a card of the cost area, active or rested, or a host, one of whose given DON!! cards
   # returns (they are alike, so the count of a host is enough, ADR-0073). It is a declared action and not an
   # `activated` effect, whose `cost` takes no Choice (ADR-0038). The `where` asks for X cards over the cost area and
   # the given DON!! cards, so every Choice has a Candidate. A card returns active, from either place: a given one is
   # marked rested, which the `set` of its `draw` undoes (ADR-0099). Then the effect runs, the first step of which
-  # sets `ability_used`.
+  # sets `ability_used` for a [Once Per Turn] one.
   - id: use_don_minus
     params:
       - name: card
