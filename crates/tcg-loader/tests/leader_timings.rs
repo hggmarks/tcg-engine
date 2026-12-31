@@ -1332,6 +1332,7 @@ fn a_once_per_turn_effect_with_nothing_to_choose_has_used_its_turn() {
 
     // A second attack of the Turn does not wake it.
     game.arrange(vec![set(leader, "tapped", false)]);
+    game.character("pebble_imp", 0);
     assert_eq!(
         game.act(attack(0, leader, targets[1])),
         declaration(0, leader, attacking(targets[1]))
