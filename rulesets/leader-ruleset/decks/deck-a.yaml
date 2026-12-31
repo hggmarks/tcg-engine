@@ -19,6 +19,9 @@
 # Version 13 (ADR-0098) takes the single copies of `thistle_fox`, `dusk_moth`, `tide_warden`, `glacier_elk`,
 # `cinder_shrike`, `herald_finch`, `banner_squire` and `mist_adder` and both copies of `pebble_imp` out for two each of
 # `bramble_guard`, `squall_kite`, `vigil_owl`, `dawn_cantor` and `spark_tender`, listed after `reef_lancer`.
+# Version 14 (ADR-0100) takes the single copy of `raider_wolf` and one copy each of `quartz_golem`, `spark_hound`,
+# `harbor_crane`, `shield_hymn` and `gale_piper` out for two each of `tidal_ram`, `storm_caller` and `quartermaster`,
+# listed after `spark_tender`.
 
 inputs:
   - input: leader
@@ -28,22 +31,21 @@ inputs:
     cards:
       - { card: tinker_mole,   count: 2 }
       - { card: rune_scribe,   count: 2 }
-      - { card: quartz_golem,  count: 2 }
-      - { card: spark_hound,   count: 2 }
+      - { card: quartz_golem,  count: 1 }
+      - { card: spark_hound,   count: 1 }
       - { card: grave_beetle,  count: 2 }
-      - { card: raider_wolf,   count: 1 }
       - { card: ash_viper,     count: 1 }
-      - { card: harbor_crane,  count: 2 }
+      - { card: harbor_crane,  count: 1 }
       - { card: pyre_keeper,   count: 2 }
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
       - { card: dune_jackal,   count: 2 }
       - { card: twin_boar,     count: 2 }
       - { card: undertow,      count: 2 }
-      - { card: shield_hymn,   count: 2 }
+      - { card: shield_hymn,   count: 1 }
       - { card: ember_volley,  count: 2 }
       - { card: storm_maw,     count: 1 }
-      - { card: gale_piper,    count: 2 }
+      - { card: gale_piper,    count: 1 }
       - { card: frost_weaver,  count: 1 }
       - { card: chain_warden,  count: 1 }
       - { card: stone_ward,    count: 1 }
@@ -54,6 +56,9 @@ inputs:
       - { card: vigil_owl,     count: 2 }
       - { card: dawn_cantor,   count: 2 }
       - { card: spark_tender,  count: 2 }
+      - { card: tidal_ram,     count: 2 }
+      - { card: storm_caller,  count: 2 }
+      - { card: quartermaster, count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

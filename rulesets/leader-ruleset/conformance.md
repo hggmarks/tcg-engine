@@ -226,17 +226,17 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 8-2-3 | An effect that has resolved is not undone | deferred | [86] #205 |  |
 | 8-2-4 | An effect gained later is not invalid | deferred | [86] #205 |  |
 | 8-3-1 | The activation cost is paid before the effect | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once` |
-| 8-3-1-1 | The parts of an activation cost are paid in the order written | deferred | [81] #200 | |
+| 8-3-1-1 | The parts of an activation cost are paid in the order written | done | [81] #200 | `leader_don_effects::the_parts_of_an_activation_cost_are_paid_in_the_order_written` |
 | 8-3-1-2 | Activation costs added by other effects are paid after the printed one | deferred | after this phase |  |
 | 8-3-1-3 | A cost that cannot be paid in full is not paid at all | done | [67] #170 | `leader_main_abilities::a_phase_activate_with_an_unpaid_cost_is_rejected` |
 | 8-3-1-3-1 | A cost that becomes impossible midway is paid as far as it goes, and the effect is lost | deferred | [87] #206 |  |
 | 8-3-1-4 | An optional cost may be refused, and then the effect does not happen | deferred | [83] #202 |  |
 | 8-3-1-5 | A cost may be to rest a number of DON!! cards | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once` |
-| 8-3-1-6 | A cost may be to return DON!! cards to their deck | deferred | [81] #200 |  |
+| 8-3-1-6 | A cost may be to return DON!! cards to their deck | done | [81] #200 | `leader_don_effects::don_minus_two_returns_two_cards_the_player_names_one_by_one`, `leader_don_effects::a_given_don_card_that_returns_lowers_its_hosts_count`, `leader_don_effects::a_returned_don_card_is_placed_active_again` |
 | 8-3-1-7 | An activation cost may be replaced, and then the effect is lost | deferred | [87] #206 |  |
 | 8-3-2-1 | Every condition of an effect must hold | done | [80] #199 | `leader_timings::every_condition_of_an_effect_must_hold` |
 | 8-3-2-2 | Conditions added by other effects must hold too | deferred | after this phase |  |
-| 8-3-2-3 | A condition on the number of DON!! cards given to the card | deferred | [81] #200 |  |
+| 8-3-2-3 | A condition on the number of DON!! cards given to the card | done | [81] #200 | `leader_don_effects::a_don_condition_turns_a_continuous_effect_on_at_x_and_off_below`, `leader_don_effects::a_don_condition_of_a_triggered_effect_is_read_when_it_would_activate`, `leader_don_effects::a_don_condition_refuses_an_activated_effect_below_x` |
 | 8-3-2-4 | A condition on your own Turn | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
 | 8-3-2-5 | A condition on the opponent's Turn | done | [80] #199 | `leader_timings::an_opponents_turn_effect_counts_when_its_card_is_attacked` |
 | 8-3-3 | What follows an "if" that does not hold is not carried out | done | [66] #169 | `leader_abilities::a_when_attacking_ability_resolves_before_the_defender_has_priority` |
@@ -285,8 +285,8 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 10-2-6 | [On Play] | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 10-2-7 | [End of Your Turn] | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent` |
 | 10-2-8 | [End of Your Opponent's Turn] | done | [80] #199 | `leader_timings::end_of_turn_effects_of_the_turn_player_resolve_before_those_of_the_opponent` |
-| 10-2-9 | [DON!! xX] | deferred | [81] #200 |  |
-| 10-2-10 | DON!! −X | deferred | [81] #200 |  |
+| 10-2-9 | [DON!! xX] | done | [81] #200 | `leader_don_effects::a_don_condition_turns_a_continuous_effect_on_at_x_and_off_below`, `leader_don_effects::a_don_condition_of_a_triggered_effect_is_read_when_it_would_activate`, `leader_don_effects::a_don_condition_refuses_an_activated_effect_below_x` |
+| 10-2-10 | DON!! −X | done | [81] #200 | `leader_don_effects::don_minus_offers_every_don_card_of_the_cost_area_and_every_host`, `leader_don_effects::don_minus_with_too_few_don_cards_is_refused`, `leader_don_effects::a_don_minus_effect_resolves_after_its_cost` |
 | 10-2-11 | [Your Turn] | done | [66] #169 | `leader_abilities::a_during_your_turn_effect_is_active_on_its_owners_turn_only` |
 | 10-2-12 | [Opponent's Turn] | done | [80] #199 | `leader_timings::an_opponents_turn_effect_counts_when_its_card_is_attacked` |
 | 10-2-13-1 | [Once Per Turn]: one use in a Turn | done | [67] #170 | `leader_main_abilities::a_once_per_turn_ability_used_twice_in_a_turn_is_rejected`, `leader_timings::a_once_per_turn_effect_used_in_the_opponents_turn_is_available_in_the_next_turn` |

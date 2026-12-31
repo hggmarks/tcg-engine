@@ -32,7 +32,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const STEP_CAP: usize = 2_000;
 
 /// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
-/// tests name with the v13 decks (ADR-0098).
+/// tests name with the shipped decks.
 const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.
@@ -889,7 +889,8 @@ fn resolves_a_banish_attack_on(step: &ObservedStep, defender: PlayerId) -> bool 
 /// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], that a card
 /// of a Life area is named only as it goes to the Human Seat's Damage Area or as a [Banish] hit sends
 /// it to its owner's trash, and that a card leaves sight only as a Character of the other Player returned
-/// to their Hand (ADR-0083).
+/// to their Hand (ADR-0083) or as a DON!! card of either Player returned to their DON!! deck by a
+/// DON!! -X (ADR-0100).
 fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
     let unseen = unseen_zones(human);
     let hidden = |player: PlayerId, name: &str| unseen.contains(&(player, name));
@@ -922,11 +923,18 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
             ObservedEvent::CardMovedOutOfSight {
                 player, from, to, ..
             } => {
-                assert_eq!(
-                    (*player, from.as_str(), to.as_str()),
-                    (opponent_of(human), "character_area", "hand"),
-                    "{event:?}"
-                );
+                if to.as_str() == "don_deck" {
+                    assert!(
+                        ["cost_area", "given_don"].contains(&from.as_str()),
+                        "{event:?}"
+                    );
+                } else {
+                    assert_eq!(
+                        (*player, from.as_str(), to.as_str()),
+                        (opponent_of(human), "character_area", "hand"),
+                        "{event:?}"
+                    );
+                }
             }
             ObservedEvent::CardMovedFaceDown { .. }
             | ObservedEvent::CardMovedFaceDownIntoSight { .. }

@@ -2,7 +2,7 @@
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
 //! numbers of ADR-0081; the card a counter names; the Answers that take each damaged Life card and the
 //! Seed and the ids of ticket [77], ADR-0091; the two Answers that keep the opening hands (ADR-0092);
-//! and, since v13, the decks kept as fixtures of this crate (ADR-0098)), defined once:
+//! and the decks kept as fixtures of this crate (ADR-0098)), defined once:
 //! `leader_golden_game.rs` plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles

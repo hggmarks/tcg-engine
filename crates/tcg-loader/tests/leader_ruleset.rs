@@ -47,8 +47,8 @@ const SHIPPED_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/deck
 /// Two Leaders that exist for these tests only: `bare_leader` has no life at all and
 /// `single_leader` one life card; both have power 1000, so a Leader of the sample decks (power 5000)
 /// wins every hit on them.
-const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { name: \"Bare Leader\",   power: 1000, life: 0, double_attack: false, banish: false, rush: false } }
-  - { id: single_leader, type: leader, fields: { name: \"Single Leader\", power: 1000, life: 1, double_attack: false, banish: false, rush: false } }
+const TEST_LEADERS: &str = "  - { id: bare_leader,   type: leader, fields: { name: \"Bare Leader\",   power: 1000, life: 0, double_attack: false, banish: false, rush: false, don_minus: 0 } }
+  - { id: single_leader, type: leader, fields: { name: \"Single Leader\", power: 1000, life: 1, double_attack: false, banish: false, rush: false, don_minus: 0 } }
 ";
 
 // ---- helpers
@@ -358,7 +358,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = load_with(CATALOG, [SHIPPED_DECK_A, SHIPPED_DECK_B]);
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 13);
+    assert_eq!(ruleset.definition().meta().version().get(), 14);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.
@@ -443,6 +443,7 @@ fn the_leader_ruleset_and_its_sample_decks_load() {
             "replace_stage",
             "use_event_card",
             "give_don",
+            "use_don_minus",
             "attack",
             "block",
             "counter",
@@ -1354,6 +1355,12 @@ fn power_and_counter_take_the_games_scale() {
             ("bulwark_tortoise", Character(3, 3000, 1000)),
             ("spark_tender", Character(2, 2000, 2000)),
             ("ink_scholar", Character(2, 3000, 2000)),
+            ("tidal_ram", Character(3, 3000, 1000)),
+            ("gust_sparrow", Character(2, 3000, 2000)),
+            ("anvil_smith", Character(2, 2000, 2000)),
+            ("storm_caller", Character(4, 5000, 1000)),
+            ("vault_warden", Character(4, 4000, 1000)),
+            ("quartermaster", Character(3, 3000, 1000)),
             ("don", Don),
         ]
     );
