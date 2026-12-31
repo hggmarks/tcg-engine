@@ -1,5 +1,7 @@
 # Validating how a Turn is left
 
+Amended by ADR-0096: a Turn change is not always one transition (marked where the clause stands).
+
 Amended by ADR-0093: a ruleset without a `turn` accepts a Concede (marked where the clause stands).
 
 Amended by ADR-0092: a ruleset without a `turn` accepts the Answers its setup asks for (marked where the clause stands).
@@ -7,7 +9,7 @@ Amended by ADR-0092: a ruleset without a `turn` accepts the Answers its setup as
 Amended by ADR-0042: a Turn may have several action phases, each listing a turn-ending action; `InvalidActionPhaseCount` is gone (`NoActionPhase`); `advance_phase` stands where `end_turn` does.
 Amended by ADR-0037: an action listed by a window's `actions` is not an `UnlistedAction`; being in `opened_by` lists nothing.
 
-Phase D closes the known gap that ADR-0012 recorded and ADR-0015 and ADR-0016 left open: validation did not check that the Action Phase can be left, nor that an action ends at most one Turn. `end_turn` runs the remaining phases and begins the next Player's Turn inside the same transition, so an effect after it ran in the next Turn, `[end_turn, end_turn]` ended two Turns and an `end_turn` in an `if` ran like a top-level one. The rule is checked statically by `RulesetDefinition::validate`; the runtime is unchanged (ADR-0012's runtime checks stay, and no new one is added).
+Phase D closes the known gap that ADR-0012 recorded and ADR-0015 and ADR-0016 left open: validation did not check that the Action Phase can be left, nor that an action ends at most one Turn. `end_turn` runs the remaining phases and begins the next Player's Turn inside the same transition, *(Amended by ADR-0096: where a `moment` on the way asks a Player, the transition ends at the question and the Answer goes on with the Turn; an effect after `end_turn` would run in the next Turn or, where the cycle stopped at a `moment`, not at all, so the rule stands)* so an effect after it ran in the next Turn, `[end_turn, end_turn]` ended two Turns and an `end_turn` in an `if` ran like a top-level one. The rule is checked statically by `RulesetDefinition::validate`; the runtime is unchanged (ADR-0012's runtime checks stay, and no new one is added).
 
 **The rule.** `end_turn` is allowed in an action's effects only as the **last top-level effect**, so at most once, and never inside an `if` (`then` or `else`, at any depth). The phase with `actions` lists **at least one action that ends the Turn**, an action whose effects end with a top-level `end_turn` *(Amended by ADR-0042: each phase with `actions` does)*. **Every action is listed by a phase**: *(Amended by ADR-0037: or by the `actions` of a Response Window)* with exactly one phase with `actions` (ADR-0012, unchanged), that is the action phase *(Superseded by ADR-0042: a turn has one or more action phases, and an action is listed when some phase or window lists it)*. Card Effects keep their own rule, `EndTurnInCardEffect` (ADR-0022): the two rules share no code, because one forbids `end_turn` everywhere and the other forbids it only where the Turn cannot end cleanly.
 

@@ -331,6 +331,7 @@ fn pending_inside(
             resolutions: 0,
             bound: vec![],
             outer: vec![outer],
+            then: vec![],
         },
     }
 }
@@ -491,6 +492,7 @@ fn a_used_effect_is_no_trigger_and_what_it_wakes_fires_after_the_action() {
                     resolutions: 1,
                     bound: vec![],
                     outer: vec![],
+                    then: vec![],
                 },
             },
         ]
@@ -598,6 +600,7 @@ fn a_choice_of_the_action_after_a_use_effect_has_no_outer_frame() {
                     resolutions: 0,
                     bound: vec![bound("card", giver)],
                     outer: vec![],
+                    then: vec![],
                 },
             },
         ]

@@ -12,32 +12,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::ruleset::{LegalActions, Ruleset};
-use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, FieldValue, Initializer, PlayerStateId, StateName, ZoneId,
-};
-
-/// The instance states of a Card Type, as a card that was never played has them: the names and the
-/// initial values of the Card Type `card_type`, so a state the ruleset adds later is checked too.
-pub fn initial_states<'a>(
-    ruleset: &'a DeclarativeRuleset,
-    card_type: &CardTypeId,
-) -> Vec<(&'a str, FieldValue)> {
-    ruleset
-        .definition()
-        .card_type(card_type)
-        .unwrap_or_else(|| panic!("the Leader Ruleset has the Card Type {card_type:?}"))
-        .instance_state()
-        .iter()
-        .map(|state| match state.init() {
-            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
-            Initializer::FromField(field) => panic!(
-                "`{}` starts at the field `{}`, which this check does not read",
-                state.name().as_str(),
-                field.as_str()
-            ),
-        })
-        .collect()
-}
+use tcg_engine::ruleset_definition::{ActionId, FieldValue, PlayerStateId, StateName, ZoneId};
 
 pub fn p(seat: u32) -> PlayerId {
     PlayerId(seat)
@@ -52,20 +27,6 @@ pub fn declared(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
         player: p(player),
         action: ActionId::new(id),
         arguments: cards.iter().copied().map(Argument::Card).collect(),
-    }
-}
-
-/// Seat 0 plays `card` as a Character.
-pub fn play(card: CardInstanceId) -> Action {
-    declared(0, "play_character", &[card])
-}
-
-/// Seat 0 uses the activated ability of `card`.
-pub fn activate(card: CardInstanceId) -> Action {
-    Action::Activate {
-        player: p(0),
-        card,
-        ability: 0,
     }
 }
 
@@ -194,15 +155,6 @@ impl<'a> Game<'a> {
         given
     }
 
-    /// Sets every bool state a Character can carry in the Character area, `knocked_out` excepted.
-    pub fn use_up(&mut self, card: CardInstanceId) {
-        self.arrange(vec![
-            set(card, "tapped", true),
-            set(card, "recently_played", true),
-            set(card, "ability_used", true),
-        ]);
-    }
-
     /// Takes `action`, which must be accepted, and returns its Events.
     pub fn act(&mut self, action: Action) -> Vec<Event> {
         let transition = self
@@ -239,24 +191,5 @@ impl<'a> Game<'a> {
             .and_then(|instance| instance.state_value(&StateName::new(state)))
             .unwrap_or_else(|| panic!("{card:?} has the state `{state}`"))
             .clone()
-    }
-
-    /// Asserts that every instance state of `card` is its initial one, `knocked_out` apart, which is
-    /// `ko` on a card that has it.
-    pub fn assert_new_card(&self, card: CardInstanceId, ko: bool, what: &str) {
-        let card_type = self
-            .state
-            .card(card)
-            .and_then(|instance| self.ruleset.catalog().card(instance.definition()))
-            .expect("the card is in the catalog")
-            .card_type();
-        for (name, initial) in initial_states(self.ruleset, card_type) {
-            let expected = if name == "knocked_out" {
-                FieldValue::Bool(ko)
-            } else {
-                initial
-            };
-            assert_eq!(self.value(card, name), expected, "{what}: `{name}`");
-        }
     }
 }

@@ -43,8 +43,8 @@ const RESPONSE_CATALOG: &str =
 const RESPONSE_DECK_A: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-a.yaml");
 const RESPONSE_DECK_B: &str = include_str!("../../../rulesets/response-ruleset/decks/deck-b.yaml");
 const LEADER_CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const LEADER_DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const LEADER_DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const LEADER_DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const LEADER_DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 // ---- helpers
 
@@ -201,7 +201,7 @@ fn lunge_ruleset() -> String {
 fn shove_ruleset() -> String {
     let yaml = edit(
         LEADER_RULESET,
-        "{ id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }",
+        "{ id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], fizzles_after: [attack, block] }",
         "{ id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card, shove] }",
     );
     let yaml = edit(

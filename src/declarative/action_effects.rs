@@ -10,7 +10,9 @@
 use super::action::Rejection;
 use super::arguments::{self, BoundCards};
 use super::creation::DeclarativeRuleset;
-use super::decision::{Answer, BoundName, Branch, BranchKind, DecisionKind, EffectPath};
+use super::decision::{
+    Answer, BoundName, Branch, BranchKind, Continuation, DecisionKind, EffectPath,
+};
 use super::event::Event;
 use super::execution::Execution;
 use super::expression;
@@ -33,6 +35,14 @@ pub(super) fn pay(
     cost: &Cost,
 ) -> Result<(), Rejection> {
     match cost {
+        // A cost reaches no Resolution Point: the triggers it wakes resolve where those of the
+        // other costs do (ADR-0096).
+        Cost::Moment(moment) => execution
+            .apply(Event::MomentReached {
+                player,
+                moment: moment.clone(),
+            })
+            .map_err(Rejection::EventRejected),
         Cost::Tap { zone, count } => {
             let value = expression::tap_count(ruleset, &execution.state, bound, count)?;
             let Ok(required) = u64::try_from(value) else {
@@ -212,11 +222,21 @@ fn tap(
     Ok(())
 }
 
-/// How running effects ended: to the end, at a Choice that asks a Player (ADR-0033), or early
-/// because a Card Choice had no Candidate (ADR-0034).
+/// Where a list stopped at a Resolution Point (ADR-0096).
+#[derive(Debug)]
+pub(super) enum Stop {
+    /// After its `moment` effect at index `at`, a top-level one, with these names in scope.
+    Effect { at: u32, bound: Vec<BoundName> },
+    /// In the Turn cycle, which `end_turn` or `advance_phase` took up.
+    Turn(Continuation),
+}
+
+/// How running effects ended: to the end, at a Choice that asks a Player (ADR-0033), at a
+/// Resolution Point (ADR-0096), or early because a Card Choice had no Candidate (ADR-0034).
 #[derive(Debug)]
 pub(super) enum Flow {
     Done,
+    Stopped(Stop),
     Paused(Pause),
     /// A Card Choice had no Candidate: the rest of the whole `do` is skipped, every enclosing list
     /// included. Nothing runs after it; the Events emitted so far stand.
@@ -258,8 +278,8 @@ fn number(index: usize) -> u32 {
     u32::try_from(index).unwrap_or(u32::MAX)
 }
 
-/// Runs one effect of an activated ability or of an `on_fizzle`. A Choice is never expected there
-/// (validation refuses it), so a pause is an internal inconsistency.
+/// Runs one effect of an activated ability. A Choice is never expected there (validation refuses
+/// it), so a pause is an internal inconsistency.
 pub(super) fn run(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
@@ -268,12 +288,14 @@ pub(super) fn run(
 ) -> Result<(), Rejection> {
     match run_at(ruleset, execution, bound, effect, 0)? {
         Flow::Done => Ok(()),
-        Flow::Paused(_) | Flow::Skipped => Err(Rejection::ChoiceOutsideTriggeredEffect),
+        Flow::Paused(_) | Flow::Skipped | Flow::Stopped(_) => {
+            Err(Rejection::ChoiceOutsideTriggeredEffect)
+        }
     }
 }
 
-/// Runs `effects` in order, from the one at `start`, stopping at the first Choice or when a Card
-/// Choice has no Candidate. The index of an effect in a path is its index in `effects`.
+/// Runs `effects` in order, from the one at `start`, stopping at the first Choice, at a
+/// Resolution Point or when a Card Choice has no Candidate. The index of an effect in a path is its index in `effects`.
 pub(super) fn run_from(
     ruleset: &DeclarativeRuleset,
     execution: &mut Execution,
@@ -284,10 +306,28 @@ pub(super) fn run_from(
     for (index, effect) in effects.iter().enumerate().skip(start) {
         match run_at(ruleset, execution, bound, effect, index)? {
             Flow::Done => {}
-            stopped @ (Flow::Paused(_) | Flow::Skipped) => return Ok(stopped),
+            stopped @ (Flow::Paused(_) | Flow::Skipped | Flow::Stopped(_)) => return Ok(stopped),
         }
     }
     Ok(Flow::Done)
+}
+
+/// Goes on with a list after its `moment` effect at index `at`, once the queue of the
+/// Resolution Point is empty (ADR-0096). `bound` holds `self` or the params of the action;
+/// `names` are those the Card Choices before the `moment` bound.
+pub(super) fn run_after(
+    ruleset: &DeclarativeRuleset,
+    execution: &mut Execution,
+    bound: &BoundCards,
+    body: &[Effect],
+    at: u32,
+    names: &[BoundName],
+) -> Result<Flow, Rejection> {
+    let after = usize::try_from(at)
+        .map_err(|_| mismatch(bound))?
+        .saturating_add(1);
+    let scope = level_scope(bound, body, after, names)?;
+    run_from(ruleset, execution, &scope, body, after)
 }
 
 /// The list an effect enters through `into`: `then` or `else` of an `if`, an option of a Choice.
@@ -419,6 +459,8 @@ impl Resumption<'_> {
                                 return Ok(Flow::Paused(pause.entered(entered)));
                             }
                             Flow::Skipped => return Ok(Flow::Skipped),
+                            // A `moment` is only a top-level effect (ADR-0096).
+                            Flow::Stopped(_) => return Err(mismatch(outer)),
                         }
                         run_from(self.ruleset, execution, &scope, list, after)
                     }
@@ -450,6 +492,7 @@ impl Resumption<'_> {
                         return Ok(Flow::Paused(pause.entered(branch.clone())));
                     }
                     Flow::Skipped => return Ok(Flow::Skipped),
+                    Flow::Stopped(_) => return Err(mismatch(outer)),
                 }
                 run_from(self.ruleset, execution, &level, list, at.saturating_add(1))
             }
@@ -492,6 +535,8 @@ fn use_effect(
     let own = BoundCards::of(ParamName::new("self"), card);
     match run_from(ruleset, execution, &own, body, 0)? {
         Flow::Done | Flow::Skipped => Ok(Flow::Done),
+        // A Card Effect reaches no Moment (ADR-0096).
+        Flow::Stopped(_) => Err(mismatch(&own)),
         Flow::Paused(inner) => Ok(Flow::Paused(Pause {
             decider: inner.decider,
             kind: inner.kind,
@@ -521,9 +566,22 @@ fn run_at(
     index: usize,
 ) -> Result<Flow, Rejection> {
     match effect {
-        Effect::EndTurn => turn_cycle::end_turn(ruleset.definition(), execution).map(done),
+        Effect::EndTurn => turn_cycle::end_turn(ruleset.definition(), execution).map(turned),
         Effect::AdvancePhase => {
-            turn_cycle::advance_phase(ruleset.definition(), execution).map(done)
+            turn_cycle::advance_phase(ruleset.definition(), execution).map(turned)
+        }
+        Effect::Moment(moment) => {
+            let player = controller_of(&execution.state, bound)?;
+            execution
+                .apply(Event::MomentReached {
+                    player,
+                    moment: moment.clone(),
+                })
+                .map_err(Rejection::EventRejected)?;
+            Ok(Flow::Stopped(Stop::Effect {
+                at: number(index),
+                bound: bound.names(),
+            }))
         }
         Effect::Move { card, to, face } => {
             move_card(execution, bound, card.param(), to, *face)?;
@@ -628,6 +686,7 @@ fn run_at(
                     into,
                 }))),
                 Flow::Skipped => Ok(Flow::Skipped),
+                Flow::Stopped(_) => Err(mismatch(bound)),
             }
         }
         Effect::Lasting {
@@ -779,6 +838,14 @@ fn decider_player(
 /// An effect that ran to its end.
 fn done(_: ()) -> Flow {
     Flow::Done
+}
+
+/// An effect that took up the Turn cycle: it stopped at a Resolution Point, or ran to its end.
+fn turned(stopped: Option<Continuation>) -> Flow {
+    match stopped {
+        Some(continuation) => Flow::Stopped(Stop::Turn(continuation)),
+        None => Flow::Done,
+    }
 }
 
 /// The controller of a list of effects: the acting Player of an action, the owner of `self` in a

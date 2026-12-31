@@ -29,8 +29,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, AutomaticStep, FieldValue, ParamName, PhaseId, PhaseKind, PlayerSelector, Position,
-    StateName, ZoneId,
+    ActionId, AutomaticStep, FieldValue, MomentId, ParamName, PhaseId, PhaseKind, PlayerSelector,
+    Position, StateName, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -113,6 +113,14 @@ fn knocked_out(card: CardInstanceId) -> Event {
         card,
         state: StateName::new("knocked_out"),
         value: FieldValue::Bool(true),
+    }
+}
+
+/// The Event of the Moment `moment`, reached for `seat`'s Player (ADR-0096).
+fn reached(seat: u32, moment: &str) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new(moment),
     }
 }
 
@@ -580,7 +588,10 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
 
     // Turn 3, against the Leader. Alone: the attack changes nothing but the attacker's rest.
     let mut control = game.clone();
-    assert_eq!(control.attack_through(0, c, leader_1), vec![tapped(c)]);
+    assert_eq!(
+        control.attack_through(0, c, leader_1),
+        vec![tapped(c), reached(0, "battle_end"),]
+    );
     // With the DON!! card: the Life card goes to the hand of seat 1.
     let top_life = *game.zone(1, "life_area").last().expect("a Life card");
     let mut given = game.clone();
@@ -592,7 +603,8 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
             tapped(c),
             moved(top_life, 1, "life_area", "damage_area"),
             took(leader_1),
-            moved(top_life, 1, "damage_area", "hand")
+            moved(top_life, 1, "damage_area", "hand"),
+            reached(0, "battle_end"),
         ]
     );
 
@@ -604,7 +616,10 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
     game.act(pass_turn(1));
     assert!(game.is_tapped(e));
     let mut control = game.clone();
-    assert_eq!(control.attack_through(0, c, e), vec![tapped(c)]);
+    assert_eq!(
+        control.attack_through(0, c, e),
+        vec![tapped(c), reached(0, "battle_end"),]
+    );
     assert_eq!(
         control.zone(1, "character_area"),
         vec![e],
@@ -619,7 +634,8 @@ fn an_attacker_with_a_given_don_card_wins_a_comparison_it_would_lose_without() {
             tapped(c),
             untapped(e),
             knocked_out(e),
-            moved(e, 1, "character_area", "trash")
+            moved(e, 1, "character_area", "trash"),
+            reached(0, "battle_end"),
         ]
     );
     assert!(given_don_matches_hosts(&given.state));
@@ -667,7 +683,8 @@ fn a_given_don_card_does_not_count_during_the_opponents_turn() {
             tapped(leader_0),
             moved(top_life, 1, "life_area", "damage_area"),
             took(leader_1),
-            moved(top_life, 1, "damage_area", "hand")
+            moved(top_life, 1, "damage_area", "hand"),
+            reached(0, "battle_end"),
         ],
         "power 3000 beats the base 2000 of the Leader with DON!! cards"
     );
@@ -721,6 +738,7 @@ fn given_don_cards_return_active_in_their_owners_refresh_phase() {
             turn: TurnNumber::new(5).expect("Turn 5"),
         },
         phase("refresh"),
+        reached(0, "turn_start"),
         moved(don[1], 0, "given_don", "cost_area"),
         moved(don[0], 0, "given_don", "cost_area"),
         c_count,
@@ -747,7 +765,8 @@ fn given_don_cards_return_active_in_their_owners_refresh_phase() {
         Event::CardMoved { ref from, ref to, .. } if from == &zone("don_deck") && to == &zone("cost_area")
     ));
     assert_eq!(begun[expected_head.len() + 4], phase("main"));
-    assert_eq!(begun.len(), expected_head.len() + 5);
+    assert_eq!(begun[expected_head.len() + 5], reached(0, "main_start"));
+    assert_eq!(begun.len(), expected_head.len() + 6);
 
     assert!(game.zone(0, "given_don").is_empty());
     assert_eq!(game.given(c), Some(FieldValue::Int(0)));
@@ -804,6 +823,7 @@ fn a_ko_hosts_given_don_cards_return_to_its_owners_cost_area_rested() {
             untapped(e1),
             knocked_out(e1),
             moved(e1, 1, "character_area", "trash"),
+            reached(0, "battle_end"),
         ]
     );
     // Only e1's count returned, and rested; e2 and its card stay.
@@ -841,7 +861,8 @@ fn a_ko_of_a_character_with_no_given_don_card_returns_none() {
             tapped(c),
             untapped(e),
             knocked_out(e),
-            moved(e, 1, "character_area", "trash")
+            moved(e, 1, "character_area", "trash"),
+            reached(0, "battle_end"),
         ]
     );
     assert!(!events
@@ -960,9 +981,9 @@ fn the_refresh_return_moves_as_many_cards_as_the_don_deck_holds() {
         to,
         count,
         position,
-    }) = steps.get(1)
+    }) = steps.get(2)
     else {
-        panic!("the step of Refresh after the effects end is the return move: {steps:?}");
+        panic!("the step of Refresh after the effects end and the `turn_start` Moment is the return move: {steps:?}");
     };
     assert_eq!(*player, PlayerSelector::Active);
     assert_eq!(from, &zone("given_don"));

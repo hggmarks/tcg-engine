@@ -1,5 +1,7 @@
 # Observing transitions
 
+Amended by ADR-0096: an Observed Event `MomentReached` (marked in the table below).
+
 Amended by ADR-0093: the Taken Action has a fifth variant, `Concede` (marked where the clause stands).
 
 Amended by ADR-0092: `ObservedAnswer` has a third kind, `Redraw(bool)`, seen by every Viewer, and a redraw shuffles after the creation trace (marked where the clauses stand).
@@ -42,6 +44,7 @@ The second half of the Observer (ticket [24], #64, of the Observations roadmap #
 | `PlayerStateChanged` *(added by ADR-0041)* | | the same in full: player, state and value, always, for every Viewer |
 | `TurnBegan`, `PhaseBegan`, `DrawFromEmptyZone`, `GameEnded` | | the same, always |
 | `DecisionPending` *(added by ADR-0033)* | | `DecisionPending`: decider and kind, always; never the Paused Resolution |
+| `MomentReached` *(Amended by ADR-0096)* | | `MomentReached`: the Player and the Moment, always, for every Viewer |
 | `ItemPushed`, `ItemResolved`, `ItemFizzled` *(added by ADR-0037)* *(Amended by ADR-0074: and `OpeningItemRebound { param, card, zone }`, which names the rebound card as a handle)* | | the same Event with the whole Observed Stack Item (controller, source *(amended by ADR-0038: an `ObservedStackSource`, an ability's card as a handle, `None` once left)*, bound cards as handles, `None` once left), always |
 | `DecisionAnswered` *(added by ADR-0033)* | | `DecisionAnswered`: the Player and the `ObservedAnswer` (the option index *(Amended by ADR-0034: or, for a Card Answer, the card as the Viewer sees it at that Event: the handle the Observer holds, else `HiddenCard`; the Taken Action rule is the Taken Action's)*), always *(Amended by ADR-0092: or `ObservedAnswer::Redraw(bool)`, the same for every Viewer)* |
 

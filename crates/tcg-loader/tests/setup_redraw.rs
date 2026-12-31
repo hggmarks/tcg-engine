@@ -219,6 +219,7 @@ fn setup_pause_at(seat: u32, step: u32) -> PausedResolution {
         resolutions: 0,
         bound: vec![],
         outer: vec![],
+        then: vec![],
     }
 }
 

@@ -490,6 +490,7 @@ fn a_relabelling_reshuffles_a_shuffle_carried_in_a_paused_resolution() {
             unscanned,
             resolutions: 1,
             outer: Vec::new(),
+            then: vec![],
         },
     };
     // The same Events once in a trace and once carried by the pause at the same position.
@@ -583,7 +584,8 @@ fn the_relabelling_maps_the_card_of_a_lasting_effect() {
 #[test]
 fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
     use tcg_engine::declarative::{
-        Answer, BoundName, DecisionKind, EffectPath, EffectSource, PausedResolution, QueuedTrigger,
+        Answer, BoundName, Continuation, DecisionKind, EffectPath, EffectSource, PausedFrame,
+        PausedResolution, QueuedTrigger,
     };
     use tcg_engine::ruleset_definition::ParamName;
     use tcg_engine::ruleset_definition::{FieldValue, StateName};
@@ -599,6 +601,22 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
     // pause carries the same cards in its trigger, its queue, its unscanned Events and its bound
     // names (ADR-0034); the Answer that follows it names a card, and so does the recorded Action.
     let creation: Vec<Event> = (0..6).map(|card| created(card, 0, "deck")).collect();
+    let waiting = |source: CardInstanceId, bound: CardInstanceId| {
+        Continuation::Effects(PausedFrame {
+            source: EffectSource::Trigger(QueuedTrigger {
+                card: source,
+                effect: 2,
+            }),
+            at: EffectPath {
+                branches: Vec::new(),
+                choice: 1,
+            },
+            bound: vec![BoundName {
+                name: ParamName::new("third"),
+                card: bound,
+            }],
+        })
+    };
     let pause = |trigger: u32, queue: &[u32], unscanned: Vec<Event>| Event::DecisionPending {
         decider: PlayerId(0),
         kind: DecisionKind::Option,
@@ -631,6 +649,7 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
             unscanned,
             resolutions: 1,
             outer: Vec::new(),
+            then: vec![Continuation::OpeningItem, waiting(id(1), id(2))],
         },
     };
     // The carried shuffle is of a zone Viewer 0 sees, so that only the ids in it move: a shuffle of
@@ -732,6 +751,11 @@ fn the_relabelling_maps_every_card_a_paused_resolution_and_an_answer_names() {
             ],
             "stream {stream}: the bound names"
         );
+        assert_eq!(
+            paused.then,
+            [Continuation::OpeningItem, waiting(to(1), to(2))],
+            "stream {stream}: what waits for the queue to empty"
+        );
         // What is not a card is kept.
         assert_eq!(paused.resolutions, 1);
         // The card of the Answer goes through the same permutation, in its Event and in the
@@ -813,6 +837,7 @@ fn the_relabelling_maps_every_card_of_a_pause_inside_a_used_effect() {
                     bound: Vec::new(),
                 },
             ],
+            then: vec![],
         },
     };
     let named = [id(1), id(2), id(3), id(4), id(5)];

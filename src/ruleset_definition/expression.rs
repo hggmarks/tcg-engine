@@ -9,9 +9,9 @@ use super::draft::{ExpressionDraft, RefDraft};
 use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 use super::model::{
     Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, DurationId, Expression,
-    FieldName, FieldType, FieldValue, NamedEffectId, ParamAlternative, ParamName, PlayerRef,
-    PlayerRefSelector, PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount, ValueRef, Zone,
-    ZoneCount, ZoneId,
+    FieldName, FieldType, FieldValue, MomentId, NamedEffectId, ParamAlternative, ParamName,
+    PlayerRef, PlayerRefSelector, PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount,
+    ValueRef, Zone, ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -69,6 +69,11 @@ pub(super) struct Refs<'a> {
     pub(super) prohibitions: &'a [ProhibitionId],
     /// The declared names of Named Card Effects (ADR-0090).
     pub(super) named_effects: &'a [NamedEffectId],
+    /// The declared Moments (ADR-0096).
+    pub(super) moments: &'a [MomentId],
+    /// Whether the effects are those of a branch of an `if` or of an option, where no `moment`
+    /// stands (ADR-0096).
+    pub(super) nested: bool,
     pub(super) player_state: &'a [PlayerStateSchema],
     /// The number of Players of the ruleset: `opponent` is defined for exactly 2.
     pub(super) players: u32,
@@ -90,6 +95,14 @@ pub(super) struct Refs<'a> {
 }
 
 impl Refs<'_> {
+    /// The same scope inside a branch of an `if` or inside an option.
+    pub(super) fn branch(&self) -> Self {
+        Self {
+            nested: true,
+            ..self.clone()
+        }
+    }
+
     /// The possible card types of `param`; empty if it is not in scope.
     pub(super) fn types_of(&self, param: &ParamName) -> &[CardTypeId] {
         self.params
@@ -943,6 +956,8 @@ mod tests {
             durations: &[],
             prohibitions: &[],
             named_effects: &[],
+            moments: &[],
+            nested: false,
             player_state: &[],
             players: 2,
             scope: Scope::Action,

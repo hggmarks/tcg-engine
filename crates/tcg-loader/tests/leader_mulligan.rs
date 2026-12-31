@@ -2,7 +2,8 @@
 //! mulligan. After the opening draw and before the Life cards are dealt, each Player may once
 //! return their whole hand, shuffle and draw 5 again, the starting Player first.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks: seat 0 plays deck A,
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098): seat 0 plays deck A,
 //! whose Leader has 4 life, and seat 1 deck B, whose Leader has 5.
 
 #[path = "common/liveness.rs"]
@@ -20,14 +21,14 @@ use tcg_engine::declarative::{
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Ruleset, Transition};
-use tcg_engine::ruleset_definition::{PhaseId, ZoneId};
+use tcg_engine::ruleset_definition::{MomentId, PhaseId, ZoneId};
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 /// The setup step of the mulligan, between the opening draw and the Life cards.
 const STEP: &str = "  - redraw: { player: each, from: deck, to: hand }\n";
@@ -98,6 +99,7 @@ fn assert_waits_for(ruleset: &DeclarativeRuleset, state: &GameState, seat: u32) 
             resolutions: 0,
             bound: vec![],
             outer: vec![],
+            then: vec![],
         }
     );
     assert_eq!(state.deciding_player(), p(seat));
@@ -120,7 +122,7 @@ fn assert_waits_for(ruleset: &DeclarativeRuleset, state: &GameState, seat: u32) 
 #[test]
 fn game_creation_waits_for_each_players_redraw_decision_before_life_and_turn_1() {
     let (ruleset, decks) = load(RULESET);
-    assert_eq!(ruleset.definition().meta().version().get(), 12);
+    assert_eq!(ruleset.definition().meta().version().get(), 13);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");
@@ -173,11 +175,18 @@ fn game_creation_waits_for_each_players_redraw_decision_before_life_and_turn_1()
             answer: Answer::Redraw(false),
         })
     ));
+    // The Main Phase begins and reaches its Moment, at which nothing of this Game reacts.
     assert_eq!(
-        second.trace.events().last(),
-        Some(&Event::PhaseBegan {
-            phase: PhaseId::new("main")
-        })
+        second.trace.events().last_chunk(),
+        Some(&[
+            Event::PhaseBegan {
+                phase: PhaseId::new("main")
+            },
+            Event::MomentReached {
+                player: PlayerId(0),
+                moment: MomentId::new("main_start"),
+            },
+        ])
     );
 }
 

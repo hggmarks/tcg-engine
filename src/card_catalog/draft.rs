@@ -83,9 +83,21 @@ pub enum TriggerMatcherDraft {
         to: String,
     },
     /// `pushed: { action, param }`: an Action was pushed binding the card itself to `param`
-    /// (ADR-0075).
+    /// (ADR-0075); or `pushed: { action, by }`: an Action was pushed by `controller` or
+    /// `opponent` (ADR-0097). Validation wants exactly one of `param` and `by`.
     Pushed {
         action: String,
+        param: Option<String>,
+        by: Option<String>,
+    },
+    /// `moment: { id, player? }`: a Moment was reached (ADR-0096).
+    Moment {
+        id: String,
+        player: Option<String>,
+    },
+    /// `rebound: { param }`: the Opening Item's `param` was replaced by the card itself
+    /// (ADR-0097).
+    Rebound {
         param: String,
     },
     Other(String),

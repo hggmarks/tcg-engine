@@ -78,6 +78,11 @@
       "to": "trash"
     },
     {
+      "kind": "moment_reached",
+      "player": 0,
+      "moment": "battle_end"
+    },
+    {
       "kind": "player_state_changed",
       "player": 0,
       "state": "attacking",

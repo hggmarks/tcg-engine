@@ -21,6 +21,11 @@
       "to": "hand"
     },
     {
+      "kind": "moment_reached",
+      "player": 1,
+      "moment": "battle_end"
+    },
+    {
       "kind": "lasting_effect_ended",
       "effect": {
         "card": 0,

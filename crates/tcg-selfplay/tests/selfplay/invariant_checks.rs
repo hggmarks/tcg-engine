@@ -8,9 +8,10 @@
 use tcg_engine::declarative::{Event, GameCreation, GameState};
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{EventTrace, Transition};
-use tcg_engine::ruleset_definition::ZoneId;
+use tcg_engine::ruleset_definition::{CardTypeId, FieldValue, ZoneId};
 use tcg_selfplay::{
-    check_opening, check_transition, self_play, Checks, Invariant, InvariantViolation,
+    check_opening, check_transition, never_together, self_play, state_failures, Checks, Invariant,
+    InvariantViolation, Stateful,
 };
 
 use crate::common::{decks, small, small_with_ruleset, steps, swapped_decks, Step, MAX_STEPS};
@@ -25,6 +26,84 @@ fn invariants(violations: &[InvariantViolation]) -> Vec<Invariant> {
 
 fn empty_trace() -> EventTrace<Event> {
     EventTrace::new(Vec::new())
+}
+
+/// Guardrail #215: a test that two things never happen together fails where one of them never
+/// happens at all, as its assertion would then say nothing.
+#[test]
+fn a_never_together_check_fails_when_one_side_never_happens() {
+    assert_eq!(never_together(2, 3, 0), Vec::<String>::new());
+    for (x, y, both, causes) in [(0, 3, 0, 1), (2, 0, 0, 1), (2, 3, 1, 1), (0, 0, 1, 3)] {
+        let failures = never_together(x, y, both);
+        assert_eq!(failures.len(), causes, "({x}, {y}, {both}): {failures:?}");
+    }
+}
+
+/// Guardrail #214: the state check names each state that differs from the value the definition
+/// declares it starts with, so a state that no step resets is seen, one the ruleset gained included.
+#[test]
+fn a_state_that_is_never_reset_fails_the_state_check() {
+    let line = "      - { name: recently_played,  type: bool, init: false }\n";
+    let ruleset = small_with_ruleset(
+        line,
+        &format!("{line}      - {{ name: stuck, type: bool, init: false }}\n"),
+    );
+    let definition = ruleset.definition();
+    let [creature, ghost, leader] = ["creature", "ghost", "leader"].map(CardTypeId::new);
+    let stuck = |name: &str| Some(FieldValue::Bool(name == "stuck"));
+    let failures =
+        |of, exceptions: &[(&str, FieldValue)]| state_failures(definition, of, stuck, exceptions);
+
+    assert_eq!(
+        failures(Stateful::Card(&creature), &[]),
+        ["`stuck` is Some(Bool(true)), expected Bool(false)"]
+    );
+    assert_eq!(
+        failures(
+            Stateful::Card(&creature),
+            &[("stuck", FieldValue::Bool(true))]
+        ),
+        Vec::<String>::new(),
+        "an excepted state has the value the exception names"
+    );
+    assert_eq!(
+        failures(
+            Stateful::Card(&creature),
+            &[("stuck", FieldValue::Bool(false))]
+        ),
+        ["`stuck` is Some(Bool(true)), expected Bool(false)"]
+    );
+    assert_eq!(
+        failures(
+            Stateful::Card(&creature),
+            &[
+                ("stuck", FieldValue::Bool(true)),
+                ("gone", FieldValue::Bool(true))
+            ]
+        ),
+        ["the exception `gone` names no state the ruleset declares"]
+    );
+    assert_eq!(
+        state_failures(
+            definition,
+            Stateful::Card(&creature),
+            |_| None,
+            &[("stuck", FieldValue::Bool(false))]
+        )
+        .len(),
+        3,
+        "a state with no value fails"
+    );
+
+    // What the check cannot read fails instead of passing.
+    assert_eq!(
+        failures(Stateful::Card(&ghost), &[]),
+        ["the ruleset has no Card Type `ghost`"]
+    );
+    assert_eq!(
+        failures(Stateful::Card(&leader), &[]),
+        ["`current_life` starts at a field, which this check does not read"]
+    );
 }
 
 #[test]

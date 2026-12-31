@@ -68,9 +68,15 @@ pub enum CatalogErrorKind {
     /// `cards[goblin].effects[0].on.pushed.action` (ADR-0075): no window lists the action in
     /// `opened_by` or in `actions`, so it is never pushed and the trigger would never fire.
     TriggerActionNeverPushed { action: String },
-    /// `cards[goblin].effects[0].on`: only `enter`, `moved`, `pushed`, `turn_start` and
-    /// `turned_face_up` exist.
+    /// `cards[goblin].effects[0].on`: only `enter`, `moved`, `pushed`, `turn_start`,
+    /// `turned_face_up`, `moment` and `rebound` exist.
     UnknownTriggerMatcher { matcher: String },
+    /// `cards[x].effects[i].on.pushed`: a `pushed` with both `param` and `by`, or neither
+    /// (ADR-0097).
+    PushedNeedsParamOrBy,
+    /// `cards[x].effects[i].on.rebound.param`: a `param` that no action which opens a Response
+    /// Window declares (ADR-0097).
+    ReboundParamNotInOpener { param: String },
     /// `cards[goblin].effects[0].modify.field`: the card type declares no field of that name (an
     /// instance state is not a field).
     UnknownModifyField { field: String },
@@ -125,6 +131,7 @@ impl fmt::Display for CatalogErrorKind {
                     ReferenceTarget::Duration => "duration",
                     ReferenceTarget::Prohibition => "prohibition",
                     ReferenceTarget::NamedEffect => "named effect",
+                    ReferenceTarget::Moment => "moment",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -158,9 +165,16 @@ impl fmt::Display for CatalogErrorKind {
             ),
             Self::EmptyDo => write!(f, "`do` must list at least one effect"),
             Self::MissingModify => write!(f, "a continuous Card Effect needs a `modify`"),
+            Self::PushedNeedsParamOrBy => {
+                f.write_str("`pushed` takes exactly one of `param` and `by`")
+            }
+            Self::ReboundParamNotInOpener { param } => write!(
+                f,
+                "no action that opens a Response Window has the param `{param}`"
+            ),
             Self::UnknownTriggerMatcher { matcher } => write!(
                 f,
-                "`{matcher}` is not a trigger matcher; they are `enter`, `moved`, `pushed`, `turn_start` and `turned_face_up`"
+                "`{matcher}` is not a trigger matcher; they are `enter`, `moved`, `pushed`, `turn_start`, `turned_face_up`, `moment` and `rebound`"
             ),
             Self::UnknownTriggerParam { action, param } => write!(
                 f,

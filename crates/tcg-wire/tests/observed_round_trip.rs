@@ -21,7 +21,7 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::player::{PlayerId, PlayerOrder};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DurationId, Face, FieldName, FieldValue, ParamName, PhaseId,
+    ActionId, CardTypeId, DurationId, Face, FieldName, FieldValue, MomentId, ParamName, PhaseId,
     PlayerStateId, ProhibitionId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
@@ -313,11 +313,12 @@ fn variant(event: &ObservedEvent) -> (usize, &'static str) {
         ObservedEvent::OpeningItemRebound { .. } => (27, "opening_item_rebound"),
         ObservedEvent::LastingEffectBegan { .. } => (28, "lasting_effect_began"),
         ObservedEvent::LastingEffectEnded { .. } => (29, "lasting_effect_ended"),
+        ObservedEvent::MomentReached { .. } => (30, "moment_reached"),
     }
 }
 
 /// How many variants `ObservedEvent` has: the largest index of `variant`, plus one.
-const VARIANTS: usize = 30;
+const VARIANTS: usize = 31;
 
 /// A text that needs escaping: quotes, a backslash, a line break, a tab, a control character and
 /// characters beyond ASCII.
@@ -484,6 +485,10 @@ fn every_observed_event() -> Vec<ObservedEvent> {
         },
         ObservedEvent::LastingEffectEnded {
             effect: lasting_effects().remove(1),
+        },
+        ObservedEvent::MomentReached {
+            player: p(0),
+            moment: MomentId::new("turn_start"),
         },
     ]
 }

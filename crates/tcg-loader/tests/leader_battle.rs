@@ -42,7 +42,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, StateName, ZoneId,
+    ActionId, DurationId, FieldName, FieldValue, MomentId, ParamName, PlayerStateId, StateName,
+    ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -105,6 +106,14 @@ fn declared(player: u32, id: &str, cards: &[CardInstanceId]) -> Action {
         player: p(player),
         action: ActionId::new(id),
         arguments: cards.iter().copied().map(Argument::Card).collect(),
+    }
+}
+
+/// The Event of the `battle_end` Moment of an attack of `seat`'s Player (ADR-0096).
+fn battle_end_reached(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("battle_end"),
     }
 }
 
@@ -574,6 +583,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
             moved(top_life, 1, "life_area", "damage_area"),
             took(leader),
             moved(top_life, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
     );
@@ -620,6 +630,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
             state_became(wall, "tapped", false),
             state_became(wall, "knocked_out", true),
             moved(wall, 1, "character_area", "trash"),
+            battle_end_reached(0),
             battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
@@ -637,6 +648,7 @@ fn a_block_makes_the_blocker_the_target_and_taps_it() {
         events,
         vec![
             resolved(attack_item(striker, bulwark, "character_area")),
+            battle_end_reached(0),
             battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
@@ -870,6 +882,7 @@ fn counters_add_up_over_one_battle_and_save_the_defending_card() {
             state_became(target, "tapped", false),
             state_became(target, "knocked_out", true),
             moved(target, 1, "character_area", "trash"),
+            battle_end_reached(0),
             battle_became("block_step_over", FieldValue::Bool(false)),
             battle_became("attacking", FieldValue::Bool(false)),
         ]
@@ -892,6 +905,7 @@ fn counters_add_up_over_one_battle_and_save_the_defending_card() {
         game.act(pass(1)),
         vec![
             resolved(attack_item(striker, target, "character_area")),
+            battle_end_reached(0),
             ended(counted_for(target, 2000)),
             ended(counted_for(target, 2000)),
             battle_became("block_step_over", FieldValue::Bool(false)),
@@ -1049,6 +1063,7 @@ fn counters_after_a_block_apply_to_the_blocker() {
         game.act(pass(1)),
         vec![
             resolved(attack_item(striker, wall, "character_area")),
+            battle_end_reached(0),
             ended(counted_for(wall, 2000)),
             ended(counted_for(wall, 1000)),
             battle_became("block_step_over", FieldValue::Bool(false)),

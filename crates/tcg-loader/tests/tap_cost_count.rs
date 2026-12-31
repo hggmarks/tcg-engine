@@ -5,7 +5,8 @@
 //! (`NegativeCount`) with the GameState unchanged and no Events. `{ ref: card.cost }`, the only
 //! count there was, still loads and behaves as it did.
 //!
-//! The ruleset is the real Leader Ruleset with its real catalog and sample decks; each case edits
+//! The ruleset is the real Leader Ruleset with its real catalog and the v12 sample decks, kept as
+//! fixtures (ADR-0098); each case edits
 //! the one line of `play_character` that pays its cost.
 
 #[path = "common/liveness.rs"]
@@ -30,8 +31,8 @@ use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition, Loa
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 /// The tap of the cost of `play_character`, as the real ruleset writes it.
 const PLAY_COST: &str = "tap: { zone: cost_area, count: { ref: card.cost } }";

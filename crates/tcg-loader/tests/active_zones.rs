@@ -26,11 +26,11 @@ const SMALL_RULESET: &str = include_str!("../../../rulesets/small-ruleset/small-
 
 /// The `effects` block of the Leader Ruleset, as the file writes it.
 const LEADER_EFFECTS: &str =
-    "effects:\n  active_zones: [leader_area, character_area, stage_area]\n";
+    "effects:\n  active_zones: [leader_area, character_area, stage_area]\n  lost_when_moved: true\n";
 
 /// The window of an attack, as the file writes it.
 const BATTLE_WINDOW: &str =
-    "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card] }\n";
+    "  - { id: battle, opened_by: [attack], actions: [block, counter, counter_with_event_card], fizzles_after: [attack, block] }\n";
 
 fn path() -> DefinitionPath {
     DefinitionPath::root()
@@ -70,7 +70,7 @@ fn leader_definition() -> RulesetDefinition {
 #[test]
 fn an_effects_block_declares_several_active_zones() {
     let definition = leader_definition();
-    assert_eq!(definition.meta().version().get(), 12);
+    assert_eq!(definition.meta().version().get(), 13);
     assert_eq!(
         definition.effects_active_zones(),
         zones(&["leader_area", "character_area", "stage_area"]).as_slice()
@@ -466,7 +466,6 @@ fn a_pushed_matcher_names_a_param_of_its_action() {
 #[test]
 fn a_matcher_with_a_missing_or_extra_key_is_a_syntax_error() {
     for matcher in [
-        "{ pushed: { action: attack } }",
         "{ pushed: { param: attacker } }",
         "{ pushed: { action: attack, param: attacker, zone: character_area } }",
         "{ moved: { from: character_area } }",

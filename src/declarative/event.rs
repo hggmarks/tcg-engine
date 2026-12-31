@@ -9,7 +9,7 @@ use crate::card_catalog::CardId;
 use crate::player::PlayerId;
 use crate::random::RandomState;
 use crate::ruleset_definition::{
-    Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
+    Face, FieldValue, MomentId, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -64,6 +64,10 @@ pub enum Event {
     TurnBegan { player: PlayerId, turn: TurnNumber },
     /// A phase of the Turn in progress began.
     PhaseBegan { phase: PhaseId },
+    /// The Moment `moment` was reached for `player` (ADR-0096): a public fact that changes no
+    /// state, which a trigger can match. A `moment` step, effect or cost of the Ruleset emits it,
+    /// and so does an action phase that names one.
+    MomentReached { player: PlayerId, moment: MomentId },
     /// The instance state `state` of a card changed to `value`. The card has that state, and
     /// `value` is of the type of its current value. The Ruleset emits it only for a value that
     /// actually changes.
@@ -109,7 +113,9 @@ pub enum Event {
     ItemResolved { item: StackItem },
     /// The top item of the Stack Fizzled, a card it bound having left (ADR-0037): it is the first
     /// Event of the trace of a Pass, in the place of `ItemResolved`, and nothing of the item's
-    /// effects happens: only the `on_fizzle` effects of its action follow (ADR-0088). Applying it
+    /// effects happens: only the `on_fizzle` effects of its action follow (ADR-0088). Where the
+    /// window's `fizzles_after` checks the Opening Item, it also comes after the Events of the
+    /// declaration or of a response, or of the Answer that finished them (ADR-0097). Applying it
     /// pops the item, which must be the top one and must Fizzle.
     ItemFizzled { item: StackItem },
     /// A Lasting Effect began (ADR-0086). Applying it appends it to the Lasting Effects.

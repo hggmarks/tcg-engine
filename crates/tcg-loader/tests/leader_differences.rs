@@ -19,10 +19,13 @@
 
 #[path = "common/leader_scene.rs"]
 mod leader_scene;
+#[path = "common/leader_uses.rs"]
+mod leader_uses;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, counted, declared, initial_states, moved, p, play, set, zone, Game};
+use leader_scene::{counted, declared, moved, p, set, zone, Game};
+use leader_uses::{activate, play};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -31,8 +34,9 @@ use tcg_engine::declarative::{
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
-use tcg_engine::ruleset_definition::{CardTypeId, FieldValue, PlayerStateId, StateName};
+use tcg_engine::ruleset_definition::{CardTypeId, FieldValue, MomentId, PlayerStateId, StateName};
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
+use tcg_selfplay::{state_failures, Stateful};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
@@ -66,12 +70,17 @@ fn answered(card: CardInstanceId) -> Event {
 
 /// The real Leader Ruleset and catalog, and a legal Deck List per seat.
 fn fixture() -> (DeclarativeRuleset, Vec<DeckList>) {
+    fixture_of(RULESET)
+}
+
+/// [`fixture`] with the ruleset of `text`.
+fn fixture_of(text: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
     assert_eq!(
-        RULESET.matches("size: 50, max_copies: 4").count(),
+        text.matches("size: 50, max_copies: 4").count(),
         1,
         "the main deck input is written once"
     );
-    let text = RULESET.replacen("size: 50, max_copies: 4", "size: 50, max_copies: 50", 1);
+    let text = text.replacen("size: 50, max_copies: 4", "size: 50, max_copies: 50", 1);
     let definition = load_ruleset_definition(&text).expect("the Leader Ruleset loads");
     let catalog = load_card_catalog(&definition, CATALOG).expect("the catalog loads");
     let ruleset = DeclarativeRuleset::new(definition, catalog);
@@ -247,6 +256,60 @@ fn a_character_returned_to_the_hand_has_its_initial_states() {
     }
 }
 
+/// Guardrail #214: the check of a new card takes its states from the definition, so it names a
+/// state that no step resets, here one the ruleset gained.
+#[test]
+fn a_state_that_is_never_reset_fails_the_new_card_check() {
+    let line = "      - { name: knocked_out,     type: bool, init: false }\n";
+    assert_eq!(RULESET.matches(line).count(), 1);
+    let added = format!("{line}      - {{ name: stuck, type: bool, init: false }}\n");
+    let (ruleset, decks) = fixture_of(&RULESET.replacen(line, &added, 1));
+    let mut game = new_game(&ruleset, &decks);
+    let scribe = game.bring("rune_scribe", 0, "character_area");
+    game.use_up(scribe);
+    game.play_and_choose("harbor_crane", 4);
+    game.act(answer(scribe));
+
+    let definition = ruleset.definition();
+    let character = CardTypeId::new("character");
+    let failures = state_failures(
+        definition,
+        Stateful::Card(&character),
+        |name| Some(game.value(scribe, name)),
+        &[("knocked_out", FieldValue::Bool(false))],
+    );
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(failures[0].contains("stuck"), "{failures:?}");
+
+    // A Player's states come from the definition too: the arranged scene has the first Turns over.
+    let player = |name: &str| {
+        game.state
+            .player_state_value(p(0), &PlayerStateId::new(name))
+            .cloned()
+    };
+    let failures = state_failures(definition, Stateful::Player, player, &[]);
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(failures[0].contains("first_turn_over"), "{failures:?}");
+    let over = ("first_turn_over", FieldValue::Bool(true));
+    assert_eq!(
+        state_failures(
+            definition,
+            Stateful::Player,
+            player,
+            std::slice::from_ref(&over)
+        ),
+        Vec::<String>::new()
+    );
+
+    // An exception for a state the ruleset does not declare, and a state with no value, fail.
+    let unknown = ("gone", FieldValue::Bool(true));
+    assert_eq!(
+        state_failures(definition, Stateful::Player, player, &[over, unknown]).len(),
+        1
+    );
+    assert!(!state_failures(definition, Stateful::Card(&character), |_| None, &[]).is_empty());
+}
+
 #[test]
 fn a_character_returned_and_played_again_may_use_its_once_per_turn_ability_again() {
     let (ruleset, decks) = fixture();
@@ -307,12 +370,16 @@ fn a_character_that_leaves_the_character_area_keeps_only_whether_it_was_ko_d() {
             set(beetle, "ability_used", false),
             set(beetle, "knocked_out", true),
             moved(beetle, 1, "character_area", "trash"),
+            Event::MomentReached {
+                player: p(0),
+                moment: MomentId::new("battle_end"),
+            },
+            moved(drawn, 1, "don_deck", "cost_area"),
             Event::PlayerStateChanged {
                 player: p(0),
                 state: PlayerStateId::new("attacking"),
                 value: FieldValue::Bool(false),
             },
-            moved(drawn, 1, "don_deck", "cost_area"),
         ]
     );
     game.assert_new_card(beetle, true, "K.O.'d in battle");
@@ -487,10 +554,28 @@ fn an_opponent_loses_sight_of_a_character_returned_to_the_hand() {
     };
     assert_eq!(definition.as_str(), "rune_scribe");
     assert_ne!(*card, seen, "a retired handle is never named again");
-    let initial: Vec<(StateName, FieldValue)> =
-        initial_states(&ruleset, &CardTypeId::new("character"))
-            .into_iter()
-            .map(|(name, value)| (StateName::new(name), value))
-            .collect();
-    assert_eq!(state, &initial);
+    let character = CardTypeId::new("character");
+    let declared = ruleset
+        .definition()
+        .card_type(&character)
+        .expect("the Leader Ruleset has Characters")
+        .instance_state();
+    assert_eq!(
+        state.iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        declared
+            .iter()
+            .map(|state| state.name())
+            .collect::<Vec<_>>(),
+        "every instance state, in declared order"
+    );
+    let shown = |name: &str| {
+        state
+            .iter()
+            .find(|(of, _)| of.as_str() == name)
+            .map(|(_, value)| value.clone())
+    };
+    assert_eq!(
+        state_failures(ruleset.definition(), Stateful::Card(&character), shown, &[]),
+        Vec::<String>::new()
+    );
 }

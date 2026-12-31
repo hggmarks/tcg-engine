@@ -36,6 +36,7 @@ pub const OBSERVED_KEYS: &[&str] = &[
     "lasting_effects",
     "legal_actions",
     "losses",
+    "moment",
     "order",
     "outcome",
     "owner",

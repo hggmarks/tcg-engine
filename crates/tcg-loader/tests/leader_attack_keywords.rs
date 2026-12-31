@@ -6,7 +6,8 @@
 //! ends the Block Step in the attack's own transition. [Rush: Character] (`dune_jackal`) lets a
 //! Character attack Characters, and not the Leader, on the Turn it was played.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger: the
 //! hands are put back in the deck, both Players' first Turns are over, and each test brings the cards
 //! it needs into the zones it needs. Turn 1, seat 0 acts, in the Main Phase, with one active DON!!
@@ -18,10 +19,13 @@
 
 #[path = "common/leader_scene.rs"]
 mod leader_scene;
+#[path = "common/leader_uses.rs"]
+mod leader_uses;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, declared, moved, p, play, set, zone, Game};
+use leader_scene::{declared, moved, p, set, zone, Game};
+use leader_uses::{activate, play};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -31,14 +35,14 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, WinConditionId,
+    ActionId, DurationId, FieldName, FieldValue, MomentId, ParamName, PlayerStateId, WinConditionId,
 };
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 // ---- helpers
 
@@ -85,6 +89,14 @@ fn new_game<'a>(ruleset: &'a DeclarativeRuleset, decks: &[DeckList]) -> Game<'a>
         .create_game(decks, Seed(1))
         .expect("the decks create a game");
     Game::arranged(ruleset, creation)
+}
+
+/// The Event of the `battle_end` Moment of an attack of `seat`'s Player (ADR-0096).
+fn battle_end_reached(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("battle_end"),
+    }
 }
 
 fn attack(seat: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -291,6 +303,7 @@ fn a_double_attack_hit_moves_two_life_cards_one_after_the_other() {
             moved(life[3], 1, "life_area", "damage_area"),
             took(game.leader(1)),
             moved(life[3], 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -312,6 +325,7 @@ fn a_double_attack_hit_moves_two_life_cards_one_after_the_other() {
             moved(life[0], 1, "life_area", "damage_area"),
             took(game.leader(1)),
             moved(life[0], 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -338,6 +352,7 @@ fn a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on() {
             moved(only, 1, "life_area", "damage_area"),
             took(game.leader(1)),
             moved(only, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_cleared(),
         ],
         "one card: no empty draw and no loss"
@@ -357,6 +372,7 @@ fn a_double_attack_hit_on_exactly_1_life_card_moves_it_and_the_game_goes_on() {
         vec![
             hit_resolves(second, leader),
             empty_life_draw(),
+            battle_end_reached(0),
             battle_cleared(),
             Event::GameEnded {
                 losses: vec![life_out()],
@@ -381,6 +397,7 @@ fn a_double_attack_hit_on_an_empty_life_area_loses_once() {
             vec![
                 hit_resolves(attacker, leader),
                 empty_life_draw(),
+                battle_end_reached(0),
                 battle_cleared(),
                 Event::GameEnded {
                     losses: vec![life_out()],
@@ -483,6 +500,7 @@ fn a_banish_hit_moves_the_life_card_to_the_trash_where_both_players_see_it() {
         [
             hit_resolves(shrike, leader),
             moved(top, 1, "life_area", "trash"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -545,6 +563,7 @@ fn a_banish_double_attack_moves_both_life_cards_to_the_trash() {
             hit_resolves(maw, leader),
             moved(life[4], 1, "life_area", "trash"),
             moved(life[3], 1, "life_area", "trash"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -560,6 +579,7 @@ fn a_banish_double_attack_moves_both_life_cards_to_the_trash() {
         vec![
             hit_resolves(maw, leader),
             moved(only, 1, "life_area", "trash"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -629,6 +649,7 @@ fn an_unblockable_attack_cannot_be_blocked_and_can_be_countered() {
         game.act(pass(1)),
         vec![
             hit_resolves(adder, leader),
+            battle_end_reached(0),
             Event::LastingEffectEnded {
                 effect: LastingEffect {
                     card: leader,
@@ -661,6 +682,7 @@ fn a_block_is_possible_again_after_an_unblockable_attack() {
         game.hit(adder, leader),
         vec![
             hit_resolves(adder, leader),
+            battle_end_reached(0),
             battle("block_step_over", FieldValue::Bool(false)),
             battle_cleared(),
         ]
@@ -747,6 +769,7 @@ fn a_rush_character_character_attacks_the_leader_on_its_next_turn() {
             moved(top, 1, "life_area", "damage_area"),
             took(game.leader(1)),
             moved(top, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -831,6 +854,7 @@ fn a_rush_attacker_and_the_leader_still_attack_a_leader() {
             moved(top, 1, "life_area", "damage_area"),
             took(game.leader(1)),
             moved(top, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -877,6 +901,7 @@ fn a_character_with_rush_and_rush_character_attacks_the_leader_on_the_turn_it_wa
             moved(top, 1, "life_area", "damage_area"),
             took(game.leader(1)),
             moved(top, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );
@@ -908,6 +933,7 @@ fn a_leader_with_double_attack_and_banish_sends_two_life_cards_to_the_trash() {
             Event::ItemResolved { item },
             moved(life[4], 1, "life_area", "trash"),
             moved(life[3], 1, "life_area", "trash"),
+            battle_end_reached(0),
             battle_cleared(),
         ]
     );

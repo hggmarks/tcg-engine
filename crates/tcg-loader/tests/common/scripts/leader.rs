@@ -1,8 +1,8 @@
 //! The script of the Leader Golden Game `leader-life-out` (ticket [63], ADR-0069; given DON!! cards
 //! added by ticket [64], ADR-0073; a Phase Activate added by ticket [67], ADR-0076; the terms and
 //! numbers of ADR-0081; the card a counter names; the Answers that take each damaged Life card and the
-//! Seed and the ids of ticket [77], ADR-0091; and the two Answers that keep the opening hands of v12,
-//! ADR-0092), defined once:
+//! Seed and the ids of ticket [77], ADR-0091; the two Answers that keep the opening hands (ADR-0092);
+//! and, since v13, the decks kept as fixtures of this crate (ADR-0098)), defined once:
 //! `leader_golden_game.rs` plays it against its snapshots,
 //! `golden_records.rs` against its Golden Record (ADR-0055) and `golden_observed_steps.rs` against its
 //! Golden Observed Steps (ADR-0056). Every item is used by all three test binaries, so none compiles
@@ -17,7 +17,7 @@ use tcg_engine::ruleset_definition::ActionId;
 pub const NAME: &str = "leader-life-out";
 
 /// The Seed of the Golden Game, with the Leader sample decks of v11, which v12 keeps (ADR-0091,
-/// ADR-0094): seat 0 Marshal Veyra
+/// ADR-0094) and which the fixtures of this crate hold since v13 (ADR-0098): seat 0 Marshal Veyra
 /// (life 4), seat 1 Keeper Odran (life 5). With it seat 0 holds a `dune_jackal` (31, cost 3, power
 /// 4000) by Turn 3, a `pyre_keeper` (23, cost 4, power 5000) by Turn 5 and a `rune_scribe` (6,
 /// counter 1000) by Turn 6, and seat 1 holds an `ember_ox` (72, cost 4, power 6000) by Turn 4 and a

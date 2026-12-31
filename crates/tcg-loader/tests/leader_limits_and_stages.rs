@@ -5,7 +5,8 @@
 //! one trashes the one there (`replace_stage`). A Stage's effects act from the Stage area, and a
 //! Stage neither fights nor takes a DON!! card.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger: the
 //! hands are put back in the deck, both Players' first Turns are over, and each test brings the cards
 //! it needs into the zones it needs. Turn 1, seat 0 acts, in the Main Phase, with one active DON!!
@@ -15,10 +16,13 @@
 
 #[path = "common/leader_scene.rs"]
 mod leader_scene;
+#[path = "common/leader_uses.rs"]
+mod leader_uses;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, counted, declared, moved, p, play, set, zone, Game};
+use leader_scene::{counted, declared, moved, p, set, zone, Game};
+use leader_uses::{activate, play};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, CardInstanceId, DeclarativeRuleset, Rejection, Viewer};
@@ -29,8 +33,8 @@ use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 // ---- helpers
 

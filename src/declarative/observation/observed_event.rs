@@ -15,7 +15,8 @@ use crate::declarative::decision::DecisionKind;
 use crate::declarative::state::Loss;
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Face, FieldValue, ParamName, PhaseId, PlayerStateId, StateName, ZoneId,
+    ActionId, CardTypeId, Face, FieldValue, MomentId, ParamName, PhaseId, PlayerStateId, StateName,
+    ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -167,6 +168,8 @@ pub enum ObservedEvent {
     TurnBegan { player: PlayerId, turn: TurnNumber },
     /// A phase began.
     PhaseBegan { phase: PhaseId },
+    /// A Moment was reached (ADR-0096).
+    MomentReached { player: PlayerId, moment: MomentId },
     /// A draw found the zone empty.
     DrawFromEmptyZone { player: PlayerId, zone: ZoneId },
     /// The Game ended: who lost and why.

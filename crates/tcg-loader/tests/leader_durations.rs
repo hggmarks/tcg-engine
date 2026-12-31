@@ -11,17 +11,21 @@
 //! K.O.'d until the start of its controller's next Turn) and `cairn_wisp` ([On K.O.] an opponent's
 //! Character -1000 power during this turn). A `counter` names the Leader or Character it helps.
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger.
 //! Turn 1, seat 0 acts, with one active DON!! card. Seat 0 plays deck A and seat 1 deck B, unless a
 //! test says the decks are swapped: then seat 0 plays deck B.
 
 #[path = "common/leader_scene.rs"]
 mod leader_scene;
+#[path = "common/leader_uses.rs"]
+mod leader_uses;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, declared, moved, p, play, set, zone, Game};
+use leader_scene::{declared, moved, p, set, zone, Game};
+use leader_uses::{activate, play};
 
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
@@ -31,15 +35,16 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DurationId, FieldName, FieldValue, ParamName, PhaseId, PlayerStateId, ProhibitionId,
+    ActionId, DurationId, FieldName, FieldValue, MomentId, ParamName, PhaseId, PlayerStateId,
+    ProhibitionId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 // ---- helpers
 
@@ -72,6 +77,14 @@ fn new_game<'a>(ruleset: &'a DeclarativeRuleset, decks: &[DeckList]) -> Game<'a>
         .create_game(decks, Seed(1))
         .expect("the decks create a game");
     Game::arranged(ruleset, creation)
+}
+
+/// The Event of the `battle_end` Moment of an attack of `seat`'s Player (ADR-0096).
+fn battle_end_reached(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("battle_end"),
+    }
 }
 
 fn attack(seat: u32, attacker: CardInstanceId, target: CardInstanceId) -> Action {
@@ -351,6 +364,7 @@ fn an_effect_during_this_battle_ends_as_the_battle_ends() {
             moved(life, 1, "life_area", "damage_area"),
             took(leader),
             moved(life, 1, "damage_area", "hand"),
+            battle_end_reached(0),
             ended(&effect),
             battle(0, "attacking", false),
         ]
@@ -641,6 +655,7 @@ fn a_counter_for_the_defending_card_saves_it() {
         game.act(pass(1)),
         [
             attack_resolved(0, warden, moth, "character_area"),
+            battle_end_reached(0),
             ended(&effect),
             battle(0, "block_step_over", false),
             battle(0, "attacking", false),
@@ -756,6 +771,7 @@ fn a_character_that_cannot_be_ko_d_survives_a_lost_battle() {
         game.act(pass(0)),
         [
             attack_resolved(1, titan, beetle, "character_area"),
+            battle_end_reached(1),
             battle(1, "attacking", false),
         ]
     );

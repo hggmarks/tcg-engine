@@ -11,7 +11,8 @@
 //! `scouts_ledger` ([Trigger] use this card's [Main]) and `shield_hymn` ([Trigger] use this card's
 //! [Counter]).
 //!
-//! The tests load the real ruleset with the real catalog and sample decks. A scene is arranged by
+//! The tests load the real ruleset with the real catalog and the v12 sample decks, kept as fixtures
+//! (ADR-0098). A scene is arranged by
 //! applying Events to the GameState, as an arrangement is not a transition and wakes no trigger.
 //! Turn 1, seat 0 acts and attacks with a Character of deck A; seat 1 plays deck B and its Life area
 //! holds exactly the cards a test names, top first. Both hands are empty.
@@ -21,10 +22,13 @@
 
 #[path = "common/leader_scene.rs"]
 mod leader_scene;
+#[path = "common/leader_uses.rs"]
+mod leader_uses;
 #[path = "common/liveness.rs"]
 mod liveness;
 
-use leader_scene::{activate, counted, declared, moved, p, play, set, zone, Game};
+use leader_scene::{counted, declared, moved, p, set, zone, Game};
+use leader_uses::{activate, play};
 
 use tcg_engine::card_catalog::{CardCatalog, CardEffect, CardId};
 use tcg_engine::deck_list::DeckList;
@@ -35,7 +39,7 @@ use tcg_engine::declarative::{
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, DurationId, FieldName, FieldValue, ParamName, PlayerStateId, WinConditionId,
+    ActionId, DurationId, FieldName, FieldValue, MomentId, ParamName, PlayerStateId, WinConditionId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{
@@ -45,8 +49,8 @@ use tcg_wire::write_observed_step;
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
 const CATALOG: &str = include_str!("../../../rulesets/leader-ruleset/leader-catalog.yaml");
-const DECK_A: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-a.yaml");
-const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b.yaml");
+const DECK_A: &str = include_str!("fixtures/leader-deck-a-v12.yaml");
+const DECK_B: &str = include_str!("fixtures/leader-deck-b-v12.yaml");
 
 // ---- helpers
 
@@ -254,6 +258,14 @@ fn assert_nothing_set_aside(game: &Game) {
     }
 }
 
+/// The Event of the `battle_end` Moment of an attack of `seat`'s Player (ADR-0096).
+fn battle_end_reached(seat: u32) -> Event {
+    Event::MomentReached {
+        player: p(seat),
+        moment: MomentId::new("battle_end"),
+    }
+}
+
 fn attacking<'a>(game: &'a Game) -> Option<&'a FieldValue> {
     game.state
         .player_state_value(p(0), &PlayerStateId::new("attacking"))
@@ -346,7 +358,12 @@ fn each_hit_that_moves_a_life_card_asks_its_owner() {
         assert_eq!(game.zone(1, "damage_area"), [card]);
         assert_eq!(
             game.act(answer(1, own)),
-            [answered(own), taken(card), battle_over()]
+            [
+                answered(own),
+                taken(card),
+                battle_end_reached(0),
+                battle_over()
+            ]
         );
         assert_nothing_set_aside(&game);
     }
@@ -490,6 +507,7 @@ fn a_used_trigger_reveals_the_card_runs_its_effect_and_puts_it_in_the_trash() {
             set(mole, "knocked_out", true),
             moved(mole, 0, "character_area", "trash"),
             spent(lancer),
+            battle_end_reached(0),
             battle_over(),
         ]
     );
@@ -507,7 +525,8 @@ fn a_trigger_that_plays_its_card_leaves_it_in_the_character_area() {
     let top = game.top(1, "deck");
 
     hit(&mut game, attacker);
-    // It pays no cost, is `recently_played` and wakes its [On Play], after the attack.
+    // It pays no cost, is `recently_played` and wakes its [On Play], which resolves at the end of
+    // the battle (ADR-0098).
     assert_eq!(
         game.act(answer(1, herald)),
         [
@@ -515,8 +534,9 @@ fn a_trigger_that_plays_its_card_leaves_it_in_the_character_area() {
             revealed(herald),
             moved(herald, 1, "trigger_area", "character_area"),
             set(herald, "recently_played", true),
-            battle_over(),
+            battle_end_reached(0),
             drew(top),
+            battle_over(),
         ]
     );
     assert_eq!(game.zone(1, "character_area"), [herald]);
@@ -572,14 +592,23 @@ fn a_trigger_that_plays_its_card_with_5_characters_trashes_one_first() {
         game.act(answer(1, trashed)),
         [
             answered(trashed),
+            // `use_up` counts a given DON!! card that the Character never got, so its return finds
+            // no given DON!! card.
+            Event::DrawFromEmptyZone {
+                player: p(1),
+                zone: zone("given_don"),
+            },
+            counted(trashed, "given_don_count", 0),
+            counted(trashed, "given_don_power", 0),
             set(trashed, "tapped", false),
             set(trashed, "recently_played", false),
             set(trashed, "ability_used", false),
             moved(trashed, 1, "character_area", "trash"),
             moved(herald, 1, "trigger_area", "character_area"),
             set(herald, "recently_played", true),
-            battle_over(),
+            battle_end_reached(0),
             drew(top),
+            battle_over(),
         ]
     );
     assert_eq!(game.zone(1, "character_area").len(), 5);
@@ -607,6 +636,7 @@ fn a_trigger_with_no_candidate_still_goes_to_the_trash() {
             answered(lancer),
             revealed(lancer),
             spent(lancer),
+            battle_end_reached(0),
             battle_over(),
         ]
     );
@@ -642,6 +672,7 @@ fn a_trigger_reads_the_given_don_cards_of_the_attackers_characters() {
             set(moth, "knocked_out", true),
             moved(moth, 0, "character_area", "trash"),
             spent(lancer),
+            battle_end_reached(0),
             battle_over(),
         ]
     );
@@ -668,7 +699,12 @@ fn with_double_attack_the_first_card_is_settled_before_the_second_moves() {
     );
     assert_eq!(
         game.act(answer(1, own)),
-        [answered(own), taken(cards[1]), battle_over()]
+        [
+            answered(own),
+            taken(cards[1]),
+            battle_end_reached(0),
+            battle_over()
+        ]
     );
     assert_eq!(game.zone(1, "life_area"), cards[2..]);
     assert_nothing_set_aside(&game);
@@ -705,7 +741,12 @@ fn the_second_damage_comes_even_if_the_first_trigger_kos_the_attacker() {
     );
     assert_eq!(
         game.act(answer(1, own)),
-        [answered(own), taken(cards[1]), battle_over()]
+        [
+            answered(own),
+            taken(cards[1]),
+            battle_end_reached(0),
+            battle_over()
+        ]
     );
     assert_nothing_set_aside(&game);
 }
@@ -726,7 +767,12 @@ fn with_banish_nothing_is_asked() {
     let resolution = resolved(&game, shrike);
     assert_eq!(
         hit(&mut game, shrike),
-        [resolution, banished(cards[0]), battle_over()]
+        [
+            resolution,
+            banished(cards[0]),
+            battle_end_reached(0),
+            battle_over()
+        ]
     );
     assert_nothing_set_aside(&game);
 
@@ -738,6 +784,7 @@ fn with_banish_nothing_is_asked() {
             resolution,
             banished(cards[1]),
             banished(cards[2]),
+            battle_end_reached(0),
             battle_over()
         ]
     );
@@ -757,7 +804,12 @@ fn a_hit_on_an_empty_life_area_asks_nothing_and_loses() {
     hit(&mut game, boar);
     assert_eq!(
         game.act(answer(1, own)),
-        [answered(own), taken(cards[0]), battle_over()]
+        [
+            answered(own),
+            taken(cards[0]),
+            battle_end_reached(0),
+            battle_over()
+        ]
     );
     assert_eq!(game.state.outcome(), None);
 
@@ -770,6 +822,7 @@ fn a_hit_on_an_empty_life_area_asks_nothing_and_loses() {
                 player: p(1),
                 zone: zone("life_area"),
             },
+            battle_end_reached(0),
             battle_over(),
             Event::GameEnded {
                 losses: vec![Loss {
@@ -847,7 +900,13 @@ fn effects_woken_by_the_damage_wait_until_all_of_it_is_resolved() {
     );
     assert_eq!(
         game.act(answer(1, own)),
-        [answered(own), taken(cards[1]), battle_over(), drew(top)]
+        [
+            answered(own),
+            taken(cards[1]),
+            battle_end_reached(0),
+            drew(top),
+            battle_over(),
+        ]
     );
 
     // An [On K.O.]: `grave_beetle`, K.O.'d by the first [Trigger], moves a DON!! card.
@@ -876,8 +935,9 @@ fn effects_woken_by_the_damage_wait_until_all_of_it_is_resolved() {
         [
             answered(own),
             taken(cards[1]),
-            battle_over(),
+            battle_end_reached(0),
             moved(don, 0, "don_deck", "cost_area"),
+            battle_over(),
         ]
     );
 }
@@ -904,6 +964,7 @@ fn a_trigger_may_use_its_cards_main_effect() {
             drew(first),
             drew(second),
             spent(ledger),
+            battle_end_reached(0),
             battle_over(),
         ]
     );
@@ -933,6 +994,7 @@ fn a_trigger_that_uses_a_counter_effect_ends_with_its_battle() {
                 effect: effect.clone()
             },
             spent(hymn),
+            battle_end_reached(0),
             Event::LastingEffectEnded { effect },
             battle_over(),
         ]
@@ -977,6 +1039,7 @@ fn the_battle_ends_after_the_last_answer() {
         [
             answered(own),
             taken(cards[1]),
+            battle_end_reached(0),
             Event::LastingEffectEnded { effect },
             battle_over(),
         ]

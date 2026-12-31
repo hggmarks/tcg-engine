@@ -148,7 +148,7 @@ struct ScopeDto {
 #[serde(deny_unknown_fields)]
 struct EmptyDto {}
 
-/// The value of `on`: a single-key map, `{ enter: <zone> }`, `{ moved: { from, to } }`, `{ pushed: { action, param } }`, `{ turn_start: {} }` or `{ turned_face_up: {} }`. The key of any
+/// The value of `on`: a single-key map, `{ enter: <zone> }`, `{ moved: { from, to } }`, `{ pushed: { action, param | by } }`, `{ moment: { id, player? } }`, `{ rebound: { param } }`, `{ turn_start: {} }` or `{ turned_face_up: {} }`. The key of any
 /// other matcher is kept, so that the engine rejects it and a code frontend gets the same error.
 enum MatcherDto {
     Enter(String),
@@ -156,6 +156,8 @@ enum MatcherDto {
     TurnedFaceUp,
     Moved(MovedDto),
     Pushed(PushedDto),
+    Moment(MomentDto),
+    Rebound(ReboundDto),
     Other(String),
 }
 
@@ -167,11 +169,30 @@ struct MovedDto {
     to: String,
 }
 
-/// `pushed: { action, param }` (ADR-0075).
+/// `pushed: { action, param }` (ADR-0075) or `pushed: { action, by }` (ADR-0097).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PushedDto {
     action: String,
+    #[serde(default, deserialize_with = "some")]
+    param: Option<String>,
+    #[serde(default, deserialize_with = "some")]
+    by: Option<String>,
+}
+
+/// `moment: { id, player? }` (ADR-0096).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MomentDto {
+    id: String,
+    #[serde(default, deserialize_with = "some")]
+    player: Option<String>,
+}
+
+/// `rebound: { param }` (ADR-0097).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReboundDto {
     param: String,
 }
 
@@ -202,6 +223,8 @@ impl<'de> Deserialize<'de> for MatcherDto {
                     }
                     "moved" => MatcherDto::Moved(map.next_value()?),
                     "pushed" => MatcherDto::Pushed(map.next_value()?),
+                    "moment" => MatcherDto::Moment(map.next_value()?),
+                    "rebound" => MatcherDto::Rebound(map.next_value()?),
                     _ => {
                         map.next_value::<IgnoredAny>()?;
                         MatcherDto::Other(key)
@@ -232,6 +255,14 @@ impl CardEffectDto {
                 MatcherDto::Pushed(pushed) => TriggerMatcherDraft::Pushed {
                     action: pushed.action,
                     param: pushed.param,
+                    by: pushed.by,
+                },
+                MatcherDto::Moment(moment) => TriggerMatcherDraft::Moment {
+                    id: moment.id,
+                    player: moment.player,
+                },
+                MatcherDto::Rebound(rebound) => TriggerMatcherDraft::Rebound {
+                    param: rebound.param,
                 },
                 MatcherDto::Other(key) => TriggerMatcherDraft::Other(key),
             }),

@@ -32,7 +32,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const STEP_CAP: usize = 2_000;
 
 /// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
-/// tests name with the v12 decks (ADR-0094).
+/// tests name with the v13 decks (ADR-0098).
 const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.
@@ -442,6 +442,14 @@ fn the_human_seat_answers_the_mulligan_and_may_concede() {
 
 // ---- the opponent's attack, answered by the Human Seat
 
+/// Whether blocking with `card` asks its Player a question first: the [On Block] of `bramble_guard`
+/// (ADR-0098).
+fn asks_on_block(step: &ObservedStep, card: ObservedCard) -> bool {
+    step.state
+        .card(card)
+        .is_some_and(|visible| visible.definition().as_str() == "bramble_guard")
+}
+
 #[test]
 fn the_human_seat_answers_an_attack_with_a_block() {
     let human = PlayerId(0);
@@ -452,14 +460,17 @@ fn the_human_seat_answers_an_attack_with_a_block() {
                 return false;
             };
             listed(step, "block").iter().any(|(_, blocker)| {
-                (attack_power(step, attacker) >= derived(step, *blocker, "power")) == wins
+                !asks_on_block(step, *blocker)
+                    && (attack_power(step, attacker) >= derived(step, *blocker, "power")) == wins
             })
         });
         let (attacker, first_target) = lone_attack_on(&decision, human).expect("an attack");
         let (block, blocker) = listed(&decision, "block")
             .into_iter()
             .find(|(_, blocker)| {
-                (attack_power(&decision, attacker) >= derived(&decision, *blocker, "power")) == wins
+                !asks_on_block(&decision, *blocker)
+                    && (attack_power(&decision, attacker) >= derived(&decision, *blocker, "power"))
+                        == wins
             })
             .expect("a block");
         assert_ne!(first_target, blocker);

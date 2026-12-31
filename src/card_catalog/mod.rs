@@ -23,6 +23,6 @@ pub use draft::{
 pub use error::{CatalogError, CatalogErrorKind};
 pub use model::{
     AbilityParam, ActivatedCardEffect, CardCatalog, CardDefinition, CardEffect, CardId,
-    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, NamedCardEffect, ScopeOwner,
-    TriggerMatcher, TriggeredCardEffect,
+    CatalogMeta, ContinuousCardEffect, FieldModifier, ModifierScope, NamedCardEffect,
+    RelativePlayer, ScopeOwner, TriggerMatcher, TriggeredCardEffect,
 };

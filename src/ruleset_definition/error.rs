@@ -35,6 +35,8 @@ pub enum ReferenceTarget {
     Prohibition,
     /// A name that the ruleset's `named_effects` does not declare (ADR-0090).
     NamedEffect,
+    /// A Moment that the ruleset's `moments` does not declare (ADR-0096).
+    Moment,
 }
 
 /// What a ref evaluates to, or what a slot needs.
@@ -262,6 +264,18 @@ pub enum DefinitionErrorKind {
     /// `turn.phases[start].abilities`: an automatic phase with `abilities: true`. Only an action
     /// phase has a Player who may activate (ADR-0076).
     AbilitiesInAutomaticPhase,
+    /// A `moment` step or effect inside an `if` or an option, at its `moment` key, such as
+    /// `actions[x].effects[0].then[0].moment`: a Moment stands only at the top level of an
+    /// automatic phase or of the `effects` or `on_fizzle` of an action (ADR-0096).
+    MomentNotTopLevel,
+    /// A `moment` effect or cost in a Card Effect, at its `moment` key (ADR-0096).
+    MomentInCardEffect,
+    /// `turn.phases[end].moment`: an automatic phase with a `moment` key. Its steps say where a
+    /// Moment is reached (ADR-0096).
+    MomentInAutomaticPhase,
+    /// An action in `fizzles_after` that its window neither opens with nor lists, such as
+    /// `windows[reply].fizzles_after[0]` (ADR-0097).
+    FizzlesAfterOutsideWindow { action: String },
     /// At `actions[x].params[p].from_item_below`: only an activated ability's param binds from the
     /// Stack Item below (ADR-0051); an action's param is chosen by the Player.
     FromItemBelowOutsideActivatedAbility,
@@ -398,6 +412,7 @@ impl fmt::Display for DefinitionErrorKind {
                     ReferenceTarget::Duration => "duration",
                     ReferenceTarget::Prohibition => "prohibition",
                     ReferenceTarget::NamedEffect => "named effect",
+                    ReferenceTarget::Moment => "moment",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -600,6 +615,19 @@ impl fmt::Display for DefinitionErrorKind {
             ),
             Self::AbilitiesInAutomaticPhase => f.write_str(
                 "an automatic phase has no Player to activate an ability: `abilities` is for an action phase",
+            ),
+            Self::MomentNotTopLevel => f.write_str(
+                "`moment` cannot be inside an `if` or an option: it is only a top-level step of an automatic phase or effect of an action",
+            ),
+            Self::MomentInCardEffect => {
+                f.write_str("a Card Effect reaches no Moment: `moment` is for the ruleset file")
+            }
+            Self::MomentInAutomaticPhase => f.write_str(
+                "an automatic phase has no `moment` key: a `moment` step says where one is reached",
+            ),
+            Self::FizzlesAfterOutsideWindow { action } => write!(
+                f,
+                "the window neither opens with nor lists the action `{action}`"
             ),
             Self::FromItemBelowOutsideActivatedAbility => f.write_str(
                 "`from_item_below` is for the param of an activated ability: an action's param is chosen by the Player",

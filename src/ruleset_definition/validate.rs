@@ -21,8 +21,8 @@ use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost,
     Decider, DeckInput, DeckInputId, DurationId, Effect, EffectPlayer, EndLasting, Expression,
     Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema,
-    LastingChange, Loser, Meta, NamedEffectId, Param, ParamAlternative, ParamName, ParamOwner,
-    Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector,
+    LastingChange, Loser, Meta, MomentId, NamedEffectId, Param, ParamAlternative, ParamName,
+    ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector,
     PlayerStateId, PlayerStateSchema, Position, ProhibitionId, RulesetDefinition, RulesetId,
     RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure, Visibility, WinCondition,
     WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
@@ -83,6 +83,7 @@ struct Universe<'a> {
     durations: &'a [DurationId],
     prohibitions: &'a [ProhibitionId],
     named_effects: &'a [NamedEffectId],
+    moments: &'a [MomentId],
     players: u32,
     scope: Scope,
 }
@@ -102,6 +103,8 @@ impl<'a> Universe<'a> {
             durations: self.durations,
             prohibitions: self.prohibitions,
             named_effects: self.named_effects,
+            moments: self.moments,
+            nested: false,
             players: self.players,
             scope: self.scope,
             params,
@@ -196,6 +199,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         durations,
         prohibitions,
         named_effects,
+        moments,
     } = draft;
 
     if !is_valid_id(&meta.id) {
@@ -261,6 +265,10 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         .into_iter()
         .map(NamedEffectId::new)
         .collect::<Vec<_>>();
+    let valid_moments = validate_id_list(&moments, "moments")?
+        .into_iter()
+        .map(MomentId::new)
+        .collect::<Vec<_>>();
 
     let inputs_path = DefinitionPath::root().key("inputs");
     let mut seen = Seen::new(inputs_path.clone());
@@ -296,6 +304,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             durations: &valid_durations,
             prohibitions: &valid_prohibitions,
             named_effects: &valid_named_effects,
+            moments: &valid_moments,
             player_state: &valid_player_state,
             players: players.get(),
             scope: Scope::Action,
@@ -320,6 +329,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
                 actions: &valid_actions,
                 durations: &valid_durations,
                 prohibitions: &valid_prohibitions,
+                moments: &valid_moments,
+                nested: false,
                 players: players.get(),
             };
             Some(validate_turn(turn, &context)?)
@@ -364,6 +375,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
                 durations: &valid_durations,
                 prohibitions: &valid_prohibitions,
                 named_effects: &valid_named_effects,
+                moments: &valid_moments,
                 player_state: &valid_player_state,
                 players: players.get(),
                 scope: Scope::WinCondition,
@@ -375,6 +387,9 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         Some(effects) => validate_active_zones(effects, &valid_zones)?,
         None => Vec::new(),
     };
+    let triggers_lost_when_moved = effects
+        .as_ref()
+        .is_some_and(|effects| effects.lost_when_moved);
 
     // A window or an action phase that allows abilities in a ruleset where no Card Effect is ever
     // active could never do anything (ADR-0038, ADR-0076). The windows are checked first, then the
@@ -444,9 +459,11 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         turn: valid_turn,
         win_conditions: valid_win_conditions,
         effects_active_zones,
+        triggers_lost_when_moved,
         durations: valid_durations,
         prohibitions: valid_prohibitions,
         named_effects: valid_named_effects,
+        moments: valid_moments,
     })
 }
 
@@ -485,6 +502,7 @@ fn validate_active_zones(
 }
 
 /// What the steps of a turn are validated against.
+#[derive(Clone, Copy)]
 struct Context<'a> {
     zones: &'a [Zone],
     card_types: &'a [CardType],
@@ -492,7 +510,44 @@ struct Context<'a> {
     actions: &'a [ActionDefinition],
     durations: &'a [DurationId],
     prohibitions: &'a [ProhibitionId],
+    moments: &'a [MomentId],
+    /// Whether the steps are those of a branch of an `if`, where no `moment` stands (ADR-0096).
+    nested: bool,
     players: u32,
+}
+
+/// A `moment` at the `moment` key `at`: it must be declared.
+fn check_moment(
+    moment: &str,
+    moments: &[MomentId],
+    at: DefinitionPath,
+) -> Result<MomentId, DefinitionError> {
+    match moments.iter().find(|declared| declared.as_str() == moment) {
+        Some(declared) => Ok(declared.clone()),
+        None => fail(
+            at,
+            DefinitionErrorKind::DanglingReference {
+                target: ReferenceTarget::Moment,
+                id: moment.to_string(),
+            },
+        ),
+    }
+}
+
+/// The `moment` effect or cost at `at`, the `moment` key: never in a Card Effect, never inside an
+/// `if` or an option (ADR-0096).
+fn check_moment_of_list(
+    moment: &str,
+    refs: &Refs<'_>,
+    at: DefinitionPath,
+) -> Result<MomentId, DefinitionError> {
+    if matches!(refs.scope, Scope::CardEffect) {
+        return fail(at, DefinitionErrorKind::MomentInCardEffect);
+    }
+    if refs.nested {
+        return fail(at, DefinitionErrorKind::MomentNotTopLevel);
+    }
+    check_moment(moment, refs.moments, at)
 }
 
 fn validate_win_condition(
@@ -729,6 +784,8 @@ impl<'a> SelfScope<'a> {
                 durations: definition.durations(),
                 prohibitions: definition.prohibitions(),
                 named_effects: definition.named_effects(),
+                moments: definition.moments(),
+                nested: false,
                 player_state: definition.player_state(),
                 players: definition.parameters().player_count().get(),
                 scope: Scope::CardEffect,
@@ -922,6 +979,7 @@ fn first_opponent_decider(effects: &[Effect], list: &DefinitionPath) -> Option<D
                 }
             }
             Effect::EndTurn
+            | Effect::Moment(_)
             | Effect::AdvancePhase
             | Effect::Move { .. }
             | Effect::Turn { .. }
@@ -1054,6 +1112,9 @@ fn validate_cost(
     at: DefinitionPath,
 ) -> Result<Cost, DefinitionError> {
     match cost {
+        CostDraft::Moment { moment } => {
+            check_moment_of_list(moment, refs, at.key("moment")).map(Cost::Moment)
+        }
         CostDraft::Tap { zone, count } => {
             let at = at.key("tap");
             let zone = validate_zone_reference(zone, refs.zones, at.clone().key("zone"))?;
@@ -1194,11 +1255,27 @@ fn validate_windows(
             }
             listed.insert(id, position)?;
         }
+        let after_at = list.clone().id(&window.id).key("fizzles_after");
+        let mut after = Seen::new(after_at.clone());
+        for (position, id) in window.fizzles_after.iter().enumerate() {
+            let here = after_at.clone().index(position);
+            if !declared(id) {
+                return dangling(here, id);
+            }
+            if !window.opened_by.contains(id) && !window.actions.contains(id) {
+                return fail(
+                    here,
+                    DefinitionErrorKind::FizzlesAfterOutsideWindow { action: id.clone() },
+                );
+            }
+            after.insert(id, position)?;
+        }
         valid.push(Window {
             id: WindowId::new(&window.id),
             opened_by: window.opened_by.iter().map(ActionId::new).collect(),
             actions: window.actions.iter().map(ActionId::new).collect(),
             abilities: window.abilities,
+            fizzles_after: window.fizzles_after.iter().map(ActionId::new).collect(),
         });
     }
 
@@ -1530,6 +1607,9 @@ fn validate_effect(
 ) -> Result<Effect, DefinitionError> {
     match effect {
         EffectDraft::EndTurn => Ok(Effect::EndTurn),
+        EffectDraft::Moment { moment } => {
+            check_moment_of_list(moment, refs, at.key("moment")).map(Effect::Moment)
+        }
         EffectDraft::AdvancePhase => Ok(Effect::AdvancePhase),
         EffectDraft::Move { card, to, face } => {
             let at = at.key("move");
@@ -1708,6 +1788,7 @@ fn validate_effect(
                 }
                 _ => (refs.clone(), refs.clone()),
             };
+            let (then_refs, else_refs) = (then_refs.branch(), else_refs.branch());
             let then = validate_effects(then, &then_refs, at.clone().key("then"))?;
             let otherwise = validate_effects(otherwise, &else_refs, at.key("else"))?;
             Ok(Effect::If {
@@ -1745,10 +1826,11 @@ fn validate_effect(
                     },
                 );
             }
+            let branch = refs.branch();
             let options = options
                 .iter()
                 .enumerate()
-                .map(|(index, option)| validate_effects(option, refs, list.clone().index(index)))
+                .map(|(index, option)| validate_effects(option, &branch, list.clone().index(index)))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(Effect::ChooseOne { decider, options })
         }
@@ -1802,6 +1884,7 @@ fn validate_effect(
                 durations: refs.durations,
                 prohibitions: refs.prohibitions,
                 named_effects: refs.named_effects,
+                moments: refs.moments,
                 player_state: refs.player_state,
                 players: refs.players,
                 scope: refs.scope,
@@ -2005,6 +2088,16 @@ fn validate_turn(
                 DefinitionErrorKind::AbilitiesInAutomaticPhase,
             );
         }
+        let moment = match &phase.moment {
+            Some(moment) => {
+                let at = at.key("moment");
+                if matches!(kind, PhaseKind::Automatic(_)) {
+                    return fail(at, DefinitionErrorKind::MomentInAutomaticPhase);
+                }
+                Some(check_moment(moment, context.moments, at)?)
+            }
+            None => None,
+        };
         if let PhaseKind::Actions(listed) = &kind {
             action_phases.push((phase.id.as_str(), listed.clone()));
         }
@@ -2012,6 +2105,7 @@ fn validate_turn(
             id: PhaseId::new(&phase.id),
             kind,
             abilities: phase.abilities,
+            moment,
         });
     }
     // At least one, or the Game would never wait for a Player (ADR-0042).
@@ -2102,6 +2196,13 @@ fn validate_automatic_step(
     at: DefinitionPath,
 ) -> Result<AutomaticStep, DefinitionError> {
     match step {
+        AutomaticStepDraft::Moment { moment } => {
+            let at = at.key("moment");
+            if context.nested {
+                return fail(at, DefinitionErrorKind::MomentNotTopLevel);
+            }
+            check_moment(moment, context.moments, at).map(AutomaticStep::Moment)
+        }
         AutomaticStepDraft::Untap {
             player,
             zones,
@@ -2273,8 +2374,12 @@ fn validate_automatic_step(
             let condition = match condition {
                 ConditionDraft::FirstTurn => Condition::FirstTurn,
             };
-            let then = validate_steps(then, context, at.clone().key("then"))?;
-            let otherwise = validate_steps(otherwise, context, at.key("else"))?;
+            let branch = Context {
+                nested: true,
+                ..*context
+            };
+            let then = validate_steps(then, &branch, at.clone().key("then"))?;
+            let otherwise = validate_steps(otherwise, &branch, at.key("else"))?;
             Ok(AutomaticStep::If {
                 condition,
                 then,

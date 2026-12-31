@@ -26,8 +26,8 @@ use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{LegalActions, Observations, Ruleset, Transition};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardTypeId, DurationId, Face, FieldValue, ParamName, PhaseId, PlayerStateId,
-    ProhibitionId, StateName, WinConditionId, ZoneId,
+    ActionId, CardTypeId, DurationId, Face, FieldValue, MomentId, ParamName, PhaseId,
+    PlayerStateId, ProhibitionId, StateName, WinConditionId, ZoneId,
 };
 use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
@@ -210,6 +210,7 @@ fn card_of(event: &ObservedEvent) -> Option<ObservedCard> {
         ObservedEvent::LastingEffectBegan { effect }
         | ObservedEvent::LastingEffectEnded { effect } => Some(effect.card),
         ObservedEvent::UnseenCardCreated { .. }
+        | ObservedEvent::MomentReached { .. }
         | ObservedEvent::UnseenCardMoved { .. }
         | ObservedEvent::ZoneShuffled { .. }
         | ObservedEvent::UnseenZoneShuffled { .. }
@@ -888,6 +889,10 @@ fn binds_every_field_with_its_type(event: &ObservedEvent) {
         ObservedEvent::UnseenCardCreated { owner, zone } => {
             let _: &PlayerId = owner;
             let _: &ZoneId = zone;
+        }
+        ObservedEvent::MomentReached { player, moment } => {
+            let _: &PlayerId = player;
+            let _: &MomentId = moment;
         }
         ObservedEvent::PlayerStateChanged {
             player,

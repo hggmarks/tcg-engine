@@ -164,6 +164,9 @@ fn describe(event: &Event) -> String {
         // for completeness.
         Event::TurnBegan { player, turn } => format!("turn {} began p{}", turn.get(), player.0),
         Event::PhaseBegan { phase } => format!("phase {} began", phase.as_str()),
+        Event::MomentReached { player, moment } => {
+            format!("p{} reached {}", player.0, moment.as_str())
+        }
         Event::CardStateChanged { card, state, .. } => {
             format!("changed card {} {}", card.0, state.as_str())
         }

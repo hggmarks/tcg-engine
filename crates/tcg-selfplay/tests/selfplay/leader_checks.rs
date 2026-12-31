@@ -4,19 +4,22 @@
 //! `LeaderUse`, are `pub(crate)`.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
-use tcg_engine::card_catalog::CardId;
+use tcg_engine::card_catalog::{CardEffect, CardId, TriggerMatcher};
 use tcg_engine::declarative::{
-    Action, ActiveChange, Answer, CardInstanceId, DeclarativeRuleset, Event, GameRecord, GameState,
-    LastingEffect, LossReason, StackSource,
+    Action, ActiveChange, Answer, CardInstanceId, Continuation, DeclarativeRuleset, EffectSource,
+    Event, GameRecord, GameState, LastingEffect, LossReason, StackSource,
 };
 use tcg_engine::player::PlayerId;
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::Ruleset;
 use tcg_engine::ruleset_definition::{CardTypeId, FieldName, FieldValue, Initializer};
-use tcg_selfplay::{SelfPlayGame, TriggerCapRejections};
+use tcg_selfplay::{state_failures, SelfPlayGame, Stateful, TriggerCapRejections};
 
-use crate::common::{declared, leader, leader_decks};
+use crate::common::{
+    declared, edit, leader, leader_decks, ruleset_from, LEADER_CATALOG, LEADER_RULESET,
+};
 use crate::opening::keep_opening_hands;
 
 /// What the Leader Games of the pinned Seeds exercised, counted from the Game Records, the creation
@@ -218,10 +221,41 @@ pub(crate) struct LeaderUse {
     pub(crate) triggers_used_on_the_first_damage_of_two: usize,
     /// `CardMoved` Events from a Trigger Area to a Character area.
     pub(crate) characters_played_by_a_trigger: usize,
-    /// Transitions in which a Battle that damaged a Life card without [Banish] ended and effects
-    /// resolved after it (8-6-2): the Events after the attacker's `attacking` became false, the end
-    /// of the Game apart.
+    /// Transitions in which a Battle damaged a Life card without [Banish] and effects the damage
+    /// woke resolved at the `battle_end` Moment (8-6-2): the Events after the Moment, those of a
+    /// `spark_tender`, which the Moment itself wakes, the rest of the attack's own list and the end
+    /// of the Game apart (ADR-0098).
     pub(crate) effects_that_waited_for_the_damage: usize,
+    /// Ticket [80] (ADR-0096, ADR-0097, ADR-0098): the counts of the Moments and the timings. Lasting
+    /// Effects a `dawn_cantor` begins at the start of its owner's Turn.
+    pub(crate) turn_start_effects: usize,
+    /// Cards a `forge_adept` draws at the start of its owner's Main Phase.
+    pub(crate) main_start_effects: usize,
+    /// `hearth_keeper`s set active by their [End of Your Turn].
+    pub(crate) own_turn_end_effects: usize,
+    /// Characters rested by the [End of Your Opponent's Turn] of a `dusk_reaper`.
+    pub(crate) opponents_turn_end_effects: usize,
+    /// Uses of a `spark_tender` at the end of a battle.
+    pub(crate) battle_end_effects: usize,
+    /// Lasting Effects an `ink_scholar` begins at the use of an Event card.
+    pub(crate) event_card_used_effects: usize,
+    /// [On Block] Card Choices of a `bramble_guard`.
+    pub(crate) on_block_effects: usize,
+    /// Uses of the [On Your Opponent's Attack] of a `vigil_owl`.
+    pub(crate) on_opponents_attack_effects: usize,
+    /// Attacks that Fizzle where a card left in the Attack Step: before any block or counter, and
+    /// with no Pass.
+    pub(crate) battles_ended_in_the_attack_step: usize,
+    /// Attacks that Fizzle where a card left in the Block Step, with no Pass after the block.
+    pub(crate) battles_ended_in_the_block_step: usize,
+    /// Attacks on a `bulwark_tortoise` that its [Opponent's Turn] power decides: the attacker
+    /// reaches its 3000 and not its 5000.
+    pub(crate) opponents_turn_decided_attacks: usize,
+    /// [Once Per Turn] effects used by a card of the Player who is not active.
+    pub(crate) once_per_turn_used_in_the_opponents_turn: usize,
+    /// Actions whose transition is another without `lost_when_moved`: a queued effect was lost with
+    /// its card.
+    pub(crate) effects_lost: usize,
 }
 
 impl std::ops::AddAssign for LeaderUse {
@@ -315,6 +349,20 @@ impl std::ops::AddAssign for LeaderUse {
             other.triggers_used_on_the_first_damage_of_two;
         self.characters_played_by_a_trigger += other.characters_played_by_a_trigger;
         self.effects_that_waited_for_the_damage += other.effects_that_waited_for_the_damage;
+        self.turn_start_effects += other.turn_start_effects;
+        self.main_start_effects += other.main_start_effects;
+        self.own_turn_end_effects += other.own_turn_end_effects;
+        self.opponents_turn_end_effects += other.opponents_turn_end_effects;
+        self.battle_end_effects += other.battle_end_effects;
+        self.event_card_used_effects += other.event_card_used_effects;
+        self.on_block_effects += other.on_block_effects;
+        self.on_opponents_attack_effects += other.on_opponents_attack_effects;
+        self.battles_ended_in_the_attack_step += other.battles_ended_in_the_attack_step;
+        self.battles_ended_in_the_block_step += other.battles_ended_in_the_block_step;
+        self.opponents_turn_decided_attacks += other.opponents_turn_decided_attacks;
+        self.once_per_turn_used_in_the_opponents_turn +=
+            other.once_per_turn_used_in_the_opponents_turn;
+        self.effects_lost += other.effects_lost;
     }
 }
 
@@ -770,6 +818,23 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
     let mut used_on_the_first_damage = false;
     // The card the pending question about a damaged Life card names.
     let mut asked_about: Option<CardInstanceId> = None;
+    // The Active Player, and the part of the end of a Turn that is going on: a choice can end the
+    // transition between a Moment and what it wakes.
+    let mut active = game
+        .creation
+        .opening
+        .trace
+        .events()
+        .iter()
+        .find_map(|event| match event {
+            Event::TurnBegan { player, .. } => Some(*player),
+            _ => None,
+        });
+    let mut turn_end: Option<&str> = None;
+    // Whether the current Battle was responded to, and whether its block resolved with no Pass
+    // since.
+    let mut responded = false;
+    let mut block_resolved_open = false;
     for (step, (action, trace)) in game.record.actions().iter().zip(&game.traces).enumerate() {
         let answering = match action {
             Action::Answer {
@@ -883,7 +948,20 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 used.stage_modifier_attacks += usize::from(!attacker_leader && bonus_of_turn > 0);
                 let attacker_power = attacker_power + bonus_of_turn + modifiers(attacker, &lasting);
                 let total_power = attacker_power + given_power.get(attacker).copied().unwrap_or(0);
-                let defending_power = target_power + modifiers(target, &lasting);
+                // [Opponent's Turn] (ADR-0098): the target is not the Active Player's.
+                let bonus_of_opponents_turn = if definitions[target].as_str() == "bulwark_tortoise"
+                {
+                    2 * POWER_PER_DON
+                } else {
+                    0
+                };
+                let defending_power =
+                    target_power + bonus_of_opponents_turn + modifiers(target, &lasting);
+                used.opponents_turn_decided_attacks += usize::from(
+                    bonus_of_opponents_turn > 0
+                        && total_power >= defending_power - bonus_of_opponents_turn
+                        && total_power < defending_power,
+                );
                 // What the defender's counters added to the target for this Battle.
                 let countered: i64 = lasting
                     .iter()
@@ -954,10 +1032,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                         && total_power < defending_power
                         && !won,
                 );
-                used.ko_fired_after_a_battle += usize::from(trace.events().iter().any(|event| {
-                    matches!(event, Event::CardMoved { from, to, .. }
-                        if from.as_str() == "don_deck" && to.as_str() == "cost_area")
-                }));
+                used.ko_fired_after_a_battle +=
+                    usize::from(beetle_don_moves(trace.events(), &definitions) > 0);
                 let defeated = !target_leader
                     && trace.events().iter().any(|event| {
                         matches!(event, Event::CardMoved { card, to, .. }
@@ -975,10 +1051,8 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 ..
             }
         ) {
-            used.ko_fired_after_an_effect += usize::from(trace.events().iter().any(|event| {
-                matches!(event, Event::CardMoved { from, to, .. }
-                    if from.as_str() == "don_deck" && to.as_str() == "cost_area")
-            }));
+            used.ko_fired_after_an_effect +=
+                usize::from(beetle_don_moves(trace.events(), &definitions) > 0);
         }
         // The Characters that left the Character area in this transition (ADR-0083).
         let knocked_out = knocked_out_in(action, trace.events(), &owners);
@@ -998,11 +1072,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     used.characters_trashed_without_a_ko += 1;
                     used.on_ko_not_woken += usize::from(
                         definitions[card].as_str() == "grave_beetle"
-                            && !moves_a_don_card_in(trace.events()),
+                            && beetle_don_moves(trace.events(), &definitions) == 0,
                     );
                 }
                 _ => {}
             }
+        }
+        if matches!(action, Action::Pass { .. }) {
+            block_resolved_open = false;
         }
         if let Some((player, id, arguments)) = declared(action) {
             match id.as_str() {
@@ -1053,8 +1130,10 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                         game.record.seed()
                     );
                     // A when-attacking ability fires in the attack's own transition, after the
-                    // push of the item. So does the end of the Block Step that [Unblockable] writes
-                    // on the same matcher (ADR-0085), which is no [When Attacking] ability.
+                    // push of the item and before what an [On Your Opponent's Attack] of the
+                    // defender does, which a `vigil_owl` begins by setting its `ability_used`. So
+                    // does the end of the Block Step that [Unblockable] writes on the same matcher
+                    // (ADR-0085), which is no [When Attacking] ability.
                     let ends_the_block_step = |event: &Event| {
                         matches!(event, Event::PlayerStateChanged { state, value, .. }
                             if state.as_str() == "block_step_over"
@@ -1065,9 +1144,12 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                         .iter()
                         .skip_while(|event| !matches!(event, Event::ItemPushed { .. }))
                         .skip(1)
+                        .take_while(|event| !uses(event, "vigil_owl", &definitions))
                         .any(|event| !ends_the_block_step(event));
                     unblockable_battle = is_unblockable(attacker);
                     battle_target = Some(*target);
+                    responded = false;
+                    block_resolved_open = false;
                     assert_eq!(
                         trace.events().iter().any(ends_the_block_step),
                         unblockable_battle,
@@ -1109,15 +1191,18 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 "block" => {
                     used.blocks += 1;
                     blocked_uncountered = true;
+                    responded = true;
                 }
                 "use_event_card" => used.main_event_cards_used += 1,
                 "counter_with_event_card" => {
+                    responded = true;
                     used.counter_event_cards_used += 1;
                     used.battles_with_event_card_and_character_counters +=
                         usize::from(countered_by_character && !countered_by_event);
                     countered_by_event = true;
                 }
                 "counter" => {
+                    responded = true;
                     used.battles_with_event_card_and_character_counters +=
                         usize::from(countered_by_event && !countered_by_character);
                     countered_by_character = true;
@@ -1169,20 +1254,44 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 hit = Some(open);
             }
         }
-        // Effects that resolve after a Battle that set a Life card aside waited for its damage.
+        // Effects that resolve at the end of a Battle that set a Life card aside waited for its
+        // damage.
         let mut waiting_for_the_battle = false;
         let mut waited = false;
         let mut turn_effects_ended_of: BTreeSet<PlayerId> = BTreeSet::new();
-        for event in trace.events() {
-            waited |= waiting_for_the_battle && !matches!(event, Event::GameEnded { .. });
-            waiting_for_the_battle |= damages > 0 && ends_the_battle(event);
+        // The Main Phase of this transition began, and a `bramble_guard` became the target.
+        let mut main_began = false;
+        let mut bramble_blocked = false;
+        for (at, event) in trace.events().iter().enumerate() {
+            waited |= waiting_for_the_battle
+                && !is_quiet_at_the_end_of_a_battle(trace.events(), at, &definitions);
+            waiting_for_the_battle &= !ends_the_battle(event);
             match event {
+                Event::MomentReached { moment, .. } => match moment.as_str() {
+                    "main_start" => main_began = true,
+                    "own_turn_end" => turn_end = Some("own_turn_end"),
+                    "opponents_turn_end" => turn_end = Some("opponents_turn_end"),
+                    "battle_end" => waiting_for_the_battle |= damages > 0,
+                    _ => {}
+                },
+                Event::TurnBegan { player, .. } => {
+                    active = Some(*player);
+                    turn_end = None;
+                }
+                Event::ItemFizzled { item } if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") =>
+                {
+                    used.battles_ended_in_the_attack_step +=
+                        usize::from(!responded && !matches!(action, Action::Pass { .. }));
+                    used.battles_ended_in_the_block_step += usize::from(block_resolved_open);
+                }
                 Event::ItemResolved { item } if matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack") =>
                 {
                     damages = 0;
                     used_on_the_first_damage = false;
                 }
                 Event::DecisionPending { .. } => {
+                    used.on_block_effects += usize::from(bramble_blocked);
+                    bramble_blocked = false;
                     asked_about = zones
                         .iter()
                         .find(|(_, zone)| zone.as_str() == "damage_area")
@@ -1224,13 +1333,28 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     }
                     zones.insert(*card, to.as_str().to_string());
                     lasting.retain(|effect| effect.card != *card);
+                    used.main_start_effects +=
+                        usize::from(main_began && from.as_str() == "deck" && to.as_str() == "hand");
                 }
                 Event::CardMovedFaceDown { card, to, .. } => {
                     zones.insert(*card, to.as_str().to_string());
                     lasting.retain(|effect| effect.card != *card);
                 }
-                Event::OpeningItemRebound { card, .. } => battle_target = Some(*card),
+                Event::OpeningItemRebound { card, .. } => {
+                    battle_target = Some(*card);
+                    block_resolved_open = true;
+                    bramble_blocked = definitions[card].as_str() == "bramble_guard";
+                }
                 Event::LastingEffectBegan { effect } => {
+                    // The bonus that a `dawn_cantor` and an `ink_scholar` give themselves.
+                    if effect.duration.as_str() == "turn"
+                        && matches!(effect.change, ActiveChange::Modify { amount, .. } if amount > 0)
+                    {
+                        used.turn_start_effects +=
+                            usize::from(definitions[&effect.card].as_str() == "dawn_cantor");
+                        used.event_card_used_effects +=
+                            usize::from(definitions[&effect.card].as_str() == "ink_scholar");
+                    }
                     match effect.duration.as_str() {
                         "battle" => used.battle_effects_begun += 1,
                         "turn" => used.turn_effects_begun += 1,
@@ -1282,6 +1406,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     state,
                     value: FieldValue::Bool(value),
                 } if state.as_str() == "tapped" => {
+                    used.opponents_turn_end_effects +=
+                        usize::from(*value && turn_end == Some("opponents_turn_end"));
+                    used.own_turn_end_effects += usize::from(
+                        !*value
+                            && turn_end == Some("own_turn_end")
+                            && definitions[card].as_str() == "hearth_keeper"
+                            && rested.contains(card),
+                    );
                     if *value {
                         rested.insert(*card);
                     } else {
@@ -1294,6 +1426,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     value: FieldValue::Int(value),
                 } if state.as_str() == "given_don_power" => {
                     given_power.insert(*card, *value);
+                }
+                Event::CardStateChanged { card, .. } if sets_ability_used(event).is_some() => {
+                    used.battle_end_effects +=
+                        usize::from(definitions[card].as_str() == "spark_tender");
+                    used.on_opponents_attack_effects +=
+                        usize::from(definitions[card].as_str() == "vigil_owl");
+                    used.once_per_turn_used_in_the_opponents_turn +=
+                        usize::from(active != owners.get(card).copied());
                 }
                 _ => {}
             }
@@ -1420,37 +1560,167 @@ fn moves<'a>(
     })
 }
 
-/// Whether the Events move a card from the DON!! deck to the cost area, as the [On K.O.] ability of
-/// `grave_beetle` does.
-fn moves_a_don_card_in(events: &[Event]) -> bool {
-    events.iter().any(|event| {
-        matches!(event, Event::CardMoved { from, to, .. }
-            if from.as_str() == "don_deck" && to.as_str() == "cost_area")
-    })
+/// The card whose `ability_used` the Event sets: a use of its [Once Per Turn] ability.
+fn sets_ability_used(event: &Event) -> Option<CardInstanceId> {
+    match event {
+        Event::CardStateChanged {
+            card,
+            state,
+            value: FieldValue::Bool(true),
+        } if state.as_str() == "ability_used" => Some(*card),
+        _ => None,
+    }
 }
 
-/// The instance states of the Card Type `card_type` and their initial values, read from the
-/// definition, so a state that the ruleset adds later is checked too. `knocked_out` is the one a
-/// card keeps after it left the Character area by a K.O.
-fn initial_states<'a>(
-    ruleset: &'a DeclarativeRuleset,
-    card_type: &str,
-) -> Vec<(&'a str, FieldValue)> {
+/// Whether the Event is a use of the [Once Per Turn] ability of a card of Card Definition
+/// `definition`.
+fn uses(event: &Event, definition: &str, definitions: &BTreeMap<CardInstanceId, CardId>) -> bool {
+    sets_ability_used(event).is_some_and(|card| definitions[&card].as_str() == definition)
+}
+
+/// Whether the Event at `at` is part of the ability of a `spark_tender`: the use of it, or the DON!!
+/// card that it moves right after, or its draw from an empty DON!! deck.
+fn is_of_a_spark_tender(
+    events: &[Event],
+    at: usize,
+    definitions: &BTreeMap<CardInstanceId, CardId>,
+) -> bool {
+    let event = &events[at];
+    if uses(event, "spark_tender", definitions) {
+        return true;
+    }
+    let moves_a_don_card = match event {
+        Event::CardMoved { from, to, .. } => {
+            from.as_str() == "don_deck" && to.as_str() == "cost_area"
+        }
+        Event::DrawFromEmptyZone { zone, .. } => zone.as_str() == "don_deck",
+        _ => false,
+    };
+    moves_a_don_card
+        && at
+            .checked_sub(1)
+            .is_some_and(|before| uses(&events[before], "spark_tender", definitions))
+}
+
+/// Whether the Event at `at`, after the `battle_end` Moment, is no effect that waited for the
+/// damage: it is a `spark_tender`'s, or the rest of the attack's own list, or the end of the Game.
+fn is_quiet_at_the_end_of_a_battle(
+    events: &[Event],
+    at: usize,
+    definitions: &BTreeMap<CardInstanceId, CardId>,
+) -> bool {
+    match &events[at] {
+        Event::GameEnded { .. } | Event::LastingEffectEnded { .. } => true,
+        Event::PlayerStateChanged { state, .. } => {
+            matches!(state.as_str(), "attacking" | "block_step_over")
+        }
+        _ => is_of_a_spark_tender(events, at, definitions),
+    }
+}
+
+/// The DON!! cards a `grave_beetle` moves by its [On K.O.] in one transition: the moves from the
+/// DON!! deck to the cost area, those of a DON!! Phase and of a `spark_tender` apart. No other
+/// effect of the catalog that an attack, a choice or a play can run moves one.
+fn beetle_don_moves(events: &[Event], definitions: &BTreeMap<CardInstanceId, CardId>) -> usize {
+    let mut don_phase = false;
+    let mut moved = 0;
+    for (at, event) in events.iter().enumerate() {
+        match event {
+            Event::PhaseBegan { phase } => don_phase = phase.as_str() == "don",
+            Event::CardMoved { from, to, .. }
+                if from.as_str() == "don_deck" && to.as_str() == "cost_area" =>
+            {
+                moved += usize::from(!don_phase && !is_of_a_spark_tender(events, at, definitions));
+            }
+            _ => {}
+        }
+    }
+    moved
+}
+
+/// The initial value of the instance state `name` of a card of `card_type`, when it is a literal.
+fn initial(ruleset: &DeclarativeRuleset, card_type: &CardTypeId, name: &str) -> Option<FieldValue> {
     ruleset
         .definition()
-        .card_type(&CardTypeId::new(card_type))
-        .unwrap_or_else(|| panic!("the Leader Ruleset has the Card Type `{card_type}`"))
+        .card_type(card_type)?
         .instance_state()
         .iter()
-        .map(|state| match state.init() {
-            Initializer::Literal(value) => (state.name().as_str(), value.clone()),
-            Initializer::FromField(field) => panic!(
-                "`{}` starts at the field `{}`, which this check does not read",
-                state.name().as_str(),
-                field.as_str()
-            ),
+        .find(|state| state.name().as_str() == name)
+        .and_then(|state| match state.init() {
+            Initializer::Literal(value) => Some(value.clone()),
+            Initializer::FromField(_) => None,
         })
-        .collect()
+}
+
+/// The Leader Ruleset in which a queued trigger of a card that moved stays (ADR-0097).
+static KEEPING_QUEUED_TRIGGERS: LazyLock<DeclarativeRuleset> = LazyLock::new(|| {
+    let ruleset = edit(
+        LEADER_RULESET,
+        "lost_when_moved: true",
+        "lost_when_moved: false",
+    );
+    ruleset_from(&ruleset, LEADER_CATALOG)
+});
+
+/// The Actions of a Game whose transition is another without `lost_when_moved`: a queued trigger
+/// was lost with its card (ADR-0097). Only an Action that moves a card out of an Active Zone can be
+/// one, when that card has a trigger that the move itself does not wake, so only those are run a
+/// second time.
+fn effects_lost(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> usize {
+    let definitions = definitions_of(game);
+    let has_a_trigger_to_lose = |card: &CardInstanceId| {
+        ruleset
+            .catalog()
+            .card(&definitions[card])
+            .is_some_and(|card| {
+                card.effects().iter().any(|effect| {
+                    matches!(effect, CardEffect::Triggered(triggered)
+                        if !matches!(triggered.matcher(), TriggerMatcher::Moved { .. }))
+                })
+            })
+    };
+    let can_lose = |events: &[Event]| {
+        events.iter().any(|event| match event {
+            Event::CardMoved { card, from, .. } | Event::CardMovedFaceDown { card, from, .. } => {
+                ruleset.definition().is_effects_active_zone(from) && has_a_trigger_to_lose(card)
+            }
+            _ => false,
+        })
+    };
+    let steps: Vec<bool> = game
+        .traces
+        .iter()
+        .map(|trace| can_lose(trace.events()))
+        .collect();
+    // The GameState before each of those Actions, from the Empty GameState and the Events.
+    let Some(last) = steps.iter().rposition(|&step| step) else {
+        return 0;
+    };
+    let mut state = game.creation.empty.clone();
+    let apply = |state: &mut GameState, events: &[Event]| {
+        for event in events {
+            state
+                .apply(event)
+                .expect("the Event of a played Game applies");
+        }
+    };
+    apply(&mut state, game.creation.opening.trace.events());
+    let mut lost = 0;
+    for ((action, trace), &step) in game
+        .record
+        .actions()
+        .iter()
+        .zip(&game.traces)
+        .zip(&steps)
+        .take(last + 1)
+    {
+        if step {
+            let other = KEEPING_QUEUED_TRIGGERS.transition(&state, action);
+            lost += usize::from(!other.is_ok_and(|other| other.trace == *trace));
+        }
+        apply(&mut state, trace.events());
+    }
+    lost
 }
 
 /// The Invariant of a new card (ADR-0083, ADR-0084), over every transition of one Game: every
@@ -1460,8 +1730,8 @@ fn initial_states<'a>(
 /// from the `CardStateChanged` Events, and only the moved cards are read. A `grave_beetle` that is
 /// trashed without a K.O. moves no DON!! card.
 fn new_card_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
-    let states_of_a_character = initial_states(ruleset, "character");
-    let states_of_a_stage = initial_states(ruleset, "stage");
+    let character = CardTypeId::new("character");
+    let stage = CardTypeId::new("stage");
     let definitions = definitions_of(game);
     let owners = owners_of(game);
     let mut states: BTreeMap<(CardInstanceId, &str), &FieldValue> = BTreeMap::new();
@@ -1474,32 +1744,44 @@ fn new_card_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<S
                     states.insert((*card, state.as_str()), value);
                 }
                 Event::CardMoved { card, from, .. } if from.as_str() == "character_area" => {
-                    left.push((*card, &states_of_a_character));
+                    left.push((*card, &character));
                 }
                 Event::CardMoved { card, from, .. } if from.as_str() == "stage_area" => {
-                    left.push((*card, &states_of_a_stage));
+                    left.push((*card, &stage));
                 }
                 _ => {}
             }
         }
         let knocked_out = knocked_out_in(action, trace.events(), &owners);
-        for (card, states_of_its_type) in left {
-            for &(name, ref initial) in states_of_its_type {
-                let expected = if name == "knocked_out" {
-                    FieldValue::Bool(knocked_out.contains(&card))
-                } else {
-                    initial.clone()
-                };
-                let found = states.get(&(card, name)).copied().unwrap_or(initial);
-                if *found != expected {
-                    failures.push(format!(
-                        "step {step}: {card:?} left its area with `{name}` {found:?}, not {expected:?}"
-                    ));
-                }
-            }
+        for (card, card_type) in left {
+            // A state no Event has changed has the value it started with.
+            let actual = |name: &str| {
+                states
+                    .get(&(card, name))
+                    .map(|&value| value.clone())
+                    .or_else(|| initial(ruleset, card_type, name))
+            };
+            // `knocked_out` is a state of a Character alone: a Stage has none.
+            let exceptions: Vec<(&str, FieldValue)> = initial(ruleset, card_type, "knocked_out")
+                .map(|_| {
+                    let knocked_out = FieldValue::Bool(knocked_out.contains(&card));
+                    ("knocked_out", knocked_out)
+                })
+                .into_iter()
+                .collect();
+            failures.extend(
+                state_failures(
+                    ruleset.definition(),
+                    Stateful::Card(card_type),
+                    actual,
+                    &exceptions,
+                )
+                .into_iter()
+                .map(|failure| format!("step {step}: {card:?} left its area, and {failure}")),
+            );
             if !knocked_out.contains(&card)
                 && definitions[&card].as_str() == "grave_beetle"
-                && moves_a_don_card_in(trace.events())
+                && beetle_don_moves(trace.events(), &definitions) > 0
             {
                 failures.push(format!(
                     "step {step}: the [On K.O.] of {card:?} woke without a K.O."
@@ -1629,25 +1911,56 @@ fn set_aside_failure(state: &GameState) -> Option<String> {
     })
 }
 
-/// The Invariant of a Battle between two transitions (ADR-0089, ADR-0091): with an empty Stack, the
-/// Game not over and no hit waiting for an Answer, no Battle goes on, so both Players' `attacking`
-/// and `block_step_over` are false. While a hit waits, the attacker, the Player other than the
-/// defender, is `attacking` still. It holds after an attack that resolved and after one that
+/// The attacker of a Battle held open at its end: a decision is pending at the `battle_end` Moment,
+/// whose Continuation goes on with the attack's list or with its `on_fizzle` (ADR-0096).
+fn attacker_of_a_battle_held_at_its_end(state: &GameState) -> Option<PlayerId> {
+    state
+        .pending_decision()?
+        .paused()
+        .then
+        .iter()
+        .find_map(|then| match then {
+            Continuation::Effects(frame) => match &frame.source {
+                EffectSource::Action { action, player }
+                | EffectSource::Fizzled { action, player }
+                    if action.as_str() == "attack" =>
+                {
+                    Some(*player)
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+}
+
+/// The Invariant of a Battle between two transitions (ADR-0089, ADR-0091, ADR-0096): with an empty
+/// Stack, the Game not over, no hit waiting for an Answer and no decision pending at the end of a
+/// Battle, no Battle goes on, so both Players' `attacking` and `block_step_over` are false. While a
+/// hit waits, the attacker, the Player other than the defender, is `attacking` still, and so is the
+/// attacker of a Battle held at its end. It holds after an attack that resolved and after one that
 /// Fizzled. `None` when it holds.
 fn battle_rest_failure(state: &GameState) -> Option<String> {
     if !state.stack().is_empty() || state.outcome().is_some() {
         return None;
     }
-    let defender = defender_of_a_hit_in_progress(state);
+    let attacker = attacker_of_a_battle_held_at_its_end(state).or_else(|| {
+        let defender = defender_of_a_hit_in_progress(state)?;
+        state
+            .player_order()
+            .players()
+            .iter()
+            .copied()
+            .find(|&player| player != defender)
+    });
     for &player in state.player_order().players() {
-        if defender.is_some_and(|defender| defender != player) {
+        if attacker == Some(player) {
             let attacking = state.player_state_value(
                 player,
                 &tcg_engine::ruleset_definition::PlayerStateId::new("attacking"),
             );
             if attacking != Some(&FieldValue::Bool(true)) {
                 return Some(format!(
-                    "Player {}: `attacking` is {attacking:?} while its hit waits for an Answer",
+                    "Player {}: `attacking` is {attacking:?} while its Battle waits for an Answer",
                     player.0
                 ));
             }
@@ -1918,7 +2231,8 @@ fn lasting_effect_failure(state: &GameState) -> Option<String> {
         .stack()
         .iter()
         .any(|item| matches!(&item.source, StackSource::Action(id) if id.as_str() == "attack"))
-        || defender_of_a_hit_in_progress(state).is_some();
+        || defender_of_a_hit_in_progress(state).is_some()
+        || attacker_of_a_battle_held_at_its_end(state).is_some();
     for effect in state.lasting_effects() {
         let in_play = state
             .zone_of(effect.card)
@@ -2322,7 +2636,8 @@ pub(crate) fn leader_game_checks(
     seed: u64,
     game: &SelfPlayGame,
 ) -> (LeaderUse, Vec<String>) {
-    let (counts, mut failures) = leader_use(ruleset, game);
+    let (mut counts, mut failures) = leader_use(ruleset, game);
+    counts.effects_lost = effects_lost(ruleset, game);
     failures.extend(
         given_don_failure(ruleset, &game.state)
             .into_iter()

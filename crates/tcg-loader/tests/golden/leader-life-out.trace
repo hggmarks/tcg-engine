@@ -151,32 +151,42 @@ CardMoved { card: CardInstanceId(71), player: PlayerId(1), from: ZoneId("deck"),
 CardMoved { card: CardInstanceId(99), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("life_area") }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(1) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(0), moment: MomentId("turn_start") }
 PhaseBegan { phase: PhaseId("draw") }
 PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(60), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(0), moment: MomentId("main_start") }
 == action 3: player 0 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(0), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(0), moment: MomentId("opponents_turn_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("first_turn_over"), value: Bool(true) }
 TurnBegan { player: PlayerId(1), turn: TurnNumber(2) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(1), moment: MomentId("turn_start") }
 PhaseBegan { phase: PhaseId("draw") }
 CardMoved { card: CardInstanceId(102), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
 PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(121), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(120), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(1), moment: MomentId("main_start") }
 == action 4: player 1 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(1), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(1), moment: MomentId("opponents_turn_end") }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("first_turn_over"), value: Bool(true) }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(3) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(0), moment: MomentId("turn_start") }
 PhaseBegan { phase: PhaseId("draw") }
 CardMoved { card: CardInstanceId(41), player: PlayerId(0), from: ZoneId("deck"), to: ZoneId("hand") }
 PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(59), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(58), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(0), moment: MomentId("main_start") }
 == action 5: player 0 attack [0, 61]
 CardStateChanged { card: CardInstanceId(0), state: StateName("tapped"), value: Bool(true) }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(true) }
@@ -188,6 +198,7 @@ DecisionPending { decider: PlayerId(1), kind: Card, paused: PausedResolution { s
 == action 7: player 1 answer card 61
 DecisionAnswered { player: PlayerId(1), answer: Card(CardInstanceId(61)) }
 CardMoved { card: CardInstanceId(99), player: PlayerId(1), from: ZoneId("damage_area"), to: ZoneId("hand") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 8: player 0 play_character [31]
 CardStateChanged { card: CardInstanceId(60), state: StateName("tapped"), value: Bool(true) }
@@ -197,14 +208,18 @@ CardMoved { card: CardInstanceId(31), player: PlayerId(0), from: ZoneId("hand"),
 CardStateChanged { card: CardInstanceId(31), state: StateName("recently_played"), value: Bool(true) }
 == action 9: player 0 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(0), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(0), moment: MomentId("opponents_turn_end") }
 TurnBegan { player: PlayerId(1), turn: TurnNumber(4) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(1), moment: MomentId("turn_start") }
 PhaseBegan { phase: PhaseId("draw") }
 CardMoved { card: CardInstanceId(83), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
 PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(119), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(118), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(1), moment: MomentId("main_start") }
 == action 10: player 1 play_character [72]
 CardStateChanged { card: CardInstanceId(121), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: CardInstanceId(120), state: StateName("tapped"), value: Bool(true) }
@@ -214,8 +229,11 @@ CardMoved { card: CardInstanceId(72), player: PlayerId(1), from: ZoneId("hand"),
 CardStateChanged { card: CardInstanceId(72), state: StateName("recently_played"), value: Bool(true) }
 == action 11: player 1 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(1), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(1), moment: MomentId("opponents_turn_end") }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(5) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(0), moment: MomentId("turn_start") }
 CardStateChanged { card: CardInstanceId(60), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(59), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(58), state: StateName("tapped"), value: Bool(false) }
@@ -227,6 +245,7 @@ PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(57), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(56), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(0), moment: MomentId("main_start") }
 == action 12: player 0 play_character [23]
 CardStateChanged { card: CardInstanceId(60), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: CardInstanceId(59), state: StateName("tapped"), value: Bool(true) }
@@ -250,6 +269,7 @@ DecisionPending { decider: PlayerId(1), kind: Card, paused: PausedResolution { s
 == action 16: player 1 answer card 61
 DecisionAnswered { player: PlayerId(1), answer: Card(CardInstanceId(61)) }
 CardMoved { card: CardInstanceId(71), player: PlayerId(1), from: ZoneId("damage_area"), to: ZoneId("hand") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 17: player 0 attack [31, 61]
 CardStateChanged { card: CardInstanceId(31), state: StateName("tapped"), value: Bool(true) }
@@ -262,11 +282,15 @@ DecisionPending { decider: PlayerId(1), kind: Card, paused: PausedResolution { s
 == action 19: player 1 answer card 61
 DecisionAnswered { player: PlayerId(1), answer: Card(CardInstanceId(61)) }
 CardMoved { card: CardInstanceId(96), player: PlayerId(1), from: ZoneId("damage_area"), to: ZoneId("hand") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 20: player 0 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(0), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(0), moment: MomentId("opponents_turn_end") }
 TurnBegan { player: PlayerId(1), turn: TurnNumber(6) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(1), moment: MomentId("turn_start") }
 CardStateChanged { card: CardInstanceId(121), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(120), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(119), state: StateName("tapped"), value: Bool(false) }
@@ -278,6 +302,7 @@ PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(117), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(116), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(1), moment: MomentId("main_start") }
 == action 21: player 1 play_character [71]
 CardStateChanged { card: CardInstanceId(121), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: CardInstanceId(120), state: StateName("tapped"), value: Bool(true) }
@@ -304,6 +329,7 @@ DecisionPending { decider: PlayerId(0), kind: Card, paused: PausedResolution { s
 == action 26: player 0 answer card 0
 DecisionAnswered { player: PlayerId(0), answer: Card(CardInstanceId(0)) }
 CardMoved { card: CardInstanceId(33), player: PlayerId(0), from: ZoneId("damage_area"), to: ZoneId("hand") }
+MomentReached { player: PlayerId(1), moment: MomentId("battle_end") }
 LastingEffectEnded { effect: LastingEffect { card: CardInstanceId(0), controller: PlayerId(0), duration: DurationId("battle"), change: Modify { field: FieldName("power"), amount: 1000 }, turn: TurnNumber(6) } }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("block_step_over"), value: Bool(false) }
 PlayerStateChanged { player: PlayerId(1), state: PlayerStateId("attacking"), value: Bool(false) }
@@ -314,8 +340,11 @@ CardStateChanged { card: CardInstanceId(72), state: StateName("given_don_count")
 CardStateChanged { card: CardInstanceId(72), state: StateName("given_don_power"), value: Int(1000) }
 == action 28: player 1 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(1), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(1), moment: MomentId("opponents_turn_end") }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(7) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(0), moment: MomentId("turn_start") }
 CardMoved { card: CardInstanceId(56), player: PlayerId(0), from: ZoneId("given_don"), to: ZoneId("cost_area") }
 CardStateChanged { card: CardInstanceId(31), state: StateName("given_don_count"), value: Int(0) }
 CardStateChanged { card: CardInstanceId(31), state: StateName("given_don_power"), value: Int(0) }
@@ -333,6 +362,7 @@ PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(55), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(54), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(0), moment: MomentId("main_start") }
 == action 29: player 0 give_don [60, 0]
 CardStateChanged { card: CardInstanceId(60), state: StateName("tapped"), value: Bool(true) }
 CardMoved { card: CardInstanceId(60), player: PlayerId(0), from: ZoneId("cost_area"), to: ZoneId("given_don") }
@@ -350,6 +380,7 @@ CardStateChanged { card: CardInstanceId(72), state: StateName("given_don_power")
 CardStateChanged { card: CardInstanceId(72), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(72), state: StateName("knocked_out"), value: Bool(true) }
 CardMoved { card: CardInstanceId(72), player: PlayerId(1), from: ZoneId("character_area"), to: ZoneId("trash") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 32: player 0 give_don [59, 31]
 CardStateChanged { card: CardInstanceId(59), state: StateName("tapped"), value: Bool(true) }
@@ -373,6 +404,7 @@ CardStateChanged { card: CardInstanceId(71), state: StateName("tapped"), value: 
 CardStateChanged { card: CardInstanceId(71), state: StateName("recently_played"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(71), state: StateName("knocked_out"), value: Bool(true) }
 CardMoved { card: CardInstanceId(71), player: PlayerId(1), from: ZoneId("character_area"), to: ZoneId("trash") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("block_step_over"), value: Bool(false) }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 37: player 0 attack [23, 61]
@@ -386,11 +418,15 @@ DecisionPending { decider: PlayerId(1), kind: Card, paused: PausedResolution { s
 == action 39: player 1 answer card 61
 DecisionAnswered { player: PlayerId(1), answer: Card(CardInstanceId(61)) }
 CardMoved { card: CardInstanceId(104), player: PlayerId(1), from: ZoneId("damage_area"), to: ZoneId("hand") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 40: player 0 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(0), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(0), moment: MomentId("opponents_turn_end") }
 TurnBegan { player: PlayerId(1), turn: TurnNumber(8) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(1), moment: MomentId("turn_start") }
 CardStateChanged { card: CardInstanceId(121), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(120), state: StateName("tapped"), value: Bool(false) }
 CardStateChanged { card: CardInstanceId(119), state: StateName("tapped"), value: Bool(false) }
@@ -403,6 +439,7 @@ PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(115), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(114), player: PlayerId(1), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(1), moment: MomentId("main_start") }
 == action 41: player 1 activate card 61 ability 0
 CardStateChanged { card: CardInstanceId(121), state: StateName("tapped"), value: Bool(true) }
 CardStateChanged { card: CardInstanceId(120), state: StateName("tapped"), value: Bool(true) }
@@ -410,9 +447,12 @@ CardStateChanged { card: CardInstanceId(61), state: StateName("ability_used"), v
 CardMoved { card: CardInstanceId(101), player: PlayerId(1), from: ZoneId("deck"), to: ZoneId("hand") }
 == action 42: player 1 pass_turn []
 PhaseBegan { phase: PhaseId("end") }
+MomentReached { player: PlayerId(1), moment: MomentId("own_turn_end") }
+MomentReached { player: PlayerId(1), moment: MomentId("opponents_turn_end") }
 CardStateChanged { card: CardInstanceId(61), state: StateName("ability_used"), value: Bool(false) }
 TurnBegan { player: PlayerId(0), turn: TurnNumber(9) }
 PhaseBegan { phase: PhaseId("refresh") }
+MomentReached { player: PlayerId(0), moment: MomentId("turn_start") }
 CardMoved { card: CardInstanceId(59), player: PlayerId(0), from: ZoneId("given_don"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(60), player: PlayerId(0), from: ZoneId("given_don"), to: ZoneId("cost_area") }
 CardStateChanged { card: CardInstanceId(31), state: StateName("given_don_count"), value: Int(0) }
@@ -430,6 +470,7 @@ PhaseBegan { phase: PhaseId("don") }
 CardMoved { card: CardInstanceId(53), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 CardMoved { card: CardInstanceId(52), player: PlayerId(0), from: ZoneId("don_deck"), to: ZoneId("cost_area") }
 PhaseBegan { phase: PhaseId("main") }
+MomentReached { player: PlayerId(0), moment: MomentId("main_start") }
 == action 43: player 0 attack [0, 61]
 CardStateChanged { card: CardInstanceId(0), state: StateName("tapped"), value: Bool(true) }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(true) }
@@ -441,6 +482,7 @@ DecisionPending { decider: PlayerId(1), kind: Card, paused: PausedResolution { s
 == action 45: player 1 answer card 61
 DecisionAnswered { player: PlayerId(1), answer: Card(CardInstanceId(61)) }
 CardMoved { card: CardInstanceId(73), player: PlayerId(1), from: ZoneId("damage_area"), to: ZoneId("hand") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 == action 46: player 0 give_don [59, 31]
 CardStateChanged { card: CardInstanceId(59), state: StateName("tapped"), value: Bool(true) }
@@ -454,6 +496,7 @@ ItemPushed { item: StackItem { controller: PlayerId(0), source: Action(ActionId(
 == action 48: player 1 pass
 ItemResolved { item: StackItem { controller: PlayerId(0), source: Action(ActionId("attack")), bound: [BoundCard { param: ParamName("attacker"), card: CardInstanceId(31), zone: ZoneId("character_area"), left: false }, BoundCard { param: ParamName("target"), card: CardInstanceId(61), zone: ZoneId("leader_area"), left: false }] } }
 DrawFromEmptyZone { player: PlayerId(1), zone: ZoneId("life_area") }
+MomentReached { player: PlayerId(0), moment: MomentId("battle_end") }
 PlayerStateChanged { player: PlayerId(0), state: PlayerStateId("attacking"), value: Bool(false) }
 GameEnded { losses: [Loss { player: PlayerId(1), reason: WinConditionId("life_out") }] }
 == outcome

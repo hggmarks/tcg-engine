@@ -683,6 +683,12 @@ impl GameState {
                 self.phase = None;
                 Ok(())
             }
+            Event::MomentReached { player, .. } => {
+                if !self.player_order.contains(*player) {
+                    return Err(ApplyError::UnknownPlayer { player: *player });
+                }
+                Ok(())
+            }
             Event::PhaseBegan { phase } => {
                 if !self.stack.is_empty() {
                     return Err(ApplyError::StackNotEmpty);

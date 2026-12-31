@@ -301,6 +301,9 @@ fn describe(game: &SelfPlayGame, event: &Event) -> String {
             card_name(game, *card),
             state.as_str()
         ),
+        Event::MomentReached { player, moment } => {
+            format!("Player {} reaches {}", player.0, moment.as_str())
+        }
         Event::ZoneShuffled { player, zone, .. } => {
             format!("Player {}'s {} is shuffled", player.0, zone.as_str())
         }

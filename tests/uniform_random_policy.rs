@@ -143,6 +143,7 @@ fn ruleset_with_a_choice() -> DeclarativeRuleset {
             automatic: None,
             actions: Some(vec!["pass_turn".to_string(), "idle".to_string()]),
             abilities: false,
+            moment: None,
         }],
     });
     // A rejected draft would be reported at the root of the definition: `path` is the shared

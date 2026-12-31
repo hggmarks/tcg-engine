@@ -849,6 +849,7 @@ fn draft_with_active_zones(
         active_zone: active_zone.map(str::to_string),
         active_zones: active_zones
             .map(|zones| zones.iter().map(|zone| (*zone).to_string()).collect()),
+        lost_when_moved: false,
     });
     draft
 }
@@ -1010,6 +1011,7 @@ fn own_turn_is_a_bool_in_the_while_and_the_if_of_a_card_effect() {
     definition_draft.effects = Some(EffectsDraft {
         active_zone: None,
         active_zones: Some(vec!["field".to_string()]),
+        lost_when_moved: false,
     });
     let definition = RulesetDefinition::validate(definition_draft).expect("valid");
 
