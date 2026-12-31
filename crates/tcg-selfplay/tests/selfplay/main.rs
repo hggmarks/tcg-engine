@@ -15,6 +15,7 @@ mod observed_step_wire;
 #[path = "../../../tcg-loader/tests/common/opening.rs"]
 mod opening;
 mod option_choice;
+mod param_alternatives;
 mod record_and_replay;
 mod response_games;
 mod seed_range;
