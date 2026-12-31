@@ -491,6 +491,27 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             used.once_per_turn_used_in_the_opponents_turn,
         ),
         ("effects_lost", used.effects_lost),
+        ("don_minus_uses", used.don_minus_uses),
+        (
+            "don_cards_returned_from_the_cost_area",
+            used.don_cards_returned_from_the_cost_area,
+        ),
+        (
+            "don_cards_returned_from_a_host",
+            used.don_cards_returned_from_a_host,
+        ),
+        ("don_minus_two_paid", used.don_minus_two_paid),
+        (
+            "don_condition_triggered_effects",
+            used.don_condition_triggered_effects,
+        ),
+        ("don_condition_activations", used.don_condition_activations),
+        (
+            "don_condition_powered_battles",
+            used.don_condition_powered_battles,
+        ),
+        ("don_cards_placed_rested", used.don_cards_placed_rested),
+        ("rested_don_cards_given", used.rested_don_cards_given),
     ] {
         assert!(
             count >= 1,
@@ -630,6 +651,17 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             opponents_turn_decided_attacks: 32,
             once_per_turn_used_in_the_opponents_turn: 892,
             effects_lost: 16,
+            // Ticket [81] (ADR-0100): the counts of DON!! conditions and DON!! -X, measured with the
+            // pin.
+            don_minus_uses: 0,
+            don_cards_returned_from_the_cost_area: 0,
+            don_cards_returned_from_a_host: 0,
+            don_minus_two_paid: 0,
+            don_condition_triggered_effects: 0,
+            don_condition_activations: 0,
+            don_condition_powered_battles: 0,
+            don_cards_placed_rested: 0,
+            rested_don_cards_given: 0,
         },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0098's table"
     );
