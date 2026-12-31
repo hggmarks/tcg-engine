@@ -12,8 +12,6 @@
 //! What it does not prove: that each condition of a `where` matters. A `one_of` of a `choose_card`
 //! and a param of the simple form are not read.
 
-use std::ops::Range;
-
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{Action, Argument, DeclarativeRuleset, GameState};
 use tcg_engine::random::Seed;
@@ -29,7 +27,7 @@ use crate::common::{
     LEADER_RULESET, MAX_STEPS,
 };
 
-/// The most Seeds a search plays: the pinned range.
+/// The most Seeds a search plays: the pinned range. A search stops as soon as it has what it needs.
 const SEEDS: u64 = 1000;
 
 /// An alternative that no shipped card can reach, with Games that use it.
@@ -167,16 +165,11 @@ fn drop_used(unused: &mut Vec<DisabledAlternative>, prior: &GameState, action: &
     });
 }
 
-/// Plays the Games of `scene`, one Seed of `seeds` after the other, and drops from `unused` what
-/// each accepted Action uses, until only paths of `kept` are left or the Seeds run out.
-fn drop_used_by_games(
-    scene: &Scene,
-    unused: &mut Vec<DisabledAlternative>,
-    kept: &[&str],
-    seeds: Range<u64>,
-) {
+/// Plays the Games of `scene`, one Seed after the other, and drops from `unused` what each accepted
+/// Action uses, until only paths of `kept` are left or the `SEEDS` Seeds run out.
+fn drop_used_by_games(scene: &Scene, unused: &mut Vec<DisabledAlternative>, kept: &[&str]) {
     let (ruleset, decks) = scene.ruleset_and_decks();
-    for seed in seeds {
+    for seed in 0..SEEDS {
         if unused
             .iter()
             .all(|alternative| kept.contains(&alternative.path.as_str()))
@@ -244,14 +237,14 @@ fn every_alternative_of_an_action_param_is_used_by_an_accepted_action() {
     assert_eq!(all, paths_of_the_definition(ruleset.definition()));
 
     let listed: Vec<&str> = LISTED.iter().map(|entry| entry.path).collect();
-    drop_used_by_games(&shipped, &mut unused, &listed, 0..SEEDS);
+    drop_used_by_games(&shipped, &mut unused, &listed);
     let mut failures = alternative_failures(&all, &paths(&unused), &listed);
 
     for entry in &LISTED {
         let scene = (entry.scene)();
         let mut its_own = each_alternative_disabled(&scene.ruleset, &scene.catalog);
         its_own.retain(|alternative| alternative.path == entry.path);
-        drop_used_by_games(&scene, &mut its_own, &[], 0..SEEDS);
+        drop_used_by_games(&scene, &mut its_own, &[]);
         failures.extend(
             paths(&its_own)
                 .iter()
@@ -282,7 +275,7 @@ fn an_alternative_that_no_action_uses_is_named() {
 
     // The search stops once only the listed ones and the added one are left.
     let kept: Vec<&str> = listed.iter().copied().chain([added]).collect();
-    drop_used_by_games(&scene, &mut unused, &kept, 0..50);
+    drop_used_by_games(&scene, &mut unused, &kept);
 
     assert_eq!(
         alternative_failures(&all, &paths(&unused), &listed),
