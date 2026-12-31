@@ -12,11 +12,11 @@ use serde::Deserialize;
 use tcg_engine::content_hash::ContentHash;
 use tcg_engine::ruleset_definition::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, FieldValue,
-    InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft, ParamAlternativeDraft,
-    ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft,
-    RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, Visibility, WinConditionDraft,
-    WinConditionWhenDraft, WindowDraft, ZoneDraft,
+    DrawnStateDraft, EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft,
+    FieldValue, InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft,
+    ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft,
+    PlayerStateDraft, RefDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft,
+    Visibility, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 
 #[derive(Deserialize)]
@@ -988,6 +988,16 @@ pub(crate) struct DrawEffectDto {
     from: String,
     to: String,
     count: ExpressionDto,
+    #[serde(default, deserialize_with = "some")]
+    set: Option<DrawnStateDto>,
+}
+
+/// `set: { state, value }` of a `draw` effect (ADR-0099).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DrawnStateDto {
+    state: String,
+    value: ScalarDto,
 }
 
 /// The keys an effect may have, for the error of an unknown one.
@@ -1607,6 +1617,10 @@ impl EffectDto {
                 from: step.from,
                 to: step.to,
                 count: step.count.into_draft(),
+                set: step.set.map(|set| DrawnStateDraft {
+                    state: set.state,
+                    value: set.value.0,
+                }),
             },
             Self::If {
                 condition,

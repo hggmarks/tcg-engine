@@ -924,6 +924,8 @@ pub enum Effect {
         from: ZoneId,
         to: ZoneId,
         count: DrawCount,
+        /// The state set on each card as it arrives (ADR-0099).
+        set: Option<DrawnState>,
     },
     /// Runs `then` if the condition holds when the effect runs, `otherwise` if not.
     If {
@@ -1030,6 +1032,24 @@ impl DrawCount {
     /// The int Expression the count evaluates.
     pub fn expression(&self) -> &Expression {
         &self.0
+    }
+}
+
+/// The **Drawn State** of a `draw` effect (ADR-0099): the instance state set on each card the draw
+/// moves, right after its move, if its card type declares the state and the value differs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnState {
+    pub(super) state: StateName,
+    pub(super) value: FieldValue,
+}
+
+impl DrawnState {
+    pub fn state(&self) -> &StateName {
+        &self.state
+    }
+
+    pub fn value(&self) -> &FieldValue {
+        &self.value
     }
 }
 

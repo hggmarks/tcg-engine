@@ -652,6 +652,7 @@ fn run_at(
             from,
             to,
             count,
+            set,
         } => {
             let player = effect_player(execution, bound, *player)?;
             // The count is read when the draw runs (ADR-0072): a negative value refuses the Action,
@@ -664,7 +665,7 @@ fn run_at(
                 return Ok(Flow::Done);
             }
             let cards = u32::try_from(cards).unwrap_or(u32::MAX);
-            turn_cycle::draw(execution, player, from, to, cards)
+            turn_cycle::draw(execution, player, from, to, cards, set.as_ref())
                 .map(done)
                 .map_err(Rejection::EventRejected)
         }

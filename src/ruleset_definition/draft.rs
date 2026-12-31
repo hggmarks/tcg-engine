@@ -160,6 +160,13 @@ pub enum SetupStepDraft {
     },
 }
 
+/// The unvalidated `set: { state, value }` of a `draw` effect (ADR-0099).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnStateDraft {
+    pub state: String,
+    pub value: FieldValue,
+}
+
 /// An unvalidated Setup Count, the `count` of a setup `draw` (ADR-0070).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SetupCountDraft {
@@ -370,6 +377,8 @@ pub enum EffectDraft {
         from: String,
         to: String,
         count: ExpressionDraft,
+        /// `set: { state, value }` (ADR-0099).
+        set: Option<DrawnStateDraft>,
     },
     /// Runs `then` if the condition holds when the effect runs, `otherwise` (the `else` key) if
     /// not.
