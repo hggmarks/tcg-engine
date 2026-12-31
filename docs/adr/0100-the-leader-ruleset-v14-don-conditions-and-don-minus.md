@@ -142,7 +142,7 @@ No Game is drawn; the longest has 429 Actions (the Step Cap is 1,000 and `longes
 
 The Leader Self-Play Pin, the Golden Record and the Golden Observed Steps are re-taken: the version changed, and the catalog has a new field. The Golden Snapshot and the two observed snapshots are byte-identical: the Golden Game plays the v12 decks and uses none of the new rules.
 
-**The test time.** TEST_TIME
+**The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v14 `selfplay` binary measured 79.9 s of wall time at a reference of 14.6 s, **58.5 s normalised** (v13 had measured 57.1 s). The CI job `selfplay-time-budget` judges the pull request.
 
 **Conflicts, amended in place.** ADR-0023 (by ADR-0099), ADR-0073, ADR-0076, ADR-0090, ADR-0091, ADR-0094 and ADR-0098 carry an `Amended by` line under their titles and a marker where each statement stands. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` state v14.
 
