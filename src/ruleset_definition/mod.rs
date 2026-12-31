@@ -54,18 +54,18 @@ pub(crate) use validate::SelfScope;
 
 pub use draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft, InitializerDraft,
-    InstanceStateDraft, LastingChangeDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft,
-    ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft, RulesetDraft,
-    SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft,
-    WindowDraft, ZoneDraft,
+    DrawnStateDraft, EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft,
+    InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft, ParamAlternativeDraft,
+    ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft,
+    RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft,
+    WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 pub use error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 pub use model::{
     ActionDefinition, ActionId, Amount, AutomaticStep, CardRef, CardType, CardTypeId, CardValue,
-    Condition, Cost, Decider, DeckInput, DeckInputId, DrawCount, DurationId, Effect, EffectPlayer,
-    EndLasting, Expression, Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer,
-    InstanceStateSchema, LastingChange, Loser, Meta, MomentId, NamedEffectId, Param,
+    Condition, Cost, Decider, DeckInput, DeckInputId, DrawCount, DrawnState, DurationId, Effect,
+    EffectPlayer, EndLasting, Expression, Face, FieldName, FieldSchema, FieldType, FieldValue,
+    Initializer, InstanceStateSchema, LastingChange, Loser, Meta, MomentId, NamedEffectId, Param,
     ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount,
     PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId, PlayerStateSchema,
     PlayerTarget, Position, ProhibitionId, RulesetDefinition, RulesetId, RulesetVersion,

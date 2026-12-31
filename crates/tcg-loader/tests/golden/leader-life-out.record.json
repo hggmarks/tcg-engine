@@ -2,13 +2,13 @@
   "format_version": 1,
   "ruleset": {
     "id": "leader",
-    "version": 13,
-    "content_hash": "e417a023c0f152dc56c18429fc9b0b3deff9efe0356ff10af3e69c17d6d9ae75"
+    "version": 14,
+    "content_hash": "476a1451c35a7894454e23d2d47cb0d9c7a251ea68acad19de04c015ce48f6fe"
   },
   "catalog": {
     "ruleset": "leader",
-    "ruleset_version": 13,
-    "content_hash": "7cf33ca42218df415cf5399cbbc5d4e1c29b57dadbd114da0b37061312760acf"
+    "ruleset_version": 14,
+    "content_hash": "d08a690a650e82016a197f74e5b22e9d560b0f6d350acb0a7e77c3a64e5efcbe"
   },
   "decks": [
     {

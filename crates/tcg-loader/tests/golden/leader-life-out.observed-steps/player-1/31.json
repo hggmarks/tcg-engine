@@ -1208,6 +1208,11 @@
       "value": "4"
     },
     {
+      "card": 0,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 1,
       "field": "power",
       "value": "5000"
@@ -1216,6 +1221,11 @@
       "card": 1,
       "field": "life",
       "value": "5"
+    },
+    {
+      "card": 1,
+      "field": "don_minus",
+      "value": "0"
     },
     {
       "card": 2,
@@ -1238,6 +1248,11 @@
       "value": "1000"
     },
     {
+      "card": 3,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 4,
       "field": "cost",
       "value": "2"
@@ -1251,6 +1266,11 @@
       "card": 4,
       "field": "counter",
       "value": "2000"
+    },
+    {
+      "card": 4,
+      "field": "don_minus",
+      "value": "0"
     },
     {
       "card": 5,
@@ -1273,6 +1293,11 @@
       "value": "2000"
     },
     {
+      "card": 6,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 8,
       "field": "cost",
       "value": "4"
@@ -1286,6 +1311,11 @@
       "card": 8,
       "field": "counter",
       "value": "1000"
+    },
+    {
+      "card": 8,
+      "field": "don_minus",
+      "value": "0"
     },
     {
       "card": 13,
@@ -1303,6 +1333,11 @@
       "value": "1000"
     },
     {
+      "card": 13,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 14,
       "field": "cost",
       "value": "3"
@@ -1318,6 +1353,11 @@
       "value": "1000"
     },
     {
+      "card": 14,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 15,
       "field": "cost",
       "value": "4"
@@ -1333,6 +1373,11 @@
       "value": "1000"
     },
     {
+      "card": 15,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 20,
       "field": "cost",
       "value": "4"
@@ -1346,6 +1391,11 @@
       "card": 20,
       "field": "counter",
       "value": "1000"
+    },
+    {
+      "card": 20,
+      "field": "don_minus",
+      "value": "0"
     },
     {
       "card": 21,
@@ -1360,6 +1410,11 @@
     {
       "card": 21,
       "field": "counter",
+      "value": "0"
+    },
+    {
+      "card": 21,
+      "field": "don_minus",
       "value": "0"
     },
     {
@@ -1383,6 +1438,11 @@
       "value": "2000"
     },
     {
+      "card": 23,
+      "field": "don_minus",
+      "value": "0"
+    },
+    {
       "card": 26,
       "field": "cost",
       "value": "3"
@@ -1396,6 +1456,11 @@
       "card": 26,
       "field": "counter",
       "value": "1000"
+    },
+    {
+      "card": 26,
+      "field": "don_minus",
+      "value": "0"
     }
   ],
   "legal_actions": []

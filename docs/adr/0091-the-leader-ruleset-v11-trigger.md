@@ -1,12 +1,14 @@
 # The Leader Ruleset v11: [Trigger]
 
+Amended by ADR-0100: the Leader Ruleset is v14 (marked where the clause stands).
+
 Amended by ADR-0098: the Leader Ruleset is v13: a woken effect resolves at the end of its battle (marked where the clauses stand).
 
 Amended by ADR-0094: the version, the net's figures and the mulligan and conceding, out of scope there, are v12's (marked where the clauses stand).
 
 Amends ADR-0069 (what a hit does with the Life card, what the other Player sees of it, that only the Start phase and an attack draw, and its out-of-scope "a revealed Life card's effect"), ADR-0071 (the one draw of a damage), ADR-0074 (that an attack on a Leader ends with the defender's Pass), ADR-0075 (its out-of-scope "a revealed Life card's effect"), ADR-0081 (that the attack comparison alone reads `given_don_power`), ADR-0082 (the Life cards a document of the Human Seat may hold), ADR-0084 (its out-of-scope clause naming [77]), ADR-0085 (the draw of a damage, the check of the Local Game test and its out-of-scope clause naming [77]), ADR-0087 (the Golden Game's Seed) and ADR-0089 (the version, where an Event card may be, the coverage table, the longest Game, the deck-out figure, the Observation Subset, the Golden Game's Seed and its out-of-scope clause naming [77]). Builds on ADR-0090 (a Choice in the effects of an action, and Use Effect), ADR-0034 (a Card Choice), ADR-0070 (the Life cards) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [77] (#196) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
-**Decision.** The Leader Ruleset is v11 (`meta.version: 11`, the catalog's `ruleset_version: 11`). *(Amended by ADR-0094: the current version is v12.)* *(Amended by ADR-0098: it is v13)* It gains the zones `damage_area` (`owner`, ordered) and `trigger_area` (`public`, ordered), the field `trigger: bool` of `character`, `stage` and `event_card`, and `named_effects: [trigger]`.
+**Decision.** The Leader Ruleset is v11 (`meta.version: 11`, the catalog's `ruleset_version: 11`). *(Amended by ADR-0094: the current version is v12.)* *(Amended by ADR-0098: it is v13)* *(Amended by ADR-0100: it is v14)* It gains the zones `damage_area` (`owner`, ordered) and `trigger_area` (`public`, ordered), the field `trigger: bool` of `character`, `stage` and `event_card`, and `named_effects: [trigger]`.
 
 **Every damage asks.** A damage moves the Life card to the Damage Area, and then a Card Choice asks its owner to pick their Leader, which takes the card to the hand, or the card itself, which uses its [Trigger] and is a candidate only when its `trigger` is true. The question is asked on every damage, with one answer for a card without [Trigger], so that the other Player sees the same of a declined [Trigger] and of no [Trigger]. It is one Card Choice and no Option Choice: an option cannot have a condition.
 

@@ -32,7 +32,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const STEP_CAP: usize = 2_000;
 
 /// The Seeds of the tests that play whole Games: the first ten, which reach every situation these
-/// tests name with the v13 decks (ADR-0098).
+/// tests name with the shipped decks.
 const GAME_SEEDS: Range<u64> = 0..10;
 
 /// The Seeds [`find`] looks through for a situation.
@@ -785,7 +785,8 @@ fn named_card(argument: TakenArgument) -> ObservedCard {
 /// Asserts that the Visible Cards of `step` are the cards of the zones it sees, that there is no
 /// Concealed Card, and that every card the step's lists and its Taken Action name is a Visible
 /// Card, but for one: the card an Answer chose that the step's events moved out of sight, a
-/// Character `harbor_crane` returned to the other Player's Hand (ADR-0083).
+/// Character `harbor_crane` returned to the other Player's Hand (ADR-0083) or a DON!! card that a
+/// DON!! -X returned to a DON!! deck (ADR-0100).
 fn assert_only_visible_cards_are_named(step: &ObservedStep) {
     // Every member of the Observed GameState is named here with no `..`, so that a new one does not
     // compile until this check says whether it names a card (guardrail #222).
@@ -889,7 +890,8 @@ fn resolves_a_banish_attack_on(step: &ObservedStep, defender: PlayerId) -> bool 
 /// Asserts that no event of `step` puts a named card into a zone of [`unseen_zones`], that a card
 /// of a Life area is named only as it goes to the Human Seat's Damage Area or as a [Banish] hit sends
 /// it to its owner's trash, and that a card leaves sight only as a Character of the other Player returned
-/// to their Hand (ADR-0083).
+/// to their Hand (ADR-0083) or as a DON!! card of either Player returned to their DON!! deck by a
+/// DON!! -X (ADR-0100).
 fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
     let unseen = unseen_zones(human);
     let hidden = |player: PlayerId, name: &str| unseen.contains(&(player, name));
@@ -922,11 +924,18 @@ fn assert_no_event_names_a_hidden_card(step: &ObservedStep, human: PlayerId) {
             ObservedEvent::CardMovedOutOfSight {
                 player, from, to, ..
             } => {
-                assert_eq!(
-                    (*player, from.as_str(), to.as_str()),
-                    (opponent_of(human), "character_area", "hand"),
-                    "{event:?}"
-                );
+                if to.as_str() == "don_deck" {
+                    assert!(
+                        ["cost_area", "given_don"].contains(&from.as_str()),
+                        "{event:?}"
+                    );
+                } else {
+                    assert_eq!(
+                        (*player, from.as_str(), to.as_str()),
+                        (opponent_of(human), "character_area", "hand"),
+                        "{event:?}"
+                    );
+                }
             }
             ObservedEvent::CardMovedFaceDown { .. }
             | ObservedEvent::CardMovedFaceDownIntoSight { .. }
@@ -948,6 +957,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     // What the run must have seen, so that it cannot pass for having had nothing to hide.
     let (mut own_life_taken, mut opponents_life_taken, mut opponents_hand) = (0, 0, 0);
     let mut returned_out_of_sight = 0;
+    let mut don_returned_out_of_sight = 0;
     let mut banished_into_sight = 0;
     for seed in GAME_SEEDS {
         for seat in 0..2_u32 {
@@ -994,7 +1004,16 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
                         {
                             opponents_life_taken += 1;
                         }
-                        ObservedEvent::CardMovedOutOfSight { .. } => returned_out_of_sight += 1,
+                        ObservedEvent::CardMovedOutOfSight { from, to, .. }
+                            if from.as_str() == "character_area" && to.as_str() == "hand" =>
+                        {
+                            returned_out_of_sight += 1;
+                        }
+                        ObservedEvent::CardMovedOutOfSight { to, .. }
+                            if to.as_str() == "don_deck" =>
+                        {
+                            don_returned_out_of_sight += 1;
+                        }
                         _ => {}
                     }
                 }
@@ -1007,6 +1026,7 @@ fn the_human_seats_documents_reveal_no_life_card_and_no_card_of_the_opponents_ha
     assert!(opponents_life_taken >= 1);
     assert!(opponents_hand >= 1);
     assert!(returned_out_of_sight >= 1);
+    assert!(don_returned_out_of_sight >= 1);
     assert!(banished_into_sight >= 1);
 }
 

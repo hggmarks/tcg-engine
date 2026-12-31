@@ -18,11 +18,11 @@ use super::decision::{Continuation, TurnGoal};
 use super::event::Event;
 use super::execution::{Execution, StepError};
 use super::lasting;
-use super::state::ApplyError;
+use super::state::{ApplyError, CardInstanceId};
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    AutomaticStep, Condition, EffectPlayer, FieldValue, Phase, PhaseId, PhaseKind, Position,
-    ProhibitionId, RulesetDefinition, StateName, ZoneId,
+    AutomaticStep, Condition, DrawnState, EffectPlayer, FieldValue, Phase, PhaseId, PhaseKind,
+    Position, ProhibitionId, RulesetDefinition, StateName, ZoneId,
 };
 use crate::turn::TurnNumber;
 
@@ -321,7 +321,7 @@ fn run_step(execution: &mut Execution, step: &AutomaticStep) -> Result<(), StepE
             count,
         } => {
             for player in execution.select(*player) {
-                draw(execution, player, from, to, count.get())?;
+                draw(execution, player, from, to, count.get(), None)?;
             }
         }
         AutomaticStep::Move {
@@ -336,7 +336,7 @@ fn run_step(execution: &mut Execution, step: &AutomaticStep) -> Result<(), StepE
                     let moved = match position {
                         Position::Top => move_top_card(execution, player, from, to)?,
                     };
-                    if !moved {
+                    if moved.is_none() {
                         break;
                     }
                 }
@@ -372,36 +372,62 @@ fn holds(execution: &Execution, condition: Condition) -> bool {
 }
 
 /// Draws for `player`: moves `count` cards one at a time from the Top of `from` onto the Top of
-/// `to`. An empty `from` emits `DrawFromEmptyZone` and stops (ADR-0014).
+/// `to`, setting the Drawn State `set` on each as it arrives, before the next one moves (ADR-0099).
+/// An empty `from` emits `DrawFromEmptyZone` and stops (ADR-0014).
 pub(super) fn draw(
     execution: &mut Execution,
     player: PlayerId,
     from: &ZoneId,
     to: &ZoneId,
     count: u32,
+    set: Option<&DrawnState>,
 ) -> Result<(), ApplyError> {
     for _ in 0..count {
-        if !move_top_card(execution, player, from, to)? {
+        let Some(card) = move_top_card(execution, player, from, to)? else {
             execution.apply(Event::DrawFromEmptyZone {
                 player,
                 zone: from.clone(),
             })?;
             break;
+        };
+        if let Some(set) = set {
+            if changes(execution, card, set.state(), set.value()) {
+                execution.apply(Event::CardStateChanged {
+                    card,
+                    state: set.state().clone(),
+                    value: set.value().clone(),
+                })?;
+            }
         }
     }
     Ok(())
 }
 
-/// Moves the Top card of `from` onto the Top of `to`. Returns false, changing nothing, if `from`
-/// is empty.
+/// Whether setting `state` to `value` on `card` changes it: the card has the state, with another
+/// value.
+fn changes(
+    execution: &Execution,
+    card: CardInstanceId,
+    state: &StateName,
+    value: &FieldValue,
+) -> bool {
+    execution
+        .state
+        .card(card)
+        .and_then(|instance| instance.state_value(state))
+        .is_some_and(|current| current != value)
+}
+
+/// Moves the Top card of `from` onto the Top of `to` and returns it. Returns `None`, changing
+/// nothing, if `from` is empty.
 fn move_top_card(
     execution: &mut Execution,
     player: PlayerId,
     from: &ZoneId,
     to: &ZoneId,
-) -> Result<bool, ApplyError> {
+) -> Result<Option<CardInstanceId>, ApplyError> {
     let Some(card) = execution.cards_of(player, from)?.last().copied() else {
-        return Ok(false);
+        return Ok(None);
     };
     execution.apply(Event::CardMoved {
         card,
@@ -409,7 +435,7 @@ fn move_top_card(
         from: from.clone(),
         to: to.clone(),
     })?;
-    Ok(true)
+    Ok(Some(card))
 }
 
 /// Sets `state` to `value` on the cards of a zone, bottom first, that have the state and do not
@@ -426,11 +452,7 @@ fn set_state_in_zone(
         .cards_of(player, zone)?
         .into_iter()
         .filter(|&card| {
-            execution
-                .state
-                .card(card)
-                .and_then(|instance| instance.state_value(state))
-                .is_some_and(|current| current != value)
+            changes(execution, card, state, value)
                 && !unless_prohibited
                     .is_some_and(|prohibition| execution.state.is_prohibited(card, prohibition))
         })

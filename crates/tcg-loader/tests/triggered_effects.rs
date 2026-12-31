@@ -800,6 +800,7 @@ cards:
         from,
         to,
         count,
+        set: None,
     }] = effect.body()
     else {
         panic!("the card draws");

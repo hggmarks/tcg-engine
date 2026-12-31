@@ -690,6 +690,7 @@ fn draw_for_controller(count: i64) -> EffectDraft {
         from: "deck".to_string(),
         to: "hand".to_string(),
         count: ExpressionDraft::Literal(FieldValue::Int(count)),
+        set: None,
     }
 }
 
@@ -739,6 +740,7 @@ fn draw_effect_for_the_controller_validates_in_a_card_effect() {
         from,
         to,
         count,
+        set: None,
     }] = effect.body()
     else {
         panic!("expected one draw effect");
@@ -761,6 +763,7 @@ fn draw_effect_in_a_card_effect_checks_its_zones_count_and_player() {
         from: from.to_string(),
         to: "hand".to_string(),
         count: ExpressionDraft::Literal(FieldValue::Int(count)),
+        set: None,
     };
 
     assert_eq!(
@@ -779,6 +782,7 @@ fn draw_effect_in_a_card_effect_checks_its_zones_count_and_player() {
             from: "deck".to_string(),
             to: "nowhere".to_string(),
             count: ExpressionDraft::Literal(FieldValue::Int(1)),
+            set: None,
         }),
         invalid_card_effect(
             draw_path().key("to"),

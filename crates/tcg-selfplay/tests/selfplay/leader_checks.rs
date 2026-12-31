@@ -256,6 +256,24 @@ pub(crate) struct LeaderUse {
     /// Actions whose transition is another without `lost_when_moved`: a queued effect was lost with
     /// its card.
     pub(crate) effects_lost: usize,
+    /// Ticket [81] (ADR-0100): `use_don_minus` Actions, the uses of a DON!! -X.
+    pub(crate) don_minus_uses: usize,
+    /// `CardMoved` Events from the cost area to the DON!! deck: a DON!! card paid from there.
+    pub(crate) don_cards_returned_from_the_cost_area: usize,
+    /// `CardMoved` Events from `given_don` to the DON!! deck: a DON!! card paid from a host.
+    pub(crate) don_cards_returned_from_a_host: usize,
+    /// DON!! -2 costs paid: two cards returned before the effect.
+    pub(crate) don_minus_two_paid: usize,
+    /// Attacks of a `gust_sparrow` whose [DON!! x1] [When Attacking] drew a card.
+    pub(crate) don_condition_triggered_effects: usize,
+    /// `Activate` Actions of an `anvil_smith`, whose ability is [DON!! x1].
+    pub(crate) don_condition_activations: usize,
+    /// Resolved attacks by or on a `tidal_ram` whose [DON!! x2] power held.
+    pub(crate) don_condition_powered_battles: usize,
+    /// DON!! cards placed rested: moved from the DON!! deck to the cost area and rested at once.
+    pub(crate) don_cards_placed_rested: usize,
+    /// DON!! cards an effect gave: `CardMoved` Events from the cost area to `given_don` in an Answer.
+    pub(crate) rested_don_cards_given: usize,
 }
 
 impl std::ops::AddAssign for LeaderUse {
@@ -363,6 +381,15 @@ impl std::ops::AddAssign for LeaderUse {
         self.once_per_turn_used_in_the_opponents_turn +=
             other.once_per_turn_used_in_the_opponents_turn;
         self.effects_lost += other.effects_lost;
+        self.don_minus_uses += other.don_minus_uses;
+        self.don_cards_returned_from_the_cost_area += other.don_cards_returned_from_the_cost_area;
+        self.don_cards_returned_from_a_host += other.don_cards_returned_from_a_host;
+        self.don_minus_two_paid += other.don_minus_two_paid;
+        self.don_condition_triggered_effects += other.don_condition_triggered_effects;
+        self.don_condition_activations += other.don_condition_activations;
+        self.don_condition_powered_battles += other.don_condition_powered_battles;
+        self.don_cards_placed_rested += other.don_cards_placed_rested;
+        self.rested_don_cards_given += other.rested_don_cards_given;
     }
 }
 
@@ -807,6 +834,19 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
             .and_then(|definition| definition.field(&FieldName::new(name)))
             == Some(&FieldValue::Bool(true))
     };
+    // The X of the DON!! -X printed on a card, 0 for none.
+    let printed_don_minus = |card: &CardInstanceId| {
+        let field = ruleset
+            .catalog()
+            .card(&definitions[card])
+            .and_then(|definition| definition.field(&FieldName::new("don_minus")));
+        match field {
+            Some(FieldValue::Int(x)) => *x,
+            _ => 0,
+        }
+    };
+    // How many DON!! cards the DON!! -X being paid has returned.
+    let mut returning: Option<i64> = None;
     // [Unblockable] is no field but an effect on the card (ADR-0085): the one card that has it.
     let is_unblockable = |card: &CardInstanceId| definitions[card].as_str() == "mist_adder";
     // Whether the current Battle is that of an [Unblockable] attacker.
@@ -858,6 +898,17 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     && moves(trace.events(), "character_area", "trash").any(|card| card == *chosen),
             );
         }
+        if let Action::Activate { card, .. } = action {
+            used.don_condition_activations +=
+                usize::from(definitions[card].as_str() == "anvil_smith");
+        }
+        if matches!(action, Action::Answer { .. }) {
+            used.rested_don_cards_given += moves(trace.events(), "cost_area", "given_don").count();
+        }
+        used.don_cards_returned_from_the_cost_area +=
+            moves(trace.events(), "cost_area", "don_deck").count();
+        used.don_cards_returned_from_a_host +=
+            moves(trace.events(), "given_don", "don_deck").count();
         if let Action::Activate { card, .. } = action {
             used.untaps_prevented += usize::from(
                 definitions[card].as_str() == "rune_scribe"
@@ -946,7 +997,21 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 };
                 used.own_turn_attacks += usize::from(attacker_leader && bonus_of_turn > 0);
                 used.stage_modifier_attacks += usize::from(!attacker_leader && bonus_of_turn > 0);
-                let attacker_power = attacker_power + bonus_of_turn + modifiers(attacker, &lasting);
+                // [DON!! x2] +2000 (ADR-0100), in either Player's Turn.
+                let don_bonus = |card: &CardInstanceId| {
+                    let given = given_power.get(card).copied().unwrap_or(0);
+                    if definitions[card].as_str() == "tidal_ram" && given >= 2 * POWER_PER_DON {
+                        2 * POWER_PER_DON
+                    } else {
+                        0
+                    }
+                };
+                used.don_condition_powered_battles +=
+                    usize::from(don_bonus(attacker) > 0 || don_bonus(target) > 0);
+                let attacker_power = attacker_power
+                    + bonus_of_turn
+                    + don_bonus(attacker)
+                    + modifiers(attacker, &lasting);
                 let total_power = attacker_power + given_power.get(attacker).copied().unwrap_or(0);
                 // [Opponent's Turn] (ADR-0098): the target is not the Active Player's.
                 let bonus_of_opponents_turn = if definitions[target].as_str() == "bulwark_tortoise"
@@ -955,8 +1020,10 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 } else {
                     0
                 };
-                let defending_power =
-                    target_power + bonus_of_opponents_turn + modifiers(target, &lasting);
+                let defending_power = target_power
+                    + bonus_of_opponents_turn
+                    + don_bonus(target)
+                    + modifiers(target, &lasting);
                 used.opponents_turn_decided_attacks += usize::from(
                     bonus_of_opponents_turn > 0
                         && total_power >= defending_power - bonus_of_opponents_turn
@@ -1168,6 +1235,10 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     if facts(attacker).0 {
                         used.when_attacking_fired_by_leader += usize::from(fired);
                     } else {
+                        used.don_condition_triggered_effects += usize::from(
+                            definitions[attacker].as_str() == "gust_sparrow"
+                                && moves(trace.events(), "deck", "hand").next().is_some(),
+                        );
                         used.when_attacking_fired_by_character += usize::from(fired);
                         used.rush_attacks_on_the_turn_of_play += usize::from(
                             definitions[attacker].as_str() == "spark_hound"
@@ -1177,6 +1248,10 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                             has(attacker, "rush_character") && recently_played.contains(attacker),
                         );
                     }
+                }
+                "use_don_minus" => {
+                    used.don_minus_uses += 1;
+                    returning = Some(0);
                 }
                 "give_don" => {
                     let [_, tcg_engine::declarative::Argument::Card(host)] = arguments else {
@@ -1312,6 +1387,9 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     }
                 }
                 Event::CardMoved { card, from, to, .. } => {
+                    if to.as_str() == "don_deck" {
+                        returning = returning.map(|returned| returned + 1);
+                    }
                     match (from.as_str(), to.as_str()) {
                         ("life_area", "damage_area") => {
                             damages += 1;
@@ -1408,6 +1486,16 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 } if state.as_str() == "tapped" => {
                     used.opponents_turn_end_effects +=
                         usize::from(*value && turn_end == Some("opponents_turn_end"));
+                    used.don_cards_placed_rested += usize::from(
+                        *value
+                            && matches!(
+                                at.checked_sub(1).map(|before| &trace.events()[before]),
+                                Some(Event::CardMoved { card: moved, from, to, .. })
+                                    if moved == card
+                                        && from.as_str() == "don_deck"
+                                        && to.as_str() == "cost_area"
+                            ),
+                    );
                     used.own_turn_end_effects += usize::from(
                         !*value
                             && turn_end == Some("own_turn_end")
@@ -1428,6 +1516,19 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                     given_power.insert(*card, *value);
                 }
                 Event::CardStateChanged { card, .. } if sets_ability_used(event).is_some() => {
+                    // A DON!! -X is paid in full before its effect, which begins here.
+                    let printed = printed_don_minus(card);
+                    if let Some(returned) = returning.filter(|_| printed > 0) {
+                        if returned != printed {
+                            failures.push(format!(
+                                "seed {:?}, step {step}: {card:?} has DON!! -{printed} and its \
+                                 effect begins after {returned} returns",
+                                game.record.seed()
+                            ));
+                        }
+                        used.don_minus_two_paid += usize::from(returned == 2);
+                        returning = None;
+                    }
                     used.battle_end_effects +=
                         usize::from(definitions[card].as_str() == "spark_tender");
                     used.on_opponents_attack_effects +=
@@ -1982,13 +2083,13 @@ fn battle_rest_failure(state: &GameState) -> Option<String> {
     None
 }
 
-/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure`, `set_aside_failure` and
-/// `event_card_zone_failure` over the GameStates of one Game, in one walk: the Empty GameState with
+/// `area_limit_failure`, `lasting_effect_failure`, `battle_rest_failure`, `set_aside_failure`,
+/// `event_card_zone_failure` and `don_cards_are_conserved` over the GameStates of one Game, in one walk: the Empty GameState with
 /// the Events applied one by one. The area limits are judged after each `CardMoved` into a limited
 /// area, the only way a count grows, and at the end; the Event card zones after each `CardMoved` into
 /// another zone than theirs, the only way one gets there, and at the end; the Lasting Effects and the
-/// Battle and the set-aside zones after the creation and after every Action. Each Invariant gives its
-/// first failure.
+/// Battle, the set-aside zones and the DON!! cards after the creation and after every Action. Each
+/// Invariant gives its first failure.
 fn state_walk_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec<String> {
     let mut state = game.creation.empty.clone();
     let mut area = None;
@@ -1996,6 +2097,7 @@ fn state_walk_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec
     let mut battle = None;
     let mut set_aside = None;
     let mut event_cards = None;
+    let mut don = None;
     let traces = std::iter::once(game.creation.opening.trace.events())
         .chain(game.traces.iter().map(|trace| trace.events()));
     for events in traces {
@@ -2017,12 +2119,14 @@ fn state_walk_failures(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> Vec
         lasting = lasting.or_else(|| lasting_effect_failure(&state));
         battle = battle.or_else(|| battle_rest_failure(&state));
         set_aside = set_aside.or_else(|| set_aside_failure(&state));
+        don = don.or_else(|| don_cards_are_conserved(&state).err());
     }
     area.or_else(|| area_limit_failure(&state))
         .into_iter()
         .chain(lasting)
         .chain(battle)
         .chain(set_aside)
+        .chain(don)
         .chain(event_cards.or_else(|| event_card_zone_failure(ruleset, &state)))
         .collect()
 }
@@ -2156,6 +2260,100 @@ fn given_don_failure(
         }
     }
     None
+}
+
+/// The DON!! cards of each Player (ADR-0100).
+const DON_CARDS: i64 = 10;
+
+/// The Invariant of the conservation of DON!! cards (ADR-0100): each Player has exactly 10 over the
+/// DON!! deck, the cost area, the `given_don_count` of their Leader and the `given_don_count` of
+/// their Characters in the Character area, and every card of their DON!! deck is active.
+fn don_cards_are_conserved(state: &GameState) -> Result<(), String> {
+    let count = tcg_engine::ruleset_definition::StateName::new("given_don_count");
+    let tapped = tcg_engine::ruleset_definition::StateName::new("tapped");
+    for &player in state.player_order().players() {
+        let zone = |id: &str| {
+            state
+                .zone(player, &tcg_engine::ruleset_definition::ZoneId::new(id))
+                .ok_or_else(|| format!("Player {}: no zone `{id}`", player.0))
+        };
+        let (deck, cost_area) = (zone("don_deck")?, zone("cost_area")?);
+        for &card in deck {
+            let rested = state.card(card).and_then(|card| card.state_value(&tapped));
+            if rested != Some(&FieldValue::Bool(false)) {
+                return Err(format!(
+                    "Player {}: {card:?} of the DON!! deck has `tapped` {rested:?}",
+                    player.0
+                ));
+            }
+        }
+        let mut held = i64::try_from(deck.len() + cost_area.len())
+            .map_err(|error| format!("Player {}: {error}", player.0))?;
+        for &host in zone("leader_area")?.iter().chain(zone("character_area")?) {
+            match state.card(host).and_then(|card| card.state_value(&count)) {
+                Some(FieldValue::Int(given)) => held += given,
+                other => {
+                    return Err(format!(
+                        "Player {}: the host {host:?} has the `given_don_count` {other:?}",
+                        player.0
+                    ));
+                }
+            }
+        }
+        if held != DON_CARDS {
+            return Err(format!(
+                "Player {}: {held} DON!! cards over the four places, not {DON_CARDS}",
+                player.0
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn don_cards_are_conserved_fails_on_a_lost_or_a_rested_don_card() {
+    let ruleset = leader();
+    let creation = ruleset
+        .create_game(&leader_decks(&ruleset), Seed(1))
+        .expect("the decks create a game");
+    let opening = keep_opening_hands(&ruleset, &creation.opening).0;
+    assert_eq!(don_cards_are_conserved(&opening), Ok(()));
+    let player = PlayerId(0);
+    let zone = |id: &str| tcg_engine::ruleset_definition::ZoneId::new(id);
+    let top = *opening
+        .zone(player, &zone("don_deck"))
+        .and_then(<[CardInstanceId]>::last)
+        .expect("the DON!! deck holds a card");
+    let leader_card = opening
+        .zone(player, &zone("leader_area"))
+        .expect("the Leader area exists")[0];
+    let after = |event: Event| {
+        let mut state = opening.clone();
+        state.apply(&event).expect("the arranged Event is accepted");
+        don_cards_are_conserved(&state)
+    };
+    // A card that left the four places: given, with no host counting it.
+    let lost = after(Event::CardMoved {
+        card: top,
+        player,
+        from: zone("don_deck"),
+        to: zone("given_don"),
+    });
+    assert!(lost.is_err_and(|failure| failure.contains("9 DON!! cards")));
+    // A host that counts a card there is not.
+    let counted = after(Event::CardStateChanged {
+        card: leader_card,
+        state: tcg_engine::ruleset_definition::StateName::new("given_don_count"),
+        value: FieldValue::Int(1),
+    });
+    assert!(counted.is_err_and(|failure| failure.contains("11 DON!! cards")));
+    // A rested card of the DON!! deck, which would be placed rested.
+    let rested = after(Event::CardStateChanged {
+        card: top,
+        state: tcg_engine::ruleset_definition::StateName::new("tapped"),
+        value: FieldValue::Bool(true),
+    });
+    assert!(rested.is_err_and(|failure| failure.contains("of the DON!! deck")));
 }
 
 /// The Invariant of the Battle (ADR-0074, ADR-0083): a Game that has ended has no Battle going on,

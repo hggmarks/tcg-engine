@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 
 use super::draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    EffectDraft, EffectsDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft,
+    DrawnStateDraft, EffectDraft, EffectsDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft,
     InstanceStateDraft, LastingChangeDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft,
     PhaseDraft, PlayerStateDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft,
     WinConditionDraft, WinConditionWhenDraft, WindowDraft,
@@ -19,13 +19,13 @@ use super::expression::{
 };
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost,
-    Decider, DeckInput, DeckInputId, DurationId, Effect, EffectPlayer, EndLasting, Expression,
-    Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer, InstanceStateSchema,
-    LastingChange, Loser, Meta, MomentId, NamedEffectId, Param, ParamAlternative, ParamName,
-    ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount, PlayerPosition, PlayerSelector,
-    PlayerStateId, PlayerStateSchema, Position, ProhibitionId, RulesetDefinition, RulesetId,
-    RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure, Visibility, WinCondition,
-    WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
+    Decider, DeckInput, DeckInputId, DrawnState, DurationId, Effect, EffectPlayer, EndLasting,
+    Expression, Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer,
+    InstanceStateSchema, LastingChange, Loser, Meta, MomentId, NamedEffectId, Param,
+    ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount,
+    PlayerPosition, PlayerSelector, PlayerStateId, PlayerStateSchema, Position, ProhibitionId,
+    RulesetDefinition, RulesetId, RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure,
+    Visibility, WinCondition, WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -1720,6 +1720,7 @@ fn validate_effect(
             from,
             to,
             count,
+            set,
         } => {
             let at = at.key("draw");
             let player = match player.as_str() {
@@ -1746,12 +1747,17 @@ fn validate_effect(
             };
             let from = validate_ordered_zone(from, refs.zones, at.clone().key("from"))?;
             let to = validate_zone_reference(to, refs.zones, at.clone().key("to"))?;
-            let count = check_draw_count(count, refs, at.key("count"))?;
+            let count = check_draw_count(count, refs, at.clone().key("count"))?;
+            let set = set
+                .as_ref()
+                .map(|set| check_drawn_state(set, refs.card_types, &at.key("set")))
+                .transpose()?;
             Ok(Effect::Draw {
                 player,
                 from,
                 to,
                 count,
+                set,
             })
         }
         EffectDraft::If {
@@ -2478,6 +2484,25 @@ fn validate_count(count: u32, at: DefinitionPath) -> Result<NonZeroU32, Definiti
         Some(count) => Ok(count),
         None => fail(at, DefinitionErrorKind::InvalidCount),
     }
+}
+
+/// The `set: { state, value }` of a `draw` effect (ADR-0099), checked as the automatic `set_state`
+/// with a zone is.
+fn check_drawn_state(
+    draft: &DrawnStateDraft,
+    card_types: &[CardType],
+    at: &DefinitionPath,
+) -> Result<DrawnState, DefinitionError> {
+    check_state_value(
+        card_types,
+        &draft.state,
+        draft.value.field_type(),
+        (at.clone().key("state"), at.clone().key("value")),
+    )?;
+    Ok(DrawnState {
+        state: StateName::new(draft.state.clone()),
+        value: draft.value.clone(),
+    })
 }
 
 /// Checks that some card type declares the instance state `state`, and that every card type that

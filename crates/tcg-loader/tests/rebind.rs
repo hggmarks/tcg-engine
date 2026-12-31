@@ -97,8 +97,8 @@ fn with_second_opener(target_param: &str) -> String {
     );
     let yaml = edit(
         &yaml,
-        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]",
-        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, lunge, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, use_don_minus, attack, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, use_don_minus, attack, lunge, pass_turn]",
     );
     edit(
         &yaml,
@@ -170,8 +170,8 @@ fn placed(placement: Placement) -> String {
     if placement.in_the_main_phase {
         yaml = edit(
             &yaml,
-            "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]",
-            "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, lunge, pass_turn]",
+            "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, use_don_minus, attack, pass_turn]",
+            "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, use_don_minus, attack, lunge, pass_turn]",
         );
     }
     if placement.opens_the_window {
@@ -206,8 +206,8 @@ fn shove_ruleset() -> String {
     );
     let yaml = edit(
         &yaml,
-        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, pass_turn]",
-        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, attack, shove, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, use_don_minus, attack, pass_turn]",
+        "actions: [play_character, replace_character, play_stage, replace_stage, use_event_card, give_don, use_don_minus, attack, shove, pass_turn]",
     );
     edit(
         &yaml,
