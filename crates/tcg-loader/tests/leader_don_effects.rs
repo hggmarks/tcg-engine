@@ -22,14 +22,17 @@ use leader_scene::{counted, declared, moved, p, set, zone, Game};
 use tcg_engine::card_catalog::{CardDefinition, CardEffect, TriggerMatcher};
 use tcg_engine::deck_list::DeckList;
 use tcg_engine::declarative::{
-    Action, Answer, BoundCard, CardInstanceId, DecisionKind, DeclarativeRuleset, Event,
-    ObservedAnswer, ObservedEvent, Rejection, StackItem, StackSource, TakenArgument, Viewer,
+    Action, ActiveChange, Answer, BoundCard, CardInstanceId, DecisionKind, DeclarativeRuleset,
+    Event, LastingEffect, ObservedAnswer, ObservedEvent, Rejection, StackItem, StackSource,
+    TakenArgument, Viewer,
 };
 use tcg_engine::random::Seed;
 use tcg_engine::ruleset::{Observations, Ruleset};
 use tcg_engine::ruleset_definition::{
-    ActionId, CardValue, Expression, FieldName, FieldValue, ParamName, PlayerStateId, StateName,
+    ActionId, CardValue, DurationId, Expression, FieldName, FieldValue, ParamName, PlayerStateId,
+    StateName,
 };
+use tcg_engine::turn::TurnNumber;
 use tcg_loader::{load_card_catalog, load_deck_list, load_ruleset_definition};
 
 const RULESET: &str = include_str!("../../../rulesets/leader-ruleset/leader-ruleset.yaml");
@@ -574,6 +577,55 @@ fn don_minus_two_returns_two_cards_the_player_names_one_by_one() {
     assert_eq!(game.act(answer(0, imp)), expected);
     assert_eq!(game.zone(0, "given_don"), []);
     assert_eq!(game.zone(0, "cost_area"), [don]);
+}
+
+#[test]
+fn a_don_minus_effect_resolves_after_its_cost() {
+    let (ruleset, decks) = fixture();
+    // `storm_caller`: DON!! -1 [Once Per Turn] a Character of an opponent has -2000 power during
+    // this Turn.
+    let mut game = new_game(&ruleset, &decks);
+    let caller = game.character("storm_caller", 0);
+    let mole = game.character("tinker_mole", 0);
+    let scout = game.character("lapsing_scout", 1);
+    let imp = game.character("pebble_imp", 1);
+    let don = game.zone(0, "cost_area")[0];
+    let powers = |game: &Game| [scout, imp, mole].map(|card| game.power_of(0, card));
+    assert_eq!(powers(&game), [3000, 1000, 1000]);
+
+    assert_asks(&game.act(use_don_minus(0, caller)), &[]);
+    // The cost, then the effect up to its own Card Choice.
+    assert_asks(
+        &game.act(answer(0, don)),
+        &[
+            answered(0, don),
+            moved(don, 0, "cost_area", "don_deck"),
+            set(caller, "ability_used", true),
+        ],
+    );
+    assert_eq!(game.legal(), answers(&[scout, imp]));
+    assert_eq!(
+        game.act(answer(0, scout)),
+        [
+            answered(0, scout),
+            Event::LastingEffectBegan {
+                effect: LastingEffect {
+                    card: scout,
+                    controller: p(0),
+                    duration: DurationId::new("turn"),
+                    change: ActiveChange::Modify {
+                        field: FieldName::new("power"),
+                        amount: -2000,
+                    },
+                    turn: TurnNumber::new(1).expect("a Turn Number is at least 1"),
+                },
+            },
+        ]
+    );
+    assert_eq!(powers(&game), [1000, 1000, 1000]);
+
+    game.act(pass_turn(0));
+    assert_eq!(powers(&game), [3000, 1000, 1000]);
 }
 
 #[test]
