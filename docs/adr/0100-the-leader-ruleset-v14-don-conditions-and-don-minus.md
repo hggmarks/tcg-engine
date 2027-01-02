@@ -1,8 +1,10 @@
 # The Leader Ruleset v14: DON!! conditions and DON!! -X
 
+Amended by ADR-0102: the Leader Ruleset is v15, with types, attributes and colours, and its figures are re-measured (marked where the clauses stand).
+
 Amends ADR-0073 (a given DON!! card also returns to the DON!! deck), ADR-0076 (a [Once Per Turn] DON!! -X ability is refused a second time by an action's `where`), ADR-0090 (a declared action lets a Player run a Named Card Effect), ADR-0091 (the version), ADR-0094 (the version) and ADR-0098 (the version, the coverage table, the longest Game, the Observation Subset figures, the Seed of its Game of its own, the test time and its out-of-scope clause naming [81]). Builds on ADR-0099 (the Drawn State), ADR-0090 and ADR-0091 (the Named Card Effect and `use_effect`), ADR-0038 (the cost of an activated effect takes no Choice), ADR-0081 (the two Host states) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [81] (#200) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
-**Decision.** The Leader Ruleset is v14 (`meta.version: 14`, the catalog's `ruleset_version: 14`).
+**Decision.** The Leader Ruleset is v14 (`meta.version: 14`, the catalog's `ruleset_version: 14`). *(Amended by ADR-0102: it is v15.)*
 
 **[DON!! xX]**, a **DON!! Condition**, needs no new construct: it is a condition on the card's `given_don_count`, in the `while` of a continuous effect, the `if` of a triggered effect and the `if` of an activated one. A triggered effect reads it as it resolves, when it would activate. It holds in either Player's Turn, for as long as the cards stay given, though the power they add counts on the owner's Turn alone.
 
@@ -31,7 +33,7 @@ The cost is not the `cost` of an `activated` effect: that takes no Choice (ADR-0
 
 **The decks** stay at 50. Deck A takes two each of `tidal_ram`, `storm_caller` and `quartermaster` in place of the single `raider_wolf` and one each of `quartz_golem`, `spark_hound`, `harbor_crane`, `shield_hymn` and `gale_piper`. Deck B takes two each of `gust_sparrow`, `anvil_smith` and `vault_warden` in place of the single `ash_viper` and one each of `pebble_imp`, `quartz_golem`, `spark_hound`, `harbor_crane` and `pyre_keeper`. The scripted scenes and the Golden Game of the earlier rules still play the v12 decks kept as fixtures (ADR-0098); the net plays the shipped decks, and `leader_don_effects` a test deck with the six cards.
 
-**The net over v14.** The check `don_cards_are_conserved` holds in every state that each Player's 10 DON!! cards are in the DON!! deck, the cost area and the given DON!! cards alone, and that a card in the DON!! deck is active. A failure also names a DON!! -X whose effect begins after another number of returned cards than the card's `don_minus`, and the recomputed power of a comparison adds the 2000 of `tidal_ram`. `LeaderUse` gains nine counts, each at least 1. Over the 1,000 pinned Seeds (the Uniform Random Policy, the decks as shipped; asserted whole):
+**The net over v14.** The check `don_cards_are_conserved` holds in every state that each Player's 10 DON!! cards are in the DON!! deck, the cost area and the given DON!! cards alone, and that a card in the DON!! deck is active. A failure also names a DON!! -X whose effect begins after another number of returned cards than the card's `don_minus`, and the recomputed power of a comparison adds the 2000 of `tidal_ram`. `LeaderUse` gains nine counts, each at least 1. *(Amended by ADR-0102: over v15 every count is re-measured and seven are added; the table is ADR-0102's.)* Over the 1,000 pinned Seeds (the Uniform Random Policy, the decks as shipped; asserted whole):
 
 | Count | Over Seeds 0..1000 |
 |---|---|
@@ -140,16 +142,16 @@ The cost is not the `cost` of an `activated` effect: that takes no Choice (ADR-0
 | `don_cards_placed_rested` | 58 |
 | `rested_don_cards_given` | 200 |
 
-No Game is drawn; the longest has 429 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`). The test with a main deck of 25 ends 60 of 100 Games by `deck_out`. The Game of its own that ends a Turn with turn effects of both Players is now Seed 139. Over the Observation Subset (Seeds `0..100`) the 1,800 Life cards dealt unseen stay, `life_cards_asked_about_unseen` is 715, `life_cards_moved_to_a_hand_unseen` 672, `life_cards_moved_into_sight` 715, `triggers_revealed` 43, `life_cards_banished_into_sight` 58, `lasting_effects_seen_beginning` 5,224 and `lasting_effects_seen_ending` 4,944.
+No Game is drawn; the longest has 429 Actions (the Step Cap is 1,000 and `longest * 2 < MAX_STEPS`). The test with a main deck of 25 ends 60 of 100 Games by `deck_out`. The Game of its own that ends a Turn with turn effects of both Players is now Seed 139. *(Amended by ADR-0102: over v15 the longest Game has 401 Actions and the Seed is 24.)* Over the Observation Subset (Seeds `0..100`) the 1,800 Life cards dealt unseen stay, `life_cards_asked_about_unseen` is 715, `life_cards_moved_to_a_hand_unseen` 672, `life_cards_moved_into_sight` 715, `triggers_revealed` 43, `life_cards_banished_into_sight` 58, `lasting_effects_seen_beginning` 5,224 and `lasting_effects_seen_ending` 4,944. *(Amended by ADR-0102: the Observation Subset figures are re-measured over v15, there.)*
 
 The Leader Self-Play Pin, the Golden Record and the Golden Observed Steps are re-taken: the version changed, and the catalog has a new field. The Golden Snapshot and the two observed snapshots are byte-identical: the Golden Game plays the v12 decks and uses none of the new rules.
 
-**The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v14 `selfplay` binary measured 79.9 s of wall time at a reference of 14.6 s, **58.5 s normalised** (v13 had measured 57.1 s). The CI job `selfplay-time-budget` judges the pull request.
+**The test time.** The Test-Time Budget of ADR-0080 (185 s of the normalised time) is unchanged. On the development machine (12 threads), `selfplay-time-budget.sh` over the v14 `selfplay` binary measured 79.9 s of wall time at a reference of 14.6 s, **58.5 s normalised** (v13 had measured 57.1 s). The CI job `selfplay-time-budget` judges the pull request. *(Amended by ADR-0102: the time is measured again over v15, there.)*
 
 **Conflicts, amended in place.** ADR-0023 (by ADR-0099), ADR-0073, ADR-0076, ADR-0090, ADR-0091, ADR-0094 and ADR-0098 carry an `Amended by` line under their titles and a marker where each statement stands. `rulesets/leader-ruleset/` (the `.yaml`, the catalog, the decks, `leader-ruleset.md` and `conformance.md`), `rulesets/formats.md` and `CONTEXT.md` state v14.
 
 **Amended phrases.** none
 
-**Out of scope, by design.** The types of cards ([82]); "up to X" and refusing an optional cost ([83]); the order of simultaneous effects ([84]); a changed `cost` of a card ([85]); a cost that is replaced or lost ([87]); a DON!! -X of a triggered effect or of an Event card; a Choice in the `do` of an activated effect; any change to a frozen ruleset; the check page.
+**Out of scope, by design.** The types of cards ([82]) *(Amended by ADR-0102: done in v15)*; "up to X" and refusing an optional cost ([83]); the order of simultaneous effects ([84]); a changed `cost` of a card ([85]); a cost that is replaced or lost ([87]); a DON!! -X of a triggered effect or of an Event card; a Choice in the `do` of an activated effect; any change to a frozen ruleset; the check page.
 
 **Status**: accepted

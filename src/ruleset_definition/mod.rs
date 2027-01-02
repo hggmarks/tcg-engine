@@ -7,11 +7,17 @@
 //! validates against the resulting [`RulesetDefinition`].
 //!
 //! Validation reports the first error only, in a fixed order: `meta.id`, then `parameters.players`,
-//! then `parameters.starting_player`, then zones, card types, Player-State Schemas (ADR-0041) and inputs, each list in declaration
+//! then `parameters.starting_player`, then zones, Enums (ADR-0101), card types, Player-State Schemas (ADR-0041) and inputs, each list in declaration
 //! order. Within an element its id is checked against the identifier grammar and then for
-//! duplicates against earlier elements, before its content, in key order. An input's content is
+//! duplicates against earlier elements, before its content, in key order. An Enum's content is its
+//! values: not empty, then each against the grammar and then the earlier values. A Card Type's field
+//! is checked after its name for a supported type, then that it names an Enum (`of`) exactly when it
+//! is an `enum_set`, then that the Enum is declared. An input's content is
 //! its card types (non-empty, known, without repeats), then `size`, then `max_copies`, then its
-//! zone. Setup steps follow, in declaration order, then the actions (each: id grammar, duplicate,
+//! zone. Once every input is valid, the `shares` of each follows, in declaration order, so that
+//! `with` may name a later input: `with` is declared, is not the input itself and has size 1, then
+//! `field` is an Enum Set of one Enum on every card type of this input and then of `with`'s. Setup
+//! steps follow, in declaration order, then the actions (each: id grammar, duplicate,
 //! then its params, its cost and its effects, in that order, ADR-0015, and then where its `end_turn`
 //! may be, ADR-0027), then the Response Windows (the player count, then per window its id, its
 //! `opened_by` and its `actions`, then the checks of the pushed actions, ADR-0037), then the turn: per phase,

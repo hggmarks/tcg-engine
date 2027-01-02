@@ -1,5 +1,7 @@
 # The Leader Ruleset v13: timings and conditions
 
+Amended by ADR-0102: types, out of scope here, are done in v15 (marked where the clause stands).
+
 Amended by ADR-0100: the Leader Ruleset is v14, with DON!! conditions and DON!! -X, and its figures are re-measured (marked where the clauses stand).
 
 Amends ADR-0074 (an attack may end before the defender's Pass, in the Attack or the Block Step), ADR-0075 (On K.O. resolves at the end of its battle, before the Battle is cleared), ADR-0076 (the End Phase clears `ability_used` for both Players), ADR-0083 (its out-of-scope clause naming [On Block]), ADR-0087 (what comes first in the End and the Refresh Phase, when the `battle` effects end, where deck A lists two cards and its out-of-scope clause naming [80]), ADR-0089 (the steps of a fizzled attack and its out-of-scope clause naming [80]), ADR-0091 (the version, when an effect woken during the damage resolves, one count of the net and its out-of-scope clause naming [80]) and ADR-0094 (the version, the coverage table, the longest Game, the Observation Subset figures, the rare End Phase count and its out-of-scope clause naming [80]). Builds on ADR-0096 (Moments), ADR-0097 (the two matchers, lost triggers and `fizzles_after`), ADR-0076 (once per Turn is the ruleset's) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [80] (#199) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
@@ -155,6 +157,6 @@ The Leader Self-Play Pin, the Golden Snapshot, the two observed snapshots, the G
 - ADR-0089: "runs the four steps that end a resolved attack"
 - ADR-0091: "waits until the whole attack has finished"
 
-**Out of scope, by design.** The Player's order of simultaneous effects ([84]); DON!! conditions ([81]) *(Amended by ADR-0100: done in v14)*; types ([82]); "up to", optional costs and discarding ([83]); effects at the start of the Game; any change to a frozen ruleset; the check page.
+**Out of scope, by design.** The Player's order of simultaneous effects ([84]); DON!! conditions ([81]) *(Amended by ADR-0100: done in v14)*; types ([82]) *(Amended by ADR-0102: done in v15)*; "up to", optional costs and discarding ([83]); effects at the start of the Game; any change to a frozen ruleset; the check page.
 
 **Status**: accepted
