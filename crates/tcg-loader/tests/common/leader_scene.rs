@@ -8,10 +8,10 @@ mod opening;
 
 use opening::keep_opening_hands;
 use tcg_engine::declarative::{
-    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState,
+    Action, Argument, CardInstanceId, DeclarativeRuleset, Event, GameCreation, GameState, Viewer,
 };
 use tcg_engine::player::PlayerId;
-use tcg_engine::ruleset::{LegalActions, Ruleset};
+use tcg_engine::ruleset::{LegalActions, Observations, Ruleset};
 use tcg_engine::ruleset_definition::{ActionId, FieldValue, PlayerStateId, StateName, ZoneId};
 
 pub fn p(seat: u32) -> PlayerId {
@@ -155,12 +155,26 @@ impl<'a> Game<'a> {
         given
     }
 
-    /// Takes `action`, which must be accepted, and returns its Events.
+    /// Takes `action`, which must be accepted, and returns its Events. The Observer of each Player
+    /// follows the transition, and an `ObservationError` of either fails the test (#225).
     pub fn act(&mut self, action: Action) -> Vec<Event> {
         let transition = self
             .ruleset
             .transition(&self.state, &action)
             .unwrap_or_else(|rejection| panic!("{action:?} is rejected: {rejection:?}"));
+        for seat in 0..2 {
+            let viewer = Viewer::Player(p(seat));
+            let followed = self
+                .ruleset
+                .observer(viewer, &self.empty, &self.events)
+                .and_then(|mut observer| {
+                    self.ruleset
+                        .follow_transition(&mut observer, &self.state, &action, &transition)
+                });
+            if let Err(error) = followed {
+                panic!("seat {seat}'s Observer does not follow {action:?}: {error:?}");
+            }
+        }
         let events = transition.trace.events().to_vec();
         self.events.extend(events.iter().cloned());
         self.state = transition.state;

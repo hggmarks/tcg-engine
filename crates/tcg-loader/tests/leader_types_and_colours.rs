@@ -447,6 +447,52 @@ fn an_effect_that_names_part_of_a_type_reaches_every_type_that_holds_it() {
     });
 }
 
+// The `where` of a scope reads the carrying card's Player, not the reached card's: the carrier is the
+// opponent's of the Turn player, whose Characters are the ones reached.
+#[test]
+fn a_where_that_reads_a_player_reads_the_carrying_cards_player() {
+    let watch = "
+  - id: night_watch
+    type: character
+    fields: { name: \"Night Watch\", cost: 2, power: 5000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0, colours: [red], types: [wildkin], attributes: [slash] }
+    effects:
+      - { while: true, scope: { zone: character_area, card_type: character, owner: opponent, where: { eq: [ { own_turn: {} }, false ] } }, modify: { field: power, amount: 1000 } }
+";
+    let text = RULESET.replacen("size: 50, max_copies: 4", "size: 50, max_copies: 50", 1);
+    let ruleset = ruleset_of(&text, &format!("{CATALOG}{}{watch}", test_cards()));
+    let counts: Vec<(&str, u32)> = DECK_COUNTS
+        .iter()
+        .map(|(id, count)| {
+            let id = if *id == "ferry_captain" {
+                "night_watch"
+            } else {
+                id
+            };
+            (id, *count)
+        })
+        .collect();
+    let decks: Vec<DeckList> = (0..2)
+        .map(|_| deck_of(&ruleset, "oracle_brisel", &counts).expect("the test deck is legal"))
+        .collect();
+    liveness::assert_live(&ruleset, &decks);
+
+    let creation = ruleset
+        .create_game(&decks, Seed(1))
+        .expect("the decks create a game");
+    let mut game = Game::arranged(&ruleset, creation);
+    let mine = game.bring("red_river", 0, "character_area");
+    let theirs = game.bring("red_river", 1, "character_area");
+    assert_eq!(powers(&game, &[mine, theirs]), [5000, 5000]);
+
+    // Seat 0's Turn is not the Turn of the carrier's Player, seat 1, though it is that of the Player
+    // of the card reached.
+    game.bring("night_watch", 1, "character_area");
+    assert_eq!(powers(&game, &[mine, theirs]), [6000, 5000]);
+
+    game.act(declared(0, "pass_turn", &[]));
+    assert_eq!(powers(&game, &[mine, theirs]), [5000, 5000]);
+}
+
 // ---- the decks
 
 /// The kind of the refusal of a Deck List.
