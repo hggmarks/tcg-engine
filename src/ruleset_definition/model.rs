@@ -21,6 +21,14 @@ id_type!(
     CardTypeId
 );
 id_type!(
+    /// The identity of an Enum, unique among the ruleset's `enums` (ADR-0101).
+    EnumId
+);
+id_type!(
+    /// One value of an Enum, unique within it (ADR-0101).
+    EnumValue
+);
+id_type!(
     /// The name of a field, unique within its card type.
     FieldName
 );
@@ -80,6 +88,7 @@ pub struct RulesetDefinition {
     pub(super) meta: Meta,
     pub(super) parameters: Parameters,
     pub(super) zones: Vec<Zone>,
+    pub(super) enums: Vec<EnumDefinition>,
     pub(super) card_types: Vec<CardType>,
     pub(super) player_state: Vec<PlayerStateSchema>,
     pub(super) deck_inputs: Vec<DeckInput>,
@@ -117,6 +126,11 @@ impl RulesetDefinition {
 
     pub fn zone(&self, id: &ZoneId) -> Option<&Zone> {
         self.zones.iter().find(|zone| zone.id() == id)
+    }
+
+    /// The Enums in declared order; empty when the ruleset declares none (ADR-0101).
+    pub fn enums(&self) -> &[EnumDefinition] {
+        &self.enums
     }
 
     /// The card types in declared order.
@@ -354,6 +368,9 @@ impl Face {
 pub struct CardType {
     pub(super) id: CardTypeId,
     pub(super) fields: Vec<FieldSchema>,
+    pub(super) enum_sets: Vec<EnumSetSchema>,
+    /// The names of `fields` and of `enum_sets` together, in declared order.
+    pub(super) declared: Vec<FieldName>,
     pub(super) instance_state: Vec<InstanceStateSchema>,
     pub(super) allows_effects: bool,
 }
@@ -363,9 +380,20 @@ impl CardType {
         &self.id
     }
 
-    /// The fields in declared order.
+    /// The scalar fields in declared order.
     pub fn fields(&self) -> &[FieldSchema] {
         &self.fields
+    }
+
+    /// The Enum Set fields in declared order (ADR-0101).
+    pub fn enum_sets(&self) -> &[EnumSetSchema] {
+        &self.enum_sets
+    }
+
+    /// The names of the scalar and the Enum Set fields in declared order, the order a Card
+    /// Definition is asked for them.
+    pub(crate) fn declared_names(&self) -> &[FieldName] {
+        &self.declared
     }
 
     /// The instance-state entries in declared order.
@@ -375,6 +403,43 @@ impl CardType {
 
     pub fn allows_effects(&self) -> bool {
         self.allows_effects
+    }
+}
+
+/// A declared Enum: a closed list of values, never empty and never repeating (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnumDefinition {
+    pub(super) id: EnumId,
+    pub(super) values: Vec<EnumValue>,
+}
+
+impl EnumDefinition {
+    pub fn id(&self) -> &EnumId {
+        &self.id
+    }
+
+    /// The values in declared order.
+    pub fn values(&self) -> &[EnumValue] {
+        &self.values
+    }
+}
+
+/// An Enum Set field of a card type: a Card Definition gives it one or more values of one Enum. It
+/// is no scalar field: no expression takes it as a value and nothing modifies it (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnumSetSchema {
+    pub(super) name: FieldName,
+    pub(super) of: EnumId,
+}
+
+impl EnumSetSchema {
+    pub fn name(&self) -> &FieldName {
+        &self.name
+    }
+
+    /// The Enum whose values the field holds.
+    pub fn of(&self) -> &EnumId {
+        &self.of
     }
 }
 
@@ -394,8 +459,8 @@ impl FieldSchema {
     }
 }
 
-/// The supported field types. `enum` and `enum set` belong to ADR-0004's closed set but are not
-/// supported yet, so they are not represented here.
+/// The supported scalar types. `enum` belongs to ADR-0004's closed set but is not supported yet,
+/// and `enum set` is not a scalar: it is an [`EnumSetSchema`] (ADR-0101).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldType {
     Int,
@@ -481,6 +546,27 @@ pub struct DeckInput {
     pub(super) size: u32,
     pub(super) max_copies: Option<u32>,
     pub(super) zone: ZoneId,
+    pub(super) shares: Option<SharedValue>,
+}
+
+/// `shares: { field, with }` of a Deck Input: each of its cards holds a value of the Enum Set
+/// `field` that the one card of the input `with` holds (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedValue {
+    pub(super) field: FieldName,
+    pub(super) with: DeckInputId,
+}
+
+impl SharedValue {
+    /// The Enum Set that every card type of both inputs has, of one Enum.
+    pub fn field(&self) -> &FieldName {
+        &self.field
+    }
+
+    /// The input of one card whose values are shared.
+    pub fn with(&self) -> &DeckInputId {
+        &self.with
+    }
 }
 
 impl DeckInput {
@@ -504,6 +590,11 @@ impl DeckInput {
     /// The zone the cards of this input are placed in.
     pub fn zone(&self) -> &ZoneId {
         &self.zone
+    }
+
+    /// The Shared Value the cards of this input must hold, if any (ADR-0101).
+    pub fn shares(&self) -> Option<&SharedValue> {
+        self.shares.as_ref()
     }
 }
 
@@ -744,6 +835,37 @@ pub enum Expression {
         card: CardRef,
         prohibition: ProhibitionId,
     },
+    /// Holds when the Enum Set holds at least one of `values`, which are values of its Enum, never
+    /// none and never repeated (ADR-0101). Bool.
+    HasAny {
+        set: EnumSetRef,
+        values: Vec<EnumValue>,
+    },
+    /// The number of values the Enum Set holds (ADR-0101). Int.
+    ValueCount(EnumSetRef),
+    /// Holds when `text` holds `part`, which is not empty, with its case (ADR-0101). Bool.
+    ContainsText {
+        text: Box<Expression>,
+        part: String,
+    },
+}
+
+/// `{ ref: <param>.<name> }` where `name` is an Enum Set of every card type the param may take, all
+/// of one Enum (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnumSetRef {
+    pub(super) param: ParamName,
+    pub(super) field: FieldName,
+}
+
+impl EnumSetRef {
+    pub fn param(&self) -> &ParamName {
+        &self.param
+    }
+
+    pub fn field(&self) -> &FieldName {
+        &self.field
+    }
 }
 
 /// `{ count: { zone, player } }`: the number of cards in the zone of one Player, derived from the

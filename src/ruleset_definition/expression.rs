@@ -8,10 +8,10 @@
 use super::draft::{ExpressionDraft, RefDraft};
 use super::error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 use super::model::{
-    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, DurationId, Expression,
-    FieldName, FieldType, FieldValue, MomentId, NamedEffectId, ParamAlternative, ParamName,
-    PlayerRef, PlayerRefSelector, PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount,
-    ValueRef, Zone, ZoneCount, ZoneId,
+    Amount, CardRef, CardType, CardTypeId, CardValue, DeckInput, DrawCount, DurationId,
+    EnumDefinition, EnumSetRef, EnumSetSchema, EnumValue, Expression, FieldName, FieldType,
+    FieldValue, MomentId, NamedEffectId, ParamAlternative, ParamName, PlayerRef, PlayerRefSelector,
+    PlayerStateSchema, PlayerTarget, ProhibitionId, TapCount, ValueRef, Zone, ZoneCount, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -63,6 +63,8 @@ pub(super) enum Scope {
 #[derive(Debug, Clone)]
 pub(super) struct Refs<'a> {
     pub(super) zones: &'a [Zone],
+    /// The declared Enums (ADR-0101).
+    pub(super) enums: &'a [EnumDefinition],
     pub(super) card_types: &'a [CardType],
     /// The declared Durations and Prohibitions (ADR-0086).
     pub(super) durations: &'a [DurationId],
@@ -204,7 +206,7 @@ pub(super) fn validate_card_ref(
 /// What `name` is on every possible card type of `param`: a field or an instance state, and its
 /// type. The card types are checked in order: a type that declares the name as both is ambiguous,
 /// a type that lacks it is dangling, and a kind or type that differs from the first card type's is
-/// inconsistent.
+/// inconsistent. An Enum Set is not a value (ADR-0101): `resolve_set` reads it.
 fn resolve_name(
     refs: &Refs<'_>,
     param: &ScopedParam,
@@ -231,6 +233,28 @@ fn resolve_name(
                 .iter()
                 .find(|state| state.name.as_str() == name)
         });
+        let set = card_type.is_some_and(|card_type| {
+            card_type
+                .enum_sets
+                .iter()
+                .any(|set| set.name.as_str() == name)
+        });
+        if set {
+            let kind = match (state, &first) {
+                (Some(_), _) => DefinitionErrorKind::AmbiguousReference {
+                    name: name.to_string(),
+                },
+                (None, None) => DefinitionErrorKind::EnumSetNotAValue {
+                    field: name.to_string(),
+                },
+                (None, Some((first_id, _, _))) => DefinitionErrorKind::InconsistentReference {
+                    name: name.to_string(),
+                    card_type: first_id.as_str().to_string(),
+                    other: id.as_str().to_string(),
+                },
+            };
+            return fail(at.clone(), kind);
+        }
         let (value, found) = match (field, state) {
             (Some(_), Some(_)) => {
                 return fail(
@@ -278,6 +302,146 @@ fn resolve_name(
             },
         ),
     }
+}
+
+/// The set ref of a `has_any` or a `value_count`, at `at`, and its Enum (ADR-0101): an Enum Set of
+/// one Enum on every possible card type of the param. The card types are checked in order, as
+/// `resolve_name` checks them: a type that declares the name as an Enum Set and an instance state
+/// is ambiguous, a type that lacks it is dangling, a first type where it is a value is
+/// `NotAnEnumSet`, and a later type of another kind or Enum is inconsistent.
+fn resolve_set<'r>(
+    reference: &RefDraft,
+    refs: &'r Refs<'_>,
+    at: DefinitionPath,
+) -> Result<(EnumSetRef, &'r EnumDefinition), DefinitionError> {
+    let parsed = parse_ref(reference, &at)?;
+    let not_a_set = |name: &str| DefinitionErrorKind::NotAnEnumSet {
+        name: name.to_string(),
+    };
+    // A Player state is a value (ADR-0041).
+    if let (PLAYER, Some(name)) = (parsed.param, parsed.name) {
+        return fail(at, not_a_set(name));
+    }
+    let param = find_param(refs, parsed.param, &at)?;
+    let Some(name) = parsed.name else {
+        return fail(
+            at,
+            DefinitionErrorKind::CardRefNotAValue {
+                reference: reference.0.clone(),
+            },
+        );
+    };
+    if name == "face" && !param.types.is_empty() {
+        return fail(at, not_a_set(name));
+    }
+    let mut first: Option<(&CardTypeId, &EnumSetSchema)> = None;
+    for id in &param.types {
+        let card_type = refs.card_type(id);
+        let set = card_type.and_then(|card_type| {
+            card_type
+                .enum_sets
+                .iter()
+                .find(|set| set.name.as_str() == name)
+        });
+        let field = card_type.is_some_and(|card_type| {
+            card_type
+                .fields
+                .iter()
+                .any(|field| field.name.as_str() == name)
+        });
+        let state = card_type.is_some_and(|card_type| {
+            card_type
+                .instance_state
+                .iter()
+                .any(|state| state.name.as_str() == name)
+        });
+        let inconsistent = |first_id: &CardTypeId| DefinitionErrorKind::InconsistentReference {
+            name: name.to_string(),
+            card_type: first_id.as_str().to_string(),
+            other: id.as_str().to_string(),
+        };
+        match (set, field || state, first) {
+            (Some(_), true, _) => {
+                return fail(
+                    at,
+                    DefinitionErrorKind::AmbiguousReference {
+                        name: name.to_string(),
+                    },
+                )
+            }
+            (Some(set), false, None) => first = Some((id, set)),
+            (Some(set), false, Some((first_id, found))) => {
+                if found.of != set.of {
+                    return fail(at, inconsistent(first_id));
+                }
+            }
+            (None, true, None) => return fail(at, not_a_set(name)),
+            (None, true, Some((first_id, _))) => return fail(at, inconsistent(first_id)),
+            (None, false, _) => {
+                return fail(
+                    at,
+                    DefinitionErrorKind::DanglingReference {
+                        target: ReferenceTarget::FieldOrInstanceState,
+                        id: name.to_string(),
+                    },
+                )
+            }
+        }
+    }
+    // A param in scope has a card type, and a validated card type names a declared Enum.
+    let declared = first.and_then(|(_, set)| {
+        let declared = refs.enums.iter().find(|one| one.id == set.of)?;
+        Some((set.name.clone(), declared))
+    });
+    let Some((field, declared)) = declared else {
+        return fail(
+            at,
+            DefinitionErrorKind::DanglingReference {
+                target: refs.missing,
+                id: param.name.as_str().to_string(),
+            },
+        );
+    };
+    let set = EnumSetRef {
+        param: param.name.clone(),
+        field,
+    };
+    Ok((set, declared))
+}
+
+/// The list of a `has_any`, at `at`: not empty, and then each value one of `declared`'s and then
+/// not repeated (ADR-0101).
+fn check_values(
+    values: &[String],
+    declared: &EnumDefinition,
+    at: DefinitionPath,
+) -> Result<Vec<EnumValue>, DefinitionError> {
+    if values.is_empty() {
+        return fail(at, DefinitionErrorKind::EmptyValueList);
+    }
+    let mut checked: Vec<EnumValue> = Vec::with_capacity(values.len());
+    for (index, value) in values.iter().enumerate() {
+        let Some(found) = declared.values.iter().find(|one| one.as_str() == value) else {
+            return fail(
+                at.index(index),
+                DefinitionErrorKind::DanglingReference {
+                    target: ReferenceTarget::EnumValue,
+                    id: value.clone(),
+                },
+            );
+        };
+        if let Some(first) = checked.iter().position(|one| one == found) {
+            return fail(
+                at.clone().index(index),
+                DefinitionErrorKind::DuplicateId {
+                    id: value.clone(),
+                    first: at.index(first),
+                },
+            );
+        }
+        checked.push(found.clone());
+    }
+    Ok(checked)
 }
 
 /// A Setup Count `{ ref: <card type>.<field> }` (ADR-0070), at `at`: a declared card type, one of
@@ -603,6 +767,39 @@ fn check_expression(
                 FieldType::Bool,
             ))
         }
+        ExpressionDraft::HasAny { set, values } => {
+            let at = at.key("has_any");
+            let (set, declared) = resolve_set(set, refs, at.clone().index(0))?;
+            let values = check_values(values, declared, at.index(1))?;
+            Ok((Expression::HasAny { set, values }, FieldType::Bool))
+        }
+        ExpressionDraft::ValueCount { set } => {
+            let (set, _) = resolve_set(set, refs, at.key("value_count"))?;
+            Ok((Expression::ValueCount(set), FieldType::Int))
+        }
+        ExpressionDraft::ContainsText { text, part } => {
+            let at = at.key("contains_text");
+            let (text, found) = check_expression(text, refs, at.clone().index(0))?;
+            if found != FieldType::Text {
+                return fail(
+                    at.index(0),
+                    DefinitionErrorKind::ExpressionTypeMismatch {
+                        expected: FieldType::Text,
+                        found,
+                    },
+                );
+            }
+            if part.is_empty() {
+                return fail(at.index(1), DefinitionErrorKind::EmptyText);
+            }
+            Ok((
+                Expression::ContainsText {
+                    text: Box::new(text),
+                    part: part.clone(),
+                },
+                FieldType::Bool,
+            ))
+        }
     }
 }
 
@@ -888,7 +1085,10 @@ pub(super) fn reads_player_state(expression: &Expression) -> bool {
         | Expression::ZoneCount(_)
         | Expression::FirstTurn
         | Expression::OwnTurn
-        | Expression::Prohibited { .. } => false,
+        | Expression::Prohibited { .. }
+        | Expression::HasAny { .. }
+        | Expression::ValueCount(_) => false,
+        Expression::ContainsText { text, .. } => reads_player_state(text),
         Expression::Eq(left, right)
         | Expression::Gt(left, right)
         | Expression::Gte(left, right)
@@ -919,6 +1119,10 @@ pub(super) fn params_read(expression: &Expression) -> Vec<&ParamName> {
             Expression::IsCardType { card, .. } | Expression::Prohibited { card, .. } => {
                 note(found, &card.param);
             }
+            Expression::HasAny { set, .. } | Expression::ValueCount(set) => {
+                note(found, &set.param);
+            }
+            Expression::ContainsText { text, .. } => walk(text, found),
             Expression::Eq(left, right)
             | Expression::Gt(left, right)
             | Expression::Gte(left, right)
@@ -952,6 +1156,7 @@ mod tests {
     fn scope(params: &[(&str, &[&str])]) -> Refs<'static> {
         Refs {
             zones: &[],
+            enums: &[],
             card_types: &[],
             durations: &[],
             prohibitions: &[],

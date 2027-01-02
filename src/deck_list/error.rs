@@ -6,7 +6,7 @@ use std::fmt;
 use crate::card_catalog::CardId;
 use crate::definition_path::DefinitionPath;
 use crate::ruleset_definition::{
-    CardTypeId, DeckInputId, ReferenceTarget, RulesetId, RulesetVersion,
+    CardTypeId, DeckInputId, FieldName, ReferenceTarget, RulesetId, RulesetVersion,
 };
 
 /// The first error found in a draft, and where.
@@ -51,6 +51,13 @@ pub enum DeckErrorKind {
     DeckSizeOverflow,
     /// `inputs`: the first input of the ruleset that the deck list does not provide.
     MissingInput { input: DeckInputId },
+    /// `inputs[0].cards[3].card`: the card and `with`, the one card of the input this input
+    /// `shares` with, have no value of the Enum Set `field` in common (ADR-0101).
+    NoSharedValue {
+        card: CardId,
+        field: FieldName,
+        with: CardId,
+    },
 }
 
 impl fmt::Display for DeckErrorKind {
@@ -84,6 +91,8 @@ impl fmt::Display for DeckErrorKind {
                     ReferenceTarget::Prohibition => "prohibition",
                     ReferenceTarget::NamedEffect => "named effect",
                     ReferenceTarget::Moment => "moment",
+                    ReferenceTarget::Enum => "enum",
+                    ReferenceTarget::EnumValue => "enum value",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -117,6 +126,13 @@ impl fmt::Display for DeckErrorKind {
                 write!(f, "the input must hold {expected} cards, found {actual}")
             }
             Self::DeckSizeOverflow => write!(f, "the number of cards does not fit in 64 bits"),
+            Self::NoSharedValue { card, field, with } => write!(
+                f,
+                "the card `{}` shares no `{}` with `{}`",
+                card.as_str(),
+                field.as_str(),
+                with.as_str()
+            ),
             Self::MissingInput { input } => {
                 write!(f, "the input `{}` is not provided", input.as_str())
             }

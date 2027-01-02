@@ -25,8 +25,21 @@ pub struct CardDraft {
     pub id: String,
     pub card_type: String,
     /// The field values in the order the frontend gave them; a name may repeat.
-    pub fields: Vec<(String, FieldValue)>,
+    pub fields: Vec<(String, CardFieldDraft)>,
     pub effects: Vec<CardEffectDraft>,
+}
+
+/// What a card gives for one field: one value, or the values of an Enum Set (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardFieldDraft {
+    Value(FieldValue),
+    Set(Vec<String>),
+}
+
+impl From<FieldValue> for CardFieldDraft {
+    fn from(value: FieldValue) -> CardFieldDraft {
+        CardFieldDraft::Value(value)
+    }
 }
 
 /// An unvalidated Card Effect: one element of a card's `effects` list. The keys of both shapes are
@@ -110,11 +123,13 @@ pub struct ModifyDraft {
     pub amount: i64,
 }
 
-/// An unvalidated `scope: { zone, card_type, owner?, include_self? }`.
+/// An unvalidated `scope: { zone, card_type, owner?, include_self?, where? }`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScopeDraft {
     pub zone: String,
     pub card_type: String,
     pub owner: Option<String>,
     pub include_self: Option<bool>,
+    /// The `where` key (ADR-0101).
+    pub condition: Option<ExpressionDraft>,
 }

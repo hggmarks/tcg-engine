@@ -37,6 +37,10 @@ pub enum ReferenceTarget {
     NamedEffect,
     /// A Moment that the ruleset's `moments` does not declare (ADR-0096).
     Moment,
+    /// An Enum that the ruleset's `enums` does not declare (ADR-0101).
+    Enum,
+    /// A value that the Enum does not declare (ADR-0101).
+    EnumValue,
 }
 
 /// What a ref evaluates to, or what a slot needs.
@@ -367,11 +371,52 @@ pub enum DefinitionErrorKind {
     /// exactly one Deck Input of `size: 1`, so a Player may not hold exactly one such card
     /// (ADR-0070).
     SetupCountNotOneCard { card_type: CardTypeId },
+    /// `enums[colour].values` (the list is empty, ADR-0101).
+    EnumWithoutValues,
+    /// `card_types[c].fields[f]`: an `enum_set` field without `of` (ADR-0101).
+    EnumSetWithoutEnum,
+    /// `card_types[c].fields[f].of`: only an `enum_set` field has `of` (ADR-0101).
+    OfOutsideEnumSet,
+    /// A ref to an Enum Set where a value is read, at the ref, such as `...where.eq[0]`: only
+    /// `has_any` and `value_count` read an Enum Set (ADR-0101).
+    EnumSetNotAValue { field: String },
+    /// The set ref of a `has_any` or a `value_count`, or the `field` of a `shares`, such as
+    /// `...where.has_any[0]`, `...where.value_count` or `inputs[main].shares.field`: the name is a
+    /// scalar field, an instance state or `face`, not an Enum Set (ADR-0101).
+    NotAnEnumSet { name: String },
+    /// The list of a `has_any`, at `...has_any[1]`: it is empty (ADR-0101).
+    EmptyValueList,
+    /// The part of a `contains_text`, at `...contains_text[1]`: it is empty (ADR-0101).
+    EmptyText,
+    /// `inputs[main].shares.with`: the input names itself (ADR-0101).
+    SharesWithItself,
+    /// `inputs[main].shares.with`: the input it names does not hold exactly one card; `size` is the
+    /// number it holds (ADR-0101).
+    SharesWithSeveralCards { size: u32 },
 }
 
 impl fmt::Display for DefinitionErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::EnumWithoutValues => f.write_str("an enum needs at least one value"),
+            Self::EnumSetWithoutEnum => {
+                f.write_str("an `enum_set` field names its enum with `of`")
+            }
+            Self::OfOutsideEnumSet => f.write_str("only an `enum_set` field has `of`"),
+            Self::EnumSetNotAValue { field } => write!(
+                f,
+                "`{field}` is an enum set, not a value: only `has_any` and `value_count` read it"
+            ),
+            Self::NotAnEnumSet { name } => write!(f, "`{name}` is not an enum set"),
+            Self::EmptyValueList => f.write_str("`has_any` needs at least one value"),
+            Self::EmptyText => f.write_str("`contains_text` needs a text that is not empty"),
+            Self::SharesWithItself => {
+                f.write_str("a deck input cannot share a value with itself")
+            }
+            Self::SharesWithSeveralCards { size } => write!(
+                f,
+                "a deck input shares with an input of exactly one card, and this one holds {size}"
+            ),
             Self::InvalidId { id } => write!(
                 f,
                 "`{id}` is not a valid id: it must match [a-z][a-z0-9_]* and not be true, false or null"
@@ -413,6 +458,8 @@ impl fmt::Display for DefinitionErrorKind {
                     ReferenceTarget::Prohibition => "prohibition",
                     ReferenceTarget::NamedEffect => "named effect",
                     ReferenceTarget::Moment => "moment",
+                    ReferenceTarget::Enum => "enum",
+                    ReferenceTarget::EnumValue => "enum value",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }

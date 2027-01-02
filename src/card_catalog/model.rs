@@ -6,8 +6,8 @@ use super::error::CatalogError;
 use crate::content_hash::ContentHash;
 use crate::id::id_type;
 use crate::ruleset_definition::{
-    ActionId, CardTypeId, Cost, Effect, Expression, FieldName, FieldValue, MomentId, NamedEffectId,
-    ParamName, RulesetDefinition, RulesetId, RulesetVersion, ZoneId,
+    ActionId, CardTypeId, Cost, Effect, EnumValue, Expression, FieldName, FieldValue, MomentId,
+    NamedEffectId, ParamName, RulesetDefinition, RulesetId, RulesetVersion, ZoneId,
 };
 
 id_type!(
@@ -82,12 +82,14 @@ impl CatalogMeta {
     }
 }
 
-/// The immutable definition of a card: its id, its Card Type and one value per field of that type.
+/// The immutable definition of a card: its id, its Card Type, one value per field of that type and
+/// one Enum Set per Enum Set field (ADR-0101).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardDefinition {
     pub(super) id: CardId,
     pub(super) card_type: CardTypeId,
     pub(super) fields: Vec<(FieldName, FieldValue)>,
+    pub(super) enum_sets: Vec<(FieldName, Vec<EnumValue>)>,
     pub(super) effects: Vec<CardEffect>,
 }
 
@@ -101,6 +103,7 @@ impl CardDefinition {
     }
 
     /// The field values in the order of the Card Type's schema, whatever the order of the file.
+    /// An Enum Set is not among them.
     pub fn fields(&self) -> &[(FieldName, FieldValue)] {
         &self.fields
     }
@@ -110,6 +113,20 @@ impl CardDefinition {
             .iter()
             .find(|(field, _)| field == name)
             .map(|(_, value)| value)
+    }
+
+    /// The Enum Sets in the order of the Card Type's schema.
+    pub fn enum_sets(&self) -> &[(FieldName, Vec<EnumValue>)] {
+        &self.enum_sets
+    }
+
+    /// The values of an Enum Set field, in the order the Enum declares them (ADR-0101): not empty
+    /// and with no value twice.
+    pub fn enum_set(&self, name: &FieldName) -> Option<&[EnumValue]> {
+        self.enum_sets
+            .iter()
+            .find(|(field, _)| field == name)
+            .map(|(_, values)| values.as_slice())
     }
 
     /// The Card Effects the card carries, in file order: triggered ones are resolved from Events
@@ -301,6 +318,7 @@ pub struct ModifierScope {
     pub(super) card_type: CardTypeId,
     pub(super) owner: ScopeOwner,
     pub(super) include_self: bool,
+    pub(super) condition: Option<Expression>,
 }
 
 impl ModifierScope {
@@ -321,6 +339,12 @@ impl ModifierScope {
     /// Whether the carrying card is itself a target, when it matches.
     pub fn include_self(&self) -> bool {
         self.include_self
+    }
+
+    /// The `where` (ADR-0101): a bool expression that must hold of a card, read as `target` with
+    /// its base values, for the modifier to reach it.
+    pub fn condition(&self) -> Option<&Expression> {
+        self.condition.as_ref()
     }
 }
 

@@ -716,7 +716,7 @@ fn each_adjacent_pair_of_deck_list_checks_reports_the_earlier() {
     let duplicate_card = |input: usize, index: usize, first: usize| DeckError {
         path: entry_path(input, index),
         kind: DeckErrorKind::DuplicateCard {
-            card: CardId::new(&creature_id(1)),
+            card: CardId::new(creature_id(1)),
             first: entry_path(input, first),
         },
     };

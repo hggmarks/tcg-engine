@@ -54,21 +54,22 @@ pub(crate) use validate::SelfScope;
 
 pub use draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    DrawnStateDraft, EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft,
-    InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft, ParamAlternativeDraft,
-    ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft, PlayerStateDraft, RefDraft,
-    RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft, WinConditionDraft,
-    WinConditionWhenDraft, WindowDraft, ZoneDraft,
+    DrawnStateDraft, EffectDraft, EffectsDraft, EnumDraft, ExpressionDraft, FieldDraft,
+    FieldTypeDraft, InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft,
+    ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft,
+    PlayerStateDraft, RefDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, SharesDraft,
+    TurnDraft, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 pub use error::{DefinitionError, DefinitionErrorKind, RefType, ReferenceTarget};
 pub use model::{
     ActionDefinition, ActionId, Amount, AutomaticStep, CardRef, CardType, CardTypeId, CardValue,
     Condition, Cost, Decider, DeckInput, DeckInputId, DrawCount, DrawnState, DurationId, Effect,
-    EffectPlayer, EndLasting, Expression, Face, FieldName, FieldSchema, FieldType, FieldValue,
-    Initializer, InstanceStateSchema, LastingChange, Loser, Meta, MomentId, NamedEffectId, Param,
+    EffectPlayer, EndLasting, EnumDefinition, EnumId, EnumSetRef, EnumSetSchema, EnumValue,
+    Expression, Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer,
+    InstanceStateSchema, LastingChange, Loser, Meta, MomentId, NamedEffectId, Param,
     ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount,
     PlayerPosition, PlayerRef, PlayerRefSelector, PlayerSelector, PlayerStateId, PlayerStateSchema,
     PlayerTarget, Position, ProhibitionId, RulesetDefinition, RulesetId, RulesetVersion,
-    SetupCount, SetupStep, StateName, TapCount, TurnStructure, ValueRef, Visibility, WinCondition,
-    WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
+    SetupCount, SetupStep, SharedValue, StateName, TapCount, TurnStructure, ValueRef, Visibility,
+    WinCondition, WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneCount, ZoneId,
 };

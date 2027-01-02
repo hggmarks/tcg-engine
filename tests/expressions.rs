@@ -1515,14 +1515,14 @@ fn ask_where() -> DefinitionPath {
         .key("where")
 }
 
-fn first_alternative_where() -> DefinitionPath {
+fn ask_where_of_alternative(index: usize) -> DefinitionPath {
     path()
         .key("actions")
         .id("ask")
         .key("params")
         .id("chosen")
         .key("one_of")
-        .index(0)
+        .index(index)
         .key("where")
 }
 
@@ -1838,10 +1838,29 @@ fn has_any_value_count_and_contains_text_are_refused_with_their_paths() {
 
 #[test]
 fn a_set_ref_resolves_on_every_card_type_of_its_param() {
+    // An effect reads `chosen` as either card type; the `where` of an alternative reads it as the
+    // card type of that alternative alone.
     let over_both = |draft: RulesetDraft, condition: ExpressionDraft| {
-        asking_in(draft, vec![creature_or_spirit(Some(condition))], vec![])
+        asking_in(
+            draft,
+            vec![creature_or_spirit(None)],
+            vec![if_then(
+                condition,
+                vec![set_state("chosen", "tapped", true)],
+                vec![],
+            )],
+        )
     };
-    let at = || first_alternative_where().key("has_any").index(0);
+    let at = || {
+        path()
+            .key("actions")
+            .id("ask")
+            .key("effects")
+            .index(0)
+            .key("if")
+            .key("has_any")
+            .index(0)
+    };
     let inconsistent = |name: &str| DefinitionErrorKind::InconsistentReference {
         name: name.to_string(),
         card_type: "creature".to_string(),
@@ -1852,6 +1871,18 @@ fn a_set_ref_resolves_on_every_card_type_of_its_param() {
     assert_invalid(
         over_both(traits_base(), has_any("chosen.shapes", &["round"])),
         at(),
+        dangling(ReferenceTarget::FieldOrInstanceState, "shapes"),
+    );
+    assert_invalid(
+        asking_in(
+            traits_base(),
+            vec![creature_or_spirit(Some(has_any(
+                "chosen.shapes",
+                &["round"],
+            )))],
+            vec![],
+        ),
+        ask_where_of_alternative(1).key("has_any").index(0),
         dangling(ReferenceTarget::FieldOrInstanceState, "shapes"),
     );
     // `colours` of another Enum on `spirit`.
