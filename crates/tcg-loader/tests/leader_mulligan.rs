@@ -122,7 +122,7 @@ fn assert_waits_for(ruleset: &DeclarativeRuleset, state: &GameState, seat: u32) 
 #[test]
 fn game_creation_waits_for_each_players_redraw_decision_before_life_and_turn_1() {
     let (ruleset, decks) = load(RULESET);
-    assert_eq!(ruleset.definition().meta().version().get(), 14);
+    assert_eq!(ruleset.definition().meta().version().get(), 15);
     let creation = ruleset
         .create_game(&decks, Seed(1))
         .expect("the decks create a game");

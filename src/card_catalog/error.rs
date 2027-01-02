@@ -28,6 +28,7 @@ pub enum CatalogErrorKind {
     /// A card id that breaks the identifier grammar, at `cards[3].id`.
     InvalidId { id: String },
     /// The duplicate card, such as `cards[3]`; `first` is the earlier one, such as `cards[0]`.
+    /// Or a value an Enum Set gives twice, such as `cards[goblin].fields[colours][1]` (ADR-0101).
     DuplicateId { id: String, first: DefinitionPath },
     /// `cards[goblin].type`.
     DanglingReference { target: ReferenceTarget, id: String },
@@ -45,6 +46,12 @@ pub enum CatalogErrorKind {
     },
     /// `cards[goblin].fields`: the first field of the schema that the card does not give.
     MissingField { field: FieldName },
+    /// `cards[goblin].fields[colours]`: one value where the field is an Enum Set (ADR-0101).
+    EnumSetExpected { field: String },
+    /// `cards[goblin].fields[power]`: a list where the field is one value (ADR-0101).
+    ValueExpected { field: String },
+    /// `cards[goblin].fields[colours]`: an Enum Set with no value (ADR-0101).
+    EmptyEnumSet,
     /// `cards[goblin].effects`: the card type is declared with `effects: false`.
     EffectsNotAllowed,
     /// `cards[goblin].effects[0]`: the element has keys of two shapes (`on` or `if` or `do`; `while`
@@ -115,7 +122,7 @@ impl fmt::Display for CatalogErrorKind {
                 "`{id}` is not a valid id: it must match [a-z][a-z0-9_]* and not be true, false or null"
             ),
             Self::DuplicateId { id, first } => {
-                write!(f, "duplicate card id `{id}`, first declared at `{first}`")
+                write!(f, "duplicate id `{id}`, first declared at `{first}`")
             }
             Self::DanglingReference { target, id } => {
                 let target = match target {
@@ -132,6 +139,8 @@ impl fmt::Display for CatalogErrorKind {
                     ReferenceTarget::Prohibition => "prohibition",
                     ReferenceTarget::NamedEffect => "named effect",
                     ReferenceTarget::Moment => "moment",
+                    ReferenceTarget::Enum => "enum",
+                    ReferenceTarget::EnumValue => "enum value",
                 };
                 write!(f, "no {target} has the id `{id}`")
             }
@@ -147,6 +156,13 @@ impl fmt::Display for CatalogErrorKind {
             Self::MissingField { field } => {
                 write!(f, "the field `{}` is missing", field.as_str())
             }
+            Self::EnumSetExpected { field } => {
+                write!(f, "the field `{field}` is a list of values")
+            }
+            Self::ValueExpected { field } => {
+                write!(f, "the field `{field}` is one value, not a list")
+            }
+            Self::EmptyEnumSet => f.write_str("the list has no value"),
             Self::EffectsNotAllowed => {
                 write!(f, "the card type does not allow effects")
             }

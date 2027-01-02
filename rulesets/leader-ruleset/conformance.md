@@ -45,22 +45,22 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 1-3-9-1 | Playing a card has a cost, its printed number | done | [63] #166 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 1-3-9-2 | Using an effect may have its own activation cost | done | [67] #170 | `leader_main_abilities::a_phase_activate_of_the_leader_pays_its_cost_and_resolves_at_once` |
 | 1-3-10 | When both Players act together, the Turn player acts first | deferred | [84] #203 |  |
-| 2-1-2 | An effect can ask for a card by its name, or by part of it | deferred | [82] #201 |  |
+| 2-1-2 | An effect can ask for a card by its name, or by part of it | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_a_card_reaches_that_name_and_no_other`, `leader_types_and_colours::an_effect_that_names_part_of_a_card_name_reaches_the_names_that_hold_it` |
 | 2-1-3 | A card may have further names from its text | deferred | after this phase |  |
 | 2-2-2 | The five kinds of card | done | [76] #195 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_event_cards::the_catalog_has_two_event_cards_of_each_kind_and_both_decks_play_them` |
 | 2-2-3 | Leader cards are in the Leader area | done | [63] #166 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load` |
 | 2-2-4 | Character cards are played into the Character area | done | [66] #169 | `leader_abilities::an_on_play_ability_draws_when_the_character_enters_the_character_area` |
 | 2-2-5 | An Event card is used by moving it from the hand to the trash | done | [76] #195 | `leader_event_cards::a_main_event_card_is_paid_for_and_trashed_before_its_effect_resolves`, `leader_event_cards::a_counter_event_card_raises_the_power_for_that_battle_only`, `leader_event_cards::a_banished_event_card_does_not_wake_its_effect` |
 | 2-2-6 | Stage cards are played into the Stage area | done | [73] #192 | `leader_limits_and_stages::a_stage_is_played_for_its_cost_and_stays_in_the_stage_area` |
-| 2-3-1 | Cards have colours, and effects can ask for them | deferred | [82] #201 |  |
-| 2-3-5 | A card of several colours counts as each of them | deferred | [82] #201 |  |
-| 2-3-6 | Effects can ask whether a card has several colours | deferred | [82] #201 |  |
-| 2-4-1 | Cards have types, and effects can ask for them, or for part of one | deferred | [82] #201 |  |
-| 2-4-2 | A card may have several types | deferred | [82] #201 |  |
+| 2-3-1 | Cards have colours, and effects can ask for them | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_a_colour_reaches_the_cards_that_have_it_and_no_other` |
+| 2-3-5 | A card of several colours counts as each of them | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_a_colour_reaches_the_cards_that_have_it_and_no_other`, `leader_types_and_colours::a_multicolour_leader_allows_each_of_its_colours` |
+| 2-3-6 | Effects can ask whether a card has several colours | done | [82] #201 | `leader_types_and_colours::an_effect_that_asks_for_a_multicolour_card_reaches_the_cards_of_two_colours` |
+| 2-4-1 | Cards have types, and effects can ask for them, or for part of one | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_a_type_reaches_the_cards_that_have_it_and_no_other`, `leader_types_and_colours::an_effect_that_names_part_of_a_type_reaches_every_type_that_holds_it` |
+| 2-4-2 | A card may have several types | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_a_type_reaches_the_cards_that_have_it_and_no_other`, `leader_types_and_colours::every_card_has_the_enum_sets_its_card_type_asks_for` |
 | 2-4-4 | A card may have further types from its text | deferred | after this phase |  |
-| 2-5-1 | Leaders and Characters have attributes, and effects can ask for them | deferred | [82] #201 |  |
-| 2-5-4 | A card of several attributes counts as each of them | deferred | [82] #201 |  |
-| 2-5-5 | Only Leaders and Characters have attributes | deferred | [82] #201 |  |
+| 2-5-1 | Leaders and Characters have attributes, and effects can ask for them | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_an_attribute_reaches_the_cards_that_have_it_and_no_other`, `leader_types_and_colours::every_card_has_the_enum_sets_its_card_type_asks_for` |
+| 2-5-4 | A card of several attributes counts as each of them | done | [82] #201 | `leader_types_and_colours::an_effect_that_names_an_attribute_reaches_the_cards_that_have_it_and_no_other` |
+| 2-5-5 | Only Leaders and Characters have attributes | done | [82] #201 | `leader_types_and_colours::every_card_has_the_enum_sets_its_card_type_asks_for` |
 | 2-5-7 | A card may have further attributes from its text | deferred | after this phase |  |
 | 2-6-1 | Power is the strength compared in a battle | done | [63] #166 | `leader_ruleset::a_winning_hit_on_a_leader_moves_the_top_life_card_to_the_hand` |
 | 2-6-2 | Only Leaders and Characters have power | done | [63] #166 | `leader_ruleset::only_the_card_types_the_rules_name_have_power_counter_cost_and_life` |
@@ -143,7 +143,7 @@ its own number stays in the Ticket column, and the last column names the tests.
 | 4-12-2 | Setting power to zero does nothing to a negative power | done | [75] #194 | `leader_durations::setting_power_to_0_does_nothing_below_0` |
 | 5-1-2 | A Player brings one Leader, a deck of 50 cards and 10 DON!! cards | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal`, `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_ruleset::life_cards_are_dealt_from_the_deck_top_by_the_leaders_life` |
 | 5-1-2-1 | A deck holds Characters, Events and Stages | done | [76] #195 | `leader_ruleset::the_leader_ruleset_and_its_sample_decks_load`, `leader_event_cards::the_catalog_has_two_event_cards_of_each_kind_and_both_decks_play_them` |
-| 5-1-2-2 | A deck holds only colours of its Leader | deferred | [82] #201 |  |
+| 5-1-2-2 | A deck holds only colours of its Leader; a card of several colours needs one in common | done | [82] #201 | `deck_list::a_deck_card_that_shares_no_colour_with_its_leader_is_refused_by_name`, `leader_types_and_colours::a_sample_deck_with_a_card_of_another_colour_is_refused_by_name`, `leader_types_and_colours::a_multicolour_leader_allows_each_of_its_colours`, `leader_types_and_colours::a_card_of_two_colours_is_legal_when_its_leader_has_one_of_them` |
 | 5-1-2-3 | A deck holds at most four cards of one number | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |
 | 5-1-2-4 | An effect may change the rules for building a deck | deferred | after this phase |  |
 | 5-2-1-1 | The decks follow the building rules when the Game is created | done | [63] #166 | `leader_games::the_leader_sample_decks_are_legal` |

@@ -98,6 +98,14 @@ pub(super) fn modifier_sum(
                         continue;
                     }
                     let bound = BoundCards::of(ParamName::new("self"), carrier);
+                    // The `where` reads `target`, the card reached; `self` is bound under it for
+                    // the Players the ref names (ADR-0101).
+                    if let Some(condition) = scope.condition() {
+                        let bound = bound.clone().with(ParamName::new("target"), card);
+                        if !expression::holds_base(ruleset, state, &bound, condition)? {
+                            continue;
+                        }
+                    }
                     if !expression::holds_base(ruleset, state, &bound, continuous.condition())? {
                         continue;
                     }

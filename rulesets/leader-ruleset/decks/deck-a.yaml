@@ -22,6 +22,9 @@
 # Version 14 (ADR-0100) takes the single copy of `raider_wolf` and one copy each of `quartz_golem`, `spark_hound`,
 # `harbor_crane`, `shield_hymn` and `gale_piper` out for two each of `tidal_ram`, `storm_caller` and `quartermaster`,
 # listed after `spark_tender`.
+# Version 15 (ADR-0102) takes one copy each of `grave_beetle`, `pyre_keeper`, `dune_jackal`, `twin_boar`,
+# `undertow` and `ember_volley` out for two each of `ferry_captain`, `cinder_censor` and `kennel_warden`, listed
+# after `quartermaster`. Every card of the main deck is red, as the Leader is.
 
 inputs:
   - input: leader
@@ -33,17 +36,17 @@ inputs:
       - { card: rune_scribe,   count: 2 }
       - { card: quartz_golem,  count: 1 }
       - { card: spark_hound,   count: 1 }
-      - { card: grave_beetle,  count: 2 }
+      - { card: grave_beetle,  count: 1 }
       - { card: ash_viper,     count: 1 }
       - { card: harbor_crane,  count: 1 }
-      - { card: pyre_keeper,   count: 2 }
+      - { card: pyre_keeper,   count: 1 }
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
-      - { card: dune_jackal,   count: 2 }
-      - { card: twin_boar,     count: 2 }
-      - { card: undertow,      count: 2 }
+      - { card: dune_jackal,   count: 1 }
+      - { card: twin_boar,     count: 1 }
+      - { card: undertow,      count: 1 }
       - { card: shield_hymn,   count: 1 }
-      - { card: ember_volley,  count: 2 }
+      - { card: ember_volley,  count: 1 }
       - { card: storm_maw,     count: 1 }
       - { card: gale_piper,    count: 1 }
       - { card: frost_weaver,  count: 1 }
@@ -59,6 +62,9 @@ inputs:
       - { card: tidal_ram,     count: 2 }
       - { card: storm_caller,  count: 2 }
       - { card: quartermaster, count: 2 }
+      - { card: ferry_captain, count: 2 }
+      - { card: cinder_censor, count: 2 }
+      - { card: kennel_warden, count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

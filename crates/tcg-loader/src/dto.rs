@@ -5,6 +5,7 @@
 //! Anything where order matters is a `Vec`.
 
 use std::fmt;
+use std::marker::PhantomData;
 
 use crate::scalar::{self, ScalarDto};
 use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -12,11 +13,11 @@ use serde::Deserialize;
 use tcg_engine::content_hash::ContentHash;
 use tcg_engine::ruleset_definition::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    DrawnStateDraft, EffectDraft, EffectsDraft, ExpressionDraft, FieldDraft, FieldTypeDraft,
-    FieldValue, InitializerDraft, InstanceStateDraft, LastingChangeDraft, MetaDraft,
-    ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft,
-    PlayerStateDraft, RefDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft,
-    Visibility, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
+    DrawnStateDraft, EffectDraft, EffectsDraft, EnumDraft, ExpressionDraft, FieldDraft,
+    FieldTypeDraft, FieldValue, InitializerDraft, InstanceStateDraft, LastingChangeDraft,
+    MetaDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft,
+    PlayerStateDraft, RefDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, SharesDraft,
+    TurnDraft, Visibility, WinConditionDraft, WinConditionWhenDraft, WindowDraft, ZoneDraft,
 };
 
 #[derive(Deserialize)]
@@ -25,6 +26,9 @@ pub(crate) struct RulesetDto {
     meta: MetaDto,
     parameters: ParametersDto,
     zones: Vec<ZoneDto>,
+    // The closed lists of values an Enum Set field holds (ADR-0101).
+    #[serde(default)]
+    enums: Vec<EnumDto>,
     card_types: Vec<CardTypeDto>,
     #[serde(default)]
     player_state: Vec<PlayerStateDto>,
@@ -55,6 +59,14 @@ pub(crate) struct RulesetDto {
     // The Moment ids (ADR-0096).
     #[serde(default)]
     moments: Vec<String>,
+}
+
+/// An Enum: `{ id, values }` (ADR-0101).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EnumDto {
+    id: String,
+    values: Vec<String>,
 }
 
 /// A Player-State Schema: `{ id, type, init }`. `init` is a scalar that keeps its YAML type; the
@@ -174,7 +186,9 @@ fn only_one_key<'de, A: MapAccess<'de>>(
 
 /// An expression: a literal scalar, `{ ref: <text> }`, or a single-key map with an operator
 /// (`eq`, `gt`, `gte`, `lt`, `lte`, `add`, `sub` over two expressions, `and` over a list, `is_card_type` over a card ref and
-/// a card type id). The operands of all but `and` are exactly two. An
+/// a card type id, `has_any` over a set ref and a list of values, `value_count` over one set ref,
+/// `contains_text` over an expression and a text; ADR-0101). The operands of all but `and` and
+/// `value_count` are exactly two. An
 /// unknown operator is an unknown key of the map. No `untagged`: a visitor reads the shape.
 pub(crate) enum ExpressionDto {
     Literal(FieldValue),
@@ -200,6 +214,12 @@ pub(crate) enum ExpressionDto {
     OwnTurn,
     /// `prohibited: [<card ref>, <prohibition id>]` (ADR-0086).
     Prohibited(String, String),
+    /// `has_any: [<set ref>, [<value>, ..]]` (ADR-0101).
+    HasAny(String, Vec<String>),
+    /// `value_count: <set ref>` (ADR-0101).
+    ValueCount(String),
+    /// `contains_text: [<expression>, <text>]` (ADR-0101).
+    ContainsText(Box<ExpressionDto>, String),
 }
 
 /// The map of `count`: the zone and, which validation requires, the `player` whose zone it is.
@@ -228,6 +248,9 @@ const EXPRESSION_KEYS: &[&str] = &[
     "first_turn",
     "own_turn",
     "prohibited",
+    "has_any",
+    "value_count",
+    "contains_text",
 ];
 
 /// Reads the value of the operator `key`, whose key was just read from `map`, and checks that it
@@ -296,6 +319,15 @@ fn read_operator<'de, A: MapAccess<'de>>(
             ExpressionDto::Prohibited(card, prohibition)
         }
         "count" => ExpressionDto::Count(map.next_value()?),
+        "has_any" => {
+            let Two::<RefDto, Vec<String>>(set, values) = map.next_value()?;
+            ExpressionDto::HasAny(set.reference, values)
+        }
+        "value_count" => ExpressionDto::ValueCount(map.next_value::<RefDto>()?.reference),
+        "contains_text" => {
+            let Two::<ExpressionDto, String>(text, part) = map.next_value()?;
+            ExpressionDto::ContainsText(Box::new(text), part)
+        }
         "first_turn" => {
             let EmptyDto {} = map.next_value()?;
             ExpressionDto::FirstTurn
@@ -381,6 +413,38 @@ impl<'de> Deserialize<'de> for Pair {
     }
 }
 
+/// The two operands of `has_any` and of `contains_text`: a list of exactly two, of two kinds.
+struct Two<L, R>(L, R);
+
+impl<'de, L: Deserialize<'de>, R: Deserialize<'de>> Deserialize<'de> for Two<L, R> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct TwoVisitor<L, R>(PhantomData<(L, R)>);
+
+        impl<'de, L: Deserialize<'de>, R: Deserialize<'de>> Visitor<'de> for TwoVisitor<L, R> {
+            type Value = Two<L, R>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a list of exactly two operands")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Two<L, R>, A::Error> {
+                let left = seq
+                    .next_element()?
+                    .ok_or_else(|| de::Error::invalid_length(0, &self))?;
+                let right = seq
+                    .next_element()?
+                    .ok_or_else(|| de::Error::invalid_length(1, &self))?;
+                if seq.next_element::<IgnoredAny>()?.is_some() {
+                    return Err(de::Error::invalid_length(3, &self));
+                }
+                Ok(Two(left, right))
+            }
+        }
+
+        deserializer.deserialize_seq(TwoVisitor(PhantomData))
+    }
+}
+
 /// The operands of `is_card_type` and of `prohibited`: a list of exactly a card ref and an id. The
 /// text is what the error of another shape says it expected.
 struct CardAndId(&'static str);
@@ -450,6 +514,15 @@ impl ExpressionDto {
             Self::Prohibited(card, prohibition) => ExpressionDraft::Prohibited {
                 card: RefDraft(card),
                 prohibition,
+            },
+            Self::HasAny(set, values) => ExpressionDraft::HasAny {
+                set: RefDraft(set),
+                values,
+            },
+            Self::ValueCount(set) => ExpressionDraft::ValueCount { set: RefDraft(set) },
+            Self::ContainsText(text, part) => ExpressionDraft::ContainsText {
+                text: boxed(text),
+                part,
             },
         }
     }
@@ -1342,6 +1415,9 @@ struct FieldDto {
     name: String,
     #[serde(rename = "type")]
     field_type: FieldTypeDto,
+    // The Enum of an `enum_set` (ADR-0101); which types take it is the engine's to decide.
+    #[serde(default, deserialize_with = "some")]
+    of: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1428,6 +1504,17 @@ struct InputDto {
     #[serde(default, deserialize_with = "scalar::strict_present_u32")]
     max_copies: Option<u32>,
     zone: String,
+    #[serde(default, deserialize_with = "some")]
+    shares: Option<SharesDto>,
+}
+
+/// `shares: { field, with }`: the Enum Set a card of this input shares a value of with the one card
+/// of the input `with` (ADR-0101).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharesDto {
+    field: String,
+    with: String,
 }
 
 impl RulesetDto {
@@ -1447,6 +1534,14 @@ impl RulesetDto {
                 starting_player: self.parameters.starting_player,
             },
             zones: self.zones.into_iter().map(ZoneDto::into_draft).collect(),
+            enums: self
+                .enums
+                .into_iter()
+                .map(|declared| EnumDraft {
+                    id: declared.id,
+                    values: declared.values,
+                })
+                .collect(),
             card_types: self
                 .card_types
                 .into_iter()
@@ -1788,6 +1883,7 @@ impl CardTypeDto {
                 .map(|field| FieldDraft {
                     name: field.name,
                     field_type: field.field_type.into_draft(),
+                    of: field.of,
                 })
                 .collect(),
             instance_state: self
@@ -1815,6 +1911,10 @@ impl InputDto {
             size: self.size,
             max_copies: self.max_copies,
             zone: self.zone,
+            shares: self.shares.map(|shares| SharesDraft {
+                field: shares.field,
+                with: shares.with,
+            }),
         }
     }
 }

@@ -5,9 +5,10 @@ use std::num::NonZeroU32;
 
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
-    CardTypeDraft, DeckInputDraft, DefinitionError, DefinitionErrorKind, FieldDraft, FieldType,
-    FieldTypeDraft, FieldValue, InitializerDraft, InstanceStateDraft, MetaDraft, ParametersDraft,
-    PlayerSelector, ReferenceTarget, RulesetDefinition, RulesetDraft, SetupCount, SetupStep,
+    CardTypeDraft, DeckInputDraft, DefinitionError, DefinitionErrorKind, EnumDraft,
+    ExpressionDraft, FieldDraft, FieldType, FieldTypeDraft, FieldValue, InitializerDraft,
+    InstanceStateDraft, MetaDraft, ParamCardsDraft, ParametersDraft, PlayerSelector, RefDraft,
+    ReferenceTarget, RulesetDefinition, RulesetDraft, SetupCount, SetupStep, SharesDraft,
     Visibility, ZoneDraft, ZoneId,
 };
 use tcg_loader::{
@@ -38,6 +39,7 @@ fn field(name: &str, field_type: FieldTypeDraft) -> FieldDraft {
     FieldDraft {
         name: name.to_string(),
         field_type,
+        of: None,
     }
 }
 
@@ -83,6 +85,7 @@ fn input(
         size,
         max_copies,
         zone: zone.to_string(),
+        shares: None,
     }
 }
 
@@ -158,6 +161,7 @@ fn small_ruleset_draft() -> RulesetDraft {
         win_conditions: vec![],
         effects: None,
         moments: Vec::new(),
+        enums: Vec::new(),
     }
 }
 
@@ -287,25 +291,29 @@ fn init_keeps_the_yaml_scalar_type() {
 }
 
 #[test]
-fn enum_and_enum_set_type_names_are_unsupported() {
-    for (spelling, field_type) in [
-        ("enum", FieldTypeDraft::Enum),
-        ("enum_set", FieldTypeDraft::EnumSet),
+fn enum_and_enum_set_type_names_are_read() {
+    // `enum` is unsupported; an `enum_set` is an Enum Set, which needs its `of` (ticket [82]).
+    let field = path().key("card_types").id("c").key("fields").id("f");
+    for (spelling, at, kind) in [
+        (
+            "enum",
+            field.clone().key("type"),
+            DefinitionErrorKind::UnsupportedFieldType {
+                field_type: FieldTypeDraft::Enum,
+            },
+        ),
+        (
+            "enum_set",
+            field.clone(),
+            DefinitionErrorKind::EnumSetWithoutEnum,
+        ),
     ] {
         let yaml = format!(
             "{PREFIX}zones: []\ncard_types:\n  - id: c\n    fields:\n      - {{ name: f, type: {spelling} }}\n    instance_state: []\n    effects: false\ninputs: []\n"
         );
         assert_eq!(
             definition_error(&yaml),
-            DefinitionError {
-                path: path()
-                    .key("card_types")
-                    .id("c")
-                    .key("fields")
-                    .id("f")
-                    .key("type"),
-                kind: DefinitionErrorKind::UnsupportedFieldType { field_type },
-            },
+            DefinitionError { path: at, kind },
             "type: {spelling}"
         );
     }
@@ -945,4 +953,335 @@ fn unknown_enum_values_outside_setup_stay_malformed() {
         "type: float gave {:?}",
         error.kind
     );
+}
+
+// ---- ticket [82]: Enums, Enum Set fields, `shares` and the three operators
+
+/// A ruleset with an Enum, an Enum Set on two card types and a Deck Input that shares it.
+const TRAITS: &str = "meta: { id: tiny, version: 1 }
+parameters: { players: 2, starting_player: 0 }
+zones:
+  - { id: deck, visibility: hidden, ordered: true }
+  - { id: lead, visibility: public, ordered: false }
+enums:
+  - { id: colour, values: [red, blue] }
+card_types:
+  - id: chief
+    fields: [ { name: colours, type: enum_set, of: colour } ]
+    instance_state: []
+    effects: false
+  - id: unit
+    fields: [ { name: colours, type: enum_set, of: colour }, { name: name, type: text } ]
+    instance_state: []
+    effects: false
+inputs:
+  - { id: main, card_types: [unit], size: 2, zone: deck, shares: { field: colours, with: chief } }
+  - { id: chief, card_types: [chief], size: 1, zone: lead }
+";
+
+fn traits_with(from: &str, to: &str) -> String {
+    assert_eq!(TRAITS.matches(from).count(), 1, "`{from}` occurs once");
+    TRAITS.replacen(from, to, 1)
+}
+
+#[test]
+fn enums_enum_sets_and_shares_are_read_into_the_draft() {
+    let draft = parse_ruleset_draft(TRAITS).expect("parses");
+    assert_eq!(
+        draft.enums,
+        [EnumDraft {
+            id: "colour".to_string(),
+            values: vec!["red".to_string(), "blue".to_string()],
+        }]
+    );
+    assert_eq!(
+        draft.card_types[1].fields,
+        [
+            FieldDraft {
+                name: "colours".to_string(),
+                field_type: FieldTypeDraft::EnumSet,
+                of: Some("colour".to_string()),
+            },
+            field("name", FieldTypeDraft::Text),
+        ]
+    );
+    assert_eq!(
+        draft.inputs[0].shares,
+        Some(SharesDraft {
+            field: "colours".to_string(),
+            with: "chief".to_string(),
+        })
+    );
+    assert_eq!(draft.inputs[1].shares, None);
+    load_ruleset_definition(TRAITS).expect("the document is a valid ruleset");
+
+    // `enums` is optional.
+    let without = parse_ruleset_draft(&format!("{PREFIX}zones: []\ncard_types: []\ninputs: []\n"))
+        .expect("parses");
+    assert_eq!(without.enums, []);
+}
+
+/// `TRAITS` with an action whose param takes a unit where `condition` holds.
+fn asking(condition: &str) -> String {
+    format!(
+        "{TRAITS}actions:\n  - id: ask\n    params:\n      - {{ name: chosen, zone: deck, card_type: unit, where: {condition} }}\n    effects: []\n  - id: pass_turn\n    effects: [ {{ end_turn: {{}} }} ]\nturn:\n  phases:\n    - {{ id: main, actions: [ask, pass_turn] }}\n"
+    )
+}
+
+#[test]
+fn has_any_value_count_and_contains_text_are_read_into_the_draft() {
+    let read = |condition: &str| {
+        let draft = parse_ruleset_draft(&asking(condition)).expect("parses");
+        match &draft.actions[0].params[0].cards {
+            ParamCardsDraft::Single(alternative) => {
+                alternative.condition.clone().expect("a `where`")
+            }
+            other => panic!("the simple form expected, got {other:?}"),
+        }
+    };
+    let set = || RefDraft("chosen.colours".to_string());
+    assert_eq!(
+        read("{ has_any: [ { ref: chosen.colours }, [red, blue] ] }"),
+        ExpressionDraft::HasAny {
+            set: set(),
+            values: vec!["red".to_string(), "blue".to_string()],
+        }
+    );
+    // An empty list is the engine's to refuse.
+    assert_eq!(
+        read("{ has_any: [ { ref: chosen.colours }, [] ] }"),
+        ExpressionDraft::HasAny {
+            set: set(),
+            values: vec![],
+        }
+    );
+    assert_eq!(
+        read("{ value_count: { ref: chosen.colours } }"),
+        ExpressionDraft::ValueCount { set: set() }
+    );
+    assert_eq!(
+        read("{ contains_text: [ { ref: chosen.name }, \"Hound\" ] }"),
+        ExpressionDraft::ContainsText {
+            text: Box::new(ExpressionDraft::Ref(RefDraft("chosen.name".to_string()))),
+            part: "Hound".to_string(),
+        }
+    );
+}
+
+#[test]
+fn the_shapes_of_the_new_keys_are_strict() {
+    // Each document is `TRAITS`, which loads, with one key in a wrong shape.
+    load_ruleset_definition(TRAITS).expect("the document loads with every key in its shape");
+    let mut documents = vec![
+        traits_with("values: [red, blue] }", "values: [red, blue], extra: 1 }"),
+        traits_with("values: [red, blue] }", "values: red }"),
+        traits_with("{ id: colour, values: [red, blue] }", "{ id: colour }"),
+        traits_with("with: chief }", "with: chief, extra: 1 }"),
+        traits_with("with: chief }", "}"),
+        traits_with("shares: { field: colours, with: chief }", "shares: ~"),
+    ];
+    // Each condition with, beside it, the same condition in the right shape, which loads.
+    let count = |operand: &str| format!("{{ eq: [ {{ value_count: {operand} }}, 1 ] }}");
+    let has_any = "{ has_any: [ { ref: chosen.colours }, [red] ] }".to_string();
+    let contains = "{ contains_text: [ { ref: chosen.name }, a ] }".to_string();
+    let conditions = [
+        (
+            "{ has_any: [ { ref: chosen.colours } ] }".to_string(),
+            &has_any,
+        ),
+        (
+            "{ has_any: [ { ref: chosen.colours }, [red], [blue] ] }".to_string(),
+            &has_any,
+        ),
+        (
+            "{ has_any: [ chosen.colours, [red] ] }".to_string(),
+            &has_any,
+        ),
+        (
+            "{ has_any: [ { ref: chosen.colours }, red ] }".to_string(),
+            &has_any,
+        ),
+        (count("chosen.colours"), &count("{ ref: chosen.colours }")),
+        (
+            count("{ ref: chosen.colours, extra: 1 }"),
+            &count("{ ref: chosen.colours }"),
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name } ] }".to_string(),
+            &contains,
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name }, a, b ] }".to_string(),
+            &contains,
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name }, [a] ] }".to_string(),
+            &contains,
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name }, { ref: chosen.name } ] }".to_string(),
+            &contains,
+        ),
+    ];
+    for (wrong, right) in conditions {
+        load_ruleset_definition(&asking(right)).expect(right);
+        documents.push(asking(&wrong));
+    }
+    for yaml in documents {
+        let error = yaml_error(&yaml);
+        assert!(
+            matches!(
+                error.kind,
+                YamlErrorKind::Malformed { .. } | YamlErrorKind::UnknownKey { .. }
+            ),
+            "{:?}\n{yaml}",
+            error.kind
+        );
+    }
+
+    // A null `of` is refused as any null text is.
+    let error = yaml_error(&traits_with(
+        "of: colour } ]\n    instance_state: []\n    effects: false\n  - id: unit",
+        "of: ~ } ]\n    instance_state: []\n    effects: false\n  - id: unit",
+    ));
+    assert_eq!(
+        error.kind,
+        YamlErrorKind::ForbiddenFeature {
+            feature: YamlFeature::ImplicitTyping
+        }
+    );
+    assert_eq!(
+        error.path,
+        path()
+            .key("card_types")
+            .index(0)
+            .key("fields")
+            .index(0)
+            .key("of")
+    );
+}
+
+// A `has_any` and a `contains_text` without their two operands are refused naming the shape.
+#[test]
+fn a_wrong_number_of_operands_says_what_it_expected() {
+    let conditions = [
+        "{ has_any: [ { ref: chosen.colours } ] }",
+        "{ contains_text: [ { ref: chosen.name }, a, b ] }",
+    ];
+    for condition in conditions {
+        match yaml_error(&asking(condition)).kind {
+            YamlErrorKind::Malformed { message } => assert!(
+                message.contains("a list of exactly two operands"),
+                "{condition}: {message}"
+            ),
+            kind => panic!("{condition}: {kind:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_ruleset_file_is_refused_for_each_new_mistake() {
+    let enums = || path().key("enums");
+    let colours = |card_type: &str| {
+        path()
+            .key("card_types")
+            .id(card_type)
+            .key("fields")
+            .id("colours")
+    };
+    let shares = |key: &'static str| path().key("inputs").id("main").key("shares").key(key);
+    let where_at = || {
+        path()
+            .key("actions")
+            .id("ask")
+            .key("params")
+            .id("chosen")
+            .key("where")
+    };
+    let dangling = |target: ReferenceTarget, id: &str| DefinitionErrorKind::DanglingReference {
+        target,
+        id: id.to_string(),
+    };
+    let chief_of = "of: colour } ]\n    instance_state: []\n    effects: false\n  - id: unit";
+    let cases = vec![
+        (
+            traits_with("values: [red, blue]", "values: []"),
+            enums().id("colour").key("values"),
+            DefinitionErrorKind::EnumWithoutValues,
+        ),
+        (
+            traits_with(
+                chief_of,
+                "of: hue } ]\n    instance_state: []\n    effects: false\n  - id: unit",
+            ),
+            colours("chief").key("of"),
+            dangling(ReferenceTarget::Enum, "hue"),
+        ),
+        (
+            traits_with(
+                "{ name: name, type: text }",
+                "{ name: name, type: text, of: colour }",
+            ),
+            path()
+                .key("card_types")
+                .id("unit")
+                .key("fields")
+                .id("name")
+                .key("of"),
+            DefinitionErrorKind::OfOutsideEnumSet,
+        ),
+        (
+            traits_with("with: chief }", "with: main }"),
+            shares("with"),
+            DefinitionErrorKind::SharesWithItself,
+        ),
+        (
+            traits_with("size: 1, zone: lead", "size: 2, zone: lead"),
+            shares("with"),
+            DefinitionErrorKind::SharesWithSeveralCards { size: 2 },
+        ),
+        (
+            traits_with("field: colours", "field: name"),
+            shares("field"),
+            DefinitionErrorKind::NotAnEnumSet {
+                name: "name".to_string(),
+            },
+        ),
+        (
+            asking("{ eq: [ { ref: chosen.colours }, red ] }"),
+            where_at().key("eq").index(0),
+            DefinitionErrorKind::EnumSetNotAValue {
+                field: "colours".to_string(),
+            },
+        ),
+        (
+            asking("{ has_any: [ { ref: chosen.colours }, [] ] }"),
+            where_at().key("has_any").index(1),
+            DefinitionErrorKind::EmptyValueList,
+        ),
+        (
+            asking("{ has_any: [ { ref: chosen.colours }, [pink] ] }"),
+            where_at().key("has_any").index(1).index(0),
+            dangling(ReferenceTarget::EnumValue, "pink"),
+        ),
+        (
+            asking("{ eq: [ { value_count: { ref: chosen.name } }, 1 ] }"),
+            where_at().key("eq").index(0).key("value_count"),
+            DefinitionErrorKind::NotAnEnumSet {
+                name: "name".to_string(),
+            },
+        ),
+        (
+            asking("{ contains_text: [ { ref: chosen.name }, \"\" ] }"),
+            where_at().key("contains_text").index(1),
+            DefinitionErrorKind::EmptyText,
+        ),
+    ];
+    for (yaml, at, kind) in cases {
+        assert_eq!(
+            definition_error(&yaml),
+            DefinitionError { path: at, kind },
+            "{yaml}"
+        );
+    }
 }

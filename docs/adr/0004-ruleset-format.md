@@ -7,6 +7,7 @@
 - Amended by ADR-0046: decision 2's "YAML" is YAML 1.2, read by `serde-saphyr`, in which the unquoted key `on` of a triggered Card Effect is the string `on` (YAML 1.1 reads it as `true`); the catalogs keep it unquoted, and a test pins it (marked in decision 2).
 - Amended by ADR-0054: the "identifiable by version or hash" consequence is decided (the Content Hash of a ruleset file and of a catalog file); marked where it stands.
 - Amended by ADR-0023: the recorded open item on the effect resolution model is decided there (marked where it stands in *Recorded open items*; found by the open-item registry, ADR-0058).
+- Amended by ADR-0101: the enums and the enum set of decision 1 are built (a definition field holds an enum set); a single enum value is still unsupported (marked in decision 1).
 - Date: 2026-10-23
 
 ## Context
@@ -27,7 +28,7 @@ Online multiplayer is a future goal, not a current requirement.
    - Cards: catalog with identity and field values, validated against the
      schema of their type, plus effects.
    - Field data types are a closed set defined by the engine
-     (int, bool, text, enum, enum set).
+     (int, bool, text, enum, enum set). *(Amended by ADR-0101: enum set is built, as a definition field that is no field value; enum, a single value, is still unsupported.)*
    - Card fields are immutable definition data; values that change during
      a match belong to the instance or are derived.
    - Decks are match input, validated against the ruleset and cards.

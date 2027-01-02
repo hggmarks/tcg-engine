@@ -50,3 +50,4 @@ A new ADR that adds an open item adds its bullet here, and an entry that is adde
   Still open after ADR-0087 (ticket [75]): in v9 the defending side of the sum is the derived read of the target's `power`, so an overflow of the counter values refuses the `Pass` that resolves the attack; no shipped value reaches it.
 - ADR-0089: "a ticket that brings discarding ([83]) must tell the two apart"
 - ADR-0096: "wakes nothing, as nothing resolves in setup"
+- ADR-0102: "A condition about another card in play"

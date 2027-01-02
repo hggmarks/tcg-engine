@@ -8,7 +8,9 @@ use super::error::{DeckError, DeckErrorKind};
 use super::model::{DeckEntry, DeckList, DeckListInput};
 use crate::card_catalog::{CardCatalog, CardId};
 use crate::definition_path::DefinitionPath;
-use crate::ruleset_definition::{DeckInput, ReferenceTarget, RulesetDefinition};
+use crate::ruleset_definition::{
+    DeckInput, DeckInputId, FieldName, ReferenceTarget, RulesetDefinition,
+};
 
 fn fail<T>(path: DefinitionPath, kind: DeckErrorKind) -> Result<T, DeckError> {
     Err(DeckError { path, kind })
@@ -77,7 +79,59 @@ pub(super) fn validate(
             }
         }
     }
+    check_shares(ruleset, catalog, &positions, &inputs)?;
     Ok(DeckList { inputs })
+}
+
+/// The `shares` of each input, in the ruleset's order (ADR-0101). `positions` are the places of the
+/// inputs in the file, for the path; `inputs` are every input of the ruleset, each valid.
+fn check_shares(
+    ruleset: &RulesetDefinition,
+    catalog: &CardCatalog,
+    positions: &BTreeMap<&str, usize>,
+    inputs: &[DeckListInput],
+) -> Result<(), DeckError> {
+    let cards_of = |id: &DeckInputId| inputs.iter().find(|input| input.input() == id);
+    let values = |card: &CardId, field: &FieldName| {
+        catalog
+            .card(card)
+            .and_then(|definition| definition.enum_set(field))
+            .unwrap_or_default()
+    };
+    for input in ruleset.deck_inputs() {
+        let Some(shares) = input.shares() else {
+            continue;
+        };
+        // A validated ruleset gives `with` exactly one card, of a type that has the field.
+        let (Some(own), Some(other)) = (cards_of(input.id()), cards_of(shares.with())) else {
+            continue;
+        };
+        let (Some(with), Some(&position)) =
+            (other.entries().first(), positions.get(input.id().as_str()))
+        else {
+            continue;
+        };
+        let allowed = values(with.card(), shares.field());
+        for (index, entry) in own.entries().iter().enumerate() {
+            let held = values(entry.card(), shares.field());
+            if !held.iter().any(|value| allowed.contains(value)) {
+                return fail(
+                    DefinitionPath::root()
+                        .key("inputs")
+                        .index(position)
+                        .key("cards")
+                        .index(index)
+                        .key("card"),
+                    DeckErrorKind::NoSharedValue {
+                        card: entry.card().clone(),
+                        field: shares.field().clone(),
+                        with: with.card().clone(),
+                    },
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_input(

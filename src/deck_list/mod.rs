@@ -5,7 +5,9 @@
 //! A frontend fills a plain-data [`DeckListDraft`] and calls [`DeckList::validate`].
 //!
 //! Validation reports the first error only, in a fixed order: the catalog against the ruleset
-//! (id, then version), then each provided input in file order, then every ruleset input provided.
+//! (id, then version), then each provided input in file order, then every ruleset input provided,
+//! then, last, the `shares` of each ruleset input that has one, in the ruleset's order, over its
+//! entries in file order: a card that holds no value the card of the `with` input holds is refused (ADR-0101).
 //! Within an input: it is known, it is not provided twice, then each entry in file order (count at
 //! least 1, card known, card not listed twice, card type allowed, count within the copy limit),
 //! then the exact total size. A duplicate is rejected, never summed.

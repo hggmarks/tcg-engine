@@ -3,17 +3,16 @@
 
 use std::fmt;
 
-use serde::de::{self, Deserializer, IgnoredAny, MapAccess, Visitor};
+use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use tcg_engine::card_catalog::{
-    ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, CatalogMetaDraft, ModifyDraft,
-    NamedDraft, ScopeDraft, TriggerMatcherDraft,
+    ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, CardFieldDraft, CatalogMetaDraft,
+    ModifyDraft, NamedDraft, ScopeDraft, TriggerMatcherDraft,
 };
 use tcg_engine::content_hash::ContentHash;
-use tcg_engine::ruleset_definition::FieldValue;
 
 use crate::dto::{some, CostDto, EffectDto, ExpressionDto, ParamDto};
-use crate::scalar::{self, ScalarDto};
+use crate::scalar;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +41,7 @@ struct CardDto {
 }
 
 /// The `fields` mapping, read into a list so that the order of the file is kept.
-struct FieldsDto(Vec<(String, FieldValue)>);
+struct FieldsDto(Vec<(String, CardFieldDraft)>);
 
 impl<'de> Deserialize<'de> for FieldsDto {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -52,13 +51,15 @@ impl<'de> Deserialize<'de> for FieldsDto {
             type Value = FieldsDto;
 
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a mapping from field names to bools, integers or texts")
+                f.write_str(
+                    "a mapping from field names to bools, integers, texts or lists of texts",
+                )
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<FieldsDto, A::Error> {
                 let mut fields = Vec::new();
                 while let Some(name) = map.next_key::<String>()? {
-                    let value: ScalarDto = map.next_value()?;
+                    let value: CardFieldDto = map.next_value()?;
                     fields.push((name, value.0));
                 }
                 Ok(FieldsDto(fields))
@@ -66,6 +67,50 @@ impl<'de> Deserialize<'de> for FieldsDto {
         }
 
         deserializer.deserialize_map(FieldsVisitor)
+    }
+}
+
+/// The value of one field: a scalar, or the list of the values of an Enum Set (ADR-0101). Which of
+/// the two the field takes is the engine's to decide.
+struct CardFieldDto(CardFieldDraft);
+
+impl<'de> Deserialize<'de> for CardFieldDto {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct CardFieldVisitor;
+
+        impl<'de> Visitor<'de> for CardFieldVisitor {
+            type Value = CardFieldDto;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a bool, an integer, a text or a list of texts")
+            }
+
+            fn visit_bool<E: de::Error>(self, value: bool) -> Result<CardFieldDto, E> {
+                Ok(CardFieldDto(scalar::from_bool(value).into()))
+            }
+
+            fn visit_i64<E: de::Error>(self, value: i64) -> Result<CardFieldDto, E> {
+                Ok(CardFieldDto(scalar::from_i64(value).into()))
+            }
+
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<CardFieldDto, E> {
+                scalar::from_u64(value).map(|value| CardFieldDto(value.into()))
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<CardFieldDto, E> {
+                Ok(CardFieldDto(scalar::from_str(value).into()))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<CardFieldDto, A::Error> {
+                let mut values = Vec::new();
+                while let Some(value) = seq.next_element::<String>()? {
+                    values.push(value);
+                }
+                Ok(CardFieldDto(CardFieldDraft::Set(values)))
+            }
+        }
+
+        deserializer.deserialize_any(CardFieldVisitor)
     }
 }
 
@@ -130,8 +175,9 @@ struct ModifyDto {
     amount: i64,
 }
 
-/// `scope: { zone, card_type, owner?, include_self? }`: the cards a modifier reaches. `owner` is
-/// `opponent` or absent; the engine rejects any other text. `include_self` is an unquoted bool.
+/// `scope: { zone, card_type, owner?, include_self?, where? }`: the cards a modifier reaches.
+/// `owner` is `opponent` or absent; the engine rejects any other text. `include_self` is an unquoted
+/// bool. `where` is an expression (ADR-0101).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ScopeDto {
@@ -141,6 +187,8 @@ struct ScopeDto {
     owner: Option<String>,
     #[serde(default, deserialize_with = "scalar::strict_present_bool")]
     include_self: Option<bool>,
+    #[serde(default, rename = "where", deserialize_with = "some")]
+    condition: Option<ExpressionDto>,
 }
 
 /// `{}`: the value of a matcher that takes no argument.
@@ -278,6 +326,7 @@ impl CardEffectDto {
                 card_type: scope.card_type,
                 owner: scope.owner,
                 include_self: scope.include_self,
+                condition: scope.condition.map(ExpressionDto::into_draft),
             }),
             activated: self.activated.map(|activated| ActivatedDraft {
                 condition: activated.condition.map(ExpressionDto::into_draft),
@@ -316,5 +365,29 @@ impl CatalogDto {
                 })
                 .collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::de::value::{BoolDeserializer, Error};
+    use serde::Deserialize;
+
+    use super::FieldsDto;
+
+    // The YAML reader refuses a `fields` that is no mapping before it asks the visitor, so the text
+    // is read through a deserializer that does ask.
+    #[test]
+    fn a_fields_value_that_is_no_mapping_is_refused_naming_the_shapes_it_takes() {
+        let message = FieldsDto::deserialize(BoolDeserializer::<Error>::new(true))
+            .err()
+            .map(|error| error.to_string());
+        assert_eq!(
+            message.as_deref(),
+            Some(
+                "invalid type: boolean `true`, expected a mapping from field names to bools, \
+                 integers, texts or lists of texts"
+            )
+        );
     }
 }

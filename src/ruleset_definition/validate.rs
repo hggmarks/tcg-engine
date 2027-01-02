@@ -5,10 +5,10 @@ use std::num::NonZeroU32;
 
 use super::draft::{
     ActionDraft, AutomaticStepDraft, CardTypeDraft, ConditionDraft, CostDraft, DeckInputDraft,
-    DrawnStateDraft, EffectDraft, EffectsDraft, ExpressionDraft, FieldTypeDraft, InitializerDraft,
-    InstanceStateDraft, LastingChangeDraft, ParamAlternativeDraft, ParamCardsDraft, ParamDraft,
-    PhaseDraft, PlayerStateDraft, RulesetDraft, SetupCountDraft, SetupStepDraft, TurnDraft,
-    WinConditionDraft, WinConditionWhenDraft, WindowDraft,
+    DrawnStateDraft, EffectDraft, EffectsDraft, EnumDraft, ExpressionDraft, FieldTypeDraft,
+    InitializerDraft, InstanceStateDraft, LastingChangeDraft, ParamAlternativeDraft,
+    ParamCardsDraft, ParamDraft, PhaseDraft, PlayerStateDraft, RulesetDraft, SetupCountDraft,
+    SetupStepDraft, TurnDraft, WinConditionDraft, WinConditionWhenDraft, WindowDraft,
 };
 use super::error::{DefinitionError, DefinitionErrorKind, ReferenceTarget};
 use super::expression::{
@@ -20,12 +20,13 @@ use super::expression::{
 use super::model::{
     ActionDefinition, ActionId, AutomaticStep, CardRef, CardType, CardTypeId, Condition, Cost,
     Decider, DeckInput, DeckInputId, DrawnState, DurationId, Effect, EffectPlayer, EndLasting,
-    Expression, Face, FieldName, FieldSchema, FieldType, FieldValue, Initializer,
-    InstanceStateSchema, LastingChange, Loser, Meta, MomentId, NamedEffectId, Param,
-    ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId, PhaseKind, PlayerCount,
-    PlayerPosition, PlayerSelector, PlayerStateId, PlayerStateSchema, Position, ProhibitionId,
-    RulesetDefinition, RulesetId, RulesetVersion, SetupCount, SetupStep, StateName, TurnStructure,
-    Visibility, WinCondition, WinConditionId, WinConditionWhen, Window, WindowId, Zone, ZoneId,
+    EnumDefinition, EnumId, EnumSetSchema, EnumValue, Expression, Face, FieldName, FieldSchema,
+    FieldType, FieldValue, Initializer, InstanceStateSchema, LastingChange, Loser, Meta, MomentId,
+    NamedEffectId, Param, ParamAlternative, ParamName, ParamOwner, Parameters, Phase, PhaseId,
+    PhaseKind, PlayerCount, PlayerPosition, PlayerSelector, PlayerStateId, PlayerStateSchema,
+    Position, ProhibitionId, RulesetDefinition, RulesetId, RulesetVersion, SetupCount, SetupStep,
+    SharedValue, StateName, TurnStructure, Visibility, WinCondition, WinConditionId,
+    WinConditionWhen, Window, WindowId, Zone, ZoneId,
 };
 use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
@@ -78,6 +79,7 @@ fn check_not_reserved(id: &str, at: DefinitionPath) -> Result<(), DefinitionErro
 #[derive(Clone, Copy)]
 struct Universe<'a> {
     zones: &'a [Zone],
+    enums: &'a [EnumDefinition],
     card_types: &'a [CardType],
     player_state: &'a [PlayerStateSchema],
     durations: &'a [DurationId],
@@ -98,6 +100,7 @@ impl<'a> Universe<'a> {
     ) -> Refs<'a> {
         Refs {
             zones: self.zones,
+            enums: self.enums,
             card_types: self.card_types,
             player_state: self.player_state,
             durations: self.durations,
@@ -116,13 +119,9 @@ impl<'a> Universe<'a> {
     }
 }
 
-/// A top-level list of ids, such as `durations` (ADR-0086): each a valid id and none repeated, in
+/// A list of ids at `list`, such as `durations` (ADR-0086): each a valid id and none repeated, in
 /// declared order.
-fn validate_id_list<'a>(
-    ids: &'a [String],
-    key: &'static str,
-) -> Result<Vec<&'a str>, DefinitionError> {
-    let list = DefinitionPath::root().key(key);
+fn validate_id_list(ids: &[String], list: DefinitionPath) -> Result<Vec<&str>, DefinitionError> {
     let mut seen = Seen::new(list.clone());
     for (index, id) in ids.iter().enumerate() {
         if !is_valid_id(id) {
@@ -182,11 +181,37 @@ fn supported(
     }
 }
 
+/// The Enums, in declared order. Per enum: its id against the grammar, then against the earlier
+/// ones, then at least one value, then each value against the grammar and the earlier ones
+/// (ADR-0101).
+fn validate_enums(enums: &[EnumDraft]) -> Result<Vec<EnumDefinition>, DefinitionError> {
+    let list = DefinitionPath::root().key("enums");
+    let mut seen = Seen::new(list.clone());
+    let mut valid = Vec::with_capacity(enums.len());
+    for (index, declared) in enums.iter().enumerate() {
+        check_id(&list, index, "id", &declared.id)?;
+        seen.insert(&declared.id, index)?;
+        let values = list.clone().id(&declared.id).key("values");
+        if declared.values.is_empty() {
+            return fail(values, DefinitionErrorKind::EnumWithoutValues);
+        }
+        valid.push(EnumDefinition {
+            id: EnumId::new(&declared.id),
+            values: validate_id_list(&declared.values, values)?
+                .into_iter()
+                .map(EnumValue::new)
+                .collect(),
+        });
+    }
+    Ok(valid)
+}
+
 pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, DefinitionError> {
     let RulesetDraft {
         meta,
         parameters,
         zones,
+        enums,
         card_types,
         player_state,
         inputs,
@@ -239,6 +264,8 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         });
     }
 
+    let valid_enums = validate_enums(&enums)?;
+
     let card_types_path = DefinitionPath::root().key("card_types");
     let mut seen = Seen::new(card_types_path.clone());
     let mut valid_card_types = Vec::with_capacity(card_types.len());
@@ -249,23 +276,25 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             card_types_path.clone().index(index).key("id"),
         )?;
         seen.insert(&card_type.id, index)?;
-        valid_card_types.push(validate_card_type(card_type)?);
+        valid_card_types.push(validate_card_type(card_type, &valid_enums)?);
     }
 
     let valid_player_state = validate_player_state(&player_state)?;
-    let valid_durations = validate_id_list(&durations, "durations")?
+    let valid_durations = validate_id_list(&durations, DefinitionPath::root().key("durations"))?
         .into_iter()
         .map(DurationId::new)
         .collect::<Vec<_>>();
-    let valid_prohibitions = validate_id_list(&prohibitions, "prohibitions")?
-        .into_iter()
-        .map(ProhibitionId::new)
-        .collect::<Vec<_>>();
-    let valid_named_effects = validate_id_list(&named_effects, "named_effects")?
-        .into_iter()
-        .map(NamedEffectId::new)
-        .collect::<Vec<_>>();
-    let valid_moments = validate_id_list(&moments, "moments")?
+    let valid_prohibitions =
+        validate_id_list(&prohibitions, DefinitionPath::root().key("prohibitions"))?
+            .into_iter()
+            .map(ProhibitionId::new)
+            .collect::<Vec<_>>();
+    let valid_named_effects =
+        validate_id_list(&named_effects, DefinitionPath::root().key("named_effects"))?
+            .into_iter()
+            .map(NamedEffectId::new)
+            .collect::<Vec<_>>();
+    let valid_moments = validate_id_list(&moments, DefinitionPath::root().key("moments"))?
         .into_iter()
         .map(MomentId::new)
         .collect::<Vec<_>>();
@@ -278,6 +307,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         seen.insert(&input.id, index)?;
         valid_inputs.push(validate_input(input, &valid_zones, &valid_card_types)?);
     }
+    validate_shares(&inputs, &mut valid_inputs, &valid_card_types)?;
 
     let setup_path = DefinitionPath::root().key("setup");
     let mut valid_setup = Vec::with_capacity(setup.len());
@@ -300,6 +330,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
         seen.insert(&action.id, index)?;
         let universe = Universe {
             zones: &valid_zones,
+            enums: &valid_enums,
             card_types: &valid_card_types,
             durations: &valid_durations,
             prohibitions: &valid_prohibitions,
@@ -371,6 +402,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             condition,
             &Universe {
                 zones: &valid_zones,
+                enums: &valid_enums,
                 card_types: &valid_card_types,
                 durations: &valid_durations,
                 prohibitions: &valid_prohibitions,
@@ -450,6 +482,7 @@ pub(super) fn validate(draft: RulesetDraft) -> Result<RulesetDefinition, Definit
             starting_player: PlayerPosition(parameters.starting_player),
         },
         zones: valid_zones,
+        enums: valid_enums,
         card_types: valid_card_types,
         player_state: valid_player_state,
         deck_inputs: valid_inputs,
@@ -775,11 +808,28 @@ impl<'a> SelfScope<'a> {
         Self::scoped(definition, card_type, false)
     }
 
+    /// The scope of the `where` of a Modifier Scope (ADR-0101): the one name `target`, a card of
+    /// the scope's card type that the modifier may reach. There is no `self`; a Player is named as
+    /// in any Card Effect.
+    pub(crate) fn for_modifier_scope(
+        definition: &'a RulesetDefinition,
+        card_type: &CardTypeId,
+    ) -> Self {
+        let mut scope = Self::scoped(definition, card_type, false);
+        scope.refs.has_self = false;
+        scope.refs.params = vec![ScopedParam {
+            name: ParamName::new("target"),
+            types: vec![card_type.clone()],
+        }];
+        scope
+    }
+
     fn scoped(definition: &'a RulesetDefinition, card_type: &CardTypeId, choices: bool) -> Self {
         Self {
             players: definition.parameters().player_count().get(),
             refs: Refs {
                 zones: definition.zones(),
+                enums: definition.enums(),
                 card_types: definition.card_types(),
                 durations: definition.durations(),
                 prohibitions: definition.prohibitions(),
@@ -1886,6 +1936,7 @@ fn validate_effect(
             // reads `self`, the names before it and its own candidate.
             let universe = Universe {
                 zones: refs.zones,
+                enums: refs.enums,
                 card_types: refs.card_types,
                 durations: refs.durations,
                 prohibitions: refs.prohibitions,
@@ -2685,20 +2736,49 @@ fn validate_step(
     }
 }
 
-fn validate_card_type(card_type: &CardTypeDraft) -> Result<CardType, DefinitionError> {
+/// A field is checked after its name: its type is supported, then `of` is there for an `enum_set`
+/// and for no other type, then `of` names a declared Enum (ADR-0101).
+fn validate_card_type(
+    card_type: &CardTypeDraft,
+    enums: &[EnumDefinition],
+) -> Result<CardType, DefinitionError> {
     let at = DefinitionPath::root().key("card_types").id(&card_type.id);
 
     let fields_path = at.clone().key("fields");
     let mut seen = Seen::new(fields_path.clone());
     let mut fields = Vec::with_capacity(card_type.fields.len());
+    let mut enum_sets = Vec::new();
+    let mut declared = Vec::with_capacity(card_type.fields.len());
     for (index, field) in card_type.fields.iter().enumerate() {
         check_id(&fields_path, index, "name", &field.name)?;
         seen.insert(&field.name, index)?;
         check_not_reserved_name(&field.name, fields_path.clone().index(index).key("name"))?;
         let field_at = at.clone().key("fields").id(&field.name);
-        fields.push(FieldSchema {
-            name: FieldName::new(&field.name),
-            field_type: supported(field.field_type, field_at)?,
+        let name = FieldName::new(&field.name);
+        declared.push(name.clone());
+        if field.field_type != FieldTypeDraft::EnumSet {
+            let field_type = supported(field.field_type, field_at.clone())?;
+            if field.of.is_some() {
+                return fail(field_at.key("of"), DefinitionErrorKind::OfOutsideEnumSet);
+            }
+            fields.push(FieldSchema { name, field_type });
+            continue;
+        }
+        let Some(of) = &field.of else {
+            return fail(field_at, DefinitionErrorKind::EnumSetWithoutEnum);
+        };
+        let Some(found) = enums.iter().find(|one| one.id.as_str() == of) else {
+            return fail(
+                field_at.key("of"),
+                DefinitionErrorKind::DanglingReference {
+                    target: ReferenceTarget::Enum,
+                    id: of.clone(),
+                },
+            );
+        };
+        enum_sets.push(EnumSetSchema {
+            name,
+            of: found.id.clone(),
         });
     }
 
@@ -2716,6 +2796,8 @@ fn validate_card_type(card_type: &CardTypeDraft) -> Result<CardType, DefinitionE
     Ok(CardType {
         id: CardTypeId::new(&card_type.id),
         fields,
+        enum_sets,
+        declared,
         instance_state,
         allows_effects: card_type.effects,
     })
@@ -2832,5 +2914,115 @@ fn validate_input(
         size: input.size,
         max_copies: input.max_copies,
         zone: ZoneId::new(&input.zone),
+        shares: None,
     })
+}
+
+/// The `shares` of every input that has one, in declared order, once every input is valid, so that
+/// an input may name a later one. Per `shares`: `with` is a declared input, not this one, and holds
+/// exactly one card; then `field` is an Enum Set of one Enum on every card type of this input and
+/// then of that one, each in declared order (ADR-0101). `inputs` are the validated `drafts`.
+fn validate_shares(
+    drafts: &[DeckInputDraft],
+    inputs: &mut [DeckInput],
+    card_types: &[CardType],
+) -> Result<(), DefinitionError> {
+    let mut shared = Vec::with_capacity(inputs.len());
+    for (draft, input) in drafts.iter().zip(inputs.iter()) {
+        let Some(shares) = &draft.shares else {
+            shared.push(None);
+            continue;
+        };
+        let at = DefinitionPath::root()
+            .key("inputs")
+            .id(&draft.id)
+            .key("shares");
+        let Some(with) = inputs.iter().find(|one| one.id.as_str() == shares.with) else {
+            return fail(
+                at.key("with"),
+                DefinitionErrorKind::DanglingReference {
+                    target: ReferenceTarget::DeckInput,
+                    id: shares.with.clone(),
+                },
+            );
+        };
+        if with.id == input.id {
+            return fail(at.key("with"), DefinitionErrorKind::SharesWithItself);
+        }
+        if with.size != 1 {
+            return fail(
+                at.key("with"),
+                DefinitionErrorKind::SharesWithSeveralCards { size: with.size },
+            );
+        }
+        check_shared_field(input, with, &shares.field, card_types, at.key("field"))?;
+        shared.push(Some(SharedValue {
+            field: FieldName::new(&shares.field),
+            with: with.id.clone(),
+        }));
+    }
+    for (input, shares) in inputs.iter_mut().zip(shared) {
+        input.shares = shares;
+    }
+    Ok(())
+}
+
+/// `name` is an Enum Set of one Enum on every card type of `input` and then of `with`.
+fn check_shared_field(
+    input: &DeckInput,
+    with: &DeckInput,
+    name: &str,
+    card_types: &[CardType],
+    at: DefinitionPath,
+) -> Result<(), DefinitionError> {
+    let mut first: Option<(&CardTypeId, &EnumId)> = None;
+    for id in input.card_types.iter().chain(&with.card_types) {
+        let card_type = card_types.iter().find(|card_type| &card_type.id == id);
+        let set = card_type.and_then(|card_type| {
+            card_type
+                .enum_sets
+                .iter()
+                .find(|set| set.name.as_str() == name)
+        });
+        let Some(set) = set else {
+            let scalar = card_type.is_some_and(|card_type| {
+                card_type
+                    .fields
+                    .iter()
+                    .any(|field| field.name.as_str() == name)
+                    || card_type
+                        .instance_state
+                        .iter()
+                        .any(|state| state.name.as_str() == name)
+            });
+            return fail(
+                at,
+                if scalar {
+                    DefinitionErrorKind::NotAnEnumSet {
+                        name: name.to_string(),
+                    }
+                } else {
+                    DefinitionErrorKind::DanglingReference {
+                        target: ReferenceTarget::FieldOrInstanceState,
+                        id: name.to_string(),
+                    }
+                },
+            );
+        };
+        match first {
+            None => first = Some((id, &set.of)),
+            Some((first_id, of)) if *of != set.of => {
+                return fail(
+                    at,
+                    DefinitionErrorKind::InconsistentReference {
+                        name: name.to_string(),
+                        card_type: first_id.as_str().to_string(),
+                        other: id.as_str().to_string(),
+                    },
+                );
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
 }

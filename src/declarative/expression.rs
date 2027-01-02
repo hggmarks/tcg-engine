@@ -16,8 +16,8 @@ use super::modifiers;
 use super::state::{ApplyError, CardInstanceId, GameState};
 use crate::player::PlayerId;
 use crate::ruleset_definition::{
-    Amount, CardValue, DrawCount, Expression, FieldValue, ParamName, PlayerRef, PlayerRefSelector,
-    PlayerTarget, TapCount,
+    Amount, CardValue, DrawCount, EnumSetRef, EnumValue, Expression, FieldValue, ParamName,
+    PlayerRef, PlayerRefSelector, PlayerTarget, TapCount,
 };
 use crate::turn::TurnNumber;
 
@@ -164,7 +164,43 @@ fn evaluate(
                 .ok_or(Rejection::CardDataMismatch { card })?;
             Ok(FieldValue::Bool(definition.card_type() == card_type))
         }
+        // An Enum Set is catalog data that no modifier changes, so both modes read it alike
+        // (ADR-0101).
+        Expression::HasAny { set, values } => {
+            let held = enum_set(ruleset, state, bound, set)?;
+            Ok(FieldValue::Bool(
+                values.iter().any(|value| held.contains(value)),
+            ))
+        }
+        Expression::ValueCount(set) => {
+            let held = enum_set(ruleset, state, bound, set)?;
+            // A set holds no more values than its Enum declares, a list in memory.
+            i64::try_from(held.len())
+                .map(FieldValue::Int)
+                .map_err(|_| Rejection::ArithmeticOverflow)
+        }
+        Expression::ContainsText { text, part } => {
+            match evaluate(ruleset, state, bound, text, mode)? {
+                FieldValue::Text(text) => Ok(FieldValue::Bool(text.contains(part.as_str()))),
+                FieldValue::Int(_) | FieldValue::Bool(_) => Err(Rejection::ExpressionTypeMismatch),
+            }
+        }
     }
+}
+
+/// The values the card behind the param of `set` holds in that Enum Set (ADR-0101).
+fn enum_set<'a>(
+    ruleset: &'a DeclarativeRuleset,
+    state: &GameState,
+    bound: &BoundCards,
+    set: &EnumSetRef,
+) -> Result<&'a [EnumValue], Rejection> {
+    let card = bound.card(set.param())?;
+    state
+        .card(card)
+        .and_then(|instance| ruleset.catalog().card(instance.definition()))
+        .and_then(|definition| definition.enum_set(set.field()))
+        .ok_or(Rejection::CardDataMismatch { card })
 }
 
 /// The Player a selector names, for an expression that reads against `bound` (ADR-0041): `active`

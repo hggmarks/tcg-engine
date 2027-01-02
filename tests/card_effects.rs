@@ -14,14 +14,19 @@ use common::{
 };
 
 use tcg_engine::card_catalog::{
-    CardCatalog, CardCatalogDraft, CardDraft, CardEffect, CardEffectDraft, CardId, CatalogError,
-    CatalogErrorKind, ModifyDraft, ScopeDraft, ScopeOwner, TriggerMatcherDraft,
+    CardCatalog, CardCatalogDraft, CardDraft, CardEffect, CardEffectDraft, CardFieldDraft, CardId,
+    CatalogError, CatalogErrorKind, ModifyDraft, ScopeDraft, ScopeOwner, TriggerMatcherDraft,
 };
+use tcg_engine::deck_list::{DeckEntryDraft, DeckInputCardsDraft, DeckList, DeckListDraft};
+use tcg_engine::declarative::{Action, Argument, DeclarativeRuleset};
 use tcg_engine::definition_path::DefinitionPath;
+use tcg_engine::random::Seed;
+use tcg_engine::ruleset::LegalActions;
 use tcg_engine::ruleset_definition::{
-    ActionDraft, DefinitionError, DefinitionErrorKind, Effect, EffectDraft, EffectPlayer,
-    EffectsDraft, Expression, ExpressionDraft, FieldName, FieldType, FieldValue, RefDraft,
-    ReferenceTarget, RulesetDefinition, ZoneId,
+    ActionDraft, DeckInputDraft, DefinitionError, DefinitionErrorKind, Effect, EffectDraft,
+    EffectPlayer, EffectsDraft, EnumDraft, EnumValue, Expression, ExpressionDraft, FieldDraft,
+    FieldName, FieldType, FieldTypeDraft, FieldValue, ParamAlternativeDraft, ParamCardsDraft,
+    ParamDraft, PhaseDraft, RefDraft, ReferenceTarget, RulesetDefinition, TurnDraft, ZoneId,
 };
 
 fn int(value: i64) -> FieldValue {
@@ -1058,6 +1063,7 @@ fn scoped() -> CardEffectDraft {
         card_type: "creature".to_string(),
         owner: None,
         include_self: None,
+        condition: None,
     });
     effect
 }
@@ -1307,4 +1313,377 @@ fn a_scope_is_checked_after_while_and_before_modify() {
             kind: CatalogErrorKind::MissingModify,
         }
     );
+}
+
+// ---- ticket [82]: the Enum Sets in Card Effects, and `scope.where`
+
+/// The Small Ruleset with the Enum `colour`, whose creatures have the Enum Set `colours` and may
+/// carry Card Effects, with `field` as the Active Zone, a deck of 3 creatures that starts on the
+/// `field`, and the action `ask`, which chooses a creature that makes `asked` hold.
+fn tribal_definition(asked: ExpressionDraft) -> RulesetDefinition {
+    let mut draft = small_draft();
+    draft.enums = vec![EnumDraft {
+        id: "colour".to_string(),
+        values: ["red", "blue"].map(str::to_string).to_vec(),
+    }];
+    draft.card_types[1].effects = true;
+    draft.card_types[1].fields.push(FieldDraft {
+        name: "colours".to_string(),
+        field_type: FieldTypeDraft::EnumSet,
+        of: Some("colour".to_string()),
+    });
+    draft.inputs = vec![DeckInputDraft {
+        id: "deck".to_string(),
+        card_types: vec!["creature".to_string()],
+        size: 3,
+        max_copies: None,
+        zone: "field".to_string(),
+        shares: None,
+    }];
+    draft.setup = vec![];
+    draft.effects = Some(EffectsDraft {
+        active_zone: Some("field".to_string()),
+        active_zones: None,
+        lost_when_moved: false,
+    });
+    draft.actions = vec![
+        ActionDraft {
+            id: "ask".to_string(),
+            params: vec![ParamDraft {
+                name: "chosen".to_string(),
+                cards: ParamCardsDraft::Single(ParamAlternativeDraft {
+                    zone: "field".to_string(),
+                    card_type: "creature".to_string(),
+                    owner: None,
+                    condition: Some(asked),
+                }),
+            }],
+            cost: vec![],
+            effects: vec![],
+            on_fizzle: Vec::new(),
+        },
+        ActionDraft {
+            id: "pass_turn".to_string(),
+            params: vec![],
+            cost: vec![],
+            effects: vec![EffectDraft::EndTurn],
+            on_fizzle: Vec::new(),
+        },
+    ];
+    draft.turn = Some(TurnDraft {
+        phases: vec![PhaseDraft {
+            id: "main".to_string(),
+            automatic: None,
+            actions: Some(vec!["ask".to_string(), "pass_turn".to_string()]),
+            abilities: false,
+            moment: None,
+        }],
+    });
+    RulesetDefinition::validate(draft).expect("the tribal ruleset draft is valid")
+}
+
+fn always() -> ExpressionDraft {
+    ExpressionDraft::Literal(FieldValue::Bool(true))
+}
+
+/// A creature of cost 1 with the given name, power and colours.
+fn tribal_card(
+    id: &str,
+    strength: i64,
+    colours: &[&str],
+    effects: Vec<CardEffectDraft>,
+) -> CardDraft {
+    let mut creature = card(
+        id,
+        "creature",
+        vec![
+            ("name", text(id)),
+            ("cost", int(1)),
+            ("power", int(strength)),
+        ],
+    );
+    creature.fields.push((
+        "colours".to_string(),
+        CardFieldDraft::Set(colours.iter().map(|value| value.to_string()).collect()),
+    ));
+    creature.effects = effects;
+    creature
+}
+
+fn tribal_error_of(effect: CardEffectDraft) -> CatalogError {
+    CardCatalog::validate(
+        &tribal_definition(always()),
+        catalog_of(vec![tribal_card("goblin", 2, &["red"], vec![effect])]),
+    )
+    .expect_err("the Card Effect is refused")
+}
+
+fn target_ref(name: &str) -> ExpressionDraft {
+    ExpressionDraft::Ref(RefDraft(name.to_string()))
+}
+
+fn literal(value: i64) -> ExpressionDraft {
+    ExpressionDraft::Literal(FieldValue::Int(value))
+}
+
+fn at_most(name: &str, value: i64) -> ExpressionDraft {
+    ExpressionDraft::Lte(Box::new(target_ref(name)), Box::new(literal(value)))
+}
+
+fn has_colour(set: &str, value: &str) -> ExpressionDraft {
+    ExpressionDraft::HasAny {
+        set: RefDraft(set.to_string()),
+        values: vec![value.to_string()],
+    }
+}
+
+fn where_of(condition: ExpressionDraft) -> CardEffectDraft {
+    scoped_with(|scope| scope.condition = Some(condition))
+}
+
+fn where_path() -> DefinitionPath {
+    effect_path().key("scope").key("where")
+}
+
+fn dangling_reference(target: ReferenceTarget, id: &str) -> DefinitionErrorKind {
+    DefinitionErrorKind::DanglingReference {
+        target,
+        id: id.to_string(),
+    }
+}
+
+#[test]
+fn a_scope_where_loads_into_the_modifier_scope() {
+    let catalog = CardCatalog::validate(
+        &tribal_definition(always()),
+        catalog_of(vec![tribal_card(
+            "goblin",
+            2,
+            &["red"],
+            vec![
+                where_of(has_colour("target.colours", "red")),
+                where_of(ExpressionDraft::IsCardType {
+                    card: RefDraft("target".to_string()),
+                    card_type: "creature".to_string(),
+                }),
+                scoped(),
+            ],
+        )]),
+    )
+    .expect("the scopes are valid");
+    let effects = catalog
+        .card(&CardId::new("goblin"))
+        .expect("the card exists")
+        .effects();
+    let conditions: Vec<Option<&Expression>> = effects
+        .iter()
+        .map(|effect| match effect {
+            CardEffect::Continuous(effect) => effect.scope().expect("a scope").condition(),
+            other => panic!("a continuous Card Effect expected, got {other:?}"),
+        })
+        .collect();
+    assert!(
+        matches!(conditions[0], Some(Expression::HasAny { set, values })
+            if set.param().as_str() == "target"
+                && set.field() == &FieldName::new("colours")
+                && values == &[EnumValue::new("red")]),
+        "{:?}",
+        conditions[0]
+    );
+    assert!(matches!(conditions[1], Some(Expression::IsCardType { .. })));
+    assert_eq!(conditions[2], None);
+}
+
+#[test]
+fn a_scope_where_is_refused_with_its_path() {
+    let cases: Vec<(ExpressionDraft, DefinitionPath, DefinitionErrorKind)> = vec![
+        (
+            target_ref("target.power"),
+            where_path(),
+            DefinitionErrorKind::ExpressionTypeMismatch {
+                expected: FieldType::Bool,
+                found: FieldType::Int,
+            },
+        ),
+        // `target` is the one name in scope: not `self`, and no param of another name.
+        (
+            at_most("self.power", 2),
+            where_path().key("lte").index(0),
+            dangling_reference(ReferenceTarget::Param, "self"),
+        ),
+        (
+            at_most("other.power", 2),
+            where_path().key("lte").index(0),
+            dangling_reference(ReferenceTarget::Param, "other"),
+        ),
+        (
+            at_most("target.life", 2),
+            where_path().key("lte").index(0),
+            dangling_reference(ReferenceTarget::FieldOrInstanceState, "life"),
+        ),
+        (
+            has_colour("target.colours", "pink"),
+            where_path().key("has_any").index(1).index(0),
+            dangling_reference(ReferenceTarget::EnumValue, "pink"),
+        ),
+    ];
+    for (condition, at, kind) in cases {
+        assert_eq!(
+            tribal_error_of(where_of(condition)),
+            invalid_card_effect(at, kind)
+        );
+    }
+
+    // The refs resolve on the card type of the scope: `mana` has no `power`.
+    let mut over_mana = scoped_with(|scope| {
+        scope.card_type = "mana".to_string();
+        scope.condition = Some(at_most("target.power", 2));
+    });
+    over_mana.modify = None;
+    assert_eq!(
+        tribal_error_of(over_mana),
+        invalid_card_effect(
+            where_path().key("lte").index(0),
+            dangling_reference(ReferenceTarget::FieldOrInstanceState, "power"),
+        )
+    );
+}
+
+// Guardrail #131: `scope.where` is checked after `scope.card_type` and `scope.owner`, and before
+// `modify`.
+#[test]
+fn a_scope_where_is_checked_after_the_owner_and_before_the_modify() {
+    let bad = || Some(at_most("target.life", 2));
+    let card_type = scoped_with(|scope| {
+        scope.card_type = "dragon".to_string();
+        scope.condition = bad();
+    });
+    assert_eq!(
+        tribal_error_of(card_type),
+        CatalogError {
+            path: effect_path().key("scope").key("card_type"),
+            kind: CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::CardType,
+                id: "dragon".to_string(),
+            },
+        }
+    );
+    let owner = scoped_with(|scope| {
+        scope.owner = Some("controller".to_string());
+        scope.condition = bad();
+    });
+    assert_eq!(
+        tribal_error_of(owner),
+        invalid_card_effect(
+            effect_path().key("scope").key("owner"),
+            DefinitionErrorKind::UnknownOwner {
+                owner: "controller".to_string(),
+            },
+        )
+    );
+    // Both faults of `modify`: none, and one that names no int field.
+    let mut missing = where_of(at_most("target.life", 2));
+    missing.modify = None;
+    let mut unknown = where_of(at_most("target.life", 2));
+    unknown.modify = Some(ModifyDraft {
+        field: "colours".to_string(),
+        amount: 1,
+    });
+    for modify in [missing, unknown] {
+        assert_eq!(
+            tribal_error_of(modify),
+            invalid_card_effect(
+                where_path().key("lte").index(0),
+                dangling_reference(ReferenceTarget::FieldOrInstanceState, "life"),
+            )
+        );
+    }
+}
+
+#[test]
+fn an_enum_set_is_no_field_a_continuous_effect_modifies() {
+    let mut effect = scoped();
+    effect.modify = Some(ModifyDraft {
+        field: "colours".to_string(),
+        amount: 1,
+    });
+    assert_eq!(
+        tribal_error_of(effect),
+        CatalogError {
+            path: effect_path().key("modify").key("field"),
+            kind: CatalogErrorKind::UnknownModifyField {
+                field: "colours".to_string(),
+            },
+        }
+    );
+}
+
+#[test]
+fn a_scope_where_reads_base_values() {
+    // Each of the two lords gives +1 to every creature of its controller whose power is at most 2,
+    // the lords included. Read on derived values, one lord's bonus would take the other out of its
+    // reach, and asking for the derived power of one would ask for itself.
+    let mut lord = where_of(at_most("target.power", 2));
+    if let Some(scope) = lord.scope.as_mut() {
+        scope.include_self = Some(true);
+    }
+    let powered = |power: i64| {
+        ExpressionDraft::Eq(
+            Box::new(target_ref("chosen.power")),
+            Box::new(literal(power)),
+        )
+    };
+    let chosen_at = |power: i64| {
+        let definition = tribal_definition(powered(power));
+        let catalog = CardCatalog::validate(
+            &definition,
+            catalog_of(vec![
+                tribal_card("first_lord", 2, &["red"], vec![lord.clone()]),
+                tribal_card("second_lord", 2, &["red"], vec![lord.clone()]),
+                tribal_card("giant", 3, &["blue"], vec![]),
+            ]),
+        )
+        .expect("the catalog is valid");
+        let cards = ["first_lord", "second_lord", "giant"]
+            .map(|id| DeckEntryDraft {
+                card: id.to_string(),
+                count: 1,
+            })
+            .to_vec();
+        let deck = DeckList::validate(
+            &definition,
+            &catalog,
+            DeckListDraft {
+                inputs: vec![DeckInputCardsDraft {
+                    input: "deck".to_string(),
+                    cards,
+                }],
+            },
+        )
+        .expect("the deck is legal");
+        let ruleset = DeclarativeRuleset::new(definition, catalog);
+        let creation = ruleset
+            .create_game(&[deck.clone(), deck], Seed(0))
+            .expect("the decks create a game");
+        let state = creation.opening.state;
+        let mut chosen: Vec<String> = ruleset
+            .legal_actions(&state)
+            .into_iter()
+            .filter_map(|action| match action {
+                Action::Declared {
+                    action, arguments, ..
+                } if action.as_str() == "ask" => match arguments.as_slice() {
+                    [Argument::Card(card)] => state
+                        .card(*card)
+                        .map(|card| card.definition().as_str().to_string()),
+                    other => panic!("one card expected, got {other:?}"),
+                },
+                _ => None,
+            })
+            .collect();
+        chosen.sort();
+        chosen
+    };
+    assert_eq!(chosen_at(4), ["first_lord", "second_lord"]);
+    assert_eq!(chosen_at(3), ["giant"]);
 }

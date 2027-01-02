@@ -90,8 +90,12 @@ fn without_the_trigger_of(id: &str) -> (DeclarativeRuleset, Vec<DeckList>) {
         .iter_mut()
         .find(|(name, _)| name == "trigger")
         .expect("the card states whether it has a [Trigger]");
-    assert_eq!(field.1, FieldValue::Bool(true), "{id} has a [Trigger]");
-    field.1 = FieldValue::Bool(false);
+    assert_eq!(
+        field.1,
+        FieldValue::Bool(true).into(),
+        "{id} has a [Trigger]"
+    );
+    field.1 = FieldValue::Bool(false).into();
     let effects = card.effects.len();
     card.effects.retain(|effect| {
         effect.on.is_some() || effect.while_condition.is_some() || effect.activated.is_some()

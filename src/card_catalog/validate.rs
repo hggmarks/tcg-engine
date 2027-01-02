@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::draft::{
-    ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, NamedDraft, ScopeDraft,
-    TriggerMatcherDraft,
+    ActivatedDraft, CardCatalogDraft, CardDraft, CardEffectDraft, CardFieldDraft, NamedDraft,
+    ScopeDraft, TriggerMatcherDraft,
 };
 use super::error::{CatalogError, CatalogErrorKind};
 use super::model::{
@@ -16,8 +16,8 @@ use crate::definition_path::DefinitionPath;
 use crate::id::is_valid_id;
 use crate::ruleset_definition::{
     ActionId, CardType, CardTypeId, DefinitionError, DefinitionErrorKind, Effect, EffectDraft,
-    ExpressionDraft, FieldName, FieldType, FieldValue, ParamName, ReferenceTarget,
-    RulesetDefinition, SelfScope, ZoneId,
+    EnumSetSchema, EnumValue, ExpressionDraft, FieldName, FieldType, FieldValue, ParamName,
+    ReferenceTarget, RulesetDefinition, SelfScope, ZoneId,
 };
 
 fn fail<T>(path: DefinitionPath, kind: CatalogErrorKind) -> Result<T, CatalogError> {
@@ -158,7 +158,7 @@ fn validate_card(
         );
     };
 
-    let fields = validate_fields(card_type, card, &at)?;
+    let (fields, enum_sets) = validate_fields(ruleset, card_type, card, &at)?;
 
     let effects = validate_effects(ruleset, card_type, card, &at)?;
 
@@ -166,19 +166,29 @@ fn validate_card(
         id: CardId::new(&card.id),
         card_type: CardTypeId::new(&card.card_type),
         fields,
+        enum_sets,
         effects,
     })
 }
 
-/// Checks the fields given by the card and returns their values in the order of the schema.
+/// The values of a card in the order of the schema, and its Enum Sets in the order of the schema.
+type CheckedFields = (
+    Vec<(FieldName, FieldValue)>,
+    Vec<(FieldName, Vec<EnumValue>)>,
+);
+
+/// Checks the fields given by the card, in the order documented on the module.
 fn validate_fields(
+    ruleset: &RulesetDefinition,
     card_type: &CardType,
     card: &CardDraft,
     at: &DefinitionPath,
-) -> Result<Vec<(FieldName, FieldValue)>, CatalogError> {
+) -> Result<CheckedFields, CatalogError> {
     let fields_path = at.clone().key("fields");
     let mut positions: BTreeMap<&str, usize> = BTreeMap::new();
-    for (index, (name, value)) in card.fields.iter().enumerate() {
+    let mut values = BTreeMap::new();
+    let mut sets = BTreeMap::new();
+    for (index, (name, given)) in card.fields.iter().enumerate() {
         if let Some(&first) = positions.get(name.as_str()) {
             return fail(
                 fields_path.clone().index(index),
@@ -190,44 +200,117 @@ fn validate_fields(
         }
         positions.insert(name, index);
 
-        let Some(schema) = card_type
+        let scalar = card_type
             .fields()
             .iter()
-            .find(|schema| schema.name().as_str() == name)
-        else {
-            return fail(
-                fields_path.id(name),
-                CatalogErrorKind::UnknownField {
-                    field: name.clone(),
-                },
-            );
-        };
-        if schema.field_type() != value.field_type() {
-            return fail(
-                fields_path.id(name),
-                CatalogErrorKind::FieldTypeMismatch {
-                    declared: schema.field_type(),
-                    found: value.field_type(),
-                },
-            );
+            .find(|schema| schema.name().as_str() == name);
+        let set = card_type
+            .enum_sets()
+            .iter()
+            .find(|schema| schema.name().as_str() == name);
+        let field = || name.clone();
+        match (scalar, set, given) {
+            (Some(schema), _, CardFieldDraft::Value(value)) => {
+                if schema.field_type() != value.field_type() {
+                    return fail(
+                        fields_path.id(name),
+                        CatalogErrorKind::FieldTypeMismatch {
+                            declared: schema.field_type(),
+                            found: value.field_type(),
+                        },
+                    );
+                }
+                values.insert(schema.name(), value);
+            }
+            (Some(_), _, CardFieldDraft::Set(_)) => {
+                return fail(
+                    fields_path.id(name),
+                    CatalogErrorKind::ValueExpected { field: field() },
+                )
+            }
+            (None, Some(schema), CardFieldDraft::Set(given)) => {
+                let checked = validate_enum_set(ruleset, schema, given, fields_path.clone())?;
+                sets.insert(schema.name(), checked);
+            }
+            (None, Some(_), CardFieldDraft::Value(_)) => {
+                return fail(
+                    fields_path.id(name),
+                    CatalogErrorKind::EnumSetExpected { field: field() },
+                )
+            }
+            (None, None, _) => {
+                return fail(
+                    fields_path.id(name),
+                    CatalogErrorKind::UnknownField { field: field() },
+                )
+            }
         }
     }
 
-    let mut ordered = Vec::with_capacity(card_type.fields().len());
-    for schema in card_type.fields() {
-        let Some(&position) = positions.get(schema.name().as_str()) else {
+    let mut ordered_values = Vec::with_capacity(card_type.fields().len());
+    let mut ordered_sets = Vec::with_capacity(card_type.enum_sets().len());
+    for name in card_type.declared_names() {
+        if let Some(value) = values.remove(name) {
+            ordered_values.push((name.clone(), value.clone()));
+        } else if let Some(set) = sets.remove(name) {
+            ordered_sets.push((name.clone(), set));
+        } else {
             return fail(
                 fields_path,
                 CatalogErrorKind::MissingField {
-                    field: schema.name().clone(),
+                    field: name.clone(),
                 },
             );
-        };
-        if let Some((_, value)) = card.fields.get(position) {
-            ordered.push((schema.name().clone(), value.clone()));
         }
     }
-    Ok(ordered)
+    Ok((ordered_values, ordered_sets))
+}
+
+/// The values of one Enum Set, in the order its Enum declares them: at least one, each a value of
+/// the Enum and none twice (ADR-0101). `fields_path` is the card's `fields`.
+fn validate_enum_set(
+    ruleset: &RulesetDefinition,
+    schema: &EnumSetSchema,
+    given: &[String],
+    fields_path: DefinitionPath,
+) -> Result<Vec<EnumValue>, CatalogError> {
+    let at = fields_path.id(schema.name().as_str());
+    if given.is_empty() {
+        return fail(at, CatalogErrorKind::EmptyEnumSet);
+    }
+    // A validated Enum Set field names a declared Enum.
+    let declared = ruleset
+        .enums()
+        .iter()
+        .find(|one| one.id() == schema.of())
+        .map_or(&[][..], |one| one.values());
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    for (index, value) in given.iter().enumerate() {
+        if !declared.iter().any(|one| one.as_str() == value) {
+            return fail(
+                at.index(index),
+                CatalogErrorKind::DanglingReference {
+                    target: ReferenceTarget::EnumValue,
+                    id: value.clone(),
+                },
+            );
+        }
+        if let Some(&first) = seen.get(value.as_str()) {
+            return fail(
+                at.clone().index(index),
+                CatalogErrorKind::DuplicateId {
+                    id: value.clone(),
+                    first: at.index(first),
+                },
+            );
+        }
+        seen.insert(value, index);
+    }
+    Ok(declared
+        .iter()
+        .filter(|one| seen.contains_key(one.as_str()))
+        .cloned()
+        .collect())
 }
 
 /// The Card Effects of a card (ADR-0022): the list against the card type's `effects` flag, then each
@@ -666,7 +749,8 @@ fn validate_continuous(
     })
 }
 
-/// `scope`: the zone and the card type must be declared, then the owner is `opponent` or absent.
+/// `scope`: the zone and the card type must be declared, then the owner is `opponent` or absent,
+/// then the `where` is a bool expression of `target` (ADR-0101).
 fn validate_scope<'a>(
     ruleset: &'a RulesetDefinition,
     draft: &ScopeDraft,
@@ -704,11 +788,20 @@ fn validate_scope<'a>(
             }))
         }
     };
+    let condition = match &draft.condition {
+        None => None,
+        Some(condition) => Some(
+            SelfScope::for_modifier_scope(ruleset, &card_type)
+                .check_condition(condition, at.clone().key("where"))
+                .map_err(invalid)?,
+        ),
+    };
     let modifier_scope = ModifierScope {
         zone,
         card_type,
         owner,
         include_self: draft.include_self.unwrap_or(false),
+        condition,
     };
     Ok((modifier_scope, scope_type))
 }

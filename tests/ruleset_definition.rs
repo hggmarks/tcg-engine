@@ -9,12 +9,13 @@ use tcg_engine::content_hash::ContentHash;
 use tcg_engine::definition_path::{DefinitionPath, PathSegment};
 use tcg_engine::ruleset_definition::{
     ActionDraft, ActionId, AutomaticStep, AutomaticStepDraft, CardTypeDraft, CardTypeId, Condition,
-    ConditionDraft, DeckInputDraft, DefinitionError, DefinitionErrorKind, Effect, EffectDraft,
-    ExpressionDraft, FieldDraft, FieldName, FieldType, FieldTypeDraft, FieldValue, Initializer,
-    InitializerDraft, InstanceStateDraft, MetaDraft, ParamAlternativeDraft, ParamCardsDraft,
-    ParamDraft, ParametersDraft, PhaseDraft, PhaseKind, PlayerSelector, Position, RefDraft,
-    ReferenceTarget, RulesetDefinition, RulesetDraft, SetupCount, SetupCountDraft, SetupStep,
-    SetupStepDraft, StateName, TurnDraft, Visibility, ZoneDraft, ZoneId,
+    ConditionDraft, DeckInputDraft, DeckInputId, DefinitionError, DefinitionErrorKind, Effect,
+    EffectDraft, EnumDraft, EnumId, EnumValue, ExpressionDraft, FieldDraft, FieldName, FieldType,
+    FieldTypeDraft, FieldValue, Initializer, InitializerDraft, InstanceStateDraft, MetaDraft,
+    ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParametersDraft, PhaseDraft, PhaseKind,
+    PlayerSelector, PlayerStateDraft, Position, RefDraft, ReferenceTarget, RulesetDefinition,
+    RulesetDraft, SetupCount, SetupCountDraft, SetupStep, SetupStepDraft, SharesDraft, StateName,
+    TurnDraft, Visibility, ZoneDraft, ZoneId,
 };
 
 // ---- draft builders
@@ -31,6 +32,7 @@ fn field(name: &str, field_type: FieldTypeDraft) -> FieldDraft {
     FieldDraft {
         name: name.to_string(),
         field_type,
+        of: None,
     }
 }
 
@@ -76,6 +78,7 @@ fn input(
         size,
         max_copies,
         zone: zone.to_string(),
+        shares: None,
     }
 }
 
@@ -152,6 +155,7 @@ fn small_ruleset_draft() -> RulesetDraft {
         win_conditions: vec![],
         effects: None,
         moments: Vec::new(),
+        enums: Vec::new(),
     }
 }
 
@@ -181,6 +185,7 @@ fn draft_with_card_types(card_types: Vec<CardTypeDraft>) -> RulesetDraft {
         win_conditions: vec![],
         effects: None,
         moments: Vec::new(),
+        enums: Vec::new(),
     }
 }
 
@@ -406,24 +411,38 @@ fn int_bool_and_text_field_types_are_supported() {
 
 #[test]
 fn enum_and_enum_set_field_types_are_unsupported() {
-    for unsupported in [FieldTypeDraft::Enum, FieldTypeDraft::EnumSet] {
-        let on_field =
-            draft_with_card_types(vec![card_type("c", vec![field("f", unsupported)], vec![])]);
-        assert_eq!(
-            error_of(on_field),
-            DefinitionError {
-                path: path()
-                    .key("card_types")
-                    .id("c")
-                    .key("fields")
-                    .id("f")
-                    .key("type"),
-                kind: DefinitionErrorKind::UnsupportedFieldType {
-                    field_type: unsupported
-                },
-            }
-        );
+    // A field of type `enum` is unsupported; a field of type `enum_set` is an Enum Set (ticket
+    // [82]), which needs its `of`.
+    let field_at = path().key("card_types").id("c").key("fields").id("f");
+    let on_field = draft_with_card_types(vec![card_type(
+        "c",
+        vec![field("f", FieldTypeDraft::Enum)],
+        vec![],
+    )]);
+    assert_eq!(
+        error_of(on_field),
+        DefinitionError {
+            path: field_at.clone().key("type"),
+            kind: DefinitionErrorKind::UnsupportedFieldType {
+                field_type: FieldTypeDraft::Enum
+            },
+        }
+    );
+    let without_of = draft_with_card_types(vec![card_type(
+        "c",
+        vec![field("f", FieldTypeDraft::EnumSet)],
+        vec![],
+    )]);
+    assert_eq!(
+        error_of(without_of),
+        DefinitionError {
+            path: field_at,
+            kind: DefinitionErrorKind::EnumSetWithoutEnum,
+        }
+    );
 
+    // Neither is a type of an instance state or of a Player state.
+    for unsupported in [FieldTypeDraft::Enum, FieldTypeDraft::EnumSet] {
         // The type is checked before the initializer, so a well-formed literal does not matter.
         let on_state = draft_with_card_types(vec![card_type(
             "c",
@@ -438,6 +457,21 @@ fn enum_and_enum_set_field_types_are_unsupported() {
             error_of(on_state),
             DefinitionError {
                 path: state_path("c", "s").key("type"),
+                kind: DefinitionErrorKind::UnsupportedFieldType {
+                    field_type: unsupported
+                },
+            }
+        );
+        let mut on_player = draft_with_card_types(vec![]);
+        on_player.player_state = vec![PlayerStateDraft {
+            id: "s".to_string(),
+            state_type: unsupported,
+            init: FieldValue::Text("x".to_string()),
+        }];
+        assert_eq!(
+            error_of(on_player),
+            DefinitionError {
+                path: path().key("player_state").id("s").key("type"),
                 kind: DefinitionErrorKind::UnsupportedFieldType {
                     field_type: unsupported
                 },
@@ -592,6 +626,7 @@ fn duplicate_ids_are_rejected_within_each_list() {
 #[test]
 fn ids_may_repeat_across_lists() {
     let draft = RulesetDraft {
+        enums: Vec::new(),
         durations: Vec::new(),
         prohibitions: Vec::new(),
         named_effects: Vec::new(),
@@ -2536,4 +2571,664 @@ fn a_ruleset_version_and_a_catalog_meta_are_built_from_their_parts() {
     assert_eq!(meta.ruleset(), &RulesetId::new("small"));
     assert_eq!(meta.ruleset_version().get(), 2);
     assert_eq!(meta.content_hash(), hash);
+}
+
+// ---- ticket [82]: Enums, Enum Set fields and the Shared Value of a Deck Input
+
+fn enum_draft(id: &str, values: &[&str]) -> EnumDraft {
+    EnumDraft {
+        id: id.to_string(),
+        values: values.iter().map(|value| value.to_string()).collect(),
+    }
+}
+
+fn set_field(name: &str, of: &str) -> FieldDraft {
+    FieldDraft {
+        of: Some(of.to_string()),
+        ..field(name, FieldTypeDraft::EnumSet)
+    }
+}
+
+fn shares(field: &str, with: &str) -> Option<SharesDraft> {
+    Some(SharesDraft {
+        field: field.to_string(),
+        with: with.to_string(),
+    })
+}
+
+/// Enums `colour` and `shape`; card types `chief`, `unit` and `relic`; the input `main` of units
+/// and relics, which shares `colours` with the later input `chief` of one chief.
+fn traits_draft() -> RulesetDraft {
+    let mut draft = draft_with_card_types(vec![
+        card_type("chief", vec![set_field("colours", "colour")], vec![]),
+        card_type(
+            "unit",
+            vec![
+                set_field("colours", "colour"),
+                field("power", FieldTypeDraft::Int),
+                set_field("shapes", "shape"),
+            ],
+            vec![],
+        ),
+        card_type("relic", vec![set_field("colours", "colour")], vec![]),
+    ]);
+    draft.enums = vec![
+        enum_draft("colour", &["red", "blue"]),
+        enum_draft("shape", &["round", "flat"]),
+    ];
+    draft.zones = vec![
+        zone("deck", Visibility::Hidden, true),
+        zone("lead", Visibility::Public, false),
+    ];
+    let mut main = input("main", &["unit", "relic"], 4, None, "deck");
+    main.shares = shares("colours", "chief");
+    draft.inputs = vec![main, input("chief", &["chief"], 1, None, "lead")];
+    draft
+}
+
+fn shares_path(input: &str, key: &'static str) -> DefinitionPath {
+    path().key("inputs").id(input).key("shares").key(key)
+}
+
+fn dangling_error(target: ReferenceTarget, id: &str) -> DefinitionErrorKind {
+    DefinitionErrorKind::DanglingReference {
+        target,
+        id: id.to_string(),
+    }
+}
+
+fn duplicate(id: &str, first: DefinitionPath) -> DefinitionErrorKind {
+    DefinitionErrorKind::DuplicateId {
+        id: id.to_string(),
+        first,
+    }
+}
+
+fn invalid_id(id: &str) -> DefinitionErrorKind {
+    DefinitionErrorKind::InvalidId { id: id.to_string() }
+}
+
+fn not_an_enum_set(name: &str) -> DefinitionErrorKind {
+    DefinitionErrorKind::NotAnEnumSet {
+        name: name.to_string(),
+    }
+}
+
+fn inconsistent(name: &str, card_type: &str, other: &str) -> DefinitionErrorKind {
+    DefinitionErrorKind::InconsistentReference {
+        name: name.to_string(),
+        card_type: card_type.to_string(),
+        other: other.to_string(),
+    }
+}
+
+#[track_caller]
+fn assert_refused(draft: RulesetDraft, path: DefinitionPath, kind: DefinitionErrorKind) {
+    assert_eq!(error_of(draft), DefinitionError { path, kind });
+}
+
+#[test]
+fn an_enum_and_an_enum_set_field_are_kept_in_declared_order() {
+    let definition = RulesetDefinition::validate(traits_draft()).expect("the draft is valid");
+
+    let enums: Vec<(&EnumId, &[EnumValue])> = definition
+        .enums()
+        .iter()
+        .map(|declared| (declared.id(), declared.values()))
+        .collect();
+    assert_eq!(
+        enums,
+        [
+            (
+                &EnumId::new("colour"),
+                &[EnumValue::new("red"), EnumValue::new("blue")][..]
+            ),
+            (
+                &EnumId::new("shape"),
+                &[EnumValue::new("round"), EnumValue::new("flat")][..]
+            ),
+        ]
+    );
+
+    // The scalar fields hold no Enum Set.
+    let unit = definition
+        .card_type(&CardTypeId::new("unit"))
+        .expect("unit is declared");
+    let scalars: Vec<&str> = unit.fields().iter().map(|f| f.name().as_str()).collect();
+    assert_eq!(scalars, ["power"]);
+    let sets: Vec<(&str, &str)> = unit
+        .enum_sets()
+        .iter()
+        .map(|set| (set.name().as_str(), set.of().as_str()))
+        .collect();
+    assert_eq!(sets, [("colours", "colour"), ("shapes", "shape")]);
+
+    let [main, chief] = definition.deck_inputs() else {
+        panic!("two inputs expected");
+    };
+    let shared = main.shares().expect("main shares a field");
+    assert_eq!(shared.field(), &FieldName::new("colours"));
+    assert_eq!(shared.with(), &DeckInputId::new("chief"));
+    assert_eq!(chief.shares(), None);
+}
+
+#[test]
+fn an_enum_is_refused_with_its_path() {
+    let enums = || path().key("enums");
+    let values = |id: &str| enums().id(id).key("values");
+    let cases: Vec<(Vec<EnumDraft>, DefinitionPath, DefinitionErrorKind)> = vec![
+        (
+            vec![enum_draft("Colour", &["red"])],
+            enums().index(0).key("id"),
+            invalid_id("Colour"),
+        ),
+        (
+            vec![
+                enum_draft("colour", &["red"]),
+                enum_draft("colour", &["blue"]),
+            ],
+            enums().index(1),
+            duplicate("colour", enums().index(0)),
+        ),
+        (
+            vec![enum_draft("colour", &[])],
+            values("colour"),
+            DefinitionErrorKind::EnumWithoutValues,
+        ),
+        (
+            vec![enum_draft("colour", &["red", "Blue"])],
+            values("colour").index(1),
+            invalid_id("Blue"),
+        ),
+        (
+            vec![enum_draft("colour", &["true"])],
+            values("colour").index(0),
+            invalid_id("true"),
+        ),
+        (
+            vec![enum_draft("colour", &["red", "blue", "red"])],
+            values("colour").index(2),
+            duplicate("red", values("colour").index(0)),
+        ),
+    ];
+    for (declared, at, kind) in cases {
+        let mut draft = draft_with_card_types(vec![]);
+        draft.enums = declared;
+        assert_refused(draft, at, kind);
+    }
+}
+
+#[test]
+fn of_stands_on_an_enum_set_field_only_and_names_a_declared_enum() {
+    let field_at = || path().key("card_types").id("c").key("fields").id("f");
+    let with_of = |field_type: FieldTypeDraft, of: Option<&str>| FieldDraft {
+        of: of.map(str::to_string),
+        ..field("f", field_type)
+    };
+    let mut cases = vec![
+        (
+            with_of(FieldTypeDraft::EnumSet, None),
+            field_at(),
+            DefinitionErrorKind::EnumSetWithoutEnum,
+        ),
+        (
+            with_of(FieldTypeDraft::EnumSet, Some("nope")),
+            field_at().key("of"),
+            dangling_error(ReferenceTarget::Enum, "nope"),
+        ),
+        (
+            with_of(FieldTypeDraft::Enum, Some("colour")),
+            field_at().key("type"),
+            DefinitionErrorKind::UnsupportedFieldType {
+                field_type: FieldTypeDraft::Enum,
+            },
+        ),
+    ];
+    for scalar in [
+        FieldTypeDraft::Int,
+        FieldTypeDraft::Bool,
+        FieldTypeDraft::Text,
+    ] {
+        cases.push((
+            with_of(scalar, Some("colour")),
+            field_at().key("of"),
+            DefinitionErrorKind::OfOutsideEnumSet,
+        ));
+    }
+    for (declared, at, kind) in cases {
+        let mut draft = draft_with_card_types(vec![card_type("c", vec![declared], vec![])]);
+        draft.enums = vec![enum_draft("colour", &["red"])];
+        assert_refused(draft, at, kind);
+    }
+}
+
+#[test]
+fn an_enum_set_field_takes_the_name_checks_of_a_field() {
+    let fields = || path().key("card_types").id("c").key("fields");
+    let cases = vec![
+        (
+            vec![set_field("Colours", "colour")],
+            fields().index(0).key("name"),
+            invalid_id("Colours"),
+        ),
+        (
+            vec![set_field("face", "colour")],
+            fields().index(0).key("name"),
+            DefinitionErrorKind::ReservedName {
+                name: "face".to_string(),
+            },
+        ),
+        (
+            vec![
+                field("colours", FieldTypeDraft::Text),
+                set_field("colours", "colour"),
+            ],
+            fields().index(1),
+            duplicate("colours", fields().index(0)),
+        ),
+        (
+            vec![
+                set_field("colours", "colour"),
+                set_field("colours", "colour"),
+            ],
+            fields().index(1),
+            duplicate("colours", fields().index(0)),
+        ),
+    ];
+    for (declared, at, kind) in cases {
+        let mut draft = draft_with_card_types(vec![card_type("c", declared, vec![])]);
+        draft.enums = vec![enum_draft("colour", &["red"])];
+        assert_refused(draft, at, kind);
+    }
+}
+
+/// Puts `declared` in the place of the Enum Set `colours` of the card type at `index` of
+/// [`traits_draft`], or takes it away.
+fn replace_colours(draft: &mut RulesetDraft, index: usize, declared: Option<FieldDraft>) {
+    let fields = &mut draft.card_types[index].fields;
+    fields.retain(|field| field.name != "colours");
+    fields.extend(declared);
+}
+
+#[test]
+fn shares_is_refused_with_its_path() {
+    let field_at = || shares_path("main", "field");
+    let with_at = || shares_path("main", "with");
+    // `traits_draft`: 0 is `chief`, 1 is `unit`, 2 is `relic`; input 0 is `main`, 1 is `chief`.
+    type Edit = fn(&mut RulesetDraft);
+    let cases: Vec<(&str, Edit, DefinitionPath, DefinitionErrorKind)> = vec![
+        (
+            "an input that is not declared",
+            |draft| draft.inputs[0].shares = shares("colours", "nobody"),
+            with_at(),
+            dangling_error(ReferenceTarget::DeckInput, "nobody"),
+        ),
+        (
+            "the input itself",
+            |draft| draft.inputs[0].shares = shares("colours", "main"),
+            with_at(),
+            DefinitionErrorKind::SharesWithItself,
+        ),
+        (
+            "an input of two cards",
+            |draft| draft.inputs[1].size = 2,
+            with_at(),
+            DefinitionErrorKind::SharesWithSeveralCards { size: 2 },
+        ),
+        (
+            "a field no card type of the input has",
+            |draft| draft.inputs[0].shares = shares("tribes", "chief"),
+            field_at(),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "tribes"),
+        ),
+        (
+            "a field a second card type of the input lacks",
+            |draft| draft.inputs[0].shares = shares("shapes", "chief"),
+            field_at(),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "shapes"),
+        ),
+        (
+            "a scalar field of this input",
+            |draft| draft.inputs[0].shares = shares("power", "chief"),
+            field_at(),
+            not_an_enum_set("power"),
+        ),
+        (
+            "an instance state of this input",
+            |draft| {
+                let marked = InstanceStateDraft {
+                    name: "marks".to_string(),
+                    ..tapped()
+                };
+                draft.card_types[1].instance_state.push(marked);
+                draft.inputs[0].shares = shares("marks", "chief");
+            },
+            field_at(),
+            not_an_enum_set("marks"),
+        ),
+        (
+            "`face`, which is no declared name",
+            |draft| draft.inputs[0].shares = shares("face", "chief"),
+            field_at(),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "face"),
+        ),
+        (
+            "another enum on a card type of this input",
+            |draft| replace_colours(draft, 2, Some(set_field("colours", "shape"))),
+            field_at(),
+            inconsistent("colours", "unit", "relic"),
+        ),
+        (
+            "a field the other input's card type lacks",
+            |draft| replace_colours(draft, 0, None),
+            field_at(),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "colours"),
+        ),
+        (
+            "a scalar field of the other input",
+            |draft| replace_colours(draft, 0, Some(field("colours", FieldTypeDraft::Text))),
+            field_at(),
+            not_an_enum_set("colours"),
+        ),
+        (
+            "another enum on the other input",
+            |draft| replace_colours(draft, 0, Some(set_field("colours", "shape"))),
+            field_at(),
+            inconsistent("colours", "unit", "chief"),
+        ),
+    ];
+    for (name, edit, at, kind) in cases {
+        let mut draft = traits_draft();
+        edit(&mut draft);
+        assert_eq!(
+            error_of(draft),
+            DefinitionError { path: at, kind },
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_enum_set_is_not_a_value_an_initializer_or_a_setup_count() {
+    // `from_field` of an instance state.
+    let mut draft = draft_with_card_types(vec![card_type(
+        "c",
+        vec![set_field("colours", "colour")],
+        vec![state(
+            "s",
+            FieldTypeDraft::Text,
+            InitializerDraft::FromField("colours".to_string()),
+        )],
+    )]);
+    draft.enums = vec![enum_draft("colour", &["red"])];
+    assert_refused(
+        draft,
+        state_path("c", "s").key("init").key("from_field"),
+        DefinitionErrorKind::FromFieldMissing {
+            field: "colours".to_string(),
+        },
+    );
+
+    // A Setup Count.
+    let mut draft = traits_draft();
+    draft.setup = vec![SetupStepDraft::Draw {
+        player: "each".to_string(),
+        from: "deck".to_string(),
+        to: "lead".to_string(),
+        count: SetupCountDraft::Field(RefDraft("chief.colours".to_string())),
+    }];
+    assert_refused(
+        draft,
+        path().key("setup").index(0).key("draw").key("count"),
+        dangling_error(ReferenceTarget::FieldOrInstanceState, "colours"),
+    );
+}
+
+// Guardrail #131 for the load checks of ticket [82]: each adjacent pair of the documented checks
+// fails together and the earlier one is reported.
+#[test]
+fn each_adjacent_pair_of_enum_field_and_shares_checks_reports_the_earlier() {
+    let enums = || path().key("enums");
+    let values = |id: &str| enums().id(id).key("values");
+    let field_of = |card_type: &str, name: &str| {
+        path()
+            .key("card_types")
+            .id(card_type)
+            .key("fields")
+            .id(name)
+    };
+    type Edit = fn(&mut RulesetDraft);
+    let cases: Vec<(&str, Edit, DefinitionPath, DefinitionErrorKind)> = vec![
+        (
+            "zones before enums",
+            |draft| {
+                draft.zones.push(zone("deck", Visibility::Hidden, true));
+                draft.enums[0].values.clear();
+            },
+            path().key("zones").index(2),
+            duplicate("deck", path().key("zones").index(0)),
+        ),
+        (
+            "enum id before a duplicate of a later enum",
+            |draft| {
+                draft.enums[0].id = "Colour".to_string();
+                draft.enums.push(enum_draft("shape", &["round"]));
+            },
+            enums().index(0).key("id"),
+            invalid_id("Colour"),
+        ),
+        (
+            "a duplicate enum before its empty values",
+            |draft| draft.enums[1] = enum_draft("colour", &[]),
+            enums().index(1),
+            duplicate("colour", enums().index(0)),
+        ),
+        (
+            "empty values before a later enum",
+            |draft| {
+                draft.enums[0].values.clear();
+                draft.enums[1].id = "Shape".to_string();
+            },
+            values("colour"),
+            DefinitionErrorKind::EnumWithoutValues,
+        ),
+        (
+            "an enum id before its empty values",
+            |draft| draft.enums[0] = enum_draft("Colour", &[]),
+            enums().index(0).key("id"),
+            invalid_id("Colour"),
+        ),
+        (
+            "a value id before a later duplicate",
+            |draft| draft.enums[0] = enum_draft("colour", &["Red", "blue", "blue"]),
+            values("colour").index(0),
+            invalid_id("Red"),
+        ),
+        (
+            "a duplicate value before a later value id",
+            |draft| draft.enums[0] = enum_draft("colour", &["red", "red", "Blue"]),
+            values("colour").index(1),
+            duplicate("red", values("colour").index(0)),
+        ),
+        (
+            "enums before card types",
+            |draft| {
+                draft.enums[1].values.clear();
+                draft.card_types[0].id = "Chief".to_string();
+            },
+            values("shape"),
+            DefinitionErrorKind::EnumWithoutValues,
+        ),
+        (
+            "a duplicate field before its type",
+            |draft| {
+                draft.card_types[0]
+                    .fields
+                    .push(field("colours", FieldTypeDraft::Enum));
+            },
+            path().key("card_types").id("chief").key("fields").index(1),
+            duplicate(
+                "colours",
+                path().key("card_types").id("chief").key("fields").index(0),
+            ),
+        ),
+        (
+            "a field name's grammar before its type",
+            |draft| draft.card_types[0].fields[0] = field("Colours", FieldTypeDraft::Enum),
+            path()
+                .key("card_types")
+                .id("chief")
+                .key("fields")
+                .index(0)
+                .key("name"),
+            invalid_id("Colours"),
+        ),
+        (
+            "a reserved field name before its type",
+            |draft| draft.card_types[0].fields[0] = field("face", FieldTypeDraft::Enum),
+            path()
+                .key("card_types")
+                .id("chief")
+                .key("fields")
+                .index(0)
+                .key("name"),
+            DefinitionErrorKind::ReservedName {
+                name: "face".to_string(),
+            },
+        ),
+        (
+            "the type before `of`",
+            |draft| draft.card_types[0].fields[0].field_type = FieldTypeDraft::Enum,
+            field_of("chief", "colours").key("type"),
+            DefinitionErrorKind::UnsupportedFieldType {
+                field_type: FieldTypeDraft::Enum,
+            },
+        ),
+        (
+            "`of` out of place before a dangling enum",
+            |draft| {
+                draft.card_types[0].fields[0].field_type = FieldTypeDraft::Int;
+                draft.card_types[0].fields[0].of = Some("nope".to_string());
+            },
+            field_of("chief", "colours").key("of"),
+            DefinitionErrorKind::OfOutsideEnumSet,
+        ),
+        (
+            "every input before any `shares`",
+            |draft| {
+                draft.inputs[0].shares = shares("colours", "nobody");
+                draft.inputs[1].size = 0;
+            },
+            path().key("inputs").id("chief").key("size"),
+            DefinitionErrorKind::InvalidDeckSize,
+        ),
+        (
+            "`shares` before the setup",
+            |draft| {
+                draft.inputs[0].shares = shares("colours", "nobody");
+                draft.setup = vec![SetupStepDraft::Shuffle {
+                    player: "each".to_string(),
+                    zone: "nowhere".to_string(),
+                }];
+            },
+            shares_path("main", "with"),
+            dangling_error(ReferenceTarget::DeckInput, "nobody"),
+        ),
+        (
+            "itself before the size",
+            |draft| {
+                draft.inputs[0].shares = shares("colours", "main");
+            },
+            shares_path("main", "with"),
+            DefinitionErrorKind::SharesWithItself,
+        ),
+        (
+            "the size before the field",
+            |draft| {
+                draft.inputs[0].shares = shares("tribes", "chief");
+                draft.inputs[1].size = 2;
+            },
+            shares_path("main", "with"),
+            DefinitionErrorKind::SharesWithSeveralCards { size: 2 },
+        ),
+        (
+            "`with` declared before the field",
+            |draft| draft.inputs[0].shares = shares("tribes", "nobody"),
+            shares_path("main", "with"),
+            dangling_error(ReferenceTarget::DeckInput, "nobody"),
+        ),
+        (
+            "itself before the field",
+            |draft| draft.inputs[0].shares = shares("tribes", "main"),
+            shares_path("main", "with"),
+            DefinitionErrorKind::SharesWithItself,
+        ),
+        (
+            "the `shares` of the inputs in declared order",
+            |draft| {
+                draft.inputs[0].shares = shares("tribes", "chief");
+                draft.inputs[1].shares = shares("colours", "nobody");
+            },
+            shares_path("main", "field"),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "tribes"),
+        ),
+        (
+            "the card types of this input in order",
+            |draft| {
+                draft.card_types[1]
+                    .fields
+                    .push(field("hue", FieldTypeDraft::Int));
+                draft.inputs[0].shares = shares("hue", "chief");
+            },
+            shares_path("main", "field"),
+            not_an_enum_set("hue"),
+        ),
+        (
+            "another enum of this input before the field the other lacks",
+            |draft| {
+                replace_colours(draft, 2, Some(set_field("colours", "shape")));
+                replace_colours(draft, 0, None);
+            },
+            shares_path("main", "field"),
+            inconsistent("colours", "unit", "relic"),
+        ),
+        (
+            "the card types of the other input in order",
+            |draft| {
+                draft.card_types.push(card_type("boss", vec![], vec![]));
+                replace_colours(draft, 0, Some(field("colours", FieldTypeDraft::Text)));
+                draft.inputs[1].card_types = vec!["chief".to_string(), "boss".to_string()];
+            },
+            shares_path("main", "field"),
+            not_an_enum_set("colours"),
+        ),
+        (
+            "the card types of the other input in order, reversed",
+            |draft| {
+                draft.card_types.push(card_type("boss", vec![], vec![]));
+                replace_colours(draft, 0, Some(field("colours", FieldTypeDraft::Text)));
+                draft.inputs[1].card_types = vec!["boss".to_string(), "chief".to_string()];
+            },
+            shares_path("main", "field"),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "colours"),
+        ),
+        (
+            "this input before the other",
+            |draft| {
+                replace_colours(draft, 2, None);
+                replace_colours(draft, 0, Some(field("colours", FieldTypeDraft::Text)));
+            },
+            shares_path("main", "field"),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "colours"),
+        ),
+    ];
+    for (name, edit, at, kind) in cases {
+        let mut draft = traits_draft();
+        edit(&mut draft);
+        assert_eq!(
+            error_of(draft),
+            DefinitionError { path: at, kind },
+            "{name}"
+        );
+    }
 }

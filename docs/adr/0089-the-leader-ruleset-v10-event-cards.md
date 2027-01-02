@@ -1,12 +1,14 @@
 # The Leader Ruleset v10: Event cards
 
+Amended by ADR-0102: the Leader Ruleset is v15: an Event card has colours and types, which were out of scope here (marked where the clauses stand).
+
 Amended by ADR-0098: the Leader Ruleset is v13: effects react to using an Event card, and the battle ends through `battle_end` (marked where the clauses stand).
 
 Amended by ADR-0091: the Leader Ruleset is v11, with [Trigger]; the figures of the net and the Seed are re-measured (marked where the clauses stand).
 
 Amends ADR-0069 (the card types of a deck and its out-of-scope "events and non-creature cards"), ADR-0074 (the actions of the window `battle` and its out-of-scope "counter event cards"), ADR-0075 and ADR-0076 (no attack Fizzles), ADR-0083 (what sets `block_step_over` and what declines the block), ADR-0084 (the card types of a deck and its out-of-scope clause naming [76]), ADR-0085 (its out-of-scope clause naming [76]) and ADR-0087 (the version, the coverage table, the longest Game, the Golden Game's Seed, the Seeds of the Local Game test, the Observation Subset, what places the Life Cards and its out-of-scope clause naming [76]). Builds on ADR-0088 (the effects of an action that Fizzles), ADR-0037 (the Stack and the Response Window), ADR-0086 (Lasting Effects), ADR-0034 (a Card Choice with no candidate skips the rest of the `do`) and ADR-0080 (the Conformance Table and the Test-Time Budget). Ticket [76] (#195) of the Phase L roadmap #187. The Small, Effects, Response and Duel Rulesets, catalogs, decks, pins, Golden Games, Golden Records and Golden Observed Steps are byte-identical after this ticket.
 
-**Decision.** The Leader Ruleset is v10 (`meta.version: 10`, the catalog's `ruleset_version: 10`). *(Amended by ADR-0091: it is v11 now.)* It gains the card type `event_card` (`name`, `cost`, `main_timing`, `counter_timing`; no instance state; card effects), which the main deck admits, and the actions `use_event_card` and `counter_with_event_card`. In prose it is always an *Event card*; an **Event** is the engine's fact.
+**Decision.** The Leader Ruleset is v10 (`meta.version: 10`, the catalog's `ruleset_version: 10`). *(Amended by ADR-0091: it is v11 now.)* It gains the card type `event_card` (`name`, `cost`, `main_timing`, `counter_timing`; no instance state; card effects) *(Amended by ADR-0102: and, in v15, the Enum Sets `colours` and `types`)*, which the main deck admits, and the actions `use_event_card` and `counter_with_event_card`. In prose it is always an *Event card*; an **Event** is the engine's fact.
 
 **The effect of an Event card** is a Triggered Card Effect `on: { moved: { from: hand, to: trash } }`. Using the card is the only thing that moves it that way. `on: { enter: trash }` would be wrong: a Life card that a [Banish] hit sends to the trash enters it too. In v10 nothing else moves a card from the hand to the trash; a ticket that brings discarding ([83]) must tell the two apart.
 
@@ -113,6 +115,6 @@ The Leader Self-Play Pin, the Golden Game, the Golden Snapshot, the two observed
 - ADR-0084: "Event cards ([76]); attack keywords"
 - ADR-0087: "found again at Seed 1209"
 
-**Out of scope, by design.** [Trigger] on an Event card ([77]) *(Amended by ADR-0091: done in v11.)*; effects that react to using an Event card ([80]) *(Amended by ADR-0098: done in v13)*; discarding ([83]); "up to" ([83]); colours and types ([82]); a card with both timings; a general "battle ends" hook; `on_fizzle` for abilities; any change to a frozen ruleset; the check page.
+**Out of scope, by design.** [Trigger] on an Event card ([77]) *(Amended by ADR-0091: done in v11.)*; effects that react to using an Event card ([80]) *(Amended by ADR-0098: done in v13)*; discarding ([83]); "up to" ([83]); colours and types ([82]) *(Amended by ADR-0102: done in v15.)*; a card with both timings; a general "battle ends" hook; `on_fizzle` for abilities; any change to a frozen ruleset; the check page.
 
 **Status**: accepted

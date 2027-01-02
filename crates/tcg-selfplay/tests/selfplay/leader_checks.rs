@@ -274,6 +274,22 @@ pub(crate) struct LeaderUse {
     pub(crate) don_cards_placed_rested: usize,
     /// DON!! cards an effect gave: `CardMoved` Events from the cost area to `given_don` in an Answer.
     pub(crate) rested_don_cards_given: usize,
+    /// Resolved attacks of a Character whose type the [Your Turn] of a `ferry_captain` raised
+    /// (ticket [82], ADR-0102).
+    pub(crate) river_guild_powered_attacks: usize,
+    /// Lasting Effects that a `cinder_censor` began on a blue Character of the opponent.
+    pub(crate) blue_characters_lowered: usize,
+    /// Lasting Effects that a `kennel_warden` began on a Character with "Hound" in its name.
+    pub(crate) hounds_raised: usize,
+    /// Lasting Effects that a `mirror_duelist` began on a Character of the opponent with the
+    /// attribute slash.
+    pub(crate) slash_characters_lowered: usize,
+    /// Lasting Effects that a `prism_binder` began on a Character of two or more colours.
+    pub(crate) multicolour_characters_raised: usize,
+    /// Lasting Effects that a `margin_clerk` began on an `ink_scholar`.
+    pub(crate) named_characters_raised: usize,
+    /// Lasting Effects that a `guild_steward` began on a Character with a type including "guild".
+    pub(crate) guild_characters_raised: usize,
 }
 
 impl std::ops::AddAssign for LeaderUse {
@@ -390,6 +406,13 @@ impl std::ops::AddAssign for LeaderUse {
         self.don_condition_powered_battles += other.don_condition_powered_battles;
         self.don_cards_placed_rested += other.don_cards_placed_rested;
         self.rested_don_cards_given += other.rested_don_cards_given;
+        self.river_guild_powered_attacks += other.river_guild_powered_attacks;
+        self.blue_characters_lowered += other.blue_characters_lowered;
+        self.hounds_raised += other.hounds_raised;
+        self.slash_characters_lowered += other.slash_characters_lowered;
+        self.multicolour_characters_raised += other.multicolour_characters_raised;
+        self.named_characters_raised += other.named_characters_raised;
+        self.guild_characters_raised += other.guild_characters_raised;
     }
 }
 
@@ -792,6 +815,44 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
             .card_type()
             .as_str()
     };
+    // The values of the Enum Set `field` of a card, from its Card Definition (ticket [82]).
+    let values = |card: &CardInstanceId, field: &str| -> Vec<&str> {
+        ruleset
+            .catalog()
+            .card(&definitions[card])
+            .and_then(|definition| definition.enum_set(&FieldName::new(field)))
+            .unwrap_or_default()
+            .iter()
+            .map(|value| value.as_str())
+            .collect()
+    };
+    let name_of = |card: &CardInstanceId| {
+        let name = ruleset
+            .catalog()
+            .card(&definitions[card])
+            .and_then(|definition| definition.field(&FieldName::new("name")));
+        match name {
+            Some(FieldValue::Text(name)) => name.as_str(),
+            other => panic!("`name` is not a text: {other:?}"),
+        }
+    };
+    // The [Your Turn] of `ferry_captain` (ADR-0102): each other captain of its owner in the Character
+    // area gives a Character of type river_guild +1000. The attacker is the Active Player's.
+    let captain_bonus = |attacker: &CardInstanceId, zones: &BTreeMap<CardInstanceId, String>| {
+        if !values(attacker, "types").contains(&"river_guild") {
+            return 0;
+        }
+        let captains = zones
+            .iter()
+            .filter(|(card, zone)| {
+                *card != attacker
+                    && zone.as_str() == "character_area"
+                    && owners.get(*card) == owners.get(attacker)
+                    && definitions[*card].as_str() == "ferry_captain"
+            })
+            .count();
+        i64::try_from(captains).unwrap_or(0) * POWER_PER_DON
+    };
     // Whether a card is a Leader, and its power, from its Card Definition: a Leader or a Character.
     let facts = |card: &CardInstanceId| {
         let definition = ruleset
@@ -897,6 +958,56 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 answering_as("ember_volley")
                     && moves(trace.events(), "character_area", "trash").any(|card| card == *chosen),
             );
+        }
+        // The [On Play] choices of ticket [82]: each reaches only the cards that have what it names.
+        if let (Some((asking, chosen)), Action::Answer { player, .. }) = (&answering, action) {
+            let own = owners.get(chosen) == Some(player);
+            let colours = values(chosen, "colours");
+            let choice = match asking.as_str() {
+                "cinder_censor" => Some((
+                    &mut used.blue_characters_lowered,
+                    !own && colours.contains(&"blue"),
+                )),
+                "kennel_warden" => Some((
+                    &mut used.hounds_raised,
+                    own && name_of(chosen).contains("Hound"),
+                )),
+                "mirror_duelist" => Some((
+                    &mut used.slash_characters_lowered,
+                    !own && values(chosen, "attributes").contains(&"slash"),
+                )),
+                "prism_binder" => Some((
+                    &mut used.multicolour_characters_raised,
+                    own && colours.len() >= 2,
+                )),
+                "margin_clerk" => Some((
+                    &mut used.named_characters_raised,
+                    own && name_of(chosen) == "Ink Scholar",
+                )),
+                "guild_steward" => Some((
+                    &mut used.guild_characters_raised,
+                    own && values(chosen, "types")
+                        .iter()
+                        .any(|value| value.contains("guild")),
+                )),
+                _ => None,
+            };
+            if let Some((count, fits)) = choice {
+                if !fits {
+                    failures.push(format!(
+                        "seed {:?}, step {step}: {asking:?} reaches {chosen:?}, which lacks what \
+                         it names",
+                        game.record.seed()
+                    ));
+                }
+                *count += trace
+                    .events()
+                    .iter()
+                    .filter(|event| {
+                        matches!(event, Event::LastingEffectBegan { effect } if effect.card == *chosen)
+                    })
+                    .count();
+            }
         }
         if let Action::Activate { card, .. } = action {
             used.don_condition_activations +=
@@ -1008,7 +1119,14 @@ fn leader_use(ruleset: &DeclarativeRuleset, game: &SelfPlayGame) -> (LeaderUse, 
                 };
                 used.don_condition_powered_battles +=
                     usize::from(don_bonus(attacker) > 0 || don_bonus(target) > 0);
+                let bonus_of_captains = if attacker_leader {
+                    0
+                } else {
+                    captain_bonus(attacker, &zones)
+                };
+                used.river_guild_powered_attacks += usize::from(bonus_of_captains > 0);
                 let attacker_power = attacker_power
+                    + bonus_of_captains
                     + bonus_of_turn
                     + don_bonus(attacker)
                     + modifiers(attacker, &lasting);

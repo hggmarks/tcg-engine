@@ -9,6 +9,8 @@ pub struct RulesetDraft {
     pub meta: MetaDraft,
     pub parameters: ParametersDraft,
     pub zones: Vec<ZoneDraft>,
+    /// The Enums, in order. Empty means none (ADR-0101).
+    pub enums: Vec<EnumDraft>,
     pub card_types: Vec<CardTypeDraft>,
     /// The Player-State Schemas, in order. Empty means none (ADR-0041).
     pub player_state: Vec<PlayerStateDraft>,
@@ -83,10 +85,20 @@ pub struct CardTypeDraft {
 pub struct FieldDraft {
     pub name: String,
     pub field_type: FieldTypeDraft,
+    /// The `of` key: the Enum of an `enum_set` field, which no other type has (ADR-0101).
+    pub of: Option<String>,
 }
 
-/// The closed set of field types of ADR-0004. `Enum` and `EnumSet` are recognized but not yet
-/// supported: validation rejects them.
+/// An unvalidated Enum: `{ id, values }`, a closed list of names (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnumDraft {
+    pub id: String,
+    pub values: Vec<String>,
+}
+
+/// The closed set of field types of ADR-0004. `Enum` is recognized but not yet supported, and
+/// `EnumSet` is a field of a Card Definition only, an Enum Set (ADR-0101): validation rejects the
+/// others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldTypeDraft {
     Int,
@@ -124,6 +136,16 @@ pub struct DeckInputDraft {
     pub size: u32,
     pub max_copies: Option<u32>,
     pub zone: String,
+    /// The `shares` key: the Shared Value of the input (ADR-0101).
+    pub shares: Option<SharesDraft>,
+}
+
+/// An unvalidated `shares: { field, with }`: each card of the input holds a value of the Enum Set
+/// `field` that the one card of the input `with` holds (ADR-0101).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharesDraft {
+    pub field: String,
+    pub with: String,
 }
 
 /// An unvalidated Setup Step. The strings are the keys of the ruleset format: `player` is a Player
@@ -274,6 +296,20 @@ pub enum ExpressionDraft {
     Prohibited {
         card: RefDraft,
         prohibition: String,
+    },
+    /// `has_any: [<set ref>, [<value>, ...]]` (ADR-0101).
+    HasAny {
+        set: RefDraft,
+        values: Vec<String>,
+    },
+    /// `value_count: <set ref>` (ADR-0101).
+    ValueCount {
+        set: RefDraft,
+    },
+    /// `contains_text: [<text expression>, <text>]` (ADR-0101).
+    ContainsText {
+        text: Box<ExpressionDraft>,
+        part: String,
     },
 }
 

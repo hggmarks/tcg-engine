@@ -8,13 +8,14 @@ mod common;
 
 use common::{card, catalog_meta, creature_id, path, small_catalog, small_definition, small_draft};
 use tcg_engine::card_catalog::{
-    ActivatedDraft, CardCatalog, CardCatalogDraft, CardDraft, CardEffectDraft, CardId,
-    CatalogError, CatalogErrorKind,
+    ActivatedDraft, CardCatalog, CardCatalogDraft, CardDraft, CardEffectDraft, CardFieldDraft,
+    CardId, CatalogError, CatalogErrorKind,
 };
+use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
-    ActionDraft, CardTypeId, EffectDraft, FieldName, FieldType, FieldValue, ParamAlternativeDraft,
-    ParamCardsDraft, ParamDraft, ParamName, PhaseDraft, RefDraft, ReferenceTarget,
-    RulesetDefinition, RulesetId, TurnDraft,
+    ActionDraft, CardTypeId, EffectDraft, EnumDraft, EnumValue, FieldDraft, FieldName, FieldType,
+    FieldTypeDraft, FieldValue, ParamAlternativeDraft, ParamCardsDraft, ParamDraft, ParamName,
+    PhaseDraft, RefDraft, ReferenceTarget, RulesetDefinition, RulesetId, TurnDraft,
 };
 
 fn int(value: i64) -> FieldValue {
@@ -683,5 +684,379 @@ fn a_dangling_duration_or_prohibition_is_named_in_the_message() {
             id: "x".to_string(),
         };
         assert_eq!(kind.to_string(), message);
+    }
+}
+
+// ---- ticket [82]: Enum Set fields
+
+/// The Small Ruleset with the Enums `colour` and `shape`, whose `creature` has, in this order,
+/// `name`, the Enum Set `colours`, `cost`, the Enum Set `shapes` and `power`.
+fn trait_definition() -> RulesetDefinition {
+    let mut draft = small_draft();
+    draft.enums = vec![
+        EnumDraft {
+            id: "colour".to_string(),
+            values: ["red", "blue", "green"].map(str::to_string).to_vec(),
+        },
+        EnumDraft {
+            id: "shape".to_string(),
+            values: ["round", "flat"].map(str::to_string).to_vec(),
+        },
+    ];
+    let scalar = |name: &str, field_type| FieldDraft {
+        name: name.to_string(),
+        field_type,
+        of: None,
+    };
+    let set = |name: &str, of: &str| FieldDraft {
+        name: name.to_string(),
+        field_type: FieldTypeDraft::EnumSet,
+        of: Some(of.to_string()),
+    };
+    draft.card_types[1].fields = vec![
+        scalar("name", FieldTypeDraft::Text),
+        set("colours", "colour"),
+        scalar("cost", FieldTypeDraft::Int),
+        set("shapes", "shape"),
+        scalar("power", FieldTypeDraft::Int),
+    ];
+    RulesetDefinition::validate(draft).expect("the draft is valid")
+}
+
+fn set_of(values: &[&str]) -> CardFieldDraft {
+    CardFieldDraft::Set(values.iter().map(|value| value.to_string()).collect())
+}
+
+fn drafted(fields: Vec<(&str, CardFieldDraft)>) -> CardDraft {
+    CardDraft {
+        id: "goblin".to_string(),
+        card_type: "creature".to_string(),
+        fields: fields
+            .into_iter()
+            .map(|(name, value)| (name.to_string(), value))
+            .collect(),
+        effects: vec![],
+    }
+}
+
+/// A legal creature, with the field `name` given as `value` instead.
+fn creature_giving(name: &str, value: CardFieldDraft) -> CardDraft {
+    let mut card = drafted(vec![
+        ("name", text("Goblin").into()),
+        ("colours", set_of(&["red"])),
+        ("cost", int(1).into()),
+        ("shapes", set_of(&["round"])),
+        ("power", int(2).into()),
+    ]);
+    for (field, given) in &mut card.fields {
+        if field == name {
+            *given = value.clone();
+        }
+    }
+    card
+}
+
+fn field_path(field: &str) -> DefinitionPath {
+    card_path("goblin").key("fields").id(field)
+}
+
+fn duplicate_field(field: &str, index: usize, first: usize) -> CatalogError {
+    CatalogError {
+        path: card_path("goblin").key("fields").index(index),
+        kind: CatalogErrorKind::DuplicateField {
+            field: field.to_string(),
+            first: card_path("goblin").key("fields").index(first),
+        },
+    }
+}
+
+#[test]
+fn a_card_gives_each_enum_set_one_or_more_values_of_its_enum() {
+    let card = creature_giving("colours", set_of(&["red", "green"]));
+    let catalog = CardCatalog::validate(&trait_definition(), draft_with(vec![card]))
+        .expect("the catalog is valid");
+    let card = catalog.card(&CardId::new("goblin")).expect("goblin");
+    let colours = [EnumValue::new("red"), EnumValue::new("green")];
+
+    assert_eq!(
+        card.enum_set(&FieldName::new("colours")),
+        Some(&colours[..])
+    );
+    assert_eq!(
+        card.enum_sets(),
+        [
+            (FieldName::new("colours"), colours.to_vec()),
+            (FieldName::new("shapes"), vec![EnumValue::new("round")]),
+        ]
+    );
+    // `fields` and `field` hold the scalars alone, and `enum_set` none of them.
+    assert_eq!(
+        card.fields(),
+        [
+            (FieldName::new("name"), text("Goblin")),
+            (FieldName::new("cost"), int(1)),
+            (FieldName::new("power"), int(2)),
+        ]
+    );
+    assert_eq!(card.field(&FieldName::new("colours")), None);
+    assert_eq!(card.enum_set(&FieldName::new("power")), None);
+}
+
+#[test]
+fn an_enum_set_is_kept_in_the_declared_order_of_its_enum() {
+    let catalog = |colours: &[&str]| {
+        CardCatalog::validate(
+            &trait_definition(),
+            draft_with(vec![creature_giving("colours", set_of(colours))]),
+        )
+        .expect("the catalog is valid")
+    };
+    let declared = catalog(&["red", "blue", "green"]);
+    assert_eq!(catalog(&["green", "blue", "red"]), declared);
+    assert_eq!(
+        declared
+            .card(&CardId::new("goblin"))
+            .expect("goblin")
+            .enum_set(&FieldName::new("colours")),
+        Some(&["red", "blue", "green"].map(EnumValue::new)[..])
+    );
+}
+
+#[test]
+fn a_card_field_of_an_enum_set_is_refused_with_its_path() {
+    let cases: Vec<(&str, CardFieldDraft, DefinitionPath, CatalogErrorKind)> = vec![
+        (
+            "colours",
+            text("red").into(),
+            field_path("colours"),
+            CatalogErrorKind::EnumSetExpected {
+                field: "colours".to_string(),
+            },
+        ),
+        (
+            "cost",
+            set_of(&["red"]),
+            field_path("cost"),
+            CatalogErrorKind::ValueExpected {
+                field: "cost".to_string(),
+            },
+        ),
+        (
+            "name",
+            set_of(&["red"]),
+            field_path("name"),
+            CatalogErrorKind::ValueExpected {
+                field: "name".to_string(),
+            },
+        ),
+        (
+            "colours",
+            set_of(&[]),
+            field_path("colours"),
+            CatalogErrorKind::EmptyEnumSet,
+        ),
+        (
+            "colours",
+            set_of(&["red", "pink"]),
+            field_path("colours").index(1),
+            CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::EnumValue,
+                id: "pink".to_string(),
+            },
+        ),
+        (
+            "colours",
+            set_of(&["Red"]),
+            field_path("colours").index(0),
+            CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::EnumValue,
+                id: "Red".to_string(),
+            },
+        ),
+        // A value of another Enum.
+        (
+            "colours",
+            set_of(&["round"]),
+            field_path("colours").index(0),
+            CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::EnumValue,
+                id: "round".to_string(),
+            },
+        ),
+        (
+            "colours",
+            set_of(&["red", "blue", "red"]),
+            field_path("colours").index(2),
+            CatalogErrorKind::DuplicateId {
+                id: "red".to_string(),
+                first: field_path("colours").index(0),
+            },
+        ),
+    ];
+    for (name, value, path, kind) in cases {
+        assert_eq!(
+            error_of(
+                &trait_definition(),
+                draft_with(vec![creature_giving(name, value)])
+            ),
+            CatalogError { path, kind },
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_first_missing_field_is_the_first_of_the_schema_scalar_or_enum_set() {
+    let cases: Vec<(Vec<(&str, CardFieldDraft)>, &str)> = vec![
+        (vec![("name", text("G").into())], "colours"),
+        (
+            vec![
+                ("name", text("G").into()),
+                ("power", int(1).into()),
+                ("shapes", set_of(&["flat"])),
+            ],
+            "colours",
+        ),
+        (
+            vec![
+                ("name", text("G").into()),
+                ("colours", set_of(&["red"])),
+                ("power", int(1).into()),
+            ],
+            "cost",
+        ),
+        (
+            vec![
+                ("name", text("G").into()),
+                ("colours", set_of(&["red"])),
+                ("cost", int(1).into()),
+                ("power", int(1).into()),
+            ],
+            "shapes",
+        ),
+    ];
+    for (fields, missing) in cases {
+        assert_eq!(
+            error_of(&trait_definition(), draft_with(vec![drafted(fields)])),
+            CatalogError {
+                path: card_path("goblin").key("fields"),
+                kind: CatalogErrorKind::MissingField {
+                    field: FieldName::new(missing),
+                },
+            }
+        );
+    }
+}
+
+// Guardrail #131 for the catalog fields: each adjacent pair of the documented checks fails together
+// and the earlier one is reported.
+#[test]
+fn each_adjacent_pair_of_catalog_field_checks_reports_the_earlier() {
+    let refused = |fields: Vec<(&str, CardFieldDraft)>| {
+        error_of(&trait_definition(), draft_with(vec![drafted(fields)]))
+    };
+    let at = |path: DefinitionPath, kind: CatalogErrorKind| CatalogError { path, kind };
+    let unknown = |field: &str| {
+        at(
+            field_path(field),
+            CatalogErrorKind::UnknownField {
+                field: field.to_string(),
+            },
+        )
+    };
+    let dangling = |id: &str| CatalogErrorKind::DanglingReference {
+        target: ReferenceTarget::EnumValue,
+        id: id.to_string(),
+    };
+
+    // A repeat before the kind of the repeated value.
+    assert_eq!(
+        refused(vec![
+            ("colours", set_of(&["red"])),
+            ("colours", text("red").into()),
+        ]),
+        duplicate_field("colours", 1, 0)
+    );
+    // The fields in file order: a repeat before a later unknown field.
+    assert_eq!(
+        refused(vec![
+            ("name", text("G").into()),
+            ("name", text("G").into()),
+            ("tribes", set_of(&["red"])),
+        ]),
+        duplicate_field("name", 1, 0)
+    );
+    // An unknown field before a later kind mismatch, whatever the kind of its own value.
+    assert_eq!(
+        refused(vec![("tribes", set_of(&[])), ("cost", set_of(&["red"]))]),
+        unknown("tribes")
+    );
+    // A kind mismatch before a later empty set, and the other way round.
+    assert_eq!(
+        refused(vec![("colours", int(1).into()), ("shapes", set_of(&[]))]),
+        at(
+            field_path("colours"),
+            CatalogErrorKind::EnumSetExpected {
+                field: "colours".to_string()
+            }
+        )
+    );
+    assert_eq!(
+        refused(vec![("shapes", set_of(&[])), ("colours", int(1).into())]),
+        at(field_path("shapes"), CatalogErrorKind::EmptyEnumSet)
+    );
+    // Value by value: undeclared, then repeated.
+    assert_eq!(
+        refused(vec![("colours", set_of(&["pink", "pink"]))]),
+        at(field_path("colours").index(0), dangling("pink"))
+    );
+    assert_eq!(
+        refused(vec![("colours", set_of(&["red", "red", "pink"]))]),
+        at(
+            field_path("colours").index(1),
+            CatalogErrorKind::DuplicateId {
+                id: "red".to_string(),
+                first: field_path("colours").index(0),
+            }
+        )
+    );
+    // A list where a scalar belongs is the wrong kind before it is empty.
+    assert_eq!(
+        refused(vec![("cost", set_of(&[]))]),
+        at(
+            field_path("cost"),
+            CatalogErrorKind::ValueExpected {
+                field: "cost".to_string()
+            }
+        )
+    );
+    // A given value before a missing field: a set, and a scalar of another type.
+    assert_eq!(
+        refused(vec![("colours", set_of(&["pink"]))]),
+        at(field_path("colours").index(0), dangling("pink"))
+    );
+    assert_eq!(
+        refused(vec![("cost", text("one").into())]),
+        at(
+            field_path("cost"),
+            CatalogErrorKind::FieldTypeMismatch {
+                declared: FieldType::Int,
+                found: FieldType::Text,
+            }
+        )
+    );
+}
+
+#[test]
+fn the_enum_set_errors_name_their_field() {
+    for kind in [
+        CatalogErrorKind::EnumSetExpected {
+            field: "colours".to_string(),
+        },
+        CatalogErrorKind::ValueExpected {
+            field: "colours".to_string(),
+        },
+    ] {
+        assert!(kind.to_string().contains("colours"), "{kind}");
     }
 }

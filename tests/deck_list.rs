@@ -10,13 +10,14 @@ use common::{
     card, catalog_meta, creature_id, path, small_catalog, small_catalog_draft, small_definition,
     small_draft,
 };
-use tcg_engine::card_catalog::{CardCatalog, CardCatalogDraft, CardId};
+use tcg_engine::card_catalog::{CardCatalog, CardCatalogDraft, CardDraft, CardFieldDraft, CardId};
 use tcg_engine::deck_list::{
     DeckEntryDraft, DeckError, DeckErrorKind, DeckInputCardsDraft, DeckList, DeckListDraft,
 };
 use tcg_engine::definition_path::DefinitionPath;
 use tcg_engine::ruleset_definition::{
-    CardTypeId, DeckInputId, ReferenceTarget, RulesetDefinition, RulesetId,
+    CardTypeId, DeckInputId, EnumDraft, FieldDraft, FieldName, FieldTypeDraft, ReferenceTarget,
+    RulesetDefinition, RulesetId, SharesDraft,
 };
 
 // ---- draft builders
@@ -531,4 +532,302 @@ fn a_dangling_duration_or_prohibition_is_named_in_the_message() {
         };
         assert_eq!(kind.to_string(), message);
     }
+}
+
+// ---- ticket [82]: a Deck Input that shares a value with a one-card input
+
+/// The Small Ruleset with the Enum `colour`: Leaders and creatures have the Enum Set `colours`, and
+/// the main deck shares it with the Leader. With `side`, a fourth input `side`, of one creature,
+/// declared after the others, shares it too.
+fn colour_definition(side: bool) -> RulesetDefinition {
+    let mut draft = small_draft();
+    draft.enums = vec![EnumDraft {
+        id: "colour".to_string(),
+        values: ["red", "blue", "green"].map(str::to_string).to_vec(),
+    }];
+    for card_type in &mut draft.card_types[..2] {
+        card_type.fields.push(FieldDraft {
+            name: "colours".to_string(),
+            field_type: FieldTypeDraft::EnumSet,
+            of: Some("colour".to_string()),
+        });
+    }
+    let shared = Some(SharesDraft {
+        field: "colours".to_string(),
+        with: "leader".to_string(),
+    });
+    draft.inputs[1].shares = shared.clone();
+    if side {
+        let mut input = draft.inputs[1].clone();
+        input.id = "side".to_string();
+        input.size = 1;
+        input.max_copies = None;
+        draft.inputs.push(input);
+    }
+    RulesetDefinition::validate(draft).expect("the draft is valid")
+}
+
+/// `hero` is red, `second_hero` red and blue and `blue_hero` blue. The creatures 1 to 9 are red, 10
+/// and 11 red and blue, 12 and 13 blue, 14 green.
+fn colour_catalog(definition: &RulesetDefinition) -> CardCatalog {
+    let colours = |card: &mut CardDraft, values: &[&str]| {
+        card.fields.push((
+            "colours".to_string(),
+            CardFieldDraft::Set(values.iter().map(|value| value.to_string()).collect()),
+        ));
+    };
+    let mut draft = small_catalog_draft();
+    let mut blue_hero = draft.cards[0].clone();
+    blue_hero.id = "blue_hero".to_string();
+    let mut green = draft.cards[2].clone();
+    green.id = creature_id(14);
+    colours(&mut blue_hero, &["blue"]);
+    colours(&mut green, &["green"]);
+    for (index, card) in draft.cards.iter_mut().enumerate() {
+        match (index, card.card_type.as_str()) {
+            (0, _) => colours(card, &["red"]),
+            (1, _) => colours(card, &["red", "blue"]),
+            (2..=10, _) => colours(card, &["red"]),
+            (11 | 12, _) => colours(card, &["blue", "red"]),
+            (_, "creature") => colours(card, &["blue"]),
+            _ => {}
+        }
+    }
+    draft.cards.extend([blue_hero, green]);
+    CardCatalog::validate(definition, draft).expect("the catalog is valid")
+}
+
+fn validate_colours(side: bool, inputs: Vec<DeckInputCardsDraft>) -> Result<DeckList, DeckError> {
+    let definition = colour_definition(side);
+    let catalog = colour_catalog(&definition);
+    DeckList::validate(&definition, &catalog, DeckListDraft { inputs })
+}
+
+fn no_shared_value(input: usize, entry: usize, card: &str, with: &str) -> DeckError {
+    DeckError {
+        path: entry_path(input, entry).key("card"),
+        kind: DeckErrorKind::NoSharedValue {
+            card: CardId::new(card),
+            field: FieldName::new("colours"),
+            with: CardId::new(with),
+        },
+    }
+}
+
+fn led_by(leader: &str) -> DeckInputCardsDraft {
+    provided("leader", vec![entry(leader, 1)])
+}
+
+#[test]
+fn a_deck_card_that_shares_no_colour_with_its_leader_is_refused_by_name() {
+    // The main deck is written before the Leader it is judged by; `creature_12` is its twelfth
+    // entry and the first that is not red.
+    let error = validate_colours(
+        false,
+        vec![
+            provided("main_deck", main_deck()),
+            mana_deck(),
+            led_by("hero"),
+        ],
+    )
+    .expect_err("a blue card under a red Leader");
+    assert_eq!(error, no_shared_value(0, 11, &creature_id(12), "hero"));
+    let shown = error.to_string();
+    for needle in [creature_id(12).as_str(), "colours", "hero"] {
+        assert!(shown.contains(needle), "`{shown}` names `{needle}`");
+    }
+}
+
+#[test]
+fn a_leader_of_two_colours_allows_the_cards_of_each() {
+    // Red, blue and red-and-blue cards.
+    let inputs = |leader: &str| vec![led_by(leader), main_deck_input(), mana_deck()];
+    validate_colours(false, inputs("second_hero")).expect("each colour of the Leader is allowed");
+    assert_eq!(
+        validate_colours(false, inputs("hero")),
+        Err(no_shared_value(1, 11, &creature_id(12), "hero"))
+    );
+    // The same deck under a blue Leader: the red cards are the ones refused.
+    assert_eq!(
+        validate_colours(false, inputs("blue_hero")),
+        Err(no_shared_value(1, 0, &creature_id(1), "blue_hero"))
+    );
+}
+
+#[test]
+fn shared_values_are_judged_over_the_ruleset_inputs_and_the_file_entries_in_order() {
+    let side = || provided("side", vec![entry(&creature_id(14), 1)]);
+    // `side` fails too and is written first: `main_deck` comes first in the ruleset. Within it the
+    // first refused entry of the file is reported: `creature_13` where it is written before
+    // `creature_12`.
+    let mut main = main_deck();
+    main.swap(11, 12);
+    assert_eq!(
+        validate_colours(
+            true,
+            vec![
+                side(),
+                provided("main_deck", main),
+                led_by("hero"),
+                mana_deck(),
+            ]
+        ),
+        Err(no_shared_value(1, 11, &creature_id(13), "hero"))
+    );
+    // With `main_deck` legal, `side` is reported.
+    assert_eq!(
+        validate_colours(
+            true,
+            vec![
+                side(),
+                main_deck_input(),
+                led_by("second_hero"),
+                mana_deck()
+            ]
+        ),
+        Err(no_shared_value(0, 0, &creature_id(14), "second_hero"))
+    );
+}
+
+// Guardrail #131 for the Deck List: each adjacent pair of the documented checks fails together and
+// the earlier one is reported.
+#[test]
+fn each_adjacent_pair_of_deck_list_checks_reports_the_earlier() {
+    let refused = |inputs: Vec<DeckInputCardsDraft>| {
+        validate_colours(false, inputs).expect_err("the deck is refused")
+    };
+    let main = |cards: Vec<DeckEntryDraft>| provided("main_deck", cards);
+    let dangling_input = |index: usize| DeckError {
+        path: input_path(index).key("input"),
+        kind: DeckErrorKind::DanglingReference {
+            target: ReferenceTarget::DeckInput,
+            id: "nope".to_string(),
+        },
+    };
+    let nope = || provided("nope", vec![]);
+    let dangling_card = |input: usize, index: usize| DeckError {
+        path: entry_path(input, index).key("card"),
+        kind: DeckErrorKind::DanglingReference {
+            target: ReferenceTarget::Card,
+            id: "ghost".to_string(),
+        },
+    };
+    let one = creature_id(1);
+    let duplicate_card = |input: usize, index: usize, first: usize| DeckError {
+        path: entry_path(input, index),
+        kind: DeckErrorKind::DuplicateCard {
+            card: CardId::new(creature_id(1)),
+            first: entry_path(input, first),
+        },
+    };
+
+    // A catalog of another ruleset before everything in the Deck List.
+    let definition = colour_definition(false);
+    let other = DeckList::validate(
+        &definition,
+        &CardCatalog::validate(
+            &RulesetDefinition::validate({
+                let mut draft = small_draft();
+                draft.meta.id = "other".to_string();
+                draft
+            })
+            .expect("valid"),
+            CardCatalogDraft {
+                meta: catalog_meta("other", 1),
+                cards: vec![],
+            },
+        )
+        .expect("an empty catalog"),
+        DeckListDraft {
+            inputs: vec![nope()],
+        },
+    )
+    .expect_err("another ruleset");
+    assert!(
+        matches!(other.kind, DeckErrorKind::CatalogFromOtherRuleset { .. }),
+        "{other:?}"
+    );
+
+    // Dangling input, then duplicate input.
+    assert_eq!(
+        refused(vec![led_by("hero"), nope(), led_by("hero")]),
+        dangling_input(1)
+    );
+    // Duplicate input, then the entries of that input.
+    assert_eq!(
+        refused(vec![
+            led_by("hero"),
+            provided("leader", vec![entry("ghost", 0)]),
+        ])
+        .path,
+        input_path(1)
+    );
+    // Zero count, then dangling card.
+    assert_eq!(
+        refused(vec![main(vec![entry("ghost", 0)])]),
+        DeckError {
+            path: entry_path(0, 0).key("count"),
+            kind: DeckErrorKind::ZeroCount,
+        }
+    );
+    // Dangling card, then a later duplicate.
+    assert_eq!(
+        refused(vec![main(vec![
+            entry(&one, 1),
+            entry("ghost", 1),
+            entry(&one, 1),
+        ])]),
+        dangling_card(0, 1)
+    );
+    // Duplicate card, then card type and copies of that entry.
+    assert_eq!(
+        refused(vec![main(vec![entry(&one, 1), entry(&one, 9)])]),
+        duplicate_card(0, 1, 0)
+    );
+    // Card type, then copies.
+    assert_eq!(
+        refused(vec![main(vec![entry("mana", 9)])]).kind,
+        DeckErrorKind::CardTypeNotAllowed {
+            card: CardId::new("mana"),
+            card_type: CardTypeId::new("mana"),
+        }
+    );
+    // Copies, then the size.
+    assert_eq!(
+        refused(vec![main(vec![entry(&one, 5)])]).path,
+        entry_path(0, 0).key("count")
+    );
+    // The size, then a missing input.
+    assert_eq!(
+        refused(vec![main(vec![entry(&creature_id(12), 1)]), led_by("hero")]),
+        DeckError {
+            path: input_path(0).key("cards"),
+            kind: DeckErrorKind::WrongDeckSize {
+                expected: 50,
+                actual: 1,
+            },
+        }
+    );
+    // A missing input, then the shared value.
+    assert_eq!(
+        refused(vec![main(main_deck()), led_by("hero")]),
+        DeckError {
+            path: path().key("inputs"),
+            kind: DeckErrorKind::MissingInput {
+                input: DeckInputId::new("mana_deck"),
+            },
+        }
+    );
+    // Every check of a later input comes before the shared value of an earlier one.
+    assert_eq!(
+        refused(vec![
+            main(main_deck()),
+            led_by("hero"),
+            provided("mana_deck", vec![entry("mana", 0)]),
+        ]),
+        DeckError {
+            path: entry_path(2, 0).key("count"),
+            kind: DeckErrorKind::ZeroCount,
+        }
+    );
 }

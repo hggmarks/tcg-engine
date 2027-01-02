@@ -388,3 +388,66 @@ fn loader_does_not_check_the_meaning_of_a_deck_list() {
         }
     );
 }
+
+// ---- ticket [82]: a Deck Input that shares a value
+
+#[test]
+fn a_deck_list_with_a_card_that_shares_no_value_is_refused_at_load_by_name() {
+    let ruleset = load_ruleset_definition(
+        "meta: { id: tiny, version: 1 }
+parameters: { players: 2, starting_player: 0 }
+zones:
+  - { id: deck, visibility: hidden, ordered: true }
+enums:
+  - { id: colour, values: [red, blue] }
+card_types:
+  - id: chief
+    fields: [ { name: colours, type: enum_set, of: colour } ]
+    instance_state: []
+    effects: false
+  - id: unit
+    fields: [ { name: colours, type: enum_set, of: colour } ]
+    instance_state: []
+    effects: false
+inputs:
+  - { id: main, card_types: [unit], size: 2, zone: deck, shares: { field: colours, with: chief } }
+  - { id: chief, card_types: [chief], size: 1, zone: deck }
+",
+    )
+    .expect("a valid ruleset");
+    let catalog = load_card_catalog(
+        &ruleset,
+        "meta: { ruleset: tiny, ruleset_version: 1 }
+cards:
+  - { id: red_chief, type: chief, fields: { colours: [red] } }
+  - { id: red_unit, type: unit, fields: { colours: [red] } }
+  - { id: blue_unit, type: unit, fields: { colours: [blue] } }
+",
+    )
+    .expect("a valid catalog");
+    let deck = "inputs:
+  - input: main
+    cards:
+      - { card: red_unit, count: 1 }
+      - { card: blue_unit, count: 1 }
+  - input: chief
+    cards:
+      - { card: red_chief, count: 1 }
+";
+    assert_eq!(
+        load_deck_list(&ruleset, &catalog, deck),
+        Err(DeckLoadError::Deck(DeckError {
+            path: path()
+                .key("inputs")
+                .index(0)
+                .key("cards")
+                .index(1)
+                .key("card"),
+            kind: DeckErrorKind::NoSharedValue {
+                card: CardId::new("blue_unit"),
+                field: FieldName::new("colours"),
+                with: CardId::new("red_chief"),
+            },
+        }))
+    );
+}
