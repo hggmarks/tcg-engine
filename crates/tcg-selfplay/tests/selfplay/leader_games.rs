@@ -73,6 +73,23 @@ fn the_leader_sample_decks_are_legal() {
     );
     assert!(load_deck_list(ruleset.definition(), ruleset.catalog(), &short).is_err());
 
+    // The two decks have different colours (ticket [82]): their Leaders are red and blue.
+    for (name, yaml, colour) in [("A", LEADER_DECK_A, "red"), ("B", LEADER_DECK_B, "blue")] {
+        let deck = load_deck_list(ruleset.definition(), ruleset.catalog(), yaml)
+            .unwrap_or_else(|error| panic!("deck {name} is not legal: {error:?}"));
+        let leader = ruleset
+            .catalog()
+            .card(deck.inputs()[0].entries()[0].card())
+            .expect("the Leader is in the catalog");
+        let colours: Vec<&str> = leader
+            .enum_set(&FieldName::new("colours"))
+            .expect("a Leader has colours")
+            .iter()
+            .map(|value| value.as_str())
+            .collect();
+        assert_eq!(colours, [colour], "deck {name}");
+    }
+
     // The catalog: Leaders of different life, at least 13 Characters that cost 1 to 6 (some cost
     // 1, so they can be played on Turn 1), with powers that tie with each other and with the Leaders.
     let (mut lives, mut costs, mut powers) = (Vec::new(), Vec::new(), Vec::new());
@@ -512,6 +529,21 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
         ),
         ("don_cards_placed_rested", used.don_cards_placed_rested),
         ("rested_don_cards_given", used.rested_don_cards_given),
+        // Ticket [82] (ADR-0102): the effects that name a type, a colour, a card name or an
+        // attribute.
+        (
+            "river_guild_powered_attacks",
+            used.river_guild_powered_attacks,
+        ),
+        ("blue_characters_lowered", used.blue_characters_lowered),
+        ("hounds_raised", used.hounds_raised),
+        ("slash_characters_lowered", used.slash_characters_lowered),
+        (
+            "multicolour_characters_raised",
+            used.multicolour_characters_raised,
+        ),
+        ("named_characters_raised", used.named_characters_raised),
+        ("guild_characters_raised", used.guild_characters_raised),
     ] {
         assert!(
             count >= 1,
@@ -662,6 +694,14 @@ fn leader_self_play_covers_every_leader_use_and_matches_the_pin_over_1000_seeds(
             don_condition_powered_battles: 169,
             don_cards_placed_rested: 58,
             rested_don_cards_given: 200,
+            // Ticket [82]: re-taken with the other counts once the seven cards exist.
+            river_guild_powered_attacks: 0,
+            blue_characters_lowered: 0,
+            hounds_raised: 0,
+            slash_characters_lowered: 0,
+            multicolour_characters_raised: 0,
+            named_characters_raised: 0,
+            guild_characters_raised: 0,
         },
         "the coverage counts over Seeds 0..1000 are not the ones of ADR-0100's table"
     );

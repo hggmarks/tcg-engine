@@ -253,6 +253,7 @@ mod tests {
     /// Two Players, a `field` every Viewer sees and a `hand` only its owner sees; no cards defined.
     fn ruleset() -> DeclarativeRuleset {
         let definition = RulesetDefinition::validate(RulesetDraft {
+            enums: Vec::new(),
             durations: Vec::new(),
             prohibitions: Vec::new(),
             named_effects: Vec::new(),

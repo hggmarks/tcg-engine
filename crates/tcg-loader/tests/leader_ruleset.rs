@@ -358,7 +358,7 @@ fn viewer(seat: u32) -> Viewer {
 fn the_leader_ruleset_and_its_sample_decks_load() {
     let (ruleset, decks) = load_with(CATALOG, [SHIPPED_DECK_A, SHIPPED_DECK_B]);
     assert_eq!(ruleset.definition().meta().id().as_str(), "leader");
-    assert_eq!(ruleset.definition().meta().version().get(), 14);
+    assert_eq!(ruleset.definition().meta().version().get(), 15);
     assert_eq!(decks.len(), 2);
 
     // The ids, whole and in declared order (ADR-0081): an id left from before the rename fails here.

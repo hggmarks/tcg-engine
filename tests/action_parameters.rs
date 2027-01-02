@@ -52,6 +52,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
             fields: vec![FieldDraft {
                 name: "cost".to_string(),
                 field_type: FieldTypeDraft::Int,
+                of: None,
             }],
             instance_state: vec![bool_state("tapped"), bool_state("recently_played")],
             effects: false,
@@ -65,6 +66,7 @@ fn draft_with_play_creature(count: &str) -> RulesetDraft {
         win_conditions: vec![],
         effects: None,
         moments: Vec::new(),
+        enums: Vec::new(),
     };
     draft.actions.push(ActionDraft {
         id: "play_creature".to_string(),

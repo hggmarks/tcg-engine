@@ -416,12 +416,14 @@ fn a_scope_is_read_into_its_draft() {
                 card_type: "creature".to_string(),
                 owner: Some("opponent".to_string()),
                 include_self: Some(true),
+                condition: None,
             }),
             Some(ScopeDraft {
                 zone: "field".to_string(),
                 card_type: "creature".to_string(),
                 owner: None,
                 include_self: None,
+                condition: None,
             }),
         ]
     );

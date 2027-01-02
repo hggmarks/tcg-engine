@@ -655,7 +655,21 @@ struct LeaderObservationCoverage {
     lasting_effects_seen_beginning: usize,
     /// `LastingEffectEnded` Observed Events, over both Viewers.
     lasting_effects_seen_ending: usize,
+    /// `CardMovedIntoSight` Observed Events from a hand to the Character area, by card of
+    /// [`REVEALED_CARDS`]: the other Viewer learns the card only when it is played (ticket [82]).
+    type_and_colour_cards_revealed: [usize; 7],
 }
+
+/// The seven Characters of ticket [82], in the order of `type_and_colour_cards_revealed`.
+const REVEALED_CARDS: [&str; 7] = [
+    "ferry_captain",
+    "cinder_censor",
+    "kennel_warden",
+    "mirror_duelist",
+    "prism_binder",
+    "margin_clerk",
+    "guild_steward",
+];
 
 impl AddAssign for LeaderObservationCoverage {
     fn add_assign(&mut self, other: Self) {
@@ -667,6 +681,13 @@ impl AddAssign for LeaderObservationCoverage {
         self.life_cards_banished_into_sight += other.life_cards_banished_into_sight;
         self.lasting_effects_seen_beginning += other.lasting_effects_seen_beginning;
         self.lasting_effects_seen_ending += other.lasting_effects_seen_ending;
+        for (count, more) in self
+            .type_and_colour_cards_revealed
+            .iter_mut()
+            .zip(other.type_and_colour_cards_revealed)
+        {
+            *count += more;
+        }
     }
 }
 
@@ -682,6 +703,17 @@ fn leader_coverage(
     let trigger = tcg_engine::ruleset_definition::ZoneId::new("trigger_area");
     walk_observed(ruleset, game, |_, events, _| {
         for event in events {
+            if let ObservedEvent::CardMovedIntoSight { to, definition, .. } = event {
+                if to.as_str() == "character_area" {
+                    for (count, id) in used
+                        .type_and_colour_cards_revealed
+                        .iter_mut()
+                        .zip(REVEALED_CARDS)
+                    {
+                        *count += usize::from(definition.as_str() == id);
+                    }
+                }
+            }
             match event {
                 ObservedEvent::UnseenCardMoved { to, .. } if to == &life => {
                     used.life_cards_dealt_unseen += 1;
@@ -795,6 +827,12 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
             ),
         ],
     );
+    for (id, count) in REVEALED_CARDS
+        .into_iter()
+        .zip(used.type_and_colour_cards_revealed)
+    {
+        assert!(count >= 1, "no Viewer saw a `{id}` come into play");
+    }
     // Each of the 100 Games deals 4 + 5 Life cards, and each of the two Viewers sees every one of
     // them as an unseen move: 100 * 9 * 2.
     assert_eq!(
@@ -812,6 +850,8 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
             life_cards_banished_into_sight: 58,
             lasting_effects_seen_beginning: 5224,
             lasting_effects_seen_ending: 4944,
+            // Re-taken with the other counts once the seven cards exist.
+            type_and_colour_cards_revealed: [0; 7],
         },
         "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0100's table"
     );

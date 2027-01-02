@@ -34,6 +34,7 @@ fn field(name: &str, field_type: FieldTypeDraft) -> FieldDraft {
     FieldDraft {
         name: name.to_string(),
         field_type,
+        of: None,
     }
 }
 
@@ -67,6 +68,7 @@ fn input(
         size,
         max_copies,
         zone: zone.to_string(),
+        shares: None,
     }
 }
 
@@ -138,6 +140,7 @@ pub fn small_draft() -> RulesetDraft {
         win_conditions: vec![],
         effects: None,
         moments: Vec::new(),
+        enums: Vec::new(),
     }
 }
 
@@ -151,7 +154,7 @@ pub fn card(id: &str, card_type: &str, fields: Vec<(&str, FieldValue)>) -> CardD
         card_type: card_type.to_string(),
         fields: fields
             .into_iter()
-            .map(|(name, value)| (name.to_string(), value))
+            .map(|(name, value)| (name.to_string(), value.into()))
             .collect(),
         effects: vec![],
     }
