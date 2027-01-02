@@ -50,7 +50,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const TEST_CARDS: &str = "
   - id: lapsing_scout
     type: character
-    fields: { name: \"Lapsing Scout\", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0 }
+    fields: { name: \"Lapsing Scout\", cost: 2, power: 3000, counter: 2000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0, colours: [red, blue], types: [wayfarer], attributes: [unknown] }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         if: { gte: [ { ref: self.given_don_count }, 1 ] }
@@ -63,14 +63,14 @@ const TEST_CARDS: &str = "
         do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
   - id: upturned_tower
     type: stage
-    fields: { name: \"Upturned Tower\", cost: 1, trigger: false }
+    fields: { name: \"Upturned Tower\", cost: 1, trigger: false, colours: [red, blue], types: [wayfarer] }
     effects:
       - activated:
           cost: [ { tap: { zone: cost_area, count: 1 } }, { tap: { card: { ref: self } } } ]
           do: [ { draw: { player: controller, from: deck, to: hand, count: 1 } } ]
   - id: levy_regent
     type: leader
-    fields: { name: \"Levy Regent\", power: 5000, life: 5, double_attack: false, banish: false, rush: false, don_minus: 2 }
+    fields: { name: \"Levy Regent\", power: 5000, life: 5, double_attack: false, banish: false, rush: false, don_minus: 2, colours: [red, blue], types: [wayfarer], attributes: [unknown] }
     effects:
       - named:
           name: don_minus

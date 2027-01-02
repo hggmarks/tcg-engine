@@ -843,16 +843,15 @@ fn leader_self_play_keeps_every_observation_invariant_over_seeds_0_to_100() {
         used,
         LeaderObservationCoverage {
             life_cards_dealt_unseen: 1800,
-            life_cards_asked_about_unseen: 715,
+            life_cards_asked_about_unseen: 713,
             life_cards_moved_to_a_hand_unseen: 672,
-            life_cards_moved_into_sight: 715,
-            triggers_revealed: 43,
-            life_cards_banished_into_sight: 58,
-            lasting_effects_seen_beginning: 5224,
-            lasting_effects_seen_ending: 4944,
-            // Re-taken with the other counts once the seven cards exist.
-            type_and_colour_cards_revealed: [0; 7],
+            life_cards_moved_into_sight: 713,
+            triggers_revealed: 41,
+            life_cards_banished_into_sight: 36,
+            lasting_effects_seen_beginning: 5664,
+            lasting_effects_seen_ending: 5376,
+            type_and_colour_cards_revealed: [20, 23, 24, 27, 28, 26, 26],
         },
-        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0100's table"
+        "the observation-coverage counts over the Leader Seeds 0..100 are not the ones of ADR-0102's table"
     );
 }

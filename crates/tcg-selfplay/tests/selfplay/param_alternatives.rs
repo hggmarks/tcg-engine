@@ -84,7 +84,7 @@ impl Scene {
 const DON_MINUS_LEADER: &str = "
   - id: levy_regent
     type: leader
-    fields: { name: \"Levy Regent\", power: 5000, life: 5, double_attack: false, banish: false, rush: false, don_minus: 2 }
+    fields: { name: \"Levy Regent\", power: 5000, life: 5, double_attack: false, banish: false, rush: false, don_minus: 2, colours: [red, blue], types: [wayfarer], attributes: [unknown] }
     effects:
       - named:
           name: don_minus

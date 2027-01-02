@@ -24,6 +24,10 @@
 # Version 14 (ADR-0100) takes the single copy of `ash_viper` and one copy each of `pebble_imp`, `quartz_golem`,
 # `spark_hound`, `harbor_crane` and `pyre_keeper` out for two each of `gust_sparrow`, `anvil_smith` and
 # `vault_warden`, listed after `ink_scholar`.
+# Version 15 (ADR-0102) takes the single copy of `pebble_imp`, `quartz_golem` and `raider_wolf` and one copy each
+# of `tinker_mole`, `grave_beetle`, `vanishing_act`, `hush_moth` and `frost_binder` out for two each of
+# `mirror_duelist`, `prism_binder`, `margin_clerk` and `guild_steward`, listed after `vault_warden`. Every card of
+# the main deck is blue, as the Leader is.
 
 inputs:
   - input: leader
@@ -31,25 +35,22 @@ inputs:
       - { card: keeper_odran, count: 1 }
   - input: main_deck
     cards:
-      - { card: pebble_imp,    count: 1 }
-      - { card: tinker_mole,   count: 2 }
-      - { card: quartz_golem,  count: 1 }
+      - { card: tinker_mole,   count: 1 }
       - { card: spark_hound,   count: 1 }
       - { card: herald_finch,  count: 1 }
-      - { card: grave_beetle,  count: 2 }
-      - { card: raider_wolf,   count: 1 }
+      - { card: grave_beetle,  count: 1 }
       - { card: banner_squire, count: 1 }
       - { card: harbor_crane,  count: 1 }
       - { card: pyre_keeper,   count: 1 }
       - { card: banner_hall,   count: 2 }
       - { card: archive_tower, count: 2 }
       - { card: mist_adder,    count: 1 }
-      - { card: vanishing_act, count: 2 }
+      - { card: vanishing_act, count: 1 }
       - { card: shield_hymn,   count: 2 }
       - { card: scouts_ledger, count: 2 }
       - { card: null_sage,     count: 2 }
-      - { card: hush_moth,     count: 2 }
-      - { card: frost_binder,  count: 2 }
+      - { card: hush_moth,     count: 1 }
+      - { card: frost_binder,  count: 1 }
       - { card: cairn_wisp,    count: 1 }
       - { card: tide_herald,   count: 2 }
       - { card: reef_lancer,   count: 2 }
@@ -61,6 +62,10 @@ inputs:
       - { card: gust_sparrow,  count: 2 }
       - { card: anvil_smith,   count: 2 }
       - { card: vault_warden,  count: 2 }
+      - { card: mirror_duelist, count: 2 }
+      - { card: prism_binder,  count: 2 }
+      - { card: margin_clerk,  count: 2 }
+      - { card: guild_steward, count: 2 }
   - input: don_deck
     cards:
       - { card: don, count: 10 }

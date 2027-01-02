@@ -51,7 +51,7 @@ const DECK_B: &str = include_str!("../../../rulesets/leader-ruleset/decks/deck-b
 const TEST_CARDS: &str = "
   - id: fickle_guard
     type: character
-    fields: { name: \"Fickle Guard\", cost: 3, power: 3000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0 }
+    fields: { name: \"Fickle Guard\", cost: 3, power: 3000, counter: 1000, blocker: true, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0, colours: [red, blue], types: [wayfarer], attributes: [unknown] }
     effects:
       - on: { rebound: { param: target } }
         do:
@@ -66,7 +66,7 @@ const TEST_CARDS: &str = "
           - move: { card: { ref: chosen }, to: hand }
   - id: warder
     type: character
-    fields: { name: \"Warder\", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0 }
+    fields: { name: \"Warder\", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0, colours: [red, blue], types: [wayfarer], attributes: [unknown] }
     effects:
       - on: { pushed: { action: attack, by: opponent } }
         do:
@@ -81,7 +81,7 @@ const TEST_CARDS: &str = "
           - move: { card: { ref: chosen }, to: hand }
   - id: snatcher
     type: character
-    fields: { name: \"Snatcher\", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0 }
+    fields: { name: \"Snatcher\", cost: 3, power: 3000, counter: 1000, blocker: false, rush: false, rush_character: false, double_attack: false, banish: false, trigger: false, don_minus: 0, colours: [red, blue], types: [wayfarer], attributes: [unknown] }
     effects:
       - on: { pushed: { action: attack, param: attacker } }
         do:

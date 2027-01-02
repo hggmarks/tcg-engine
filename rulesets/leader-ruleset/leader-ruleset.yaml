@@ -1,8 +1,9 @@
-# The Leader Ruleset v14 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
+# The Leader Ruleset v15 (v0 is ticket [63] of the Phase K roadmap, ADR-0069; v1 is ticket [64], ADR-0072 and
 # ADR-0073; v2 is ticket [65], ADR-0074; v3 is ticket [66], ADR-0075; v4 is ticket [67], ADR-0076; v5 is ticket
 # [70] of the Phase L roadmap, ADR-0081; v6 is ticket [72], ADR-0083; v7 is ticket [73], ADR-0084; v8 is ticket
 # [74], ADR-0085; v9 is ticket [75], ADR-0087; v10 is ticket [76], ADR-0088 and ADR-0089; v11 is ticket [77], ADR-0090 and ADR-0091; v12 is ticket [78], ADR-0092, ADR-0093 and ADR-0094; v13 is ticket [80],
-# ADR-0096, ADR-0097 and ADR-0098; v14 is ticket [81], ADR-0099 and ADR-0100): a Leader
+# ADR-0096, ADR-0097 and ADR-0098; v14 is ticket [81], ADR-0099 and ADR-0100; v15 is ticket [82], ADR-0101 and
+# ADR-0102): a Leader
 # that attacks, Life cards, a first Turn without attacks, DON!! cards (one on the first Turn, two after), DON!!
 # cards given to a Leader or a Character, blockers and counters in the defender's window, Character and Leader
 # abilities ([On Play], [When Attacking], [On K.O.], [Your Turn]) and [Rush], and [Activate: Main] abilities,
@@ -21,10 +22,12 @@
 # Battle ends where its attacker or its target leaves in the Attack or the Block Step (ADR-0098). An effect may
 # ask for DON!! cards given to its card ([DON!! xX]) or cost DON!! cards returned to the DON!! deck (DON!! -X),
 # and may place a DON!! card rested or give a rested one (ADR-0100). Before the Life
-# cards are dealt, each Player may once take a mulligan, Player 0 first (ADR-0092). The terms
+# cards are dealt, each Player may once take a mulligan, Player 0 first (ADR-0092). Every card but a DON!! card
+# has colours and types, a Leader and a Character have attributes too, and each card of the main deck shares a
+# colour with the Leader (ADR-0102). The terms
 # and the numbers are those of the game it follows; the card names are our own.
 # `tapped` means rested, and untapped means active. Spec: leader-ruleset.md. Format: ../formats.md.
-meta: { id: leader, version: 14 }
+meta: { id: leader, version: 15 }
 
 parameters:
   players: 2
@@ -53,6 +56,14 @@ zones:
   # Trigger area stands for "in no area": it holds the card, revealed, while its [Trigger] resolves.
   - { id: damage_area,    visibility: owner,  ordered: true }
   - { id: trigger_area,   visibility: public, ordered: true }
+
+# The closed lists of the values a card has several of (ADR-0101, ADR-0102): the colours and the attributes are
+# those of the game it follows, and the types are our own names. A card of a type, an attribute or a colour is one
+# that holds it among its values.
+enums:
+  - { id: colour, values: [red, green, blue, purple, black, yellow] }
+  - { id: attribute, values: [slash, strike, ranged, special, wisdom, unknown] }
+  - { id: card_trait, values: [river_guild, forge_guild, tidefolk, wildkin, stoneborn, skyborne, emberfolk, grovekin, archivist, wayfarer] }
 
 # The Durations of the Lasting Effects (ADR-0086): the engine ends none by itself, the `end_lasting`
 # steps below do. `battle`: until the attack ends, as it resolves or Fizzles. `turn`: until the End Phase.
@@ -87,6 +98,10 @@ card_types:
       # The X of the card's DON!! -X, 0 for none (ADR-0100): above 0 exactly for the cards with the Named Card
       # Effect `don_minus`, at most 2, as `use_don_minus` writes two return blocks.
       - { name: don_minus,     type: int }
+      # The colours, the types and the attributes (ADR-0102): each a non-empty set.
+      - { name: colours,    type: enum_set, of: colour }
+      - { name: types,      type: enum_set, of: card_trait }
+      - { name: attributes, type: enum_set, of: attribute }
     instance_state:
       - { name: tapped, type: bool, init: false }
       # Always false: a Leader is never played. It is read as `rush` is (ADR-0085).
@@ -130,6 +145,10 @@ card_types:
       - { name: trigger,        type: bool }
       # The Leader's `don_minus` (ADR-0100).
       - { name: don_minus,      type: int }
+      # The Leader's three (ADR-0102).
+      - { name: colours,    type: enum_set, of: colour }
+      - { name: types,      type: enum_set, of: card_trait }
+      - { name: attributes, type: enum_set, of: attribute }
     instance_state:
       - { name: tapped,          type: bool, init: false }
       - { name: recently_played, type: bool, init: false }
@@ -158,6 +177,9 @@ card_types:
       - { name: name, type: text }
       - { name: cost, type: int }
       - { name: trigger, type: bool }
+      # A Stage has colours and types, and no attribute (ADR-0102).
+      - { name: colours, type: enum_set, of: colour }
+      - { name: types,   type: enum_set, of: card_trait }
     instance_state:
       - { name: tapped, type: bool, init: false }
     effects: true
@@ -172,6 +194,9 @@ card_types:
       - { name: main_timing,    type: bool }
       - { name: counter_timing, type: bool }
       - { name: trigger,        type: bool }
+      # As a Stage's (ADR-0102).
+      - { name: colours, type: enum_set, of: colour }
+      - { name: types,   type: enum_set, of: card_trait }
     instance_state: []
     effects: true
 
@@ -187,7 +212,9 @@ player_state:
 
 inputs:
   - { id: leader,    card_types: [leader],    size: 1,  zone: leader_area }
-  - { id: main_deck, card_types: [character, stage, event_card], size: 50, max_copies: 4, zone: deck }
+  # A card of the main deck shares a colour with the Leader (ADR-0102). A DON!! card has no colour, so the DON!!
+  # deck has no such rule.
+  - { id: main_deck, card_types: [character, stage, event_card], size: 50, max_copies: 4, zone: deck, shares: { field: colours, with: leader } }
   - { id: don_deck,  card_types: [don],       size: 10, zone: don_deck }
 
 # Each step runs for both Players, Player 0 first, before the next step starts: every main deck is
