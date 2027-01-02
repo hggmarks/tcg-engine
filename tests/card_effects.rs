@@ -1549,10 +1549,25 @@ fn a_scope_where_is_refused_with_its_path() {
     );
 }
 
-// Guardrail #131: `scope.where` is checked after `scope.owner` and before `modify`.
+// Guardrail #131: `scope.where` is checked after `scope.card_type` and `scope.owner`, and before
+// `modify`.
 #[test]
 fn a_scope_where_is_checked_after_the_owner_and_before_the_modify() {
     let bad = || Some(at_most("target.life", 2));
+    let card_type = scoped_with(|scope| {
+        scope.card_type = "dragon".to_string();
+        scope.condition = bad();
+    });
+    assert_eq!(
+        tribal_error_of(card_type),
+        CatalogError {
+            path: effect_path().key("scope").key("card_type"),
+            kind: CatalogErrorKind::DanglingReference {
+                target: ReferenceTarget::CardType,
+                id: "dragon".to_string(),
+            },
+        }
+    );
     let owner = scoped_with(|scope| {
         scope.owner = Some("controller".to_string());
         scope.condition = bad();
@@ -1566,15 +1581,23 @@ fn a_scope_where_is_checked_after_the_owner_and_before_the_modify() {
             },
         )
     );
-    let mut modify = where_of(at_most("target.life", 2));
-    modify.modify = None;
-    assert_eq!(
-        tribal_error_of(modify),
-        invalid_card_effect(
-            where_path().key("lte").index(0),
-            dangling_reference(ReferenceTarget::FieldOrInstanceState, "life"),
-        )
-    );
+    // Both faults of `modify`: none, and one that names no int field.
+    let mut missing = where_of(at_most("target.life", 2));
+    missing.modify = None;
+    let mut unknown = where_of(at_most("target.life", 2));
+    unknown.modify = Some(ModifyDraft {
+        field: "colours".to_string(),
+        amount: 1,
+    });
+    for modify in [missing, unknown] {
+        assert_eq!(
+            tribal_error_of(modify),
+            invalid_card_effect(
+                where_path().key("lte").index(0),
+                dangling_reference(ReferenceTarget::FieldOrInstanceState, "life"),
+            )
+        );
+    }
 }
 
 #[test]

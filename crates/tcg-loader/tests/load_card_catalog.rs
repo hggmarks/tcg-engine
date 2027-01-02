@@ -565,3 +565,17 @@ fn a_catalog_file_is_refused_for_each_new_mistake() {
         );
     }
 }
+
+// A field value in a wrong shape is refused naming the shapes it takes. The text for a `fields` that
+// is no mapping is asserted beside its visitor, which the YAML reader does not ask.
+#[test]
+fn a_wrong_shape_of_a_card_field_says_what_it_expected() {
+    let yaml = unit_yaml("colours: { red: 1 }", "");
+    match yaml_error(&yaml).kind {
+        YamlErrorKind::Malformed { message } => assert!(
+            message.contains("a bool, an integer, a text or a list of texts"),
+            "{message}"
+        ),
+        kind => panic!("{kind:?}"),
+    }
+}

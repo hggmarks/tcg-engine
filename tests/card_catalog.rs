@@ -1020,6 +1020,16 @@ fn each_adjacent_pair_of_catalog_field_checks_reports_the_earlier() {
             }
         )
     );
+    // A list where a scalar belongs is the wrong kind before it is empty.
+    assert_eq!(
+        refused(vec![("cost", set_of(&[]))]),
+        at(
+            field_path("cost"),
+            CatalogErrorKind::ValueExpected {
+                field: "cost".to_string()
+            }
+        )
+    );
     // A given value before a missing field: a set, and a scalar of another type.
     assert_eq!(
         refused(vec![("colours", set_of(&["pink"]))]),

@@ -2894,6 +2894,25 @@ fn shares_is_refused_with_its_path() {
             not_an_enum_set("power"),
         ),
         (
+            "an instance state of this input",
+            |draft| {
+                let marked = InstanceStateDraft {
+                    name: "marks".to_string(),
+                    ..tapped()
+                };
+                draft.card_types[1].instance_state.push(marked);
+                draft.inputs[0].shares = shares("marks", "chief");
+            },
+            field_at(),
+            not_an_enum_set("marks"),
+        ),
+        (
+            "`face`, which is no declared name",
+            |draft| draft.inputs[0].shares = shares("face", "chief"),
+            field_at(),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "face"),
+        ),
+        (
             "another enum on a card type of this input",
             |draft| replace_colours(draft, 2, Some(set_field("colours", "shape"))),
             field_at(),
@@ -3014,6 +3033,12 @@ fn each_adjacent_pair_of_enum_field_and_shares_checks_reports_the_earlier() {
             DefinitionErrorKind::EnumWithoutValues,
         ),
         (
+            "an enum id before its empty values",
+            |draft| draft.enums[0] = enum_draft("Colour", &[]),
+            enums().index(0).key("id"),
+            invalid_id("Colour"),
+        ),
+        (
             "a value id before a later duplicate",
             |draft| draft.enums[0] = enum_draft("colour", &["Red", "blue", "blue"]),
             values("colour").index(0),
@@ -3046,6 +3071,30 @@ fn each_adjacent_pair_of_enum_field_and_shares_checks_reports_the_earlier() {
                 "colours",
                 path().key("card_types").id("chief").key("fields").index(0),
             ),
+        ),
+        (
+            "a field name's grammar before its type",
+            |draft| draft.card_types[0].fields[0] = field("Colours", FieldTypeDraft::Enum),
+            path()
+                .key("card_types")
+                .id("chief")
+                .key("fields")
+                .index(0)
+                .key("name"),
+            invalid_id("Colours"),
+        ),
+        (
+            "a reserved field name before its type",
+            |draft| draft.card_types[0].fields[0] = field("face", FieldTypeDraft::Enum),
+            path()
+                .key("card_types")
+                .id("chief")
+                .key("fields")
+                .index(0)
+                .key("name"),
+            DefinitionErrorKind::ReservedName {
+                name: "face".to_string(),
+            },
         ),
         (
             "the type before `of`",
@@ -3103,6 +3152,27 @@ fn each_adjacent_pair_of_enum_field_and_shares_checks_reports_the_earlier() {
             DefinitionErrorKind::SharesWithSeveralCards { size: 2 },
         ),
         (
+            "`with` declared before the field",
+            |draft| draft.inputs[0].shares = shares("tribes", "nobody"),
+            shares_path("main", "with"),
+            dangling_error(ReferenceTarget::DeckInput, "nobody"),
+        ),
+        (
+            "itself before the field",
+            |draft| draft.inputs[0].shares = shares("tribes", "main"),
+            shares_path("main", "with"),
+            DefinitionErrorKind::SharesWithItself,
+        ),
+        (
+            "the `shares` of the inputs in declared order",
+            |draft| {
+                draft.inputs[0].shares = shares("tribes", "chief");
+                draft.inputs[1].shares = shares("colours", "nobody");
+            },
+            shares_path("main", "field"),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "tribes"),
+        ),
+        (
             "the card types of this input in order",
             |draft| {
                 draft.card_types[1]
@@ -3112,6 +3182,35 @@ fn each_adjacent_pair_of_enum_field_and_shares_checks_reports_the_earlier() {
             },
             shares_path("main", "field"),
             not_an_enum_set("hue"),
+        ),
+        (
+            "another enum of this input before the field the other lacks",
+            |draft| {
+                replace_colours(draft, 2, Some(set_field("colours", "shape")));
+                replace_colours(draft, 0, None);
+            },
+            shares_path("main", "field"),
+            inconsistent("colours", "unit", "relic"),
+        ),
+        (
+            "the card types of the other input in order",
+            |draft| {
+                draft.card_types.push(card_type("boss", vec![], vec![]));
+                replace_colours(draft, 0, Some(field("colours", FieldTypeDraft::Text)));
+                draft.inputs[1].card_types = vec!["chief".to_string(), "boss".to_string()];
+            },
+            shares_path("main", "field"),
+            not_an_enum_set("colours"),
+        ),
+        (
+            "the card types of the other input in order, reversed",
+            |draft| {
+                draft.card_types.push(card_type("boss", vec![], vec![]));
+                replace_colours(draft, 0, Some(field("colours", FieldTypeDraft::Text)));
+                draft.inputs[1].card_types = vec!["boss".to_string(), "chief".to_string()];
+            },
+            shares_path("main", "field"),
+            dangling_error(ReferenceTarget::FieldOrInstanceState, "colours"),
         ),
         (
             "this input before the other",

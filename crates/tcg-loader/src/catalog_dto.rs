@@ -367,3 +367,27 @@ impl CatalogDto {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde::de::value::{BoolDeserializer, Error};
+    use serde::Deserialize;
+
+    use super::FieldsDto;
+
+    // The YAML reader refuses a `fields` that is no mapping before it asks the visitor, so the text
+    // is read through a deserializer that does ask.
+    #[test]
+    fn a_fields_value_that_is_no_mapping_is_refused_naming_the_shapes_it_takes() {
+        let message = FieldsDto::deserialize(BoolDeserializer::<Error>::new(true))
+            .err()
+            .map(|error| error.to_string());
+        assert_eq!(
+            message.as_deref(),
+            Some(
+                "invalid type: boolean `true`, expected a mapping from field names to bools, \
+                 integers, texts or lists of texts"
+            )
+        );
+    }
+}

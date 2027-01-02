@@ -382,7 +382,8 @@ pub enum DefinitionErrorKind {
     EnumSetNotAValue { field: String },
     /// The set ref of a `has_any` or a `value_count`, or the `field` of a `shares`, such as
     /// `...where.has_any[0]`, `...where.value_count` or `inputs[main].shares.field`: the name is a
-    /// scalar field, an instance state or `face`, not an Enum Set (ADR-0101).
+    /// scalar field or an instance state, not an Enum Set, or, in a set ref only, `face`: for a
+    /// `shares.field`, `face` is a name no card type declares, a `DanglingReference` (ADR-0101).
     NotAnEnumSet { name: String },
     /// The list of a `has_any`, at `...has_any[1]`: it is empty (ADR-0101).
     EmptyValueList,

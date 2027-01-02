@@ -780,6 +780,10 @@ fn check_expression(
         ExpressionDraft::ContainsText { text, part } => {
             let at = at.key("contains_text");
             let (text, found) = check_expression(text, refs, at.clone().index(0))?;
+            // Each operand's own errors come before the operator's type rule (ADR-0016).
+            if part.is_empty() {
+                return fail(at.index(1), DefinitionErrorKind::EmptyText);
+            }
             if found != FieldType::Text {
                 return fail(
                     at.index(0),
@@ -788,9 +792,6 @@ fn check_expression(
                         found,
                     },
                 );
-            }
-            if part.is_empty() {
-                return fail(at.index(1), DefinitionErrorKind::EmptyText);
             }
             Ok((
                 Expression::ContainsText {

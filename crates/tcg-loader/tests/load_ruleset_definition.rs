@@ -1161,6 +1161,24 @@ fn the_shapes_of_the_new_keys_are_strict() {
     );
 }
 
+// A `has_any` and a `contains_text` without their two operands are refused naming the shape.
+#[test]
+fn a_wrong_number_of_operands_says_what_it_expected() {
+    let conditions = [
+        "{ has_any: [ { ref: chosen.colours } ] }",
+        "{ contains_text: [ { ref: chosen.name }, a, b ] }",
+    ];
+    for condition in conditions {
+        match yaml_error(&asking(condition)).kind {
+            YamlErrorKind::Malformed { message } => assert!(
+                message.contains("a list of exactly two operands"),
+                "{condition}: {message}"
+            ),
+            kind => panic!("{condition}: {kind:?}"),
+        }
+    }
+}
+
 #[test]
 fn a_ruleset_file_is_refused_for_each_new_mistake() {
     let enums = || path().key("enums");

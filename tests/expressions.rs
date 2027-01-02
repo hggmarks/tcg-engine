@@ -1836,6 +1836,56 @@ fn has_any_value_count_and_contains_text_are_refused_with_their_paths() {
     );
 }
 
+// Guardrail #131 for the operators of ticket [82]: each adjacent pair of the documented checks fails
+// together and the earlier one is reported.
+#[test]
+fn each_adjacent_pair_of_new_operator_checks_reports_the_earlier() {
+    let has_any_at = |index: usize| ask_where().key("has_any").index(index);
+    let text_at = |index: usize| ask_where().key("contains_text").index(index);
+    let pink = || dangling(ReferenceTarget::EnumValue, "pink");
+    let cases: Vec<(ExpressionDraft, DefinitionPath, DefinitionErrorKind)> = vec![
+        // `has_any`: the set ref before the empty list, then each value unknown, then repeated.
+        (
+            has_any("chosen.tribes", &[]),
+            has_any_at(0),
+            dangling(ReferenceTarget::FieldOrInstanceState, "tribes"),
+        ),
+        (
+            has_any("chosen.colours", &["pink", "red", "red"]),
+            has_any_at(1).index(0),
+            pink(),
+        ),
+        (
+            has_any("chosen.colours", &["red", "red", "pink"]),
+            has_any_at(1).index(1),
+            DefinitionErrorKind::DuplicateId {
+                id: "red".to_string(),
+                first: has_any_at(1).index(0),
+            },
+        ),
+        // `contains_text`: the text expression's own errors, then the empty part, then the type of
+        // the text (ADR-0016).
+        (
+            contains_text(read("chosen.tribes"), ""),
+            text_at(0),
+            dangling(ReferenceTarget::FieldOrInstanceState, "tribes"),
+        ),
+        (
+            contains_text(eq(int(1), boolean(true)), ""),
+            text_at(0).key("eq").index(1),
+            mismatch(FieldType::Int, FieldType::Bool),
+        ),
+        (
+            contains_text(read("chosen.power"), ""),
+            text_at(1),
+            DefinitionErrorKind::EmptyText,
+        ),
+    ];
+    for (condition, at, kind) in cases {
+        assert_invalid(asking_a_creature(condition), at, kind);
+    }
+}
+
 #[test]
 fn a_set_ref_resolves_on_every_card_type_of_its_param() {
     // An effect reads `chosen` as either card type; the `where` of an alternative reads it as the
