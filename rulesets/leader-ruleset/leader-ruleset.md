@@ -77,7 +77,7 @@ Every card but a DON!! card has one or more **colours** and one or more **types*
 | `attributes` | `attribute` | `slash`, `strike`, `ranged`, `special`, `wisdom`, `unknown` |
 | `types` | `card_trait` | `river_guild`, `forge_guild`, `tidefolk`, `wildkin`, `stoneborn`, `skyborne`, `emberfolk`, `grovekin`, `archivist`, `wayfarer` |
 
-The colours and the attributes are those of the game this ruleset follows; the types are our own names. `marshal_veyra` is red, `keeper_odran` blue and `oracle_brisel` red and blue.
+The colours and the attributes are those of the game this ruleset follows; the types are our own names. The attribute `unknown` stands for the printed "?". `marshal_veyra` is red, `keeper_odran` blue and `oracle_brisel` red and blue.
 
 **Deck colours.** Each card of a main deck shares at least one colour with the Leader of its deck; a card that also has a colour the Leader lacks is legal. A Deck List with a card that shares none is refused when it is loaded, and the error names the card. A DON!! card has no colour, and the DON!! deck has no colour rule.
 
@@ -326,7 +326,7 @@ The effect that makes [Unblockable] wakes at the same moment as [When Attacking]
 
 Order. The abilities of the Turn player resolve first, then those of the other Player, and what one of them wakes waits behind those already waiting. Abilities resolve before anything else goes on at the start of a Turn or a Main Phase, at the two points of the End Phase, at the end of a battle and after the effect of a used Event card (ADR-0096). A [When Attacking] ability resolves in the transition of the attack, or in the `Answer` to its Card Choice, before the defender holds Priority, so the defender sees its effects; a block does not wake it (a block pushes the `block` item, and the Rebind that makes the blocker the target pushes nothing). An [On K.O.] ability wakes on the move from the Character area to the trash and reads `knocked_out`, and it resolves after the effects that K.O.'d the card have run to their end: in a battle, at the end of the battle, after the attack's comparison, the return of its given DON!! cards and the move to the trash, and before the end of the `battle` effects and the clearing of the Battle, in the defender's Pass, or in the `Answer` to its Card Choice; in an effect, after the effect's own Events, in the same transition, or in the `Answer` to its Card Choice. A card that moves from the hand to the trash (a counter, an Event card as it is used) is not K.O.'d, and neither is a Character that `pyre_keeper` trashes or that `replace_character` trashes for the Character limit, nor a Life Card that a [Banish] hit sends there from the Life area.
 
-**[Your Turn]** reads the Turn: it holds while a Turn is in progress and the Active Player is the card's owner. It is a derived read, never a Player state. A modifier reads base values only, so `banner_squire`, `oracle_brisel` and `banner_hall` add to the power an attack compares (the attacker's Turn is its owner's, so a Leader or a Character that attacks has its bonus; a target never does).
+**[Your Turn]** reads the Turn: it holds while a Turn is in progress and the Active Player is the card's owner. It is a derived read, never a Player state. A modifier reads base values only, so `banner_squire`, `oracle_brisel`, `banner_hall` and `ferry_captain` add to the power an attack compares (the attacker's Turn is its owner's, so a Leader or a Character that attacks has its bonus; a target never does).
 
 ## Leaving the Character area
 
@@ -421,7 +421,7 @@ A Leader is never removed from the Leader area, so a Leader's given DON!! cards 
 
 ## Not yet
 
-The rules this ruleset does not have yet are the `deferred` rows of the [conformance table](conformance.md), each with the roadmap ticket that brings it or `after this phase`. Among them: discarding ([83]). A card with both [Main] and [Counter] is not planned yet: version 15 has none. A condition about another card in play, such as "if your Leader has the type X", cannot be written yet. A name, a type or an attribute that a card gets from its text, and an effect that changes the deck rules, are not planned.
+The rules this ruleset does not have yet are the `deferred` rows of the [conformance table](conformance.md), each with the roadmap ticket that brings it or `after this phase`. Among them: discarding ([83]). A card with both [Main] and [Counter] is not planned yet: version 15 has none. A condition about another card in play that asks no question, such as a modifier that holds "if your Leader has the type X", cannot be written yet. A name, a type or an attribute that a card gets from its text, and an effect that changes the deck rules, come after this phase.
 
 Activated abilities in the opponent's Turn, in a window or of a card that is neither a Leader, a Character nor a Stage card, and a [Once Per Turn] ability in a window (it would need a cost on the card's own state: a window's ability goes on the Stack and its effects run later), are not planned, and nor are abilities of DON!! cards. The attacker responding to a block or a counter and windows opened by anything but an attack are not planned. Giving DON!! cards during the opponent's Turn and moving given cards between hosts are not planned.
 
