@@ -1024,7 +1024,7 @@ fn enums_enum_sets_and_shares_are_read_into_the_draft() {
 /// `TRAITS` with an action whose param takes a unit where `condition` holds.
 fn asking(condition: &str) -> String {
     format!(
-        "{TRAITS}actions:\n  - id: ask\n    params:\n      - {{ name: chosen, zone: deck, card_type: unit, where: {condition} }}\n    effects: []\n"
+        "{TRAITS}actions:\n  - id: ask\n    params:\n      - {{ name: chosen, zone: deck, card_type: unit, where: {condition} }}\n    effects: []\n  - id: pass_turn\n    effects: [ {{ end_turn: {{}} }} ]\nturn:\n  phases:\n    - {{ id: main, actions: [ask, pass_turn] }}\n"
     )
 }
 
@@ -1070,28 +1070,63 @@ fn has_any_value_count_and_contains_text_are_read_into_the_draft() {
 
 #[test]
 fn the_shapes_of_the_new_keys_are_strict() {
-    let documents = [
+    // Each document is `TRAITS`, which loads, with one key in a wrong shape.
+    load_ruleset_definition(TRAITS).expect("the document loads with every key in its shape");
+    let mut documents = vec![
         traits_with("values: [red, blue] }", "values: [red, blue], extra: 1 }"),
         traits_with("values: [red, blue] }", "values: red }"),
         traits_with("{ id: colour, values: [red, blue] }", "{ id: colour }"),
-        traits_with(
-            "of: colour } ]\n    instance_state: []\n    effects: false\n  - id: unit",
-            "of: ~ } ]\n    instance_state: []\n    effects: false\n  - id: unit",
-        ),
         traits_with("with: chief }", "with: chief, extra: 1 }"),
         traits_with("with: chief }", "}"),
         traits_with("shares: { field: colours, with: chief }", "shares: ~"),
-        asking("{ has_any: [ { ref: chosen.colours } ] }"),
-        asking("{ has_any: [ { ref: chosen.colours }, [red], [blue] ] }"),
-        asking("{ has_any: [ chosen.colours, [red] ] }"),
-        asking("{ has_any: [ { ref: chosen.colours }, red ] }"),
-        asking("{ value_count: chosen.colours }"),
-        asking("{ value_count: { ref: chosen.colours, extra: 1 } }"),
-        asking("{ contains_text: [ { ref: chosen.name } ] }"),
-        asking("{ contains_text: [ { ref: chosen.name }, a, b ] }"),
-        asking("{ contains_text: [ { ref: chosen.name }, [a] ] }"),
-        asking("{ contains_text: [ { ref: chosen.name }, { ref: chosen.name } ] }"),
     ];
+    // Each condition with, beside it, the same condition in the right shape, which loads.
+    let count = |operand: &str| format!("{{ eq: [ {{ value_count: {operand} }}, 1 ] }}");
+    let has_any = "{ has_any: [ { ref: chosen.colours }, [red] ] }".to_string();
+    let contains = "{ contains_text: [ { ref: chosen.name }, a ] }".to_string();
+    let conditions = [
+        (
+            "{ has_any: [ { ref: chosen.colours } ] }".to_string(),
+            &has_any,
+        ),
+        (
+            "{ has_any: [ { ref: chosen.colours }, [red], [blue] ] }".to_string(),
+            &has_any,
+        ),
+        (
+            "{ has_any: [ chosen.colours, [red] ] }".to_string(),
+            &has_any,
+        ),
+        (
+            "{ has_any: [ { ref: chosen.colours }, red ] }".to_string(),
+            &has_any,
+        ),
+        (count("chosen.colours"), &count("{ ref: chosen.colours }")),
+        (
+            count("{ ref: chosen.colours, extra: 1 }"),
+            &count("{ ref: chosen.colours }"),
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name } ] }".to_string(),
+            &contains,
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name }, a, b ] }".to_string(),
+            &contains,
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name }, [a] ] }".to_string(),
+            &contains,
+        ),
+        (
+            "{ contains_text: [ { ref: chosen.name }, { ref: chosen.name } ] }".to_string(),
+            &contains,
+        ),
+    ];
+    for (wrong, right) in conditions {
+        load_ruleset_definition(&asking(right)).expect(right);
+        documents.push(asking(&wrong));
+    }
     for yaml in documents {
         let error = yaml_error(&yaml);
         assert!(
@@ -1103,6 +1138,27 @@ fn the_shapes_of_the_new_keys_are_strict() {
             error.kind
         );
     }
+
+    // A null `of` is refused as any null text is.
+    let error = yaml_error(&traits_with(
+        "of: colour } ]\n    instance_state: []\n    effects: false\n  - id: unit",
+        "of: ~ } ]\n    instance_state: []\n    effects: false\n  - id: unit",
+    ));
+    assert_eq!(
+        error.kind,
+        YamlErrorKind::ForbiddenFeature {
+            feature: YamlFeature::ImplicitTyping
+        }
+    );
+    assert_eq!(
+        error.path,
+        path()
+            .key("card_types")
+            .index(0)
+            .key("fields")
+            .index(0)
+            .key("of")
+    );
 }
 
 #[test]
